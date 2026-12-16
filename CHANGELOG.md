@@ -67,6 +67,7 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
   les hachures et le grain du papier d’origine.
   La mer de l’écran titre et des bilans de chapitre est plus détaillée, tout comme la lueur des trésors.
 - **Nom et version du remaster au menu principal** : « Rebricked » et son numéro de version, en petit en bas à gauche.
+- **Titre de la fenêtre** : « LEGO® Pirates of the Caribbean — Rebricked », au lieu de « LEGO® Pirates ».
 
 ### Confort
 
@@ -74,6 +75,8 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
   se règlent séparément, avec effet immédiat. Résolution interne et définition des ombres s'appliquent au lancement suivant.
 - **Logos du lancement** : une touche ou un bouton passe l'écran des logos. Il peut aussi ne plus s'afficher du tout
   (« Paramètres Effets », catégorie Confort).
+- **Le jeu ne bloque plus Windows** : la touche Windows, Win + Maj + S pour une capture d'écran et les autres raccourcis
+  marchent en pleine partie, et la souris sort librement de la fenêtre.
 - **Sauvegarde copiée à chaque lancement** : si la partie a changé, une copie datée est faite avant que le jeu ne démarre. Les
   10 dernières sont gardées, nombre réglable de 0 à 50. Pour revenir en arrière, il suffit de recopier un dossier.
 - **L'invitation du joueur 2 se fait discrète** : en solo, « Appuyer sur F2 » et le portrait grisé s'effacent après 8 secondes

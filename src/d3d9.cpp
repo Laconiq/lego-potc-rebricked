@@ -150,6 +150,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "dev.h"
 #include "fx.h"
 #include "profile.h"
+#include "input.h"
 #include "backup.h"
 #include "wide.h"
 
@@ -328,6 +329,7 @@ static HRESULT STDMETHODCALLTYPE H_CreateDevice(IDirect3D9 *o, UINT a, D3DDEVTYP
     Log("CreateDevice %ux%u flags=%08lx hr=%08lx", p ? p->BackBufferWidth : 0, p ? p->BackBufferHeight : 0, f, hr);
     if (SUCCEEDED(hr) && out && *out) {
         g_wnd = w;
+        if (w) SetWindowTextW(w, L"LEGO\u00AE Pirates of the Caribbean \u2014 Rebricked");
         InstallDevice(*out);
         Hook(*out, 16, H_Reset, o_Reset);
         Hook(*out, 17, H_Present, o_Present);
@@ -393,4 +395,4 @@ extern "C" int WINAPI Proxy_PerfEnd() { return 0; }
 extern "C" DWORD WINAPI Proxy_PerfStatus() { return 0; }
 extern "C" void WINAPI Proxy_PerfOptions(DWORD) {}
 extern "C" void WINAPI Proxy_PerfMarker(D3DCOLOR, LPCWSTR) {}
-BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); Backup::Run(); } return TRUE; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); Input::Init(); Backup::Run(); } return TRUE; }
