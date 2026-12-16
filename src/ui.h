@@ -13,6 +13,9 @@ static const GUID key = {0x91517569, 0x7523, 0x4786, {0xa8, 0x62, 0xb5, 0x74, 0x
 static LoadFn load;
 static std::string guideLanguage;
 static bool enabled = true;
+}
+#include "costumes.h"
+namespace Ui {
 static unsigned checked, failed, loaded, swaps;
 static std::unordered_map<DWORD, std::unordered_map<std::string, std::string>> files;
 enum State { Pending, Shared, Controller };
@@ -52,6 +55,7 @@ static void Init(const std::string &ini) {
     unsigned count = ReadIndex("index.txt");
     count += ReadIndex("decors.txt");
     if (!count) { Log("UI HD indisponible"); return; }
+    Costumes::Init();
     Log("UI HD index=%u", count);
     DWORD language = Guides::GameLanguage();
     guideLanguage = Guides::Lookup(g_root + "ui\\", language);
@@ -60,7 +64,9 @@ static void Init(const std::string &ini) {
 static void Created(Texture *t, UINT w, UINT h, D3DFORMAT fmt, DWORD usage, D3DPOOL pool) {
     if (files.empty()) return;
     candidates.erase(t); // adresse reutilisee
-    if (!usage && pool != D3DPOOL_SYSTEMMEM && pool != D3DPOOL_SCRATCH && files.count(Shape(w, h, fmt)))
+    Costumes::parts.erase(t);
+    bool solid = !Costumes::styles.empty() && w == 8 && h == 8 && fmt == D3DFMT_DXT1;
+    if (!usage && pool != D3DPOOL_SYSTEMMEM && pool != D3DPOOL_SCRATCH && (solid || files.count(Shape(w, h, fmt))))
         candidates.emplace(t, Pending);
 }
 static bool Fingerprint(IDirect3DTexture9 *src, const D3DSURFACE_DESC &q, char (&sha)[65]) {
@@ -86,10 +92,12 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     D3DSURFACE_DESC q{};
     if (FAILED(src->GetLevelDesc(0, &q))) return false;
     auto group = files.find(Shape(q.Width, q.Height, q.Format));
-    if (group == files.end()) return false;
     checked++;
     char sha[65];
     if (!Fingerprint(src, q, sha)) return false;
+    if (q.Width == 8 && q.Height == 8 && Costumes::hips.count(sha))
+        Costumes::parts[src] = {Costumes::Piece::Hip, -1, sha};
+    if (group == files.end()) return false;
     HRESULT hr;
     auto match = group->second.find(sha);
     if (match == group->second.end()) return false;
@@ -129,6 +137,7 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     hd->Release();
     if (FAILED(hr)) { Log("UI original %s hr=%08lx", name, hr); return false; }
     loaded++;
+    Costumes::Identify(src, file);
     Log("UI HD %s %ux%u -> %ux%u", name, q.Width, q.Height, desc.Width, desc.Height);
     return true;
 }
@@ -164,6 +173,7 @@ static HRESULT Bind(Dev *d, DWORD stage, Texture *t) {
     return hr;
 }
 static void Reset() {
+    Costumes::EndFrame(true);
     for (auto &t : bound) { if (t) t->Release(); t = nullptr; }
     memset(g_bound, 0, sizeof g_bound);
 }

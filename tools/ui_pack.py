@@ -22,6 +22,37 @@ def copy_texture(path, target, w, h, scale=4):
     shutil.copyfile(path, target)
 
 
+def costumes(dest, textures):
+    """Les deux impressions d'une tenue vont toujours ensemble."""
+    source = SOURCE / 'costumes'
+    if not (source / 'index.txt').is_file():
+        return
+    names = set()
+    files = []
+    for line in (source / 'index.txt').read_text(encoding='ascii').splitlines():
+        match = re.fullmatch(r'([a-z0-9_]{1,63}) ([a-z0-9_]{1,63}) [0-9a-f]{64}', line)
+        if not match:
+            raise ValueError(f'Tenue invalide : {line}')
+        body, leg = match.groups()
+        if (body in names or f'figurines-body_{body}_front.png' not in textures
+                or f'figurines-leg_{leg}.png' not in textures):
+            raise ValueError(f'Tenue en double ou pièce absente : {body}')
+        names.add(body)
+        for piece, ratio in [('leg', 1), ('hips', 2)]:
+            path = source / f'{body}-{piece}.png'
+            with Image.open(path) as image:
+                if (image.format != 'PNG' or image.mode != 'RGBA' or image.width not in (512, 1024)
+                        or image.height * ratio != image.width):
+                    raise ValueError(f'Impression incorrecte : {path.name}')
+                image.verify()
+            files.append(path)
+    target = dest / 'costumes'
+    target.mkdir(parents=True, exist_ok=True)
+    for path in files + [source / 'index.txt']:
+        shutil.copyfile(path, target / path.name)
+    print(f'{len(names)} tenues dans {target}')
+
+
 def build(model, dest, language='auto'):
     entries = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
     dest.mkdir(parents=True, exist_ok=True)
@@ -71,6 +102,7 @@ def build(model, dest, language='auto'):
     (dest / 'guides.txt').write_text(table, encoding='ascii')
     lines = [f'{w} {h} {fmt} {sha} {file}\n' for (w, h, fmt, sha), file in index.items()]
     (dest / 'index.txt').write_text(''.join(sorted(lines)), encoding='ascii')
+    costumes(dest, set(index.values()))
     print(f'{len(index)} textures distinctes dans {dest}')
 
 

@@ -73,6 +73,27 @@ Les textures identiques partagent une entrée et les textures vides sont ignoré
 Sans pack, ou en cas d’échec de chargement, le jeu conserve les originaux.
 Le journal `remaster/remaster.log` indique les remplacements effectués.
 
+### Hanches et jambes des figurines
+
+Le lot local `extracted/ui/costumes/` est facultatif. `tools/ui_pack.py` le valide et le copie dans
+`build/ui/costumes/`. Conserver ce sous-dossier en installant le pack. Les deux PNG de chaque tenue
+sont livrés avec le pack, sans génération chez le joueur.
+
+Chaque ligne de son `index.txt` contient trois champs séparés par des espaces, dans cet ordre.
+
+1. Identifiant du torse dans `figurines-body_<identifiant>_front.png`.
+2. Couleur du pantalon dans `figurines-leg_<couleur>.png`.
+3. Empreinte SHA-256 du premier niveau DXT1 de l'aplat 8 × 8 des hanches, hors en-tête DDS.
+
+Les impressions `<identifiant>-leg.png` et `<identifiant>-hips.png` sont en RGBA, larges de 512 ou 1 024 pixels,
+respectivement carrées et au format 2:1. Pour retoucher une tenue, modifier uniquement sa paire dans le lot local.
+Conserver les trois formes du bas du pantalon. La couleur des hanches peut différer de celle des jambes.
+
+La DLL associe les jambes au torse dessiné avec la même matrice dans la même passe. Les hanches ont leur
+propre pivot. En cas de chevauchement ambigu, elles gardent leur aplat. Deux figurines qui partagent les
+trois mêmes pièces portent le même motif. Les textures supplémentaires sont libérées après 300 images sans
+utilisation. Le test `tools/test_costumes.cpp` vérifie les associations indépendamment du jeu.
+
 ### Décors du pack HD
 
 `tools/decors.py` sélectionne 76 surfaces avec leur relief. Les scènes qui utilisent

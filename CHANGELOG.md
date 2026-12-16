@@ -17,6 +17,7 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **Ciels en HD** — le pack de textures affine les nuages et les dégradés sur 61 images de ciel,
   avec des panoramas qui atteignent 4 096 pixels de large.
 - **Figurines en HD** — le pack de textures affine 541 dessins, des broderies des vestes aux barbes et aux motifs des chapeaux, en jeu et dans les cinématiques.
+- **Tenues imprimées** — sur 36 tenues du pack HD, les vestes, chemises et uniformes se prolongent sur les hanches et les jambes, jusque-là unies.
 - **Décors en HD** — le pack double la résolution de 76 surfaces et de leurs reliefs. De près, les veines du bois, les joints des pierres et le grain des sols sont plus nets.
 
 ### Écrans larges et fenêtre
