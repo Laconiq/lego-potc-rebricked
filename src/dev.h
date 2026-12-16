@@ -15,6 +15,7 @@ static DWORD WINAPI H_PadCaps(DWORD i, DWORD, XINPUT_CAPABILITIES *c) {
 }
 
 static unsigned long long g_skip;
+static int g_lanterns = 2;
 static bool Skip() { return g_skip && g_cur && g_hash[g_cur] == g_skip; }
 static FILE *g_tr; static bool g_wantTrace; static int g_draw;
 static std::string TexStr(IDirect3DBaseTexture9 *b) {
@@ -90,6 +91,7 @@ static void DevCommand(const std::string &s) {
     char nm[64]; float sec;
     if (s == "trace") g_wantTrace = true;
     else if (s == "water") WaterReport();
+    else if (sscanf(s.c_str(), "lanterns %d", &n) == 1 && n >= 0 && n <= 3) g_lanterns = n;
     else if (sscanf(s.c_str(), "bench %63s %f", nm, &sec) == 2) Bench::Start(nm, sec);
     else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache: %s", Hex(g_skip).c_str()); }  // stop drawing this shader (0: all)
     else if (s == "reload") { FxRelease(true); Log("shaders reloaded"); }

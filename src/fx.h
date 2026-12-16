@@ -533,11 +533,80 @@ static HRESULT STDMETHODCALLTYPE H_CreateQuery(Dev *d, D3DQUERYTYPE t, IDirect3D
     return hr;
 }
 
+// The flame is a world-space billboard. Expand it on the GPU so the light
+// follows the original draw, including in separate views and cutscenes.
+static void LanternPass(Dev *d, UINT first) {
+    if (!g_lanterns || !g_smokeSun.depth || !g_bound[5] || g_bound[5]->GetType() != D3DRTYPE_TEXTURE) return;
+    D3DSURFACE_DESC q{};
+    if (FAILED(static_cast<IDirect3DTexture9 *>(g_bound[5])->GetLevelDesc(0, &q)) ||
+        q.Width != 128 || q.Height != 128 || q.Format != D3DFMT_DXT5) return;
+    DWORD blend = 0, dest = 0, write = 1;
+    d->GetRenderState(D3DRS_ALPHABLENDENABLE, &blend);
+    d->GetRenderState(D3DRS_DESTBLEND, &dest);
+    d->GetRenderState(D3DRS_ZWRITEENABLE, &write);
+    if (!blend || dest != D3DBLEND_ONE || write) return;
+    IDirect3DSurface9 *ds = nullptr;
+    if (FAILED(d->GetDepthStencilSurface(&ds)) || !ds) return;
+    IDirect3DTexture9 *depth = nullptr;
+    ds->GetDesc(&q);
+    ds->GetContainer(__uuidof(IDirect3DTexture9), (void **)&depth);
+    ds->Release();
+    if (!depth) return;
+    bool same = depth == g_smokeSun.depth && q.Format == kINTZ;
+    depth->Release();
+    if (!same) return;
+    auto vertex = (IDirect3DVertexShader9 *)Fx(d, "lantern.vs", "vs_3_0");
+    auto pixel = PS(d, "lantern");
+    if (!vertex || !pixel) return;
+    // Keep the flame's own vertex stream and texture. A full state block
+    // would rebind the replacement shader halfway through a batch of flames.
+    IDirect3DVertexShader9 *vs = nullptr;
+    if (FAILED(d->GetVertexShader(&vs)) || !vs) return;
+    g_inner = true;
+    IDirect3DBaseTexture9 *old = nullptr;
+    d->GetTexture(13, &old);
+    const D3DSAMPLERSTATETYPE ss[] = {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER, D3DSAMP_SRGBTEXTURE};
+    DWORD prev[4]{}, z, src, cull;
+    for (int i = 0; i < 4; ++i) {
+        d->GetSamplerState(13, ss[i], &prev[i]);
+        o_SetSS(d, 13, ss[i], i < 2 ? D3DTEXF_POINT : 0);
+    }
+    d->GetRenderState(D3DRS_ZENABLE, &z);
+    d->GetRenderState(D3DRS_SRCBLEND, &src);
+    d->GetRenderState(D3DRS_CULLMODE, &cull);
+    d->SetRenderState(D3DRS_ZENABLE, 0);
+    d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+    d->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+    float saved[4][4];
+    d->GetPixelShaderConstantF(216, saved[0], 4);
+    float power[] = {0, 0.5f, 1.f, 1.65f};
+    float params[] = {1.f/q.Width, 1.f/q.Height, (GetTickCount() % 3600000) / 1000.f, power[g_lanterns]};
+    d->SetPixelShaderConstantF(216, params, 1);
+    d->SetPixelShaderConstantF(217, g_wet.camera[0], 3);
+    if (SUCCEEDED(o_SetTex(d, 13, g_smokeSun.depth)) && SUCCEEDED(d->SetVertexShader(vertex)) && SUCCEEDED(o_SetPS(d, pixel)))
+        o_DP(d, D3DPT_TRIANGLELIST, first, 2);
+    d->SetVertexShader(vs);
+    vs->Release();
+    o_SetPS(d, Pick(g_cur));
+    d->SetPixelShaderConstantF(216, saved[0], 4);
+    d->SetRenderState(D3DRS_ZENABLE, z);
+    d->SetRenderState(D3DRS_SRCBLEND, src);
+    d->SetRenderState(D3DRS_CULLMODE, cull);
+    for (int i = 0; i < 4; ++i) o_SetSS(d, 13, ss[i], prev[i]);
+    o_SetTex(d, 13, old);
+    if (old) old->Release();
+    g_inner = false;
+}
+
 static bool g_posted;
 static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // true if the game's draw is replaced
     if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
     if (h->second == 0x203e4808fb4e70dfull && !g_onBack) return ParticlePass(d, t, s, n);
+    if (h->second == 0x8e5aa83352357cb1ull && !g_onBack && t == D3DPT_TRIANGLELIST && n == 2) {
+        LanternPass(d, s);
+        return false;  // still draw the original flame
+    }
     if (h->second == kSun) return SunPass(d, t, s, n);
     if (h->second == kBloomCut) { g_bloomFrame = g_frame; d->GetPixelShaderConstantF(30, g_bloomTint, 1); return false; }
     if (h->second == kMeter) { if (g_query) g_meter[g_query] = kMeterScale * kMeterScale / (g_vs * g_vs); return false; }
