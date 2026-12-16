@@ -156,6 +156,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "input.h"
 #include "backup.h"
 #include "wide.h"
+#include "gameconfig.h"
 
 // ---------------------------------------------------------------- device
 static HRESULT(STDMETHODCALLTYPE *o_Present)(Dev *, const RECT *, const RECT *, HWND, const RGNDATA *);
@@ -285,6 +286,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (k && !down) Toggle(d, !g_enabled);
     down = k;
     Menu::Frame(d, pid == GetCurrentProcessId());
+    GameConfig::Apply();
     if (Ui::hasFoliage) Wind::Frame(Opt(O_WIND));
     Startup::Frame();
     Cutscenes::Frame();
@@ -301,7 +303,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
             else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
             else if (s.rfind("pair ", 0) == 0) { g_pair = s.substr(5); g_pairT = 0; }
             else if (sscanf(s.c_str(), "hud %f %f", &g_hudSize, &g_hudMargin) == 2) { g_hudSize /= 100; g_hudMargin /= 100; }
-            else if (Menu::Command(s)) {}
+            else if (Menu::Command(s) || GameConfig::Command(s)) {}
             else DevCommand(s);
         }
     }
@@ -427,7 +429,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookCompile();
     WideInit();
     HookRead();
-    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); Join::Init(); Title::Init(); }
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); GameConfig::Hook(); Join::Init(); Title::Init(); }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
     if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
     return o;
@@ -437,4 +439,4 @@ extern "C" int WINAPI Proxy_PerfEnd() { return 0; }
 extern "C" DWORD WINAPI Proxy_PerfStatus() { return 0; }
 extern "C" void WINAPI Proxy_PerfOptions(DWORD) {}
 extern "C" void WINAPI Proxy_PerfMarker(D3DCOLOR, LPCWSTR) {}
-BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); Mem::Reserve(IniPath().c_str()); Input::Init(); PadSearch::Init(); Backup::Run(); } return TRUE; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); GameConfig::Init(); Mem::Reserve(IniPath().c_str()); Input::Init(); PadSearch::Init(); Backup::Run(); } return TRUE; }

@@ -35,6 +35,16 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   the game's language among its 13 languages and their regional variants, instead of only English or French. A language
   the game does not translate gets English.
 
+### Settings
+
+- **Only the graphics settings that still matter**: the 2011 options that the remaster replaces are gone from the menus
+  and set to the right value, whatever an old configuration says: full-screen and edge anti-aliasing, ambient occlusion,
+  shadow switches, texture quality (always high), enhanced graphics (always on), aspect ratio and the game's brightness
+  (the Colors category has its own). Video settings keep the resolution, refresh rate and vertical sync. The game's
+  configuration file is left as it was: uninstalling the mod brings the old settings back.
+- **Sharp textures at an angle** are always on, for a negligible cost, and internal resolution is set only in the Screen
+  category.
+
 ## 0.9.0 (2026-12-16)
 
 ### Image

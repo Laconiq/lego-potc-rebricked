@@ -57,6 +57,7 @@ static void Load(const std::string &path) {
 #ifdef RELEASE
     g_opts[O_MODE].value = 1;
 #endif
+    g_opts[O_ANISO].value = 1;  // no row: always on, its cost is negligible (dev: set aniso 0 to compare)
     for (int i = 0; i < O_COUNT; i++) atStart[i] = g_opts[i].value;
     Ui::SetController(Opt(O_CONTROLLER) == 1); g_hudSize = Opt(O_HUDSIZE) / 100.f; g_hudEdges = Opt(O_HUDEDGES) != 0;
 }
@@ -104,16 +105,16 @@ static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const Tx kGameName[] = 
 struct Page { Tx name; int row[5]; int n = 5; };
 static const Page kPages[] = {
 #ifdef RELEASE
-    {tGeneral, {O_SCALE, O_UIHD, O_WIND, RESET}, 4},  // "Version" row: development build only
+    {tGeneral, {O_UIHD, O_WIND, RESET}, 3},  // "Version" row: development build only
 #else
-    {tGeneral, {O_MODE, O_SCALE, O_UIHD, O_WIND, RESET}},
+    {tGeneral, {O_MODE, O_UIHD, O_WIND, RESET}, 4},
 #endif
     {tScreen, {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
     {tShadows, {O_SHADOWRES, O_SHADOWSOFT, O_AO, RESET}, 4},
     {tLighting, {G_BLOOM, O_RAYS, O_CAUSTIC, RESET}, 4},
     {tWater, {O_WATER, O_REFL, O_FOAM, O_WET, RESET}},
     {tColours, {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
-    {tDetail, {O_AA, O_SHARP, O_ANISO, G_DOF, G_BLUR}},
+    {tDetail, {O_AA, O_SHARP, G_DOF, G_BLUR, RESET}},
     {tController, {O_CONTROLLER, O_LIGHT, RESET}, 3},
     {tHud, {O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, RESET}},
     {tComfort, {O_JOIN, O_LOGOS, O_BACKUPS, RESET}, 4},
