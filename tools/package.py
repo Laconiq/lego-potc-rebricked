@@ -45,6 +45,7 @@ def iscc():
 def mod_files():
     """Path in the game -> source file. The whole base mod, without remaster.ini (the player's own is kept)."""
     files = {'d3d9.dll': BUILD / 'd3d9.dll', 'Rebricked-README.txt': ROOT / 'release/README.txt',
+             'Rebricked-CREDITS.txt': ROOT / 'release/CREDITS.txt',
              'remaster/SDL3.dll': BUILD / 'SDL3.dll', 'remaster/SDL3-LICENSE.txt': BUILD / 'SDL3-LICENSE.txt'}
     for s in sorted((ROOT / 'shaders').glob('*.hlsl')):
         files[f'remaster/shaders/{s.name}'] = s

@@ -1,0 +1,67 @@
+LEGO POTC Rebricked - Credits
+=============================
+
+Made by Laconiq.
+
+Rebricked is an unofficial fan mod. LEGO Pirates of the Caribbean: The Video Game belongs to its
+publishers (TT Games, Disney). LEGO is a trademark of the LEGO Group. Neither endorses this mod.
+
+
+Shipped with the mod
+--------------------
+
+LEGO Games Freeze Fix, by pooka-v1
+  https://github.com/pooka-v1/lego-games-freeze-fix
+  License: MIT (full text below).
+  The fix for the freezes when a controller, a USB key or a headset is plugged in or unplugged
+  is adapted from it.
+
+SDL 3, by Sam Lantinga and the SDL contributors
+  https://libsdl.org
+  License: zlib (remaster\SDL3-LICENSE.txt).
+  remaster\SDL3.dll: DualSense and other controllers that Windows does not see as Xbox pads.
+
+Kenney Input Prompts, by Kenney
+  https://kenney.nl/assets/input-prompts
+  License: CC0 1.0 (public domain). Credit is not required, but deserved.
+  The Xbox and PlayStation button icons, in the game and in the control guides.
+
+
+Used to make the HD textures
+----------------------------
+
+Real-ESRGAN, by Xintao Wang and the Real-ESRGAN contributors
+  https://github.com/xinntao/Real-ESRGAN
+  License: BSD 3-Clause. Its Windows build, Real-ESRGAN-ncnn-vulkan: MIT.
+  Enlarges the interface, minifigure, sky, particle, scenery and foliage textures of the HD pack.
+
+Dock illustration from the game's artwork, found on the LaunchBox Games Database
+  https://gamesdb.launchbox-app.com/games/images/2456-lego-pirates-of-the-caribbean-the-video-game
+  Background of the control guides.
+
+Inno Setup, by Jordan Russell and Martijn Laan
+  https://jrsoftware.org/isinfo.php
+  Builds the installer.
+
+
+LEGO Games Freeze Fix license
+-----------------------------
+
+MIT License
+
+Copyright (c) 2026 pooka-v1
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute,
+sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or
+substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
+OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

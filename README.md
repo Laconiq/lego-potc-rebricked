@@ -295,7 +295,8 @@ If the copy fails (full disk, protected folder), the game starts anyway and `rem
 `python -B tools/package.py --verify` builds the released version (`build.bat release`: no F9, no "Version" row, classic
 mode is unreachable) and stores in `build/package/<version>/`:
 
-- `Rebricked-<version>.zip`: `d3d9.dll`, `remaster/shaders/`, SDL3 and `Rebricked-README.txt` (`release/README.txt`).
+- `Rebricked-<version>.zip`: `d3d9.dll`, `remaster/shaders/`, SDL3, `Rebricked-README.txt` (`release/README.txt`)
+  and `Rebricked-CREDITS.txt` (`release/CREDITS.txt`, author and third-party resources with their licenses).
   No `remaster.ini`: the player's own is kept.
 - `Rebricked-<version>-hd-textures.zip`: `remaster/ui/`, copied from `build/ui` as `tools/ui_pack.py` prepared it (`--ui`
   for another folder). Nothing is regenerated.

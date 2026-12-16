@@ -21,7 +21,7 @@ extract the new pack.
 
 Uninstalling
 ------------
-Delete d3d9.dll, the remaster folder and this file. The game is back to the original.
+Delete d3d9.dll, the remaster folder, this file and Rebricked-CREDITS.txt. The game is back to the original.
 Your saves are never touched, neither by the mod nor by uninstalling it.
 
 ReShade and other mods
