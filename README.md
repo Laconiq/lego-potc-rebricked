@@ -51,20 +51,35 @@ du remaster, définir `ui=0` dans la section `[remaster]` de `remaster.ini` et
 relancer. En développement, envoyer `ui off` ou `ui on` dans `remaster/cmd.txt`
 pour activer ou désactiver le pack sans changer les shaders.
 
-1. Générer les PNG selon la procédure ci-dessous.
+1. Générer les PNG selon la procédure ci-dessous. Pour inclure les décors,
+   lancer aussi `python -B tools/decors.py` depuis la racine.
 2. Exécuter `tools\test_ui.bat` depuis la racine. Le script compile le proxy,
    prépare `build/ui/` et lance le test Direct3D 9 dans `build/ui-test/`.
    Il vérifie chaque texture, les bascules, une réinitialisation du périphérique,
    un PNG absent et une empreinte inconnue. Pour préparer le pack seul, utiliser
    `python -B tools/ui_pack.py` avec éventuellement le même `--model` que pour la génération.
 3. Jeu fermé, copier `build/d3d9.dll` à côté de `LEGOPirates.exe` et le contenu
-   de `build/ui/` dans `remaster/ui/` avec son fichier `index.txt`.
+   de `build/ui/` dans `remaster/ui/` avec son fichier `index.txt` et, pour les
+   décors, `decors.txt` et les fichiers `decor-*.dds`.
 
 Le proxy compare la taille, le format DXT et le SHA-256 du premier niveau de
-texture au premier affichage. Il charge uniquement les PNG correspondants.
+texture au premier affichage. Il charge uniquement les PNG ou DDS correspondants.
 Les textures identiques partagent une entrée et les textures vides sont ignorées.
 Sans pack, ou en cas d’échec de chargement, le jeu conserve les originaux.
 Le journal `remaster/remaster.log` indique les remplacements effectués.
+
+### Décors du pack HD
+
+`tools/decors.py` sélectionne 76 surfaces avec leur relief. Les scènes qui utilisent
+les mêmes textures en profitent automatiquement. Les tissages et les découpes
+transparentes restent d’origine. La génération emploie les mêmes dépendances que
+les PNG, avec un encodeur DDS DXT1 et DXT5 (testé avec Pillow 12.1.1).
+
+Seul le niveau le plus détaillé est ajouté, en résolution double. Les niveaux
+suivants reprennent les blocs compressés du jeu à l’identique. Le modèle photo
+affine les couleurs avec une marge de 16 pixels prise sur les bords opposés.
+Les reliefs sont interpolés séparément. Le test Direct3D vérifie aussi le format,
+le nombre de niveaux et les blocs originaux du premier niveau réduit.
 
 ### Génération locale des textures
 

@@ -8,7 +8,7 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "Ligne %d: %s\n", __LINE__, #x); exit(1); } } while (0)
 using Dev = IDirect3DDevice9;
 using Tex = IDirect3DTexture9;
-struct Header { UINT w, h; D3DFORMAT fmt; UINT size, controller, scale; };
+struct Header { UINT w, h; D3DFORMAT fmt; UINT size, controller, scale, dds; };
 
 // Comparer les pixels effectivement liés et non les adresses des textures.
 static unsigned signature(Dev *device) {
@@ -36,7 +36,20 @@ static void checkBound(Dev *device, Tex *src, Header q, bool hd) {
     D3DSURFACE_DESC desc;
     CHECK(SUCCEEDED(static_cast<Tex *>(tex)->GetLevelDesc(0, &desc)));
     CHECK(desc.Width == q.w*(hd ? q.scale : 1) && desc.Height == q.h*(hd ? q.scale : 1));
-    CHECK(desc.Format == (hd ? D3DFMT_A8R8G8B8 : q.fmt));
+    CHECK(desc.Format == (hd && !q.dds ? D3DFMT_A8R8G8B8 : q.fmt));
+    if (hd && q.dds) {
+        UINT levels = 0;
+        for (UINT n = max(desc.Width, desc.Height); n; n >>= 1) ++levels;
+        CHECK(tex->GetLevelCount() == levels);
+        D3DLOCKED_RECT a, b;
+        auto t = static_cast<Tex *>(tex);
+        CHECK(SUCCEEDED(src->LockRect(0, &a, nullptr, D3DLOCK_READONLY)));
+        CHECK(SUCCEEDED(t->LockRect(1, &b, nullptr, D3DLOCK_READONLY)));
+        for (UINT y = 0; y < q.h/4; ++y)
+            CHECK(!memcmp((BYTE *)a.pBits + a.Pitch*y, (BYTE *)b.pBits + b.Pitch*y, q.size/(q.h/4)));
+        t->UnlockRect(1);
+        src->UnlockRect(0);
+    }
     tex->Release();
 }
 static void command(Dev *device, const char *s) {

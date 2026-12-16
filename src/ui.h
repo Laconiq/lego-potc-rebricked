@@ -1,4 +1,4 @@
-// Interface HD. Les textures DXT du jeu restent intactes et proprietaires de
+// Pack HD. Les textures DXT du jeu restent intactes et proprietaires de
 // leur version HD. On ne lit les blocs qu'au premier SetTexture apres creation.
 #pragma once
 #include <wincrypt.h>
@@ -31,11 +31,9 @@ static DWORD Shape(UINT w, UINT h, D3DFORMAT fmt) {
     if (w > 2048 || h > 1024 || (fmt != D3DFMT_DXT1 && fmt != D3DFMT_DXT5)) return 0;
     return (w << 16) | (h << 1) | (fmt == D3DFMT_DXT5);
 }
-static void Init(const std::string &ini) {
-    if (!GetPrivateProfileIntA("remaster", "ui", 1, ini.c_str())) return;
-    load = (LoadFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXCreateTextureFromFileExA");
-    FILE *f = fopen((g_root + "ui\\index.txt").c_str(), "r");
-    if (!f || !load) { if (f) fclose(f); Log("UI HD indisponible"); return; }
+static unsigned ReadIndex(const char *path) {
+    FILE *f = fopen((g_root + "ui\\" + path).c_str(), "r");
+    if (!f) return 0;
     char line[384], sha[65], name[192], format[5];
     unsigned w, h, count = 0;
     while (fgets(line, sizeof line, f)) {
@@ -45,6 +43,15 @@ static void Init(const std::string &ini) {
         if (shape) { files[shape][sha] = name; count++; }
     }
     fclose(f);
+    return count;
+}
+static void Init(const std::string &ini) {
+    if (!GetPrivateProfileIntA("remaster", "ui", 1, ini.c_str())) return;
+    load = (LoadFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXCreateTextureFromFileExA");
+    if (!load) { Log("UI HD indisponible"); return; }
+    unsigned count = ReadIndex("index.txt");
+    count += ReadIndex("decors.txt");
+    if (!count) { Log("UI HD indisponible"); return; }
     Log("UI HD index=%u", count);
     DWORD language = Guides::GameLanguage();
     guideLanguage = Guides::Lookup(g_root + "ui\\", language);
@@ -102,12 +109,20 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
         if (!translated.empty()) name = translated.c_str();
     }
     IDirect3DTexture9 *hd = nullptr;
-    // Dimensions du PNG, mipmaps filtrees en boite pour les sprites reduits.
-    hr = load(d, (g_root + "ui\\" + name).c_str(), UINT(-3), UINT(-3), 0, 0,
-              D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, 1, 5, 0, nullptr, nullptr, &hd);
+    // Garder les blocs DXT et tous les niveaux fournis pour les decors.
+    // Pour les PNG, generer les mipmaps avec le filtre boite.
+    const bool dds = file.size() > 4 && file.compare(file.size()-4, 4, ".dds") == 0;
+    const UINT fromFile = UINT(-3);
+    hr = load(d, (g_root + "ui\\" + name).c_str(), fromFile, fromFile, dds ? fromFile : 0, 0,
+              dds ? q.Format : D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, 1, dds ? 1 : 5, 0, nullptr, nullptr, &hd);
     if (FAILED(hr) || !hd) { Log("UI original %s hr=%08lx", name, hr); return false; }
     D3DSURFACE_DESC desc{};
     hr = hd->GetLevelDesc(0, &desc);
+    if (dds) {
+        UINT levels = 0;
+        for (UINT n = max(desc.Width, desc.Height); n; n >>= 1) ++levels;
+        if (desc.Format != q.Format || hd->GetLevelCount() != levels) hr = E_INVALIDARG;
+    }
     if ((desc.Width != 4*q.Width || desc.Height != 4*q.Height) &&
         (desc.Width != 2*q.Width || desc.Height != 2*q.Height)) hr = E_INVALIDARG;
     if (SUCCEEDED(hr)) hr = src->SetPrivateData(key, hd, sizeof(IUnknown *), D3DSPD_IUNKNOWN);
