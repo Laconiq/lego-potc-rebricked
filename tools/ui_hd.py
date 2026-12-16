@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 
 import dat
+import particles
 import skies
 from lz2k import decompress
 
@@ -92,7 +93,7 @@ def texture_names(data, offsets):
 
 
 def category(path):
-    if path == FIRE:
+    if path == FIRE or path in particles.SHEETS:
         return 'Particules'
     if path in SKIES:
         return 'Ciels'
@@ -189,6 +190,8 @@ def extract():
                 entries[-1]['wrap'] = 32
     if {Path(e['texture']).stem.lower() for e in entries if e['source'] == FIRE} != FLAMES:
         raise ValueError('Séquence de flammes incomplète')
+    if particles.SHEETS.keys() - {e['source'] for e in entries if not e['empty']}:
+        raise ValueError('Planches de particules incomplètes')
     expected = sum(len(names) for _, names in SKIES.values())
     found = [e for e in entries if e['source'] in SKIES and not e['empty']]
     if len(found) != expected or len({e['sha256'] for e in found}) != expected:
@@ -209,6 +212,9 @@ def prepare(entry, inputs):
     file = entry['file']
     with Image.open(OUT / 'original' / file) as image:
         rgba = np.array(image)
+    if entry['source'] in particles.SHEETS:
+        particles.prepare(entry, rgba, inputs)
+        return False
     rgb, alpha = rgba[:, :, :3], rgba[:, :, 3]
     clear = alpha == 0
     # Les flammes ont un halo coloré jusque dans les pixels transparents.
@@ -274,6 +280,10 @@ def join_clouds(hd):
 
 def finish(entry, results, dest, use_mask):
     file = entry['file']
+    if entry['source'] in particles.SHEETS:
+        with Image.open(OUT / 'original' / file) as src:
+            particles.finish(entry, src, results, dest)
+        return
     size = (entry['w'] * 4, entry['h'] * 4)
     with Image.open(results / file) as result, Image.open(OUT / 'original' / file) as src:
         px, py = margins(entry, 4)
@@ -311,7 +321,7 @@ def finish(entry, results, dest, use_mask):
 def texture_model(entry, model):
     # Le modèle d'interface découpe les nuages en aplats. Garder les nuances
     # avec le modèle photo, tout en produisant un seul dossier pour le pack.
-    natural = entry['group'] == 'Ciels' or entry['source'] == FIRE
+    natural = entry['group'] in ('Ciels', 'Particules')
     return 'realesrgan-x4plus' if model == MODEL and natural else model
 
 

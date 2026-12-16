@@ -21,9 +21,9 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - Si la fenêtre a moins de 720 lignes, l'image est calculée en 720 lignes, puis réduite.
 - En développement, `size <largeur> <hauteur>` dans `remaster/cmd.txt` change la taille de la fenêtre.
 
-## Interface et ciels HD dans le jeu
+## Pack de textures HD dans le jeu
 
-**F9** bascule aussi les textures de l’interface et des ciels. Pour ne garder que les effets
+**F9** bascule aussi les textures du pack. Pour ne garder que les effets
 du remaster, définir `ui=0` dans la section `[remaster]` de `remaster.ini` et
 relancer. En développement, envoyer `ui off` ou `ui on` dans `remaster/cmd.txt`
 pour activer ou désactiver le pack sans changer les shaders.
@@ -47,7 +47,7 @@ Le journal `remaster/remaster.log` indique les remplacements effectués.
 
 `python -B tools/ui_hd.py` lit les archives du jeu à l’emplacement défini dans
 `tools/dat.py`. Il décompresse les blocs LZ2K, extrait les textures DDS de
-l’interface et des ciels et lance Real-ESRGAN ×4 via Vulkan. Le jeu et la DLL restent inchangés.
+l’interface, des ciels et des particules, puis lance Real-ESRGAN ×4 via Vulkan. Le jeu et la DLL restent inchangés.
 
 Ouvrir `extracted/ui/index.html` dans un navigateur pour comparer les PNG sur
 fond sombre, clair ou quadrillé. Les originaux sont dans `original/` et les
@@ -69,9 +69,16 @@ signalées par `empty` et masquées dans la galerie.
 | Illustrations des chargements et de la sélection de chapitre | `levels/loading/`, `levels/loadingnight/`, `stuff/loading_nxg.gsc` | ×2 dès 1024 pixels sur le grand côté, ×4 en dessous |
 | Décors des écrans de progression | `stuff/status_screen/`, `levels/statusscreen/` | ×2 dès 1024 pixels sur le grand côté, ×4 en dessous |
 | Ciels et couches de nuages | Scènes de `levels/` listées dans `tools/skies.py` | ×4 jusqu’à 1024 × 512 inclus, ×2 au-delà |
+| Flammes | `levels/vfx/vfx_fire/vfx_fire_nxg.gsc` | 32 images de 128 × 128 agrandies à 512 × 512 |
+| Fumée et projections d’eau | `stuff/particle_nxg.tex`, `stuff/particle_02_nxg.tex`, `stuff/particle_03_nxg.tex` | ×4 sur 21 cases, couleur et opacité séparées |
 
-Par défaut, le pack utilise le modèle photo `realesrgan-x4plus` pour les ciels
-et le modèle anime pour l’interface. Les panoramas reçoivent une marge de
+Les trois planches de particules contiennent aussi des pictogrammes et des débris.
+`tools/particles.py` isole les cases sélectionnées avant le traitement et conserve
+le filtrage bilinéaire des autres. L’opacité est équilibrée par case pour garder
+la densité des gouttes et des volutes de fumée.
+
+Par défaut, le pack utilise le modèle photo `realesrgan-x4plus` pour les ciels et
+les particules et le modèle anime pour l’interface. Les panoramas reçoivent une marge de
 32 pixels du bord opposé à gauche et à droite. Les images carrées et les
 quatre fonds du coucher de soleil gardent leurs bords indépendants.
 Ouvrir `extracted/ui/index.html#ciels` pour comparer les résultats.
