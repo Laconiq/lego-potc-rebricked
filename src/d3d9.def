@@ -1,0 +1,10 @@
+LIBRARY d3d9
+EXPORTS
+  Direct3DCreate9=Proxy_Direct3DCreate9
+  D3DPERF_BeginEvent=Proxy_PerfBegin
+  D3DPERF_EndEvent=Proxy_PerfEnd
+  D3DPERF_GetStatus=Proxy_PerfStatus
+  D3DPERF_SetOptions=Proxy_PerfOptions
+  D3DPERF_SetMarker=Proxy_PerfMarker
+  D3DPERF_SetRegion=Proxy_PerfMarker
+  D3DPERF_QueryRepeatFrame=Proxy_PerfStatus

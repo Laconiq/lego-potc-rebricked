@@ -1,0 +1,265 @@
+// Proxy d3d9.dll pour LEGO Pirates of the Caribbean (PC, 32 bits).
+// Compile chaque shader deux fois (original / remaster) et bascule avec F9 (F2 = joueur 2 dans le jeu).
+#include <windows.h>
+#include <d3d9.h>
+#include <cstdarg>
+#include <cstdio>
+#include <mutex>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+struct D3DXMACRO { const char *Name, *Definition; };
+struct ID3DXBuffer : IUnknown {
+    virtual void *STDMETHODCALLTYPE GetBufferPointer() = 0;
+    virtual DWORD STDMETHODCALLTYPE GetBufferSize() = 0;
+};
+struct ID3DXInclude {
+    virtual HRESULT STDMETHODCALLTYPE Open(int type, const char *name, const void *parent, const void **data, UINT *bytes) = 0;
+    virtual HRESULT STDMETHODCALLTYPE Close(const void *data) = 0;
+};
+using CompileFn = HRESULT(WINAPI *)(const char *, UINT, const D3DXMACRO *, ID3DXInclude *, const char *, const char *, DWORD,
+                                    ID3DXBuffer **, ID3DXBuffer **, void **);
+using SaveSurfaceFn = HRESULT(WINAPI *)(const char *, int, IDirect3DSurface9 *, const PALETTEENTRY *, const RECT *);
+using Blob = std::vector<char>;
+
+static std::string g_root;  // <jeu>\remaster\ 
+static FILE *g_log;
+static std::recursive_mutex g_mx;
+static bool g_enabled = true, g_dump, g_windowed;
+static HWND g_wnd;
+static int g_key = VK_F9;
+static CompileFn o_Compile;
+static std::unordered_map<unsigned long long, Blob> g_mods;                       // hash bytecode d'origine -> bytecode remaster
+static std::unordered_map<IDirect3DPixelShader9 *, IDirect3DPixelShader9 *> g_ps;  // shader d'origine -> shader remaster
+static IDirect3DPixelShader9 *g_cur;
+static unsigned g_nCompile, g_nFail, g_nSwap, g_frame;
+
+static void Log(const char *f, ...) {
+    std::lock_guard<std::recursive_mutex> l(g_mx);
+    if (!g_log) return;
+    va_list a; va_start(a, f); vfprintf(g_log, f, a); va_end(a);
+    fputc('\n', g_log); fflush(g_log);
+}
+static bool ReadAll(const std::string &p, Blob &b) {
+    FILE *f = fopen(p.c_str(), "rb");
+    if (!f) return false;
+    fseek(f, 0, SEEK_END); b.resize(ftell(f)); fseek(f, 0, SEEK_SET);
+    size_t n = b.empty() ? 0 : fread(b.data(), 1, b.size(), f);
+    fclose(f);
+    return n == b.size();
+}
+static void WriteAll(const std::string &p, const void *d, size_t n) {
+    if (FILE *f = fopen(p.c_str(), "wb")) { fwrite(d, 1, n, f); fclose(f); }
+}
+static unsigned long long Hash(const void *d, size_t n) {
+    unsigned long long h = 14695981039346656037ull;
+    for (size_t i = 0; i < n; i++) h = (h ^ ((const unsigned char *)d)[i]) * 1099511628211ull;
+    return h;
+}
+static std::string Hex(unsigned long long h) { char b[20]; sprintf(b, "%016llx", h); return b; }
+static size_t CodeSize(const DWORD *p) {  // longueur d'un bytecode D3D9, jusqu'au jeton END
+    size_t i = 1;
+    while (p[i] != 0x0000FFFF) {
+        if ((p[i] & 0xFFFF) == 0xFFFE) i += 1 + ((p[i] >> 16) & 0x7FFF);
+        else if ((p[0] & 0xFFFF) >= 0x0200) i += 1 + ((p[i] >> 24) & 0xF);
+        else i++;
+    }
+    return (i + 1) * 4;
+}
+
+// ---------------------------------------------------------------- compilation
+struct Include : ID3DXInclude {
+    ID3DXInclude *base; std::set<const void *> mine;
+    HRESULT STDMETHODCALLTYPE Open(int t, const char *name, const void *parent, const void **data, UINT *n) override {
+        Blob b;
+        if (ReadAll(g_root + "shaders\\" + name, b)) {
+            char *p = new char[b.size() + 1]; memcpy(p, b.data(), b.size());
+            *data = p; *n = (UINT)b.size(); mine.insert(p);
+            return S_OK;
+        }
+        return base ? base->Open(t, name, parent, data, n) : E_FAIL;
+    }
+    HRESULT STDMETHODCALLTYPE Close(const void *d) override {
+        if (mine.erase(d)) { delete[] (char *)d; return S_OK; }
+        return base ? base->Close(d) : S_OK;
+    }
+};
+
+static HRESULT WINAPI H_Compile(const char *src, UINT len, const D3DXMACRO *def, ID3DXInclude *inc, const char *entry, const char *profile,
+                                DWORD flags, ID3DXBuffer **out, ID3DXBuffer **err, void **table) {
+    HRESULT hr = o_Compile(src, len, def, inc, entry, profile, flags, out, err, table);
+    if (FAILED(hr) || !out || !*out || !entry || !profile || profile[0] != 'p') return hr;
+    auto h = Hash((*out)->GetBufferPointer(), (*out)->GetBufferSize());
+    g_nCompile++;
+    if (g_dump) {
+        std::string s = "// entry=" + std::string(entry) + " profile=" + profile + "\n";
+        for (auto d = def; d && d->Name; d++) s += "#define " + std::string(d->Name) + " " + (d->Definition ? d->Definition : "") + "\n";
+        WriteAll(g_root + "dump\\" + Hex(h) + ".txt", s.data(), s.size());
+        WriteAll(g_root + "dump\\" + entry + ".src.hlsl", src, len);
+    }
+    Blob post;
+    if (!ReadAll(g_root + "shaders\\" + entry + ".post.hlsl", post)) return hr;
+    // L'original est renomme, puis enveloppe par notre point d'entree du meme nom.
+    std::string e(entry), s = "#define " + e + " original_" + e + "\n";
+    s.append(src, strnlen(src, len));
+    s += "\n#undef " + e + "\n"; s.append(post.data(), post.size()); s += "\n";
+    Include mine; mine.base = inc;
+    ID3DXBuffer *mo = nullptr, *me = nullptr;
+    HRESULT h2 = o_Compile(s.c_str(), (UINT)s.size(), def, &mine, entry, profile, flags, &mo, &me, nullptr);
+    if (SUCCEEDED(h2) && mo) {
+        auto p = (const char *)mo->GetBufferPointer();
+        Blob b(p, p + mo->GetBufferSize());
+        WriteAll(g_root + "cache\\" + Hex(h) + ".cso", b.data(), b.size());
+        std::lock_guard<std::recursive_mutex> l(g_mx);
+        g_mods[h] = std::move(b);
+    } else {
+        g_nFail++;
+        Log("ECHEC %s %s %s: %s", Hex(h).c_str(), entry, profile, me ? (const char *)me->GetBufferPointer() : "?");
+    }
+    if (mo) mo->Release();
+    if (me) me->Release();
+    return hr;
+}
+
+// ---------------------------------------------------------------- device
+template <class F> static void Hook(void *obj, int i, F mine, F &orig) {
+    void **vt = *(void ***)obj;
+    if (vt[i] == (void *)mine) return;
+    DWORD o; VirtualProtect(&vt[i], 4, PAGE_EXECUTE_READWRITE, &o);
+    orig = (F)vt[i]; vt[i] = (void *)mine;
+    VirtualProtect(&vt[i], 4, o, &o);
+}
+using Dev = IDirect3DDevice9;
+static HRESULT(STDMETHODCALLTYPE *o_CreatePS)(Dev *, const DWORD *, IDirect3DPixelShader9 **);
+static HRESULT(STDMETHODCALLTYPE *o_SetPS)(Dev *, IDirect3DPixelShader9 *);
+static HRESULT(STDMETHODCALLTYPE *o_Present)(Dev *, const RECT *, const RECT *, HWND, const RGNDATA *);
+static HRESULT(STDMETHODCALLTYPE *o_Reset)(Dev *, D3DPRESENT_PARAMETERS *);
+static HRESULT(STDMETHODCALLTYPE *o_CreateDevice)(IDirect3D9 *, UINT, D3DDEVTYPE, HWND, DWORD, D3DPRESENT_PARAMETERS *, Dev **);
+
+static HRESULT STDMETHODCALLTYPE H_CreatePS(Dev *d, const DWORD *code, IDirect3DPixelShader9 **out) {
+    HRESULT hr = o_CreatePS(d, code, out);
+    if (FAILED(hr) || !out || !*out) return hr;
+    auto h = Hash(code, CodeSize(code));
+    std::lock_guard<std::recursive_mutex> l(g_mx);
+    auto old = g_ps.find(*out);  // adresse reutilisee par un nouveau shader
+    if (old != g_ps.end()) { old->second->Release(); g_ps.erase(old); }
+    auto it = g_mods.find(h);
+    Blob b;
+    if (it != g_mods.end()) b = it->second;
+    else if (!ReadAll(g_root + "cache\\" + Hex(h) + ".cso", b)) return hr;
+    IDirect3DPixelShader9 *m = nullptr;
+    if (SUCCEEDED(o_CreatePS(d, (const DWORD *)b.data(), &m)) && m) g_ps[*out] = m;
+    return hr;
+}
+static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *p) {
+    if (!g_enabled || !p) return p;
+    std::lock_guard<std::recursive_mutex> l(g_mx);
+    auto it = g_ps.find(p);
+    if (it == g_ps.end()) return p;
+    g_nSwap++;
+    return it->second;
+}
+static HRESULT STDMETHODCALLTYPE H_SetPS(Dev *d, IDirect3DPixelShader9 *p) { g_cur = p; return o_SetPS(d, Pick(p)); }
+
+static void Shot(Dev *d, const std::string &name) {
+    auto save = (SaveSurfaceFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXSaveSurfaceToFileA");
+    IDirect3DSurface9 *s = nullptr;
+    if (!save || FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &s))) return;
+    HRESULT hr = save((g_root + "shots\\" + name + ".png").c_str(), 3 /*PNG*/, s, nullptr, nullptr);
+    s->Release();
+    Log("capture %s hr=%08lx remaster=%d swaps=%u", name.c_str(), hr, g_enabled, g_nSwap);
+}
+static void InstallDevice(Dev *d) {
+    Hook(d, 106, H_CreatePS, o_CreatePS);
+    Hook(d, 107, H_SetPS, o_SetPS);
+}
+static void Toggle(Dev *d, bool on) { g_enabled = on; o_SetPS(d, Pick(g_cur)); Log("remaster=%d", on); }
+
+static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b, HWND w, const RGNDATA *r) {
+    static bool down;
+    DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    bool k = pid == GetCurrentProcessId() && (GetAsyncKeyState(g_key) & 0x8000);
+    if (k && !down) Toggle(d, !g_enabled);
+    down = k;
+    if (++g_frame % 30 == 0) {  // pilotage de dev : remaster\cmd.txt contient on | off | shot <nom>
+        Blob c; std::string p = g_root + "cmd.txt";
+        if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {
+            DeleteFileA(p.c_str());
+            std::string s(c.begin(), c.end()); s.erase(s.find_last_not_of("\r\n ") + 1);
+            if (s == "on") Toggle(d, true);
+            else if (s == "off") Toggle(d, false);
+            else if (s.rfind("shot ", 0) == 0) Shot(d, s.substr(5));
+        }
+    }
+    if (g_frame % 600 == 0) Log("frame %u compiles=%u echecs=%u shaders=%u swaps=%u", g_frame, g_nCompile, g_nFail, (unsigned)g_ps.size(), g_nSwap);
+    g_nSwap = g_frame % 600 == 0 ? 0 : g_nSwap;
+    InstallDevice(d);
+    return o_Present(d, a, b, w, r);
+}
+static void Fix(D3DPRESENT_PARAMETERS *p) {
+    if (g_windowed && p) { p->Windowed = TRUE; p->FullScreen_RefreshRateInHz = 0; }
+}
+static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
+    Fix(p);
+    HRESULT hr = o_Reset(d, p);
+    Log("Reset %ux%u hr=%08lx", p ? p->BackBufferWidth : 0, p ? p->BackBufferHeight : 0, hr);
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE H_CreateDevice(IDirect3D9 *o, UINT a, D3DDEVTYPE t, HWND w, DWORD f, D3DPRESENT_PARAMETERS *p, Dev **out) {
+    Fix(p);
+    HRESULT hr = o_CreateDevice(o, a, t, w, f, p, out);
+    Log("CreateDevice %ux%u flags=%08lx hr=%08lx", p ? p->BackBufferWidth : 0, p ? p->BackBufferHeight : 0, f, hr);
+    if (SUCCEEDED(hr) && out && *out) {
+        g_wnd = w;
+        InstallDevice(*out);
+        Hook(*out, 16, H_Reset, o_Reset);
+        Hook(*out, 17, H_Present, o_Present);
+    }
+    return hr;
+}
+
+static void HookCompile() {  // table d'imports de l'exe
+    if (o_Compile) return;
+    auto base = (BYTE *)GetModuleHandleA(nullptr);
+    auto nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    auto target = (void *)GetProcAddress(LoadLibraryA("d3dx9_41.dll"), "D3DXCompileShader");
+    auto imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + nt->OptionalHeader.DataDirectory[1].VirtualAddress);
+    for (; imp->Name; imp++)
+        for (auto t = (void **)(base + imp->FirstThunk); *t; t++)
+            if (*t == target) {
+                DWORD o; VirtualProtect(t, 4, PAGE_READWRITE, &o);
+                o_Compile = (CompileFn)*t; *t = (void *)H_Compile;
+                VirtualProtect(t, 4, o, &o);
+                Log("D3DXCompileShader intercepte");
+                return;
+            }
+    Log("D3DXCompileShader INTROUVABLE dans les imports");
+}
+
+extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
+    static HMODULE real;
+    if (!real) {
+        char p[MAX_PATH]; GetModuleFileNameA(nullptr, p, MAX_PATH);
+        g_root = p; g_root = g_root.substr(0, g_root.rfind('\\') + 1) + "remaster\\";
+        for (auto s : {"", "cache", "dump", "shots", "shaders"}) CreateDirectoryA((g_root + s).c_str(), nullptr);
+        g_log = fopen((g_root + "remaster.log").c_str(), "w");
+        auto ini = g_root + "remaster.ini";
+        g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
+        g_enabled = GetPrivateProfileIntA("remaster", "start", 1, ini.c_str());
+        g_dump = GetPrivateProfileIntA("dev", "dump", 0, ini.c_str());
+        g_windowed = GetPrivateProfileIntA("dev", "windowed", 0, ini.c_str());
+        GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str());
+    }
+    HookCompile();
+    auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
+    if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
+    return o;
+}
+extern "C" int WINAPI Proxy_PerfBegin(D3DCOLOR, LPCWSTR) { return 0; }
+extern "C" int WINAPI Proxy_PerfEnd() { return 0; }
+extern "C" DWORD WINAPI Proxy_PerfStatus() { return 0; }
+extern "C" void WINAPI Proxy_PerfOptions(DWORD) {}
+extern "C" void WINAPI Proxy_PerfMarker(D3DCOLOR, LPCWSTR) {}
+BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) DisableThreadLibraryCalls(h); return TRUE; }
