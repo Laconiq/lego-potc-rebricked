@@ -211,6 +211,7 @@ static bool CineBars() { return Opt(O_CINE) != 0; }
 #include "title.h"
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
+static bool BloomOn() { return Menu::Game(Menu::G_BLOOM) != 0; }  // "Halos lumineux", reglage du jeu
 static void Toggle(Dev *d, bool on) { g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
 
 // Avant / apres : le mode affiche est pris tout de suite, son exposition est deja la sienne. L'autre mode ne l'est qu'une fois

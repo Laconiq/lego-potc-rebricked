@@ -7,6 +7,7 @@ static int kShadowScale = 4;                     // 1, 2 ou 4 (reglage "Definiti
 static void OptConstants(Dev *);
 static bool WaterOn();
 static bool AnisoOn();
+static bool BloomOn();
 static bool g_inner, g_noTwin;
 static int g_scale = 150;                        // resolution interne, en % (150 : 2560x1440 -> 3840x2160)
 static UINT g_bbw, g_bbh;
@@ -156,7 +157,7 @@ static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3
 #include "particles.h"
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
-static Target g_rt[6];
+static Target g_rt[6 + 6];                       // 6..11 : niveaux du halo
 static IDirect3DStateBlock9 *g_sb;
 static void FxRelease(bool shaders) {
     g_smokeSun.Clear();
@@ -355,7 +356,42 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
     if (dt) dt->Release(); if (ds) ds->Release(); if (rt) rt->Release();
     return ok;
 }
-// Image finale, juste avant l'interface : etalonnage filmique puis anticrenelage. En ecran partage, une fois par vue, dans sa zone.
+// Halo lumineux. Le jeu fait le sien en 256 x 256, avant les flammes et les particules, et beaucoup de niveaux le coupent ; en
+// remaster son extraction rend du noir (ps_c096e9990c669669.hlsl) et le notre part de l'image finale en HDR : pyramide de 6
+// reductions de moitie, puis remontee. Seul ce qui depasse le blanc rayonne : il tourne dans tous les niveaux, tant que le
+// reglage "Halos lumineux" du jeu est a Oui, avec la teinte que le niveau donne au sien s'il en a un.
+static const unsigned long long kBloomCut = 0xc096e9990c669669ull;
+static const int kBloomLevels = 6;
+static unsigned g_bloomFrame = ~0u;                 // derniere image ou le jeu a extrait son halo
+static float g_bloomTint[4] = {1, 1, 1, 1};         // teinte que le niveau donne a son halo
+static IDirect3DTexture9 *BloomPass(Dev *d, IDirect3DBaseTexture9 *scene, UINT w, UINT h) {
+    if (!BloomOn()) return nullptr;
+    static const float white[4] = {1, 1, 1, 1};
+    auto dn = PS(d, "bloom_down"), up = PS(d, "bloom_up");
+    if (!dn || !up) return nullptr;
+    Target L[kBloomLevels]; UINT lw[kBloomLevels], lh[kBloomLevels];
+    for (int i = 0; i < kBloomLevels; i++) {
+        lw[i] = max(1u, w >> (i + 1)); lh[i] = max(1u, h >> (i + 1));
+        L[i] = RT(d, 6 + i, lw[i], lh[i], D3DFMT_A16B16G16R16F);
+        if (!L[i].s) return nullptr;
+    }
+    d->SetPixelShaderConstantF(222, g_frame - g_bloomFrame <= 1 ? g_bloomTint : white, 1);
+    o_SetPS(d, dn);
+    for (int i = 0; i < kBloomLevels; i++) {
+        UINT sw = i ? lw[i - 1] : w, sh = i ? lh[i - 1] : h;
+        float c[4] = {1.0f / sw, 1.0f / sh, i ? 0.f : 1.f, 0}; d->SetPixelShaderConstantF(221, c, 1);
+        o_SetRT(d, 0, L[i].s); Samp(d, 0, i ? (IDirect3DBaseTexture9 *)L[i - 1].t : scene, D3DTEXF_LINEAR); Quad(d, lw[i], lh[i]);
+    }
+    o_SetPS(d, up);
+    d->SetRenderState(D3DRS_ALPHABLENDENABLE, 1); d->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ONE); d->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ONE);
+    for (int i = kBloomLevels - 2; i >= 0; i--) {
+        float c[4] = {1.0f / lw[i + 1], 1.0f / lh[i + 1], 1.0f, 0}; d->SetPixelShaderConstantF(221, c, 1);
+        o_SetRT(d, 0, L[i].s); Samp(d, 0, L[i + 1].t, D3DTEXF_LINEAR); Quad(d, lw[i], lh[i]);
+    }
+    d->SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
+    return L[0].t;
+}
+// Image finale, juste avant l'interface : halo, etalonnage filmique puis anticrenelage. En ecran partage, une fois par vue, dans sa zone.
 static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     auto grade = PS(d, "grade"), aa = PS(d, "fxaa"), dn = PS(d, "down");
     if (!grade || !aa || !dn) return false;
@@ -369,7 +405,9 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     float c[4] = {1.0f / w, 1.0f / h, (float)w, (float)h}; d->SetPixelShaderConstantF(216, c, 1); OptConstants(d);
     IDirect3DSurface9 *ds = nullptr; d->GetDepthStencilSurface(&ds); o_SetDS(d, nullptr);
     PassState(d);
-    o_SetRT(d, 0, L.s); Samp(d, 0, scene, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
+    auto bloom = BloomPass(d, scene, w, h);
+    float k[4] = {bloom ? 1.f : 0.f, 0, 0, 0}; d->SetPixelShaderConstantF(223, k, 1);
+    o_SetRT(d, 0, L.s); Samp(d, 0, scene, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
     o_SetRT(d, 0, T.s); Samp(d, 0, L.t, D3DTEXF_LINEAR); o_SetPS(d, aa); Quad(d, w, h);
     float o[4] = {1.0f / bw, 1.0f / bh, (float)bw, (float)bh}; d->SetPixelShaderConstantF(217, o, 1);
     o_SetRT(d, 0, rt);
@@ -417,6 +455,7 @@ static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // vrai si le 
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
     if (h->second == 0x203e4808fb4e70dfull && !g_onBack) return ParticlePass(d, t, s, n);
     if (h->second == kSun) return SunPass(d, t, s, n);
+    if (h->second == kBloomCut) { g_bloomFrame = g_frame; d->GetPixelShaderConstantF(30, g_bloomTint, 1); return false; }
     if (h->second == kMeter) { if (g_query) g_meter[g_query] = kMeterScale * kMeterScale / (g_vs * g_vs); return false; }
     // Composition d'une vue : un grand triangle, ou en ecran partage un maillage par joueur, avec le meme shader.
     static IDirect3DPixelShader9 *composer;

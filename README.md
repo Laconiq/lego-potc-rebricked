@@ -297,7 +297,8 @@ dans le pack multilingue. Seul le guide demandé est chargé en mémoire.
 - Écran partagé : le jeu calcule chaque vue en entier, puis la compose avec un maillage qui couvre sa part de l'écran. Les passes
   du mod sont refaites pour chaque vue et dessinent la composition avec ce maillage.
 - Image en 16 bits flottants, ombres 4096 par cascade (1024 à l'origine), filtrage anisotrope 16x.
-- `sun.hlsl` (soleil, ombres, reflets), `ao.hlsl` + `blur.hlsl` + `ao_apply.hlsl` (occlusion), `grade.hlsl` (couleurs), `fxaa.hlsl` (anticrénelage).
+- `sun.hlsl` (soleil, ombres, reflets), `ao.hlsl` + `blur.hlsl` + `ao_apply.hlsl` (occlusion), `bloom_down.hlsl` + `bloom_up.hlsl` (halo : pyramide HDR
+  sur l'image finale, seuil à 2 en lumière linéaire, en remplacement de celui du jeu), `grade.hlsl` (couleurs), `fxaa.hlsl` (anticrénelage).
 - `ps_<empreinte>.hlsl` remplace un shader précompilé du jeu, identifié par l'empreinte FNV-1a de son bytecode.
 - **Échelle** : un personnage fait environ 0,3 unité. Une pénombre de quelques centièmes suffit à effacer l'ombre des arbres.
 

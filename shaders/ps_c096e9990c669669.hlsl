@@ -1,5 +1,3 @@
-// Extraction du bloom : l'original eleve la couleur a la puissance 5, ingerable une fois l'image en HDR.
-sampler2D s : register(s0);
-float4 tint : register(c30);
-float3 B(float3 c) { float m = max(c.r, max(c.g, c.b)); return min(c, 3.0) * saturate((m - 0.85) * 0.8); }
-float4 main(float2 a : TEXCOORD0, float2 b : TEXCOORD1) : COLOR { return float4((B(tex2D(s, a).rgb) + B(tex2D(s, b).rgb)) * tint.rgb * 0.30, 1); }
+// Extraction du halo du jeu : rend du noir en remaster. Le halo du mod part de l'image finale en HDR (BloomPass, src/fx.h),
+// apres les flammes et les particules que celui du jeu ignorait ; ce passage sert seulement a savoir que le jeu en veut un.
+float4 main(float2 a : TEXCOORD0) : COLOR { return float4(0, 0, 0, 1); }

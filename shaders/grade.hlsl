@@ -1,10 +1,13 @@
 // Etalonnage : hautes lumieres recuperees, ombres lisibles, couleurs riches mais jamais criardes.
 float4 oC : register(c210);	// reglages : saturation, contraste, luminosite
+float4 oBloom : register(c223);	// x : halo actif (0 ou 1)
+static const float kHalo = 1.5;
 sampler2D sScene : register(s0);
+sampler2D sBloom : register(s1);	// halo, deja en lumiere lineaire
 float4 main(float2 uv : TEXCOORD0) : COLOR
 {
 	float3 x = clamp(tex2D(sScene, uv).rgb, 0, 16);
-	float3 l = pow(x, 2.2) * 1.02;
+	float3 l = pow(x, 2.2) * 1.02 + tex2D(sBloom, uv).rgb * (oBloom.x * kHalo);
 	// Epaule filmique : moitie par canal (douceur), moitie sur le maximum (la teinte du ciel tient).
 	const float a = 0.32, r = 0.62;
 	float3 pc = l < a ? l : a + r * (1 - exp(-(l - a) / (r * 1.35)));
