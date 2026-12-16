@@ -29,6 +29,7 @@
         "interface": "HUD, menus du jeu, polices, boutons, textures HD",
         "sensations": "vibrations, secousses, particules, retours visuels des actions",
         "confort": "passer, choisir, attendre moins : qualité de vie du joueur",
+        "son": "volumes, écho, spatialisation, musique et voix",
         "réglages": "menu du mod, raccourcis, remaster.ini",
         "compatibilité": "plantages, performances, cartes graphiques, formats d'écran",
         "outils": "scripts, tests, compilation, configuration des agents",
