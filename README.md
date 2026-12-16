@@ -113,7 +113,7 @@ the silhouette at half opacity after DXT compression and compares the first redu
 
 ### HD pack scenery
 
-`tools/scenery.py` selects 78 surface pairs and the seabed textures below. Scenes that use the same texture blocks
+`tools/scenery.py` selects 81 surface pairs and the seabed textures below. Scenes that use the same texture blocks
 benefit automatically. Generation for scenery and sails uses the same dependencies as the PNGs, with a DXT1 and
 DXT5 DDS encoder (tested with Pillow 12.1.1).
 
@@ -121,6 +121,12 @@ For DDS files, only the most detailed level is added, at double resolution. The 
 unchanged. The photo model refines colors with a 16-pixel margin taken from the opposite edges. Normal maps are
 interpolated separately. The Direct3D test also checks the format, the level count and the original blocks of the first
 reduced level.
+
+#### Ship timbers
+
+On selected ship timbers, the generator follows the grain to pick out fibers and worn edges. It uses the same detail
+to adjust the normal map at its own resolution. Salt lightens the edges of exposed planks. The Pearl's hold shares a
+normal map with the hull, so that map gets only the grain. Rain and waterline reflections still come from `wet.hlsl`.
 
 #### Seabed materials
 

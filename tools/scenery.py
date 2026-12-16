@@ -70,6 +70,8 @@ SURFACES = {
         ('ai_interceptorblackwood01_diff', 'ai_interceptorblackwood01_norm'),
         ('ai_interceptormastwood_diff', 'ai_interceptormastwood_norm'),
         ('ai_plank_diff', 'ai_plank_norm'),
+        ('ai_plankclean02_diff', 'ai_plankclean02_norm'),
+        ('ai_plankclean03_diff', 'ai_plankclean03_norm'),
     ),
     '2-3dutchmankey_a': (
         ('rtfloorwsdm_c', 'rtfloorwsdm_norm'),
@@ -78,6 +80,7 @@ SURFACES = {
         ('lw_barrel_diff', 'lw_barrel_norm'),
         ('lw_cratessides_diff', 'lw_cratessides_norm'),
         ('cforedeck_c', 'cforedeck_norm'),
+        ('ckrakendeck_c', 'ckrakendeck_norm'),
     ),
     '3-5maelstrom_a': (
         ('ai_wooddoor_diff', 'ai_wooddoor_norm'),
@@ -148,7 +151,7 @@ def textures(scene, wanted):
         if scene == '1-1portroyal_a' and key in ('de_ledge', 'de_ledge_norm') and w == 256:
             continue
         fmt = b'DXT5' if key in ('ga_wood_01_norm', 'lw_seaweedscreendoor_diff', 'ga_seaweed_02_diff') else b'DXT1'
-        if (key in textures or data[off+84:off+88] != fmt or max(w, h) > 1024
+        if (data[off+84:off+88] != fmt or max(w, h) > 1024
                 or min(w, h) < 128 or levels != max(w, h).bit_length()):
             raise ValueError(f'Unexpected texture in {scene} for {key}')
         stride = 16 if fmt == b'DXT5' else 8
@@ -156,6 +159,9 @@ def textures(scene, wanted):
         raw = data[off:off+size]
         if len(raw) != size:
             raise ValueError(f'DDS truncated for {key}')
+        # The Interceptor scene contains two identical copies of plankclean03.
+        if key in textures and textures[key] != raw:
+            raise ValueError(f'Ambiguous texture in {scene} for {key}')
         textures[key] = raw
     if wanted - textures.keys():
         raise ValueError(f'Missing textures in {scene}: {sorted(wanted - textures.keys())}')
@@ -171,10 +177,8 @@ def decode(raw):
                   ((16, 16), (16, 16), (0, 0)), mode='wrap')
 
 
-def encode(raw, padded, result=None):
-    """Add a single level above the original blocks, kept bit for bit."""
-    h, w, _, _, levels = struct.unpack_from('<5I', raw, 12)
-    fmt = raw[84:88].decode('ascii')
+def detail(raw, result=None):
+    padded = decode(raw)
     # For DXT5 wood, interpolate the four channels independently.
     # The alpha holds part of the relief.
     up = cv2.resize(padded.astype(np.float32), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
@@ -186,13 +190,79 @@ def encode(raw, padded, result=None):
             raise ValueError(f'Wrong dimensions for {result.name}')
         delta = cv2.resize(high, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA) - up
         up += .74 * np.clip(delta - cv2.GaussianBlur(delta, (0, 0), 3), -32, 32)
-    elif fmt == 'DXT1':
+    elif raw[84:88] == b'DXT1':
         # The photo model leaves normal maps alone. Keep the low-amplitude
         # areas and bring vectors close to unit length back to 1.
         vectors = up - 127.5
         length = np.linalg.norm(vectors, axis=2, keepdims=True)
         up = 127.5 + vectors * np.where(length > 95, 127.5 / np.maximum(length, 1), 1)
-    top = np.clip(np.rint(up[32:-32, 32:-32]), 0, 255).astype(np.uint8)
+    return up[32:-32, 32:-32]
+
+
+# Only exposed ship timbers. Doors, common beams and the Dutchman's interior
+# planks share textures across locations. Values give the grain direction in UV.
+TIMBERS = {
+    'ai_interceptorblackwood01_diff': 'horizontal',
+    'ai_interceptormastwood_diff': 'vertical',
+    'ai_plank_diff': 'horizontal',
+    'ai_plankclean02_diff': 'horizontal',
+    'ai_plankclean03_diff': 'horizontal',
+    'ai_deck01_diff': 'vertical',
+    'ai_plankgreen01_diff': 'horizontal',
+    'ai_woodbeam02_diff': 'horizontal',
+    'cforedeck_c': 'horizontal',
+    'ckrakendeck_c': 'horizontal',
+}
+
+
+def weather(name, color, normal):
+    """Derive fibers, worn lips and salt from the same wood in both maps."""
+    # Work along the grain. Wrap the refined tile again before filtering.
+    vertical = TIMBERS[name] == 'vertical'
+    light = cv2.cvtColor(color, cv2.COLOR_RGB2GRAY)
+    tile = np.pad(light.T if vertical else light, 32, mode='wrap')
+
+    def blur(along, across):
+        return cv2.GaussianBlur(tile, (0, 0), along, sigmaY=across)[32:-32, 32:-32]
+
+    # Thin, broken fibers follow the original streaks. Broad dark lines
+    # identify plank joints. Lighten their shoulders but keep the gaps dark.
+    fine = blur(3, .65)
+    board = blur(7, 6)
+    contrast = 2 + .055 * board
+    fiber = np.clip((fine - blur(3, 2)) / contrast, -1, 1)
+    groove = np.clip((board - blur(7, 1.5)) / contrast - .6, 0, 1)
+    lip = cv2.GaussianBlur(np.pad(groove, 10, mode='wrap'), (19, 19), 3)[10:-10, 10:-10]
+    wear = (fiber + 1.6 * lip) * (1 - groove)
+    if vertical:
+        wear = wear.T
+        lip = lip.T
+    # Leave the Dutchman's grey encrustations and unused atlas areas alone.
+    if name in ('cforedeck_c', 'ckrakendeck_c'):
+        wear *= np.clip((color[:, :, 0] - color[:, :, 2] - 4) / 12, 0, 1)
+    salt = np.maximum(wear, 0) * lip
+    color += (wear * (3 + .06 * light))[:, :, None]
+    color += salt[:, :, None] * (10, 13, 16)
+    if name == 'ai_plankclean02_diff':
+        # On the pale Interceptor deck, sharpening can turn small pits
+        # into black flecks. Limit their contrast against the local board.
+        color += np.maximum(.60 * board - light, 0)[:, :, None]
+
+    # Some normal maps have half the resolution. Differentiate in their
+    # texel grid, with the game's tangent convention and periodic boundaries.
+    # The Pearl's hold reuses the hull normal with a different color map.
+    # Only the existing grain belongs in that shared relief.
+    relief = fiber if name == 'ai_plank_diff' else wear
+    height = cv2.resize(relief, normal.shape[1::-1], interpolation=cv2.INTER_AREA)
+    normal[:, :, 0] += 9 * (np.roll(height, 1, 1) - np.roll(height, -1, 1))
+    normal[:, :, 1] += 9 * (np.roll(height, -1, 0) - np.roll(height, 1, 0))
+
+
+def encode(raw, top):
+    """Add a single level above the original blocks, kept bit for bit."""
+    h, w, _, _, levels = struct.unpack_from('<5I', raw, 12)
+    fmt = raw[84:88].decode('ascii')
+    top = np.clip(np.rint(top), 0, 255).astype(np.uint8)
     stream = io.BytesIO()
     Image.fromarray(top).save(stream, format='DDS', pixel_format=fmt)
     blocks = stream.getvalue()[128:]
@@ -232,18 +302,33 @@ def build(dest, gpu):
                     seabed.prepare(name, raw).save(inputs / (name + '.png'))
             if colors or pngs:
                 upscale(inputs, outputs, gpu)
-            for name, raw in sources.items():
+
+            def save(name, top):
+                raw = sources[name]
                 h, w = struct.unpack_from('<II', raw, 12)
                 fmt = raw[84:88].decode('ascii')
                 sha = dds_digest(raw, 0, w, h, fmt)
-                result = outputs / (name + '.png')
                 if name in pngs:
                     file = f'scenery-{name}-{sha[:8]}.png'
-                    seabed.finish(name, raw, result).save(dest / file)
+                    top.save(dest / file)
                 else:
                     file = f'scenery-{name}-{sha[:8]}.dds'
-                    (dest / file).write_bytes(encode(raw, decode(raw), result if name in colors else None))
+                    (dest / file).write_bytes(encode(raw, top))
                 index[sha] = f'{w} {h} {fmt} {sha} {file}\n'
+
+            for color, normal in pairs:
+                rgb = detail(sources[color], outputs / (color + '.png'))
+                relief = detail(sources[normal])
+                if color in TIMBERS:
+                    weather(color, rgb, relief)
+                save(color, rgb)
+                save(normal, relief)
+            for name in extra:
+                raw = sources[name]
+                if name in pngs:
+                    save(name, seabed.finish(name, raw, outputs / (name + '.png')))
+                else:
+                    save(name, detail(raw))
     tmp = dest / 'scenery.tmp'
     tmp.write_text(''.join(sorted(index.values())), encoding='ascii')
     tmp.replace(dest / 'scenery.txt')

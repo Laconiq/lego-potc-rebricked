@@ -12,6 +12,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   visible through clear water.
 - **HD sails** show woven threads, stitched panels and frayed edges up close. The texture pack preserves each sail's
   markings, tears and silhouette at sea.
+- **Weathered ship timbers** in the HD pack show finer grain on decks, hulls and masts, with worn edges and
+  faint salt marks along exposed planks.
 
 ### Light and shadows
 
