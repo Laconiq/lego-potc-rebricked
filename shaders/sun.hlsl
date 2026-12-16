@@ -1,5 +1,6 @@
 // Sun: 4096 cascaded shadows with penumbra, GGX reflections and sky fill light.
 #include "common.hlsl"
+#include "metal.hlsl"
 sampler2D sDepth  : register(s0);
 sampler2D sNormal : register(s2);
 sampler2D sShadow : register(s4);	// Fetch4 : 4 texels per fetch
@@ -107,6 +108,20 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	float3 env = lerp(float3(0.10, 0.09, 0.08), float3(0.62, 0.74, 0.88), smoothstep(-0.25, 0.55, dot(R, upv)));
 	c += oA.z * env * fr * gloss * ao.r * dot(gCol.rgb, 0.3333) * gPar.z * lerp(0.45, 1, sh);
 
+	float hi = max(al.r, max(al.g, al.b)), lo = min(al.r, min(al.g, al.b));
+	// Combine the LEGO colour ranges and the original specular response.
+	// Discard grazing highlights on plastic and keep very shiny scenery.
+	float neutral = 1 - smoothstep(0.12, 0.30, (hi - lo) / max(hi, 0.01));
+	float gold = smoothstep(0.33, 0.45, al.r) * smoothstep(0.56, 0.72, al.g / max(al.r, 0.01))
+	           * smoothstep(0.14, 0.22, al.g - al.b) * step(al.g, al.r);
+	float polished = smoothstep(0.62, 0.78, nt.a) * smoothstep(0.04, 0.06, nt.b) * smoothstep(0.23, 0.41, ndv);
+	float silver = neutral * smoothstep(0.20, 0.28, hi) * (1 - smoothstep(0.69, 0.77, hi));
+	float roughMetal = (1 - smoothstep(0.32, 0.65, nt.a)) * smoothstep(0.32, 0.62, nt.b);
+	float amount = metal.x * max(polished * max(silver, gold), roughMetal * max(neutral, gold));
+	[branch] if (amount > 0) {
+		float3 tint = lerp(float3(0.92, 0.96, 1), float3(1, 0.67, 0.2), gold);
+		c += Probe(R) * tint * amount * (0.16 + 0.14 * fr) * ao.r;
+	}
 	c += sun * gPar.z * ao.a * float3(1, 0.91, 0.74);
 	float fade = 1 - saturate((z - gFall.x) * gFall.y);
 	return float4(c * fade, 1);

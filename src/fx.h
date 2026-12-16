@@ -164,8 +164,31 @@ static struct WetView {
     bool water, rain;
     float camera[3][4];  // inverse projection, up and near plane of this view
 } g_wet;
+// Capture the environment and its orientation together from an opaque draw.
+// The game unbinds the cubemap before its deferred lighting pass.
+static std::set<unsigned long long> g_environmentShaders;
+static struct SceneProbe {
+    IDirect3DBaseTexture9 *cube = nullptr;
+    float data[4][4]{};
+    void Clear() {
+        if (cube) cube->Release();
+        cube = nullptr;
+    }
+    void Capture(Dev *d, unsigned long long hash) {
+        if (cube || !g_metal || g_onBack || !g_bound[3] || !g_environmentShaders.count(hash)) return;
+        if (FAILED(d->GetTexture(3, &cube)) || !cube) return;
+        if (cube->GetType() != D3DRTYPE_CUBETEXTURE || FAILED(d->GetPixelShaderConstantF(42, data[0], 3)))
+            Clear();
+    }
+    void Bind(Dev *d) {
+        const float strength[] = {0, 0.5f, 1, 1.65f};
+        data[3][0] = cube ? strength[g_metal] : 0;
+        d->SetPixelShaderConstantF(212, data[0], 4);
+    }
+} g_probe;
 static IDirect3DStateBlock9 *g_sb;
 static void FxRelease(bool shaders) {
+    g_probe.Clear();
     g_wet = {};
     g_smokeSun.Clear();
     for (auto &r : g_rt) { if (r.s) r.s->Release(); if (r.t) r.t->Release(); r = {}; }
@@ -249,6 +272,8 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     d->SetPixelShaderConstantF(216, c[0], 4); OptConstants(d);
     memcpy(g_wet.camera, c[1], sizeof g_wet.camera);
     Samp(d, 9, A.t, D3DTEXF_LINEAR);
+    g_probe.Bind(d);
+    if (g_probe.cube) Samp(d, 13, g_probe.cube, D3DTEXF_LINEAR);
     o_SetPS(d, sun); (o_DP ? o_DP : nullptr)(d, t, s, n);
     g_sb->Apply();
     if (depth) depth->Release(); if (ds) ds->Release(); rt->Release();
@@ -306,6 +331,12 @@ static std::string WaterLayout(const DWORD *code, size_t n) {
 }
 static void WaterDetect(const DWORD *code, unsigned long long h) {
     auto p = (const char *)code; size_t n = CodeSize(code);
+    if (Has(p, n, "sceneEnvmap_samplerCube") && Has(p, n, "fs_envRotation0")) {
+        auto layout = WaterLayout(code, n);
+        if (layout.find("R_sceneEnvmap_samplerCube s3\n") != std::string::npos &&
+            layout.find("R_fs_envRotation0 c42\n") != std::string::npos)
+            g_environmentShaders.insert(h);
+    }
     if (!Has(p, n, "backBuffer_sampler") && !Has(p, n, "lightmap0") && !Has(p, n, "sceneEnvmap") && Has(p, n, "envmap_samplerCube") && Has(p, n, "fs_fresnel_params") && Has(p, n, "fs_specular_specular")) {
         std::string s = WaterLayout(code, n); auto reg = [&](const char *w) { auto i = s.find(std::string("R_") + w + " s"); return i == std::string::npos ? -1 : atoi(s.c_str() + i + strlen(w) + 4); };
         bool two = reg("surface2_sampler") >= 0 && reg("layer1_sampler") >= 0, vtf = reg("vtfNormal_sampler") >= 0 && reg("layer0_sampler") < 0;
@@ -355,6 +386,7 @@ template <class F> static void WaterHeight(Dev *d, F draw, IDirect3DSurface9 *rt
 template <class F> static bool WaterPass(Dev *d, F draw) {
     if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
+    g_probe.Capture(d, h->second);
     // Rain sheets in Maelstrom. Check the streak texture as well as the shader.
     if (!g_wet.rain && h->second == 0x36c4def10112a29full && g_bound[5] && g_bound[5]->GetType() == D3DRTYPE_TEXTURE) {
         D3DSURFACE_DESC q{};
@@ -598,6 +630,35 @@ static void LanternPass(Dev *d, UINT first) {
     g_inner = false;
 }
 
+// Collectible studs are rotating sprites. Match the original sheet dimensions
+// even when the HD pack has replaced the texture actually bound to sampler 5.
+static bool StudPass(Dev *d, D3DPRIMITIVETYPE t, UINT first) {
+    if (!g_metal || !g_probe.cube || !g_bound[5] || g_bound[5]->GetType() != D3DRTYPE_TEXTURE) return false;
+    D3DSURFACE_DESC q{};
+    if (FAILED(static_cast<IDirect3DTexture9 *>(g_bound[5])->GetLevelDesc(0, &q)) ||
+        q.Width != 64 || q.Height != 64 || q.Format != D3DFMT_DXT1) return false;
+    auto ps = PS(d, "stud");
+    if (!ps) return false;
+    IDirect3DBaseTexture9 *old = nullptr;
+    float saved[4][4]{};
+    d->GetPixelShaderConstantF(212, saved[0], 4);
+    d->GetTexture(13, &old);
+    const D3DSAMPLERSTATETYPE ss[] = {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER, D3DSAMP_SRGBTEXTURE};
+    DWORD prev[4]{};
+    for (int i = 0; i < 4; ++i) {
+        d->GetSamplerState(13, ss[i], &prev[i]);
+        o_SetSS(d, 13, ss[i], i < 2 ? D3DTEXF_LINEAR : 0);
+    }
+    g_probe.Bind(d);
+    bool drawn = SUCCEEDED(o_SetTex(d, 13, g_probe.cube)) && SUCCEEDED(o_SetPS(d, ps)) && SUCCEEDED(o_DP(d, t, first, 2));
+    o_SetPS(d, Pick(g_cur));
+    for (int i = 0; i < 4; ++i) o_SetSS(d, 13, ss[i], prev[i]);
+    o_SetTex(d, 13, old);
+    if (old) old->Release();
+    d->SetPixelShaderConstantF(212, saved[0], 4);
+    return drawn;
+}
+
 static bool g_posted;
 static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // true if the game's draw is replaced
     if (!g_enabled || g_inner || !g_cur) return false;
@@ -608,6 +669,7 @@ static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // true if the
         return false;  // still draw the original flame
     }
     if (h->second == kSun) return SunPass(d, t, s, n);
+    if (h->second == 0xc94478dd97149914ull && !g_onBack && n == 2) return StudPass(d, t, s);
     if (h->second == kBloomCut) { g_bloomFrame = g_frame; d->GetPixelShaderConstantF(30, g_bloomTint, 1); return false; }
     if (h->second == kMeter) { if (g_query) g_meter[g_query] = kMeterScale * kMeterScale / (g_vs * g_vs); return false; }
     // Composition of a view: one big triangle, or in split screen one mesh per player, with the same shader.
@@ -621,6 +683,7 @@ static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // true if the
     if (!PostPass(d, t, s, n)) return false;
     g_posted = true; composer = g_cur;
     g_wet = {};
+    g_probe.Clear();
     g_waterReady = false; g_smokeSun.Clear();  // the next view has its own scene
     return true;
 }

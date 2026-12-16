@@ -314,6 +314,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     }
     Costumes::EndFrame();
     g_smokeSun.Clear();
+    g_probe.Clear();
     g_posted = false; g_waterReady = false; g_copy = nullptr;
     g_wet = {};
     InstallDevice(d);

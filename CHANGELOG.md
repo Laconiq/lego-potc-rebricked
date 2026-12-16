@@ -9,6 +9,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **HD vegetation**: the texture pack sharpens 30 textures for palm fronds, tropical leaves, shrubs and grass.
   A breeze bends their tips. Adjust the wind in General or set it to zero to keep just the sharper plants.
 
+### Light and shadows
+
+- **Metal reflections** pick up the colors of the surroundings on shiny metal surfaces and spinning studs.
+  Gold and silver studs keep their distinct colors at a distance.
+
 ## 0.9.0 (2026-12-16)
 
 ### Image
