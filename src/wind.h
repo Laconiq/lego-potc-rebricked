@@ -89,6 +89,7 @@ static HRESULT STDMETHODCALLTYPE Created(Dev *d, const DWORD *code, VS **out) {
         case 0x4868d660a259817full: uv = 2; stage = 0; break; // motion vectors
         case 0xf6dacb6c4c91295aull:
         case 0xf8eb9727c50faf1cull: uv = 3; break;
+        case 0xa2203c633434dfd2ull: // unfogged foliage, including the port shrubs
         case 0xaad494eb069b9926ull: uv = 2; break;
         default: return hr;
     }
