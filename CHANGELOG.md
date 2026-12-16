@@ -29,6 +29,12 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Skip any cutscene, even the first time**: press a button during a cutscene, then confirm with the one shown on
   screen. The original game only allowed this for cutscenes already seen. Without a press, cutscenes play in full.
 
+### Wide screens and windowed mode
+
+- **Menu text keeps its shape on every screen**: on the main menu, Options and Load, the letters are no longer stretched
+  in 21:9 and 32:9 or squeezed in 4:3, even after the window changes shape. In 4:3 they are slightly smaller, so that
+  the words keep their spacing.
+
 ### Interface
 
 - **Settings in every language of the game**: the categories, settings and values of the effects settings page follow

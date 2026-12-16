@@ -134,6 +134,7 @@ static bool HudText(Dev *d, UINT first, UINT prims) {
     b->Release();
     return ok;
 }
+static const unsigned long long kTextPs = 0xd1b2baffef3dfb78ull;  // font letters
 template <class F> static bool HudDraw(Dev *d, UINT first, UINT prims, bool list, F draw) {
     if (g_inner || !g_onBack) return false;
     if (prims == 1 && !g_step) { draw(); HudComposed(d); return true; }  // composition: one big triangle
@@ -152,9 +153,21 @@ template <class F> static bool HudDraw(Dev *d, UINT first, UINT prims, bool list
         // Bonus hearts: they move toward the center, each right after the previous one.
         static float lastX; float at = y > .3f && fabsf(x) > .33f && x * lastX > 0 && fabsf(x - lastX) < .08f ? (x < 0 ? -.77f : .77f) : x;
         bool hud = g_step == 2 && HudZone(at, y, s, tx, ty); lastX = hud ? x : 0;
-        if (!hud && g_hudK == 1) return false;
-        float dx = (s * x + tx) * g_hudK - s * x;
-        memcpy(p, c, sizeof p); for (int i = 0; i < 4; i++) p[i][0] = s * c[i][0] + dx * c[i][3], p[i][1] = s * c[i][1] + ty * c[i][3];
+        // Menu page texts: the game builds their camera for the image ratio at launch and keeps it after a size change, so
+        // a pixel no longer covers as much width as height. Their letters are brought back to square pixels around their
+        // anchor: narrowed when stretched; when squeezed, the layout still spans the width, so they are made shorter instead.
+        auto h = g_cur ? g_hash.find(g_cur) : g_hash.end();
+        float f = 1, fy = 1;
+        if (g_wideOk && list && h != g_hash.end() && h->second == kTextPs) {
+            D3DVIEWPORT9 vp; o_GetVP(d, &vp);  // a split-screen view is half the image
+            float vw = (float)vp.Width, vh = (float)vp.Height, sx = hypotf(c[0][0] * vw, c[1][0] * vh), sy = hypotf(c[0][1] * vw, c[1][1] * vh);
+            if (sx > 0 && sy > 0 && fabsf(sy / sx - 1) > .01f) f = sy / sx;
+        }
+        if (f > 1) fy = 1 / f, f = 1;
+        if (!hud && g_hudK == 1 && f == 1 && fy == 1) return false;
+        float dx = (s * x + tx) * g_hudK - s * x, to = (1 - f) * (s * x + dx), toy = (1 - fy) * (s * y + ty);  // anchors stay put
+        memcpy(p, c, sizeof p);
+        for (int i = 0; i < 4; i++) p[i][0] = f * (s * c[i][0] + dx * c[i][3]) + to * c[i][3], p[i][1] = fy * (s * c[i][1] + ty * c[i][3]) + toy * c[i][3];
         d->SetVertexShaderConstantF(0, p[0], 4); draw(); d->SetVertexShaderConstantF(0, c[0], 4);
         return true;
     }
