@@ -2,7 +2,9 @@
 
 Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep rules: see `AGENTS.md`.
 
-## Unreleased (upcoming first version)
+## Unreleased
+
+## 0.9.0 (2026-12-16)
 
 ### Image
 
@@ -103,6 +105,15 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **No more freezes when a device is plugged in or unplugged**: at every change (a controller, a USB key, a headset), the
   game stopped for about 2 seconds while it searched every device of the PC for controllers, longer on PCs with many
   devices. The search now answers at once.
+
+### Known limitations
+
+- At the entrance to Tortuga's tavern, the glow of the three candles on the wall merges into a single white patch.
+- While the character selection or Jack's compass is open, the bottom hint goes back to its original size, and the first
+  frame can show the grid or the wheel slightly out of place.
+- On the main menu, the game's texts are stretched in 21:9 and 32:9, and squeezed in 4:3.
+- The original game's random crashes are not fixed yet.
+- Original game: in the harbor, the Fast Dig Red Hat can become impossible to obtain (the bridge no longer rises).
 
 ## In progress (not to be announced)
 
