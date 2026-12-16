@@ -7,7 +7,7 @@ float4 gCam  : register(c219);	// zNear, (zFar-zNear)/zFar, x offset
 float4 oA : register(c208);	// shadow softness, occlusion, gloss, texels of a cascade
 float4 oB : register(c209);	// reflections, caustics, foam
 float4 oC : register(c210);	// saturation, contrast, brightness, sharpness
-float4 oD : register(c211);	// anti-aliasing
+float4 oD : register(c211);	// anti-aliasing, translucency
 
 float Ign(float2 p) { return frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715)))); }
 float LinZ(sampler2D t, float2 uv) { return gCam.x / (1.0 - tex2Dlod(t, float4(uv, 0, 0)).r * gCam.y); }

@@ -20,6 +20,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Light and shadows
 
+- **Backlit leaves and sails** in the HD pack let warm sunlight through while keeping the shadows cast
+  across them. Adjust the effect under Lighting with the Translucency setting.
 - **Metal reflections** pick up the colors of the surroundings on shiny metal surfaces and spinning studs.
   Gold and silver studs keep their distinct colors at a distance.
 - **Low mist** drifts across the swamp in Upriver, the Singapore waterfront and the jungle near the Fountain of Youth.

@@ -209,9 +209,44 @@ static void InstallDevice(Dev *d) {
     FxHooks(d);
 }
 static void Toggle(Dev *, bool);
+static bool g_thinDrawn;
 #include "menu.h"
 static float FormatRatio() { static const float k[] = {0, 16 / 9.f, 43 / 18.f, 32 / 9.f}; return k[Opt(O_FORMAT)]; }
 static bool CineBars() { return Opt(O_CINE) != 0; }
+// The audited material programs use c48.x only to encode the character bit
+// in albedo alpha. Mark known HD cutouts between the original integer codes
+// in the FP16 buffer. Neither the opacity nor the depth pass is changed.
+template<class F> static HRESULT ThinSurface(Dev *d, F draw) {
+    if ((!Ui::leaf[5] && !Ui::sail5) || !g_enabled || !Ui::enabled || g_inner || !Opt(O_TRANSMISSION))
+        return draw();
+    auto shader = g_hash.find(g_cur);
+    if (shader == g_hash.end()) return draw();
+    switch (shader->second) {
+        case 0x0bb45b9858d32f4cull:
+        case 0xce402373c203a5feull:
+        case 0xeb82cb741cec0fcbull:
+        case 0xee1ff177311e208eull:
+        case 0xeb1dafc3902f32feull:
+        case 0xb432a11b4ac19150ull:
+        case 0x6215e64c8f747bffull:
+        case 0x4a5d20db991eaddaull:
+        case 0xddf74d03a305a606ull:
+        case 0xf133c919349cbb97ull:
+        case 0xd6de0ac8275c5567ull:
+            break;
+        default: return draw();
+    }
+    float flags[4];
+    if (FAILED(d->GetPixelShaderConstantF(48, flags, 1)) || flags[0] != 0) return draw();
+    // Keep both tags above the plastic wear range (4..44) and below the character threshold (57.6).
+    flags[0] = (Ui::sail5 ? 52.5f : 48.5f) / 64.f;
+    if (FAILED(d->SetPixelShaderConstantF(48, flags, 1))) return draw();
+    HRESULT hr = draw();
+    if (SUCCEEDED(hr)) g_thinDrawn = true;
+    flags[0] = 0;
+    d->SetPixelShaderConstantF(48, flags, 1);
+    return hr;
+}
 #include "startup.h"
 #include "cutscenes.h"
 #include "join.h"
@@ -321,6 +356,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     Costumes::EndFrame();
     g_smokeSun.Clear();
     g_probe.Clear();
+    g_thinDrawn = false;
     g_posted = false; g_waterReady = false; g_copy = nullptr;
     g_wet = {};
     InstallDevice(d);

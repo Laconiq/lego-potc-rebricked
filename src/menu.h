@@ -5,7 +5,7 @@
 #include "pads.h"
 #include "texts.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_TRANSMISSION, O_COUNT };
 struct OptRow { const char *key; Tx label; int value, lo, hi, step; const Tx *names; bool restart; int def; };
 static const Tx kMode[] = {tClassic, {"Rebricked"}}, kRes[] = {{"1024"}, {"2048"}, {"4096"}}, kSoft[] = {tVerySharp, tSharp, tSoft},
                 kLvl[] = {tOff, tLight, tNormal, tStrong}, kWater[] = {tWaterOriginal, tReworked}, kYes[] = {tNo, tYes}, kUi[] = {tUiOriginal, {"HD"}};
@@ -47,6 +47,7 @@ static OptRow g_opts[O_COUNT] = {
     {"wind", tWind, 5, 0, 10, 1, nullptr},
     {"fpslimit", tFpsLimit, 0, 0, 3, 1, kCap},
     {"fpscounter", tFpsCounter, 0, 0, 1, 1, kYes},
+    {"transmission", tTransmission, 2, 0, 3, 1, kLvl},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -116,7 +117,7 @@ static const Page kPages[] = {
     {tScreen, {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
     {tFrameRate, {O_FPSCAP, O_FPS, RESET}, 3},
     {tShadows, {O_SHADOWRES, O_SHADOWSOFT, O_AO, RESET}, 4},
-    {tLighting, {G_BLOOM, O_RAYS, O_CAUSTIC, RESET}, 4},
+    {tLighting, {G_BLOOM, O_RAYS, O_TRANSMISSION, O_CAUSTIC, RESET}},
     {tWater, {O_WATER, O_REFL, O_FOAM, O_WET, RESET}},
     {tColours, {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {tDetail, {O_AA, O_SHARP, G_DOF, G_BLUR, RESET}},
@@ -260,6 +261,6 @@ static void OptConstants(Dev *d) {
     float c[4][4] = {{soft[Opt(O_SHADOWSOFT)], lv[Opt(O_AO)], lv[Opt(O_PLASTIC)], 1024.f * kShadowScale},
                      {lv[Opt(O_REFL)], lv[Opt(O_CAUSTIC)], lv[Opt(O_FOAM)], 0},
                      {1 + (Opt(O_SAT) - 5) * 0.12f, 1 + (Opt(O_CONTRAST) - 5) * 0.05f, 1 + (Opt(O_BRIGHT) - 5) * 0.05f, lv[Opt(O_SHARP)] * 0.35f},
-                     {(float)Opt(O_AA), 0, 0, 0}};
+                     {(float)Opt(O_AA), g_thinDrawn ? lv[Opt(O_TRANSMISSION)] : 0.f, 0, 0}};
     d->SetPixelShaderConstantF(208, c[0], 4);
 }

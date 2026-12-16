@@ -18,8 +18,9 @@ static bool enabled = true, hasFoliage, hasSails;
 namespace Ui {
 static unsigned checked, failed, loaded, swaps;
 static std::unordered_map<DWORD, std::unordered_map<std::string, std::string>> files;
-enum State { Pending, Shared, Controller, Left, Right, Bottom };
+enum State { Pending, Shared, Controller, Sail, Left, Right, Bottom };
 static State leaf[16];
+static bool sail5;
 static std::unordered_map<Texture *, State> candidates;
 static bool dualSense;
 static void SetController(bool dual) {
@@ -126,6 +127,7 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
         file == "controls-buttons_onlive.png") alt = "dual-" + file;
     if (file == "controls-controller_360_english.png") alt = "controls-controller_ps3_english.png";
     state = alt.empty() ? Shared : Controller;
+    if (file.rfind("sail-", 0) == 0) state = Sail;
     if (file.rfind("foliage-left-", 0) == 0) state = Left;
     if (file.rfind("foliage-right-", 0) == 0) state = Right;
     if (file.rfind("foliage-bottom-", 0) == 0) state = Bottom;
@@ -189,6 +191,7 @@ static HRESULT Bind(Dev *d, DWORD stage, Texture *t) {
     if (SUCCEEDED(hr)) {
         if (bound[stage]) bound[stage]->Release();
         bound[stage] = keep;
+        if (stage == 5) sail5 = keep && it->second == Sail;
         leaf[stage] = keep && it->second >= Left ? it->second : Pending;
         g_bound[stage] = t;
     }
@@ -199,6 +202,7 @@ static void Reset(Dev *d) {
     for (DWORD i = 0; i < 16; i++) if (bound[i]) o_SetTex(d, i, nullptr);  // an HD texture still bound would block the Reset
     for (auto &t : bound) { if (t) t->Release(); t = nullptr; }
     memset(g_bound, 0, sizeof g_bound);
+    sail5 = false;
     memset(leaf, 0, sizeof leaf);
     for (auto &l : live) {
         if (!Alone(l.hd)) {  // the game texture is alive: drop its HD version, reloaded when next drawn

@@ -128,6 +128,13 @@ A new level at twice the width and height adds woven threads, stitching and wear
 emblem stays clear of seams. The pack retains the original compressed levels for distance. The texture test checks
 the silhouette at half opacity after DXT compression and compares the first reduced level on the GPU.
 
+### Backlit leaves and sails
+
+**Lighting → Translucency (HD)** controls how much sunlight passes through leaves and canvas
+(`transmission=0..3`, default 2). The wind setting is independent. The lighting pass recognizes only the
+HD foliage and sail textures drawn by known material shaders. The extra light follows the sun direction,
+fades under cool moonlight and respects cast shadows. Opacity, silhouettes and depth stay unchanged.
+
 ### HD pack scenery
 
 `tools/scenery.py` selects 81 surface pairs and the seabed textures below. Scenes that use the same texture blocks

@@ -145,6 +145,9 @@ static constexpr Tx tLightbar{"DualSense light", "Lumière de la DualSense", "Du
                               "DualSense-licht"};
 static constexpr Tx tSunRays{"Sun rays", "Rayons de soleil", "Sonnenstrahlen", "Rayos de sol", "Raggi di sole", "Solstråler", "Солнечные лучи",
                              "Sluneční paprsky", "Promienie słońca", "Solstrålar", "Solstråler", "Raios de sol", "Zonnestralen"};
+static constexpr Tx tTransmission{"Translucency (HD)", "Translucidité (HD)", "Lichtdurchlass (HD)", "Translucidez (HD)",
+                                  "Traslucenza (HD)", "Lysgennemgang (HD)", "Просвечивание (HD)", "Průsvitnost (HD)", "Półprzezroczystość (HD)",
+                                  "Ljusgenomsläpp (HD)", "Lysgjennomgang (HD)", "Translucidez (HD)", "Lichtdoorlaat (HD)"};
 static constexpr Tx tWet{"Wet surfaces", "Surfaces mouillées", "Nasse Oberflächen", "Superficies mojadas", "Superfici bagnate", "Våde overflader",
                          "Мокрые поверхности", "Mokré povrchy", "Mokre powierzchnie", "Våta ytor", "Våte overflater", "Superfícies molhadas",
                          "Natte oppervlakken"};

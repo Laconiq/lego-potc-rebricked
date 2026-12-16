@@ -82,9 +82,23 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	float3 L = -normalize(gDir.xyz), V = normalize(-p), H = normalize(L + V);
 	float ndl = saturate(dot(n, L)), ndv = saturate(dot(n, V)) + 1e-3, ndh = saturate(dot(n, H)), vdh = saturate(dot(V, H));
 
+	// ThinSurface marks only the material byte. Keep the high shadow bit.
+	float tag = al.a * 255 - (al.a > 0.5 ? 128 : 0);
+	float2 thin = 1 - step(0.25, abs(tag - float2(48.5, 52.5)));
+	float day = smoothstep(0.72, 0.95, gCol.r / max(0.001, gCol.b));
+	float back = saturate(-dot(n, L));
+	// Foliage cards share smoothed normals across many little blades.
+	// Wrap directional light around the card and favour sunward views.
+	float wrap = saturate(1.0 - dot(n, L));
+	float scatter = smoothstep(-0.45, 0.75, -dot(V, L));
+	float through = oD.y * day * dot(thin, float2(0.52, 0.36))
+	              * (wrap * 0.55 + scatter * (0.32 + 0.38 * back));
 	float sh = 1;
-	if (al.a > 0.5 && ndl > 0)
-		sh = lerp(1, Shadow(p, n, ndl, Ign(vpos)) * ao.g, gShadow.x * (1 - saturate((z - gShadow.y) * gShadow.z)));
+	if (al.a > 0.5 && (ndl > 0 || through > 0))
+	{
+		float3 facing = ndl > 0 ? n : -n;
+		sh = lerp(1, Shadow(p, facing, ndl + back, Ign(vpos)) * ao.g, gShadow.x * (1 - saturate((z - gShadow.y) * gShadow.z)));
+	}
 
 	// GGX, roughness derived from the original exponent
 	float power = nt.a * 128.0, rough = clamp(pow(2.0 / (power + 2.0), 0.25), 0.22, 1.0), a2 = rough * rough * rough * rough;
@@ -95,6 +109,9 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 
 	float3 sun = gCol.rgb * float3(1.05, 0.985, 0.90);
 	float3 c = al.rgb * (sun * (gPar.z * ndl * sh * 1.06 + gPar.y)) + sun * spec * ndl * sh;
+
+	// Scattered light retains the leaf veins, stitching and cast shadows.
+	c += al.rgb * sun * float3(1.35, 1, 0.54) * (through * gPar.z * sh * ao.r);
 
 	// Fill: sky from above, warm bounce from below.
 	float up = dot(n, normalize(gUp.xyz)) * 0.5 + 0.5;
