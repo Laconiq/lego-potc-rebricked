@@ -16,11 +16,12 @@ Pour livrer depuis ce worktree, sans PR : `git fetch origin && git rebase origin
 
 ## Compiler et voir
 
-- `tools/dev.sh` et `tools/ab.sh` contiennent le chemin du dossier principal : lancés depuis un worktree, ils compilent et
-  installent le dossier principal. Dans un worktree, lancer son propre `build.bat`.
-- Le jeu installé par Steam est partagé : avant d'y copier une DLL ou de le relancer, vérifier qu'il ne tourne pas pour une
-  autre session (`Get-Process LEGOPirates`). S'il tourne, demander.
-- Dossier principal : `tools/dev.sh build`, `start`, puis `tools/ab.sh <nom>` et **ouvrir** `captures/<nom>_ab.jpg`.
+- `tools/dev.sh`, `ab.sh` et `tour.sh` agissent sur le dossier qui les contient : lancés depuis un worktree, ils compilent
+  ses sources et rangent les images dans ses `captures/`. `tools/saves.sh` garde exprès une seule bibliothèque de
+  sauvegardes, dans le dossier principal : elle survit au retrait du worktree.
+- Le jeu installé par Steam est partagé, et `tools/dev.sh build` y copie la DLL et les shaders : avant de l'utiliser ou de
+  relancer le jeu, vérifier qu'il ne tourne pas pour une autre session (`Get-Process LEGOPirates`). S'il tourne, demander.
+- Dans l'ordre : `tools/dev.sh build`, `start`, puis `tools/ab.sh <nom>` et **ouvrir** `captures/<nom>_ab.jpg`.
   Après un changement de shader seul, `tools/dev.sh fx` recharge à chaud et affiche les erreurs.
 
 ## Avant de fermer le ticket
