@@ -259,7 +259,9 @@ Après l'extraction HD, exécuter `./tools/setup_controls.ps1` sous PowerShell.
 Le script récupère [l’illustration du ponton sans texte](https://images.launchbox-app.com/fbf80bf3-4855-4467-b196-b4c6759522a7.jpg)
 depuis [LaunchBox](https://gamesdb.launchbox-app.com/games/images/2456-lego-pirates-of-the-caribbean-the-video-game),
 vérifie son empreinte et l’agrandit localement si Real-ESRGAN est installé.
-Elle reste dans `build/`. Le cadrage reprend celui de l’aide d’origine.
+Il télécharge aussi les pictogrammes [Kenney Input Prompts](https://kenney.nl/assets/input-prompts)
+(CC0), vérifie l'empreinte de l'archive et en extrait les SVG Xbox Series et PlayStation.
+Tout reste dans `build/`. Le cadrage reprend celui de l’aide d’origine.
 Avec Node.js et Chrome installés, exécuter ensuite
 `npm install --prefix build playwright-core` puis `python -B tools/controls.py`.
 Le script lit les coordonnées des touches dans les fichiers FT2 du jeu,

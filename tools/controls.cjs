@@ -13,20 +13,12 @@ async function render({spec, dual, art, text}) {
     canvas.width = atlas ? W*4 : 4096;
     canvas.height = atlas ? H*4 : 4096;
     ctx.scale(canvas.width/W, canvas.height/H);
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    const disk = (x,y,r) => {const p = new Path2D(); p.arc(x,y,r,0,Math.PI*2); return p;};
     const box = (x,y,w,h,r=0) => {const p = new Path2D(); p.roundRect(x,y,w,h,r); return p;};
     function paint(path, fill, border, lw=1) {
         const p = typeof path === 'string' ? new Path2D(path) : path;
         if (fill) {ctx.fillStyle = fill; ctx.fill(p);}
         if (border) {ctx.lineWidth = lw; ctx.strokeStyle = border; ctx.stroke(p);}
     }
-    function gradient(g, colors) {
-        colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));
-        return g;
-    }
-    const vertical = (y,h,...colors) => gradient(ctx.createLinearGradient(0,y,0,y+h),colors);
     function word(s,x,y,size,color,weight=700,face='Segoe UI',align='center',max=1800) {
         ctx.fillStyle = color;
         ctx.font = weight+' '+size+'px "'+face+'"';
@@ -35,76 +27,80 @@ async function render({spec, dual, art, text}) {
         const m = ctx.measureText(s);
         ctx.fillText(s,x,y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,max);
     }
-    function locate(x,y,w,h,fn) {
-        ctx.save();
-        ctx.translate(x,y);
-        ctx.scale(w/100,h/100);
-        fn();
-        ctx.restore();
-    }
-    const dark = '#090e15', white = '#faffff', ice = '#78daff';
-    const shell = () => vertical(-48,96,'#727880','#393d45','#20232a','#0d0f15');
-    function face(i) {
-        paint(disk(0,0,49),vertical(-49,98,'#a8b1c0','#3d424c','#050609'),dark,2);
-        paint(disk(0,-1,44),dual ?
-            vertical(-45,90,'#ffffff','#eff2f8','#ccd3df','#abb4c5') :
-            vertical(-45,90,'#565b65','#21242c','#070910','#1a1c24'),dark,2);
-        paint('M-34 -20 Q-10 -52 28 -28 Q-5 -39 -34 -20Z','#ffffff85');
-        if (dual) {
-            const glyph = ['M-19 -19L19 19 M19 -19L-19 19', disk(0,-1,23),
-                box(-20,-21,40,40,1), 'M0 -26L26 18H-26Z'][i];
-            paint(glyph,null,'#252933',7.4);
-        } else {
-            const colour = ['#9cea39','#ff554b','#42c1ff','#ffd83c'][i];
-            word('ABXY'[i],0,1,69,colour,700,'Arial','center',59);
+    const dark = '#11141a', white = '#faffff';
+    // Pictogrammes Kenney Input Prompts (CC0) : les lettres et symboles sont évidés dans le SVG.
+    // On remplit ces trous en sombre et on ajoute un liseré, pour rester lisible sur tout décor.
+    const names = dual ?
+        ['playstation_button_color_cross','playstation_button_color_circle','playstation_button_color_square',
+         'playstation_button_color_triangle','playstation_trigger_l1','playstation_trigger_r1',
+         'playstation_trigger_l2','playstation_trigger_r2','playstation_dpad_down','playstation_dpad_right',
+         'playstation_dpad_left','playstation_dpad_up','playstation5_button_create','playstation5_button_options'] :
+        ['xbox_button_color_a','xbox_button_color_b','xbox_button_color_x','xbox_button_color_y',
+         'xbox_lb','xbox_rb','xbox_lt','xbox_rt','xbox_dpad_down','xbox_dpad_right',
+         'xbox_dpad_left','xbox_dpad_up','xbox_button_view','xbox_button_menu'];
+    const sticks = dual ? ['playstation_stick_l','playstation_stick_r'] : ['xbox_stick_l','xbox_stick_r'];
+    const prepared = {};
+    function prepare(name) {
+        if (prepared[name]) return prepared[name];
+        const im = window.icons[name];
+        if (!im) throw Error('Pictogramme manquant : '+name);
+        const S = 512, edge = Math.round(S*.035), T = S+2*edge;
+        const t = document.createElement('canvas');
+        t.width = t.height = S;
+        const c = t.getContext('2d', {willReadFrequently:true});
+        c.drawImage(im,0,0,S,S);
+        const d = c.getImageData(0,0,S,S), a = d.data;
+        // Pixels transparents reliés au bord : l'extérieur. Les autres sont des trous à boucher.
+        const outside = new Uint8Array(S*S), stack = [];
+        for (let i=0;i<S;i++) stack.push(i,(S-1)*S+i,i*S,i*S+S-1);
+        while (stack.length) {
+            const p = stack.pop();
+            if (outside[p] || a[p*4+3] >= 128) continue;
+            outside[p] = 1;
+            const px = p%S;
+            if (px>0) stack.push(p-1);
+            if (px<S-1) stack.push(p+1);
+            if (p>=S) stack.push(p-S);
+            if (p<S*S-S) stack.push(p+S);
         }
-    }
-    function shoulder(i) {
-        const trigger = i>=6;
-        ctx.save();
-        if (i%2) ctx.scale(-1,1);
-        const shape = trigger ? 'M-48 31 Q-42 -46 -17 -46 H25 Q45 -46 45 -25 V33 Q45 47 31 47 H-31 Q-49 47 -48 31 Z' :
-            'M-48 13 Q-48 -32 -26 -44 Q-17 -49 38 -44 Q48 -43 48 -28 V32 Q48 46 37 46 H-34 Q-48 46 -48 31 Z';
-        paint(shape,shell(),dark,3.8);
-        paint('M-38 -18 Q-33 -40 -16 -40 L38 -38',null,'#ffffff8a',3);
-        ctx.restore();
-        word((dual ? ['L1','R1','L2','R2'] : ['LB','RB','LT','RT'])[i-4],0,2,
-            trigger ? 51 : 63,white,700,'Arial','center',trigger ? 77 : 67);
-    }
-    function direction(i) {
-        if (!dual) {
-            paint('M-19 -48H19L47 -20V20L19 48H-19L-47 20V-20Z',shell(),dark,3);
-            paint('M-18 -45L0 0L-45 -19 M45 -19L0 0L18 -45 M45 19L0 0L18 45 M-45 19L0 0L-18 45',
-                '#30343e','#191c24',1);
+        const base = [0x11,0x14,0x1a];
+        let x0=S, y0=S, x1=-1, y1=-1;
+        for (let p=0;p<S*S;p++) {
+            if (outside[p]) continue;
+            const k = a[p*4+3]/255;
+            for (let j=0;j<3;j++) a[p*4+j] = a[p*4+j]*k + base[j]*(1-k);
+            a[p*4+3] = 255;
+            const px = p%S, py = (p/S)|0;
+            if (px<x0) x0=px; if (px>x1) x1=px; if (py<y0) y0=py; if (py>y1) y1=py;
         }
-        ctx.save();
-        ctx.rotate([2,1,-1,0][i-8]*Math.PI/2);
-        for (let k=0;k<4;k++) {
-            const cap = 'M-16 -42 Q-16 -48 -10 -48H10 Q16 -48 16 -42V-22L0 -7L-16 -22Z';
-            paint(cap,k===0 ? vertical(-48,41,'#c8f6ff','#39c7ff','#0083e0') : shell(),dark,2.4);
-            paint('M-9 -29L0 -39L9 -29Z',k===0 ? '#032840':'#b8bfca');
-            ctx.rotate(Math.PI/2);
+        if (x1<0) throw Error('Pictogramme vide : '+name);
+        c.putImageData(d,0,0);
+        const sil = document.createElement('canvas');
+        sil.width = sil.height = S;
+        const sc = sil.getContext('2d');
+        sc.drawImage(t,0,0);
+        sc.globalCompositeOperation = 'source-in';
+        sc.fillStyle = dark;
+        sc.fillRect(0,0,S,S);
+        const o = document.createElement('canvas');
+        o.width = o.height = T;
+        const oc = o.getContext('2d');
+        for (let k=0;k<24;k++) {
+            const r = k*Math.PI/12;
+            oc.drawImage(sil,edge+Math.cos(r)*edge,edge+Math.sin(r)*edge);
         }
-        ctx.restore();
+        oc.drawImage(t,edge,edge);
+        return prepared[name] = {image:o, x:x0, y:y0, w:x1-x0+1+2*edge, h:y1-y0+1+2*edge};
     }
-    function system(start) {
-        paint(box(-48,-42,96,84,38),shell(),dark,3.6);
-        paint('M-32 -28 Q-14 -42 29 -30',null,'#ffffff6b',2.4);
-        if (start) paint('M-23 -17H23 M-23 0H23 M-23 17H23',null,white,6);
-        else if (dual) paint('M-17 8L-26 -10 M0 3V-19 M17 8L26 -10',null,white,6);
-        else {
-            paint(box(-24,-18,33,23,1),null,white,5);
-            paint(box(-7,-5,33,23,1),'#222732',white,5);
-        }
+    // Pictogramme centré dans la boîte, proportions conservées.
+    function icon(name,x,y,w,h,fill=.96) {
+        const p = prepare(name);
+        const k = Math.min(w*fill/p.w, h*fill/p.h);
+        const dw = p.w*k, dh = p.h*k;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(p.image,p.x,p.y,p.w,p.h,x+(w-dw)/2,y+(h-dh)/2,dw,dh);
     }
-    function glyph(i,x,y,w,h) {
-        const cx=x+w/2, cy=y+h/2;
-        const d=Math.min(w,h)*.965;
-        if (i<4) locate(cx,cy,d,d,()=>face(i));
-        else if (i<8) locate(cx,cy,w*.97,Math.min(h*.9,w*(i<6?.61:1.04)),()=>shoulder(i));
-        else if (i<12) locate(cx,cy,d,d,()=>direction(i));
-        else if (i<14) locate(cx,cy,Math.min(w*.98,h*1.35),h*.91,()=>system(i===13));
-    }
+    const glyph = (i,x,y,w,h) => icon(names[i],x,y,w,h);
     if (atlas) {
         spec.cells.forEach(([x,y,w,h],j)=>{
             ctx.save();
@@ -157,19 +153,13 @@ async function render({spec, dual, art, text}) {
     text.left[2]=[text.left[2],dual?'Options':'Menu'];
     for (let i=0;i<4;i++) {
         const y=432+106*i;
-        const stick=(side)=>{
-            paint(disk(0,0,48),shell(),dark,3);
-            paint(disk(0,0,39),'#161c23','#9eabb0',2.4);
-            paint(disk(0,0,32),'#252c36','#3e4754',2);
-            word(side,0,0,49,white);
-        };
-        if (i<2) locate(left+39,y,79,79,()=>stick(i?'R':'L'));
+        if (i<2) icon(sticks[i],left,y-40,79,79);
         if (i===2) glyph(13,left,y-34,80,68);
         if (i===3) {
             // Épaules puis gâchettes, sans chevauchement ni répétition en texte.
             for(let j=0;j<4;j++) {
                 const cx=left+39+(j%2?36:-36), cy=y+(j<2?-24:24);
-                locate(cx,cy,64,40,()=>shoulder(4+j));
+                glyph(4+j,cx-32,cy-22,64,44);
             }
         }
         glyph(i,right,y-39,78,78);
@@ -198,6 +188,20 @@ async function render({spec, dual, art, text}) {
             await window.quay.decode();
             if(window.quay.width/window.quay.height!==16/9) throw Error('Format du fond incorrect');
         },'data:image/'+(file===hd?'png':'jpeg')+';base64,'+fs.readFileSync(file,'base64'));
+        const icons={};
+        const kenney='build/kenney-input-prompts/';
+        if(!fs.existsSync(kenney+'License.txt')) throw Error('Exécuter tools/setup_controls.ps1 pour récupérer les pictogrammes.');
+        for(const file of fs.readdirSync(kenney)) if(file.endsWith('.svg'))
+            icons[file.slice(0,-4)]='data:image/svg+xml;base64,'+fs.readFileSync(kenney+file,'base64');
+        await page.evaluate(async icons=>{
+            window.icons={};
+            for(const [name,src] of Object.entries(icons)) {
+                const image=new Image(512,512);
+                image.src=src;
+                await image.decode();
+                window.icons[name]=image;
+            }
+        },icons);
         async function save(name,params) {
             const data=await page.evaluate(render,params);
             fs.writeFileSync(out+name+'.png',Buffer.from(data.split(',')[1],'base64'));

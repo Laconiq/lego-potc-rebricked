@@ -93,6 +93,6 @@ Code présent, mais pas encore validé. Une entrée monte dans « Non publié »
 
 - **Manettes récentes** — le jeu peut lire les commandes d’une DualSense et des manettes Xbox One et Series,
   avec détection en cours de partie.
-- **Touches et guides de commandes** — pictogrammes Xbox et DualSense en HD et guides sur le fond d’origine.
+- **Touches et guides de commandes** — pictogrammes Xbox Series et DualSense en HD, aux couleurs des boutons de chaque manette (A vert, B rouge, X bleu, Y jaune ; Croix, Rond, Carré, Triangle), et guides sur le fond d’origine.
   Les deux guides suivent la langue du jeu, avec 16 variantes régionales et l’anglais par défaut.
   Le choix des icônes est automatique ou manuel dans les réglages.
