@@ -10,8 +10,9 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   A breeze bends their tips. Adjust the wind in General or set it to zero to keep just the sharper plants.
 - **HD seabeds** show fine grain and shallow ripples in wet sand, with sharper seaweed, pebbles and rocks
   visible through clear water.
-- **HD sails** show woven threads, stitched panels and frayed edges up close. The texture pack preserves each sail's
-  markings, tears and silhouette at sea.
+- **HD sails** show woven threads, stitched panels and frayed edges while keeping their original markings and tears.
+  The wind setting also moves torn cloth in Shipwreck Cove, some sails in Dutchman Escape and the Maelstrom,
+  and loose lines on a distant ship in the Maelstrom.
 - **Weathered ship timbers** in the HD pack show finer grain on decks, hulls and masts, with worn edges and
   faint salt marks along exposed planks.
 - **Clouds and sunsets** in the HD pack have more depth. Sunlit clouds have cooler undersides, storm clouds

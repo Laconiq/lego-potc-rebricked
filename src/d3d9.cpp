@@ -151,6 +151,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "dev.h"
 #include "fx.h"
 #include "wind.h"
+#include "canvas.h"
 #include "profile.h"
 #include "padsearch.h"
 #include "input.h"
@@ -288,7 +289,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     down = k;
     Menu::Frame(d, pid == GetCurrentProcessId());
     GameConfig::Apply();
-    if (Ui::hasFoliage) Wind::Frame(Opt(O_WIND));
+    if (Ui::hasFoliage || Ui::hasSails) Wind::Frame(Opt(O_WIND));
     Startup::Frame();
     Cutscenes::Frame();
     if (++g_frame % 30 == 0) {  // dev control: remaster\cmd.txt contains on | off | shot <name>
@@ -340,6 +341,7 @@ static void Fix(D3DPRESENT_PARAMETERS *p) {
 }
 static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Fix(p);
+    Canvas::Reset();
     Ui::Reset(d);
     Bench::Free(); FrameRate::Release();
     FxRelease(false);

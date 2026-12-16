@@ -148,9 +148,9 @@ static constexpr Tx tSunRays{"Sun rays", "Rayons de soleil", "Sonnenstrahlen", "
 static constexpr Tx tWet{"Wet surfaces", "Surfaces mouillées", "Nasse Oberflächen", "Superficies mojadas", "Superfici bagnate", "Våde overflader",
                          "Мокрые поверхности", "Mokré povrchy", "Mokre powierzchnie", "Våta ytor", "Våte overflater", "Superfícies molhadas",
                          "Natte oppervlakken"};
-static constexpr Tx tWind{"Wind (HD plants)", "Vent (végétation HD)", "Wind (HD-Pflanzen)", "Viento (plantas HD)", "Vento (piante HD)",
-                          "Vind (HD-planter)", "Ветер (растения HD)", "Vítr (HD rostliny)", "Wiatr (rośliny HD)", "Vind (HD-växter)",
-                          "Vind (HD-planter)", "Vento (plantas HD)", "Wind (HD-planten)"};
+static constexpr Tx tWind{"Wind (HD pack)", "Vent (pack HD)", "Wind (HD-Paket)", "Viento (pack HD)", "Vento (pacchetto HD)",
+                          "Vind (HD-pakke)", "Ветер (HD-пакет)", "Vítr (HD balíček)", "Wiatr (pakiet HD)", "Vind (HD-paket)",
+                          "Vind (HD-pakke)", "Vento (pacote HD)", "Wind (HD-pakket)"};
 // The game's own effects, kept on the page
 static constexpr Tx tBloom{"Bloom", "Halos lumineux", "Bloom", "Efecto bloom", "Effetto luce", "Bloom-effekt", "Размытие света", "Odlesky", "Poświata",
                            "Bloom-effekt", "Bloom-effekt", "Efeito bloom", "Bloom-effect"};

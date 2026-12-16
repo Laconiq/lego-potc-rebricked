@@ -12,7 +12,7 @@ using LoadFn = HRESULT(WINAPI *)(Dev *, const char *, UINT, UINT, UINT, DWORD,
 static const GUID key = {0x91517569, 0x7523, 0x4786, {0xa8, 0x62, 0xb5, 0x74, 0x69, 0x10, 0x28, 0x07}};
 static LoadFn load;
 static std::string guideLanguage;
-static bool enabled = true, hasFoliage;
+static bool enabled = true, hasFoliage, hasSails;
 }
 #include "costumes.h"
 namespace Ui {
@@ -66,7 +66,9 @@ static void Init(const std::string &ini) {
     if (!load) { Log("UI HD unavailable"); return; }
     unsigned count = ReadIndex("index.txt");
     count += ReadIndex("scenery.txt");
-    count += ReadIndex("sails.txt");
+    unsigned sails = ReadIndex("sails.txt");
+    hasSails = sails != 0;
+    count += sails;
     unsigned plants = ReadIndex("foliage.txt");
     hasFoliage = plants != 0;
     count += plants;

@@ -108,7 +108,7 @@ Run `python -B tools/foliage.py` to add the foliage supplement to `build/ui/`. S
 Color is extended under transparent pixels before processing. The alpha mask is handled separately to keep the
 gaps between blades and leaflets.
 
-**General → Wind (HD plants)** controls the extra motion (`wind=0..10`, default 5). Zero keeps the HD textures
+**General → Wind (HD pack)** controls the extra motion (`wind=0..10`, default 5). Zero keeps the HD textures
 and the original animation. The pack identifies the fixed edge of each leaf or tuft by its filename. Only matching
 textures and known vertex shaders get the extra bend. The shader uses the same world-space waves for color, depth
 and shadows. Without the supplement or with the HD pack disabled, the game keeps its own motion.
@@ -116,8 +116,13 @@ and shadows. Without the supplement or with the HD pack disabled, the game keeps
 ### HD sails
 
 Ship `sails.txt` and the `sail-*.dds` files together in the optional pack. The generator reads 22 diffuse maps from
-ship models and scenery. The Black Pearl and Flying Dutchman share two animated sail textures. The game still controls
-the shape, rigging, motion, relief and lighting.
+ship models and scenery. The Black Pearl and Flying Dutchman share two animated sail textures. The game's rocking motion
+continues at every wind setting.
+
+The wind setting also affects loose cloth in Shipwreck Cove, some sails in Dutchman Escape and the Maelstrom,
+and two lines on a distant ship. The opaque shadow pass has no sail texture. To keep it in sync, `src/canvas.h`
+checks the original vertex data of each known piece and draws one displaced copy per frame across all passes.
+Unknown pieces, climbable rigging and masts keep their original geometry.
 
 A new level at twice the width and height adds woven threads, stitching and wear along existing tears. The crowned
 emblem stays clear of seams. The pack retains the original compressed levels for distance. The texture test checks
