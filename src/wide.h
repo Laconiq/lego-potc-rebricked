@@ -138,7 +138,7 @@ static const unsigned long long kTextPs = 0xd1b2baffef3dfb78ull;  // font letter
 template <class F> static bool HudDraw(Dev *d, UINT first, UINT prims, bool list, F draw) {
     if (g_inner || !g_onBack) return false;
     if (prims == 1 && !g_step) { draw(); HudComposed(d); return true; }  // composition: one big triangle
-    if (g_noHud && g_step == 2 && !IsPaused()) return true;
+    if (g_noHud && g_step == 2 && (!IsPaused() || g_photo)) return true;
     IDirect3DVertexShader9 *v = nullptr; d->GetVertexShader(&v); if (!v) return false;
     int kind = VsKind(v); v->Release();
     bool mark = g_step == 1 && g_lastStep == 2;
@@ -203,6 +203,8 @@ struct GameLocks {
 };
 static void WideFrame() {  // after Present, between two frames
     HudFrame();
+    static bool photo; if (photo && !g_photo && IsPaused()) g_thaw = 3;  // the menu takes a new copy of the scene, then freezes
+    photo = g_photo; if (g_photo && IsPaused() && IsFrozen()) Frozen(0);
     if (g_thaw == 2) *(BYTE *)0xf7bd0c = 1;
     if (g_thaw && !--g_thaw && *(int *)0xdff1c8 > 0) Frozen(1);  // unless the player has just closed the menu
     if (!g_wantW || g_calm < 30 || GetWindowThreadProcessId(g_wnd, nullptr) != GetCurrentThreadId()) return;
