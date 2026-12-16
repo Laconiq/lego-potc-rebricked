@@ -1,0 +1,187 @@
+// Outils de developpement : trace d'une image et manette virtuelle. Inactifs sans commande ni [dev] pad=1.
+#pragma once
+#include <algorithm>
+#include <xinput.h>
+static bool g_devpad;
+static XINPUT_GAMEPAD g_pad; static int g_padFrames; static DWORD g_padPacket = 1;
+static DWORD WINAPI H_PadState(DWORD i, XINPUT_STATE *s) {
+    if (i) return ERROR_DEVICE_NOT_CONNECTED;
+    memset(s, 0, sizeof *s); s->dwPacketNumber = g_padPacket; s->Gamepad = g_pad; return 0;
+}
+static DWORD WINAPI H_PadCaps(DWORD i, DWORD, XINPUT_CAPABILITIES *c) {
+    if (i) return ERROR_DEVICE_NOT_CONNECTED;
+    memset(c, 0, sizeof *c); c->Type = 1; c->SubType = 1; memset(&c->Gamepad, 0xff, sizeof c->Gamepad); return 0;
+}
+static void HookPad() {
+    static bool done; if (done) return; done = true;
+    auto base = (BYTE *)GetModuleHandleA(nullptr);
+    auto nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    HMODULE x = LoadLibraryA("xinput1_3.dll");
+    void *a = (void *)GetProcAddress(x, (char *)2), *b = (void *)GetProcAddress(x, (char *)4);
+    auto imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + nt->OptionalHeader.DataDirectory[1].VirtualAddress);
+    for (; imp->Name; imp++)
+        for (auto t = (void **)(base + imp->FirstThunk); *t; t++)
+            if (*t == a || *t == b) {
+                DWORD o; VirtualProtect(t, 4, PAGE_READWRITE, &o);
+                *t = *t == a ? (void *)H_PadState : (void *)H_PadCaps;
+                VirtualProtect(t, 4, o, &o); Log("manette virtuelle active");
+            }
+}
+
+static FILE *g_tr; static bool g_wantTrace; static int g_draw;
+static std::string TexStr(IDirect3DBaseTexture9 *b) {
+    if (!b) return "-";
+    char r[96]; IDirect3DTexture9 *t = nullptr;
+    if (SUCCEEDED(b->QueryInterface(__uuidof(IDirect3DTexture9), (void **)&t)) && t) {
+        D3DSURFACE_DESC d; t->GetLevelDesc(0, &d); t->Release();
+        sprintf(r, "%p:%ux%u/%u%s", (void *)b, d.Width, d.Height, (unsigned)d.Format, d.Usage & 3 ? "*" : "");
+    } else sprintf(r, "%p:cube", (void *)b);
+    return r;
+}
+static void TraceDraw(Dev *d, const char *kind, UINT prims) {
+    if (!g_tr) return;
+    fprintf(g_tr, "#%d %s %u rt=", g_draw++, kind, prims);
+    for (int i = 0; i < 4; i++) {
+        IDirect3DSurface9 *s = nullptr;
+        if (SUCCEEDED(d->GetRenderTarget(i, &s)) && s) {
+            D3DSURFACE_DESC q; s->GetDesc(&q); IDirect3DTexture9 *t = nullptr; s->GetContainer(__uuidof(IDirect3DTexture9), (void **)&t);
+            fprintf(g_tr, "[%p:%ux%u/%u]", (void *)(t ? (void *)t : (void *)s), q.Width, q.Height, (unsigned)q.Format); if (t) t->Release(); s->Release();
+        }
+    }
+    IDirect3DSurface9 *z = nullptr;
+    if (SUCCEEDED(d->GetDepthStencilSurface(&z)) && z) {
+        D3DSURFACE_DESC q; z->GetDesc(&q); IDirect3DTexture9 *t = nullptr; z->GetContainer(__uuidof(IDirect3DTexture9), (void **)&t);
+        fprintf(g_tr, " z=[%p:%ux%u/%u]", (void *)(t ? (void *)t : (void *)z), q.Width, q.Height, (unsigned)q.Format); if (t) t->Release(); z->Release();
+    }
+    D3DVIEWPORT9 v; d->GetViewport(&v); fprintf(g_tr, " vp=%lu,%lu,%lux%lu", v.X, v.Y, v.Width, v.Height);
+    DWORD ab, sb, db, cw; d->GetRenderState(D3DRS_ALPHABLENDENABLE, &ab); d->GetRenderState(D3DRS_SRCBLEND, &sb); d->GetRenderState(D3DRS_DESTBLEND, &db); d->GetRenderState(D3DRS_COLORWRITEENABLE, &cw);
+    if (ab) fprintf(g_tr, " blend=%lu,%lu", sb, db);
+    fprintf(g_tr, " cw=%lx ps=%s tex=", cw, g_cur ? Hex(g_hash[g_cur]).c_str() : "0");
+    for (int i = 0; i < 16; i++) { IDirect3DBaseTexture9 *t = nullptr; d->GetTexture(i, &t); if (t) { fprintf(g_tr, " s%d=%s", i, TexStr(t).c_str()); t->Release(); } }
+    if (prims <= 64) {
+        float c[220][4]; d->GetPixelShaderConstantF(0, c[0], 220);
+        for (int i = 0; i < 212; i++) if ((i < 12 || (i >= 150 && i < 190)) && (c[i][0] || c[i][1] || c[i][2] || c[i][3])) fprintf(g_tr, " c%d=(%g,%g,%g,%g)", i, c[i][0], c[i][1], c[i][2], c[i][3]);
+    }
+    fputc('\n', g_tr);
+}
+static HRESULT(STDMETHODCALLTYPE *o_DP)(Dev *, D3DPRIMITIVETYPE, UINT, UINT);
+static HRESULT(STDMETHODCALLTYPE *o_DIP)(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
+static HRESULT(STDMETHODCALLTYPE *o_DPUP)(Dev *, D3DPRIMITIVETYPE, UINT, const void *, UINT);
+static HRESULT(STDMETHODCALLTYPE *o_SR)(Dev *, IDirect3DSurface9 *, const RECT *, IDirect3DSurface9 *, const RECT *, D3DTEXTUREFILTERTYPE);
+static HRESULT(STDMETHODCALLTYPE *o_Clear)(Dev *, DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
+static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (FxDraw(d, t, s, n)) return S_OK; return o_DP(d, t, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); return o_DIP(d, t, b, m, v, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DPUP(Dev *d, D3DPRIMITIVETYPE t, UINT n, const void *v, UINT s) { TraceDraw(d, "DPUP", n); return o_DPUP(d, t, n, v, s); }
+static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *ar, IDirect3DSurface9 *b, const RECT *br, D3DTEXTUREFILTERTYPE f) {
+    if (g_tr) {
+        D3DSURFACE_DESC p, q; a->GetDesc(&p); b->GetDesc(&q); void *x = a, *y = b; IDirect3DTexture9 *t = nullptr;
+        if (SUCCEEDED(a->GetContainer(__uuidof(IDirect3DTexture9), (void **)&t))) { x = t; t->Release(); }
+        if (SUCCEEDED(b->GetContainer(__uuidof(IDirect3DTexture9), (void **)&t))) { y = t; t->Release(); }
+        fprintf(g_tr, "#%d COPY %p:%ux%u/%u -> %p:%ux%u/%u\n", g_draw++, x, p.Width, p.Height, (unsigned)p.Format, y, q.Width, q.Height, (unsigned)q.Format);
+    }
+    auto x = TwinSurf(a), y = TwinSurf(b);
+    HRESULT hr = o_SR(d, x ? x : a, ar, y ? y : b, br, f);
+    if (x) x->Release(); if (y) y->Release();
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE H_Clear(Dev *d, DWORD n, const D3DRECT *r, DWORD f, D3DCOLOR c, float z, DWORD s) {
+    if (g_tr) fprintf(g_tr, "#%d CLEAR flags=%lx color=%08lx\n", g_draw++, f, c);
+    return o_Clear(d, n, r, f, c, z, s);
+}
+static void DevCommand(const std::string &s) {
+    unsigned b; int lx, ly, rx, ry, n;
+    if (s == "trace") g_wantTrace = true;
+    else if (s == "reload") { FxRelease(true); Log("shaders recharges"); }
+    else if (sscanf(s.c_str(), "pad %x %d %d %d %d %d", &b, &lx, &ly, &rx, &ry, &n) == 6) {
+        g_pad = {}; g_pad.wButtons = (WORD)b; g_pad.sThumbLX = (SHORT)lx; g_pad.sThumbLY = (SHORT)ly; g_pad.sThumbRX = (SHORT)rx; g_pad.sThumbRY = (SHORT)ry;
+        g_padFrames = n; g_padPacket++;
+    }
+}
+static void DevFrame(Dev *d) {  // appele juste avant Present
+    if (g_padFrames && !--g_padFrames) { g_pad = {}; g_padPacket++; }
+    if (g_tr) { fclose(g_tr); g_tr = nullptr; Log("trace: %d evenements", g_draw); }
+    if (g_wantTrace) {
+        g_wantTrace = false; g_draw = 0;
+        Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 83, H_DPUP, o_DPUP); Hook(d, 34, H_SR, o_SR); Hook(d, 43, H_Clear, o_Clear);
+        g_tr = fopen((g_root + "trace.txt").c_str(), "w");
+    }
+}
+
+// --- acces direct a un niveau : deplace la ligne "start_level" dans levels.txt au moment de sa lecture (meme taille, rien sur disque)
+static std::string g_level;
+static Blob g_levels; static const long long kLevelsAt = 28160;  // levels.txt, meme position dans GAME0..4.DAT
+static BOOL(WINAPI *o_ReadFile)(HANDLE, void *, DWORD, DWORD *, OVERLAPPED *);
+static char *Find(char *b, char *e, const std::string &s) { for (; b + s.size() <= e; b++) if (*b == s[0] && !memcmp(b, s.data(), s.size())) return b; return nullptr; }
+static void PatchLevels(char *b, char *e) {
+    char *to = Find(b, e, "file \"" + g_level + "\"");
+    if (!to) return;
+    char *from = Find(b, e, "\nstart_level");
+    if (!from) { Log("niveau %s vu, mais pas start_level", g_level.c_str()); return; }
+    while (to < e && *to != '\n') to++;
+    if (to >= e) return;
+    int n = from[12] == '\r' ? 13 : 12;  // "\nstart_level[\r]"
+    std::string line(from, n);
+    if (to < from) { memmove(to + n, to, from - to); memcpy(to, line.data(), n); }
+    else { memmove(from, from + n, to - from - n); memcpy(to - n, line.data(), n); }
+    Log("depart direct sur %s", g_level.c_str());
+}
+static BOOL WINAPI H_ReadFile(HANDLE h, void *b, DWORD n, DWORD *got, OVERLAPPED *o) {
+    BOOL r = o_ReadFile(h, b, n, got, o);
+    if (r && b && n >= 4 && n % 4 == 0) {
+        // Empreinte de LEVELS\\LEVELSTXT.PAK dans l'index de GAME4.DAT : +1 garde la table triee et rend le paquet introuvable,
+        // le jeu lit alors levels.txt, non compresse.
+        static const DWORD pak = 0x739f894d;
+        DWORD len = got ? *got : n;
+        if (len < 20000)
+            if (char *c = Find((char *)b, (char *)b + len, std::string((const char *)&pak, 4))) { c[0]++; Log("levelstxt.pak masque"); }
+    }
+    if (r && b && n >= 16 && !g_levels.empty()) {  // lecture par blocs de 4 Ko : on recouvre avec la version modifiee
+        LARGE_INTEGER z{}, pos{}, size{}; SetFilePointerEx(h, z, &pos, FILE_CURRENT);
+        long long end = pos.QuadPart, a = end - (got ? *got : n), lo = max(a, kLevelsAt), hi = min(end, kLevelsAt + (long long)g_levels.size());
+        if (lo < hi && GetFileSizeEx(h, &size) && size.QuadPart > 600000000) memcpy((char *)b + (lo - a), &g_levels[(size_t)(lo - kLevelsAt)], (size_t)(hi - lo));
+    }
+    return r;
+}
+static void HookRead() {
+    if (g_level.empty() || o_ReadFile) return;
+    g_levels.resize(56183);
+    FILE *f = fopen((g_root + "..\\GAME0.DAT").c_str(), "rb");
+    if (!f || fseek(f, (long)kLevelsAt, SEEK_SET) || fread(g_levels.data(), 1, g_levels.size(), f) != g_levels.size() || memcmp(g_levels.data(), "validate", 8)) { Log("levels.txt introuvable"); g_levels.clear(); }
+    if (f) fclose(f);
+    if (g_levels.empty()) return;
+    PatchLevels(g_levels.data(), g_levels.data() + g_levels.size());
+    auto base = (BYTE *)GetModuleHandleA(nullptr);
+    auto nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    void *a = (void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), "ReadFile");
+    auto imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + nt->OptionalHeader.DataDirectory[1].VirtualAddress);
+    for (; imp->Name; imp++)
+        for (auto t = (void **)(base + imp->FirstThunk); *t; t++)
+            if (*t == a) { DWORD p; VirtualProtect(t, 4, PAGE_READWRITE, &p); o_ReadFile = (decltype(o_ReadFile))a; *t = (void *)H_ReadFile; VirtualProtect(t, 4, p, &p); Log("ReadFile intercepte"); return; }
+}
+
+// --- petite fenetre en arriere-plan, sans prendre le focus ; le jeu garde sa resolution de rendu
+static int g_winW; static WNDPROC o_Wnd; static HWND g_prevFg;
+static LRESULT CALLBACK H_Wnd(HWND w, UINT m, WPARAM a, LPARAM b) {
+    // Le jeu ne voit ni le redimensionnement (image etiree par Present) ni la perte de focus (il continue de tourner).
+    if (m == WM_SIZE || m == WM_KILLFOCUS || (m == WM_ACTIVATEAPP && !a) || (m == WM_ACTIVATE && !LOWORD(a))) return 0;
+    if (m == WM_GETMINMAXINFO || m == WM_NCHITTEST || m == WM_WINDOWPOSCHANGING || (m == WM_SYSCOMMAND && (a & 0xfff0) != SC_CLOSE)) return DefWindowProcA(w, m, a, b);
+    if (m == WM_SIZING) {  // garde le 16/9
+        RECT *r = (RECT *)b, f = {0, 0, 0, 0}; AdjustWindowRect(&f, GetWindowLongA(w, GWL_STYLE), FALSE);
+        int dx = f.right - f.left, dy = f.bottom - f.top;
+        if (a == WMSZ_TOP || a == WMSZ_BOTTOM) r->right = r->left + (r->bottom - r->top - dy) * 16 / 9 + dx;
+        else { int h = (r->right - r->left - dx) * 9 / 16 + dy; if (a == WMSZ_TOPLEFT || a == WMSZ_TOPRIGHT) r->top = r->bottom - h; else r->bottom = r->top + h; }
+        return TRUE;
+    }
+    return CallWindowProcA(o_Wnd, w, m, a, b);
+}
+static void SmallWindow(HWND w) {
+    if (!g_winW || !w) return;
+    if (!o_Wnd) o_Wnd = (WNDPROC)SetWindowLongA(w, GWL_WNDPROC, (LONG)H_Wnd);
+    SetWindowLongA(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
+    SetWindowLongA(w, GWL_EXSTYLE, 0);
+    RECT wa, r = {0, 0, g_winW, g_winW * 9 / 16};
+    SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0); AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
+    int W = r.right - r.left, H = r.bottom - r.top;
+    SetWindowPos(w, HWND_BOTTOM, wa.right - W, wa.bottom - H, W, H, SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    if (g_prevFg && g_prevFg != w) SetForegroundWindow(g_prevFg);
+}

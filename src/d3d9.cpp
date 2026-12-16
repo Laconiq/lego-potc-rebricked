@@ -34,6 +34,7 @@ static CompileFn o_Compile;
 static std::unordered_map<unsigned long long, Blob> g_mods;                       // hash bytecode d'origine -> bytecode remaster
 static std::unordered_map<IDirect3DPixelShader9 *, IDirect3DPixelShader9 *> g_ps;  // shader d'origine -> shader remaster
 static IDirect3DPixelShader9 *g_cur;
+static std::unordered_map<void *, unsigned long long> g_hash;                      // shader -> hash de son bytecode
 static unsigned g_nCompile, g_nFail, g_nSwap, g_frame;
 
 static void Log(const char *f, ...) {
@@ -123,7 +124,6 @@ static HRESULT WINAPI H_Compile(const char *src, UINT len, const D3DXMACRO *def,
     return hr;
 }
 
-// ---------------------------------------------------------------- device
 template <class F> static void Hook(void *obj, int i, F mine, F &orig) {
     void **vt = *(void ***)obj;
     if (vt[i] == (void *)mine) return;
@@ -134,6 +134,13 @@ template <class F> static void Hook(void *obj, int i, F mine, F &orig) {
 using Dev = IDirect3DDevice9;
 static HRESULT(STDMETHODCALLTYPE *o_CreatePS)(Dev *, const DWORD *, IDirect3DPixelShader9 **);
 static HRESULT(STDMETHODCALLTYPE *o_SetPS)(Dev *, IDirect3DPixelShader9 *);
+static bool FxDraw(Dev *, D3DPRIMITIVETYPE, UINT, UINT);
+static IDirect3DSurface9 *TwinSurf(IDirect3DSurface9 *);
+static void FxRelease(bool);
+#include "dev.h"
+#include "fx.h"
+
+// ---------------------------------------------------------------- device
 static HRESULT(STDMETHODCALLTYPE *o_Present)(Dev *, const RECT *, const RECT *, HWND, const RGNDATA *);
 static HRESULT(STDMETHODCALLTYPE *o_Reset)(Dev *, D3DPRESENT_PARAMETERS *);
 static HRESULT(STDMETHODCALLTYPE *o_CreateDevice)(IDirect3D9 *, UINT, D3DDEVTYPE, HWND, DWORD, D3DPRESENT_PARAMETERS *, Dev **);
@@ -142,7 +149,10 @@ static HRESULT STDMETHODCALLTYPE H_CreatePS(Dev *d, const DWORD *code, IDirect3D
     HRESULT hr = o_CreatePS(d, code, out);
     if (FAILED(hr) || !out || !*out) return hr;
     auto h = Hash(code, CodeSize(code));
+    if (g_dump) WriteAll(g_root + "dump\\" + Hex(h) + ".pso", code, CodeSize(code));
     std::lock_guard<std::recursive_mutex> l(g_mx);
+    g_hash[*out] = h;
+    if (auto own = PS(d, ("ps_" + Hex(h)).c_str(), "ps_2_0")) { own->AddRef(); auto o2 = g_ps.find(*out); if (o2 != g_ps.end()) o2->second->Release(); g_ps[*out] = own; return hr; }
     auto old = g_ps.find(*out);  // adresse reutilisee par un nouveau shader
     if (old != g_ps.end()) { old->second->Release(); g_ps.erase(old); }
     auto it = g_mods.find(h);
@@ -174,8 +184,9 @@ static void Shot(Dev *d, const std::string &name) {
 static void InstallDevice(Dev *d) {
     Hook(d, 106, H_CreatePS, o_CreatePS);
     Hook(d, 107, H_SetPS, o_SetPS);
+    FxHooks(d);
 }
-static void Toggle(Dev *d, bool on) { g_enabled = on; o_SetPS(d, Pick(g_cur)); Log("remaster=%d", on); }
+static void Toggle(Dev *d, bool on) { g_enabled = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
 
 static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b, HWND w, const RGNDATA *r) {
     static bool down;
@@ -191,11 +202,16 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
             if (s == "on") Toggle(d, true);
             else if (s == "off") Toggle(d, false);
             else if (s.rfind("shot ", 0) == 0) Shot(d, s.substr(5));
+            else DevCommand(s);
         }
     }
+    static DWORD t0 = GetTickCount();
+    if (g_frame % 600 == 0) { DWORD t = GetTickCount(); Log("%.1f images/s", 600000.0 / max(1ul, t - t0)); t0 = t; }
     if (g_frame % 600 == 0) Log("frame %u compiles=%u echecs=%u shaders=%u swaps=%u", g_frame, g_nCompile, g_nFail, (unsigned)g_ps.size(), g_nSwap);
     g_nSwap = g_frame % 600 == 0 ? 0 : g_nSwap;
+    g_posted = false;
     InstallDevice(d);
+    DevFrame(d);
     return o_Present(d, a, b, w, r);
 }
 static void Fix(D3DPRESENT_PARAMETERS *p) {
@@ -203,6 +219,7 @@ static void Fix(D3DPRESENT_PARAMETERS *p) {
 }
 static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Fix(p);
+    FxRelease(false);
     HRESULT hr = o_Reset(d, p);
     Log("Reset %ux%u hr=%08lx", p ? p->BackBufferWidth : 0, p ? p->BackBufferHeight : 0, hr);
     return hr;
@@ -216,6 +233,7 @@ static HRESULT STDMETHODCALLTYPE H_CreateDevice(IDirect3D9 *o, UINT a, D3DDEVTYP
         InstallDevice(*out);
         Hook(*out, 16, H_Reset, o_Reset);
         Hook(*out, 17, H_Present, o_Present);
+        SmallWindow(w);
     }
     return hr;
 }
@@ -249,10 +267,16 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
         g_enabled = GetPrivateProfileIntA("remaster", "start", 1, ini.c_str());
         g_dump = GetPrivateProfileIntA("dev", "dump", 0, ini.c_str());
+        g_devpad = GetPrivateProfileIntA("dev", "pad", 0, ini.c_str());
+        g_winW = GetPrivateProfileIntA("dev", "window", 0, ini.c_str());
+        g_prevFg = GetForegroundWindow();
+        char lv[128]; GetPrivateProfileStringA("dev", "level", "", lv, 128, ini.c_str()); g_level = lv;
         g_windowed = GetPrivateProfileIntA("dev", "windowed", 0, ini.c_str());
         GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str());
     }
     HookCompile();
+    if (g_devpad) HookPad();
+    HookRead();
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
     if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
     return o;
