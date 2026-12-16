@@ -1,0 +1,48 @@
+# Patch note
+
+Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenue : voir `AGENTS.md`.
+
+## Non publié (future première version)
+
+### Image
+
+- **Résolution interne plus élevée** : le jeu est calculé à 150 % de la résolution de l'écran, puis réduit (en 2560x1440,
+  l'image est calculée en 4K). Réglable de 100 à 200 %.
+- **Rendu HDR** : l'image est calculée en 16 bits flottants au lieu de 8 bits. Les hautes lumières gardent leur détail
+  et leur teinte au lieu de virer au blanc.
+- **Nouvel étalonnage des couleurs** : contraste filmique, ombres plus lisibles, couleurs très saturées adoucies.
+- **Contours lissés** par un anticrénelage ajouté sur l'image finale, avec un léger gain de netteté.
+- **Dégradés plus propres** : un tramage invisible limite les bandes de couleur.
+- **Textures nettes de biais** : filtrage anisotrope 16x sur les sols et les murs vus en oblique.
+
+### Lumière et ombres
+
+- **Ombres 4 fois plus fines** : 4096 pixels de côté par zone d'ombre, contre 1024 à l'origine.
+- **Bord des ombres naturel** : net près de l'objet, plus doux en s'éloignant.
+- **Occlusion ambiante** : les creux et les angles s'assombrissent, les objets sont mieux posés dans le décor.
+- **Ombres de contact** pour les petits détails que les ombres du jeu ne captent pas.
+- **Éclairage du soleil refait** : reflets plus réalistes, lumière du ciel par le haut et rebond chaud par le bas.
+- **Plastique LEGO verni** : les personnages reflètent le ciel comme de vraies figurines.
+
+### Interface
+
+- **Interface HD** : portraits, cœurs, pièces, boussole, menus, boutons et polices en définition 4 fois supérieure.
+  Les logos, les écrans de chargement et les décors des écrans de progression restent ceux d'origine.
+
+### Confort
+
+- **F9 : original ou remaster**, instantanément et en pleine partie. La touche se change dans `remaster.ini`.
+- **Aucun fichier du jeu modifié** : pour désinstaller, supprimer `d3d9.dll` et le dossier `remaster/`.
+
+### Bugs du jeu d'origine corrigés
+
+Aucun pour l'instant.
+
+## En cours (à ne pas annoncer)
+
+Code présent, mais pas encore validé. Une entrée monte dans « Non publié » une fois terminée et vérifiée en jeu.
+
+- **Eau refaite** : reflets du décor, transparence selon la profondeur, jeux de lumière sur le fond, écume au rivage et
+  autour des objets, scintillement du soleil.
+- **Menu de réglages en jeu** (F10, ou les deux sticks enfoncés) : chaque effet réglable séparément, au clavier ou à la
+  manette, avec sauvegarde. La résolution interne et la définition des ombres s'appliquent au lancement suivant.

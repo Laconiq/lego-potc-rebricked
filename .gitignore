@@ -2,3 +2,8 @@ extracted/
 build/
 captures/
 backup/
+# Généré par tools/agent-config/sync.py
+/.agents/
+/.codex/
+.claude/settings.local.json
+__pycache__/

@@ -1,0 +1,48 @@
+{
+  "project": "LEGO Pirates of the Caribbean : remaster",
+  "lang": "fr",
+  "read": ["AGENTS.md", "README.md", "CHANGELOG.md"],
+  "git": {
+    "base": "dev",
+    "flow": "direct",
+    "merge": "agent",
+    "branch": "{type}/{key}-{slug}",
+    "requiredChecks": []
+  },
+  "tracker": {
+    "kind": "github",
+    "github": {
+      "repo": "Laconiq/lego-potc-remaster",
+      "inProgressLabel": "en-cours",
+      "closeKeyword": "Closes"
+    },
+    "labels": {
+      "type": {
+        "bug": "quelque chose se comporte ou s'affiche mal, dans le mod ou dans le jeu d'origine",
+        "amélioration": "un effet, un réglage ou un confort nouveau ou meilleur",
+        "décision": "un choix à faire avant de coder"
+      },
+      "domain": {
+        "image": "résolution, couleurs, anticrénelage, netteté, textures du décor",
+        "lumière": "soleil, ombres, occlusion, reflets du plastique",
+        "eau": "",
+        "interface": "HUD, menus du jeu, polices, boutons, textures HD",
+        "réglages": "menu du mod, raccourcis, remaster.ini",
+        "compatibilité": "plantages, performances, cartes graphiques, formats d'écran",
+        "outils": "scripts, tests, compilation, configuration des agents",
+        "sortie": "paquet, installation, page et documentation de la version publiée"
+      },
+      "domainMax": 2,
+      "extra": {
+        "jeu-original": "le défaut existe aussi sans le mod : une fois corrigé, il va dans « Bugs du jeu d'origine corrigés » du patch note"
+      }
+    },
+    "routing": {
+      "décision": "pas de code : présenter les options, consigner la réponse en commentaire, proposer le ticket d'implémentation"
+    }
+  },
+  "checks": {
+    "build": ["cmd //c '.\\build.bat'"],
+    "capture": "bash tools/ab.sh <nom>, jeu lancé avec le mod : original et remaster dans captures/<nom>_ab.jpg (voir .claude/toolkit/work.md)"
+  }
+}

@@ -1,0 +1,60 @@
+# LEGO Pirates of the Caribbean : remaster
+
+Règles des agents qui travaillent dans ce dépôt : Claude Code les lit par `CLAUDE.md`, ChatGPT (Codex) directement.
+
+Mod graphique du jeu PC : un proxy `d3d9.dll` qui remplace les shaders, les cibles de rendu et les textures d'interface.
+Fonctionnement, compilation et outils : `README.md`. Le mod n'est pas encore publié.
+
+## Configuration des agents
+
+La source est ce fichier et `.claude/` ; `CLAUDE.md` ne fait qu'importer ce fichier. Une règle du projet s'écrit ici, un
+skill du projet dans `.claude/skills/<nom>/SKILL.md`. ChatGPT y accède par `python tools/agent-config/sync.py`, à lancer
+une fois par clone ou worktree, puis après tout changement de `.claude/agents/`, des hooks ou de `.mcp.json`, et à la
+création du premier skill (`--check` dit ce qui n'est plus à jour). `.agents/` et `.codex/` sont générés : jamais modifiés
+à la main, jamais commités.
+
+## Branches
+
+- `dev` : la branche de travail. Les commits y vont directement, sans PR.
+- `main` : vide jusqu'à la première version. Elle n'avance que sur demande, pour publier.
+- Conventional Commits en français, comme l'historique.
+
+## Tickets
+
+Le backlog est la liste des issues de `Laconiq/lego-potc-remaster`. Pas de liste parallèle dans un fichier.
+
+- **Noter** : le skill `create-ticket` du plugin `workflow`, ou `gh issue create` en français avec un label de type et un
+  label de domaine. Tout ce qu'on remarque et laisse pour plus tard y va : bug vu en passant, niveau non testé, valeur à
+  régler à l'œil.
+- **Traiter** : le skill `work` du même plugin (`/work 12`). Configuration : `.claude/toolkit.json` et
+  `.claude/toolkit/work.md`.
+- **Fermer** : `Closes #12` dans le message de commit ; l'issue se ferme quand le commit arrive sur `dev`.
+- Un défaut visible aussi dans le jeu sans le mod porte en plus le label `jeu-original`.
+- « Qu'est-ce qu'il reste à faire ? » : répondre depuis `gh issue list`.
+
+## Patch note : à tenir à chaque changement
+
+`CHANGELOG.md` servira de patch note à la sortie. **Toute tâche qui change ce que le joueur voit, entend ou peut faire
+le met à jour avant d'être déclarée finie, dans le même commit que le code.**
+
+- **Le point de comparaison est le jeu d'origine**, pas la version d'hier. Corriger un défaut introduit par le mod et
+  jamais publié n'ajoute pas de ligne : au besoin, corriger celle de l'effet concerné.
+- **Une ligne par effet, toujours à jour.** Si un effet change, modifier sa ligne ; s'il est retiré, la supprimer.
+- **« Bugs du jeu d'origine corrigés »** est réservé aux défauts constatés dans le jeu sans le mod (F9 en mode original,
+  ou mieux, sans la DLL) : ce sont les tickets `jeu-original` fermés.
+- **« En cours »** reçoit ce qui est codé mais pas vérifié en jeu. Monter l'entrée dans « Non publié » après avoir
+  regardé une capture avant / après (`tools/ab.sh`).
+- **Écrire pour un joueur** : ce qu'il voit d'abord, un chiffre vérifié dans le code si utile. Pas de nom de fichier
+  source, de fonction, de shader ni de numéro de ticket.
+- **Ne rien y mettre** pour un refactor, un outil de développement ou de la documentation.
+
+À la sortie d'une version, et seulement sur demande : renommer « Non publié » en `## 1.0.0 (AAAA-MM-JJ)`, y résumer sous
+« Limites connues » les bugs encore ouverts, et rouvrir une section « Non publié » vide au-dessus. Dès lors, le point de
+comparaison devient la dernière version publiée.
+
+## À savoir
+
+- Plusieurs sessions travaillent souvent dans ce dossier en même temps. Relire un fichier juste avant de le modifier, ne
+  committer que ses propres changements (`git commit -- <fichiers>`), ne jamais annuler ceux qu'on ne reconnaît pas, ne
+  jamais changer la branche du dossier principal.
+- `extracted/`, `captures/`, `backup/` et `build/` contiennent du contenu du jeu ou en dérivent : ne jamais les committer.
