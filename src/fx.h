@@ -163,6 +163,7 @@ static Target g_rt[6 + 6];                       // 6..11: bloom levels
 static struct WetView {
     bool water, rain;
     float camera[3][4];  // inverse projection, up and near plane of this view
+    float mist[4][4];    // tint and density, then world X, world Z and view translation
 } g_wet;
 // Capture the environment and its orientation together from an opaque draw.
 // The game unbinds the cubemap before its deferred lighting pass.
@@ -383,6 +384,29 @@ template <class F> static void WaterHeight(Dev *d, F draw, IDirect3DSurface9 *rt
     o_SetDS(d, ds);
     g_sb->Apply();
 }
+// Water shader plus level lighting distinguishes the jungle from the sunny
+// Pelegosto beach. Heights are the measured water planes in world coordinates.
+static void CaptureMist(unsigned long long shader, const float view[4][4]) {
+    static const struct { unsigned long long shader; float r, g, b, height, density; } sites[] = {
+        {0x32aef7ce09bffb2cull, .45f, .49f, .84f,  .211f, .33f}, // Upriver
+        {0x8e1a64007ba22820ull, .22f, .53f, .73f, -.020f, .22f}, // Singapore
+        {0x1c02fa2a13911f04ull, .90f, .88f, .75f, 1.178f, .21f}, // Fountain jungle
+    };
+    for (auto &site : sites) {
+        if (site.shader != shader || fabsf(g_sunCol[0] - site.r) > .015f ||
+            fabsf(g_sunCol[1] - site.g) > .015f || fabsf(g_sunCol[2] - site.b) > .015f) continue;
+        const float strength[] = {0, .55f, 1, 1.65f};
+        auto &m = g_wet.mist;
+        memcpy(m[0], g_sunCol, sizeof g_sunCol);
+        m[0][3] = site.density * strength[g_mist];
+        memcpy(m[1], view[0], sizeof m[1]);
+        memcpy(m[2], view[2], sizeof m[2]);
+        memcpy(m[3], view[3], sizeof m[3]);
+        m[1][3] = site.height;
+        m[2][3] = (GetTickCount() % 42000) * (6.2831853f / 42000);
+        break;
+    }
+}
 template <class F> static bool WaterPass(Dev *d, F draw) {
     if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
@@ -421,7 +445,8 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         float c[8][4] = {{1.0f / w, 1.0f / hh, (float)w, (float)hh}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (GetTickCount() % 3600000) / 1000.0f},
                          {cam[0][0], cam[0][3], cam[3][0], 0}, {view[0][0], view[0][1], view[0][2], view[3][0]}, {view[2][0], view[2][1], view[2][2], view[3][1]},
                          {g_sunDir[0], g_sunDir[1], g_sunDir[2], view[3][2]}, {g_sunCol[0], g_sunCol[1], g_sunCol[2], 0}};
-        if (Wetness() > 0) WaterHeight(d, draw, rt, ds, w, hh, c[2]);
+        if (g_mist && !g_wet.mist[0][3]) CaptureMist(h->second, view);
+        if (Wetness() > 0 || g_wet.mist[0][3]) WaterHeight(d, draw, rt, ds, w, hh, c[2]);
         if (sea == g_sea.end()) {
         memcpy(g_wet.camera, c[1], sizeof g_wet.camera);
         Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
@@ -505,13 +530,14 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     // Opaque sea is drawn before the sun, transparent water after it. In both
     // cases use the depth of the solid scenery, before the transparent layers.
     IDirect3DBaseTexture9 *input = scene;
-    if (Wetness() > 0 && (g_wet.rain || g_wet.water) && (g_waterReady || g_smokeSun.depth)) {
+    if ((Wetness() > 0 || g_wet.mist[0][3]) && (g_wet.rain || g_wet.water) && (g_waterReady || g_smokeSun.depth)) {
         auto wet = PS(d, "wet");
         auto depth = g_waterReady ? g_rt[5].t : g_smokeSun.depth;
         if (wet && depth && T.s && SUCCEEDED(o_SetRT(d, 0, T.s))) {
             float params[] = {Wetness(), g_wet.rain ? 1.f : 0.f, g_wet.water ? 1.f : 0.f, g_waterReady ? 1.f : 0.f};
             d->SetPixelShaderConstantF(217, g_wet.camera[0], 3);
             d->SetPixelShaderConstantF(220, params, 1);
+            d->SetPixelShaderConstantF(212, g_wet.mist[0], 4);
             Samp(d, 0, scene, D3DTEXF_LINEAR);
             Samp(d, 1, depth, D3DTEXF_POINT);
             Samp(d, 2, g_wet.water ? g_rt[6].t : nullptr, D3DTEXF_POINT);

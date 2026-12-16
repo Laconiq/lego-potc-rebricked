@@ -13,6 +13,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 - **Metal reflections** pick up the colors of the surroundings on shiny metal surfaces and spinning studs.
   Gold and silver studs keep their distinct colors at a distance.
+- **Low mist** drifts across the swamp in Upriver, the Singapore waterfront and the jungle near the Fountain of Youth.
+  It thins above the ground so characters and objects stay in view.
 
 ## 0.9.0 (2026-12-16)
 

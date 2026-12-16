@@ -3,6 +3,10 @@ sampler2D scene : register(s0);
 sampler2D depth : register(s1);
 sampler2D water : register(s2);
 float4 wet : register(c220); // strength, rainfall, water mesh, linear depth
+float4 mist : register(c212); // light color, density
+float4 axisX : register(c213); // w = water level
+float4 axisZ : register(c214); // w = drift phase
+float4 translation : register(c215);
 
 float Z(float2 uv)
 {
@@ -13,12 +17,8 @@ float Z(float2 uv)
 float3 Position(float2 uv) { return EyePos(uv, Z(uv)); }
 float3 ColorAt(float2 uv) { return tex2Dlod(scene, float4(uv, 0, 0)).rgb; }
 
-float4 main(float2 uv : TEXCOORD0) : COLOR
+float4 WetFilm(float2 uv, float4 base, float3 p, float2 surface)
 {
-	float4 base = tex2Dlod(scene, float4(uv, 0, 0));
-	float3 p = Position(uv);
-	if (p.z <= 0 || p.z > 40) return base;
-	float2 surface = tex2Dlod(water, float4(uv, 0, 0)).rg;
 	float height = dot(p, gUp.xyz) - surface.x;
 	float edge = 0;
 	if (wet.z && surface.y > 0) {
@@ -70,4 +70,31 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
 	float gloss = 0.10 + 0.30 * fresnel + 0.16 * rain;
 	float3 film = lerp(base.rgb * (0.63 + 0.15 * rain), reflection, gloss);
 	return float4(max(0, lerp(base.rgb, film, amount)), base.a);
+}
+
+float4 main(float2 uv : TEXCOORD0) : COLOR
+{
+	float4 base = tex2Dlod(scene, float4(uv, 0, 0));
+	float3 p = Position(uv);
+	if (p.z <= 0 || p.z > 40) return base;
+	float2 surface = tex2Dlod(water, float4(uv, 0, 0)).rg;
+	[branch] if (wet.x > 0) base = WetFilm(uv, base, p, surface);
+	[branch] if (mist.w <= 0) return base;
+
+	// Stop at the first visible surface. Continue the water plane over
+	// the banks so the haze thins smoothly across the shoreline.
+	if (surface.y > 0 && surface.y < p.z) p *= surface.y / p.z;
+	float3 delta = p - translation.xyz;
+	float h = max(0, dot(delta, gUp.xyz) - axisX.w);
+	float distanceFade = smoothstep(1.1, 4.8, p.z) * (1 - smoothstep(26, 40, p.z));
+	float2 xz = float2(dot(delta, axisX.xyz), dot(delta, axisZ.xyz));
+	float t = axisZ.w;
+	float a = sin(dot(xz, float2(2.1, 3.8)) + t + sin(1.7 * xz.x - t));
+	float b = sin(dot(xz, float2(5.3, -1.6)) - t + a);
+	// Blend the wisps together before they shrink into distant stripes.
+	float detail = 0.14 * a + 0.18 * b + 0.11 * sin(11 * xz.y + b + t * 2);
+	float wisps = 0.78 + detail * (1 - smoothstep(4, 10, p.z));
+	float density = mist.w * distanceFade * exp2(-4.4 * h) * wisps;
+	float3 tint = float3(0.26, 0.32, 0.34) + 0.42 * mist.rgb;
+	return float4(lerp(base.rgb, tint, density), base.a);
 }
