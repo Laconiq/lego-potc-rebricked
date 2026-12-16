@@ -61,6 +61,7 @@ static HRESULT(STDMETHODCALLTYPE *o_DPUP)(Dev *, D3DPRIMITIVETYPE, UINT, const v
 static HRESULT(STDMETHODCALLTYPE *o_SR)(Dev *, IDirect3DSurface9 *, const RECT *, IDirect3DSurface9 *, const RECT *, D3DTEXTUREFILTERTYPE);
 static HRESULT(STDMETHODCALLTYPE *o_Clear)(Dev *, DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
 template <class F> static bool HudDraw(Dev *, UINT, UINT, bool, F);
+static bool g_noHud;  // "nohud" in cmd.txt: no interface over the scene, in both modes, for before / after captures
 static void WantSize(HWND);
 static bool FromBack(Dev *, IDirect3DSurface9 *); static void NoteCopy(IDirect3DSurface9 *);
 static void HudClear(DWORD); static void HudComposed(Dev *);
@@ -106,6 +107,7 @@ static void DevCommand(const std::string &s) {
     unsigned b; int lx, ly, rx, ry, n;
     char nm[64]; float sec;
     if (s == "trace") g_wantTrace = true;
+    else if (s == "nohud" || s == "hud on") { g_noHud = s == "nohud"; Log("interface hidden=%d", g_noHud); }
     else if (s == "water") WaterReport();
     else if (sscanf(s.c_str(), "lanterns %d", &n) == 1 && n >= 0 && n <= 3) g_lanterns = n;
     else if (sscanf(s.c_str(), "metal %d", &n) == 1 && n >= 0 && n <= 3) g_metal = n;
