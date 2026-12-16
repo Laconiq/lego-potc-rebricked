@@ -70,6 +70,7 @@ Aucun pour l'instant.
 
 Code présent, mais pas encore validé. Une entrée monte dans « Non publié » une fois terminée et vérifiée en jeu.
 
+- **Flammes en HD** — le pack de textures affine les contours des flammes animées sur le pont des navires.
 - **Manettes récentes** — le jeu peut lire les commandes d’une DualSense et des manettes Xbox One et Series,
   avec détection en cours de partie.
 - **Touches et guides de commandes** — pictogrammes Xbox et DualSense en HD et guides sur le fond d’origine.

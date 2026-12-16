@@ -1,4 +1,4 @@
-"""Extrait l'interface et les ciels, puis lance Real-ESRGAN sans écrire dans le jeu."""
+"""Extrait les textures du pack et lance Real-ESRGAN sans écrire dans le jeu."""
 import argparse
 import hashlib
 import io
@@ -59,7 +59,9 @@ PROGRESS = {
     'stuff/status_screen/status_screen_nxg.gsc': ('commun', {'status_clouds', 'status_clouds_overlay'}),
 }
 SKIES = skies.scenes(dat.A)
-SCENES = LOADING | PROGRESS | SKIES
+FIRE = 'levels/vfx/vfx_fire/vfx_fire_nxg.gsc'
+FLAMES = {f'flamea_anim_{i}' for i in range(32)}
+SCENES = LOADING | PROGRESS | SKIES | {FIRE: ('feu', FLAMES)}
 
 # Ce conteneur inclut aussi des textures de scène, des masques et des normales.
 HUD_NAMES = {
@@ -90,6 +92,8 @@ def texture_names(data, offsets):
 
 
 def category(path):
+    if path == FIRE:
+        return 'Particules'
     if path in SKIES:
         return 'Ciels'
     if path in PROGRESS:
@@ -143,7 +147,8 @@ def extract():
             name = Path(path).stem.removesuffix('_nxg')
             if path in SCENES:
                 scene, selected = SCENES[path]
-                stem = Path(names[index]).stem
+                # La première image des flammes est nommée flameA, les suivantes flamea.
+                stem = Path(names[index]).stem.lower()
                 if stem not in selected:
                     continue
                 name = scene + '-' + stem.replace(' ', '_')
@@ -182,6 +187,8 @@ def extract():
                 entries[-1]['scale'] = 2
             if path in PROGRESS and stem in SEA:
                 entries[-1]['wrap'] = 32
+    if {Path(e['texture']).stem.lower() for e in entries if e['source'] == FIRE} != FLAMES:
+        raise ValueError('Séquence de flammes incomplète')
     expected = sum(len(names) for _, names in SKIES.values())
     found = [e for e in entries if e['source'] in SKIES and not e['empty']]
     if len(found) != expected or len({e['sha256'] for e in found}) != expected:
@@ -204,7 +211,9 @@ def prepare(entry, inputs):
         rgba = np.array(image)
     rgb, alpha = rgba[:, :, :3], rgba[:, :, 3]
     clear = alpha == 0
-    if clear.any() and not clear.all():
+    # Les flammes ont un halo coloré jusque dans les pixels transparents.
+    # Ne pas étendre le feu sur le fond noir utilisé en mélange additif.
+    if entry['source'] != FIRE and clear.any() and not clear.all():
         _, labels = cv2.distanceTransformWithLabels(
             clear.astype('uint8'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
         rgb[clear] = rgb[~clear][labels[clear] - 1]
@@ -215,7 +224,8 @@ def prepare(entry, inputs):
         rgb = cv2.copyMakeBorder(rgb, py, py, px, px, cv2.BORDER_WRAP)
     Image.fromarray(rgb).save(inputs / file)
     # Le DXT1 ne laisse qu'un bit de transparence. Lisser le masque séparément.
-    use_mask = (entry['format'] == 'DXT1' and clear.any()) or entry['group'] == 'Polices'
+    use_mask = ((entry['format'] == 'DXT1' and clear.any()) or entry['group'] == 'Polices'
+                or entry['source'] == FIRE)
     if use_mask:
         Image.fromarray(alpha).convert('RGB').save(inputs / ('mask-' + file))
     return use_mask
@@ -282,7 +292,9 @@ def finish(entry, results, dest, use_mask):
                 # Borner les écarts du réseau pour préserver les silhouettes.
                 base = np.asarray(alpha, dtype=np.int16)
                 refined = np.asarray(inferred.convert('L'))
-                limited = np.clip(refined, base - 72, base + 72)
+                # Conserver les transitions progressives du feu d'une image à l'autre.
+                limit = 24 if entry['source'] == FIRE else 72
+                limited = np.clip(refined, base - limit, base + limit)
                 fixed = (base == 0) | (base == 255)
                 limited[fixed] = base[fixed]
                 alpha = Image.fromarray(limited.astype('uint8'))
@@ -299,7 +311,8 @@ def finish(entry, results, dest, use_mask):
 def texture_model(entry, model):
     # Le modèle d'interface découpe les nuages en aplats. Garder les nuances
     # avec le modèle photo, tout en produisant un seul dossier pour le pack.
-    return 'realesrgan-x4plus' if model == MODEL and entry['group'] == 'Ciels' else model
+    natural = entry['group'] == 'Ciels' or entry['source'] == FIRE
+    return 'realesrgan-x4plus' if model == MODEL and natural else model
 
 
 def upscale(entries, model, gpu):
