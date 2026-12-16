@@ -1,0 +1,51 @@
+# Bringing dev onto main prepares the version: a draft release with the mod zip, the HD pack zip and the installer.
+# Bastien reviews it and publishes it by hand.
+# The job runs on Bastien's PC (disposable runner, gh-runners skill, .claude/gh-runners.conf): it needs MSVC, Inno Setup
+# and the HD pack, made from the game's files and never committed. With no runner started, it waits in the queue.
+name: Release packages
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  packages:
+    runs-on: [self-hosted, windows, rebricked]
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: '1'
+      # HD pack prepared by tools/ui_pack.py in Bastien's working folder. Elsewhere: repository variable REBRICKED_UI.
+      REBRICKED_UI: ${{ vars.REBRICKED_UI || 'S:\Git\lego-potc-remaster\build\ui' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          clean: false  # keeps build/ (downloaded SDL3) from one version to the next
+
+      - name: Version and notes
+        id: v
+        run: |
+          mkdir -p build
+          echo "version=$(python -B tools/release_notes.py build/notes.md)" >> "$GITHUB_OUTPUT"
+
+      - name: Packages
+        run: python -B tools/package.py --ui "$REBRICKED_UI" --verify
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.v.outputs.version }}
+        run: |
+          # A draft left by an earlier push of the same version is replaced; a published release, never.
+          if gh release view "v$V" --json isDraft -q .isDraft 2>/dev/null | grep -q true; then gh release delete "v$V" --yes; fi
+          gh release create "v$V" build/package/"$V"/* --draft --target "$GITHUB_SHA" \
+            --title "Rebricked $V" --notes-file build/notes.md
