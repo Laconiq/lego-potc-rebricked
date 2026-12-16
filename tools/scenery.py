@@ -1,4 +1,4 @@
-"""Prepares the DXT scenery supplement of the HD pack from the PC archives."""
+"""Prepares the scenery supplement of the HD pack from the PC archives."""
 import argparse
 import io
 from pathlib import Path, PurePosixPath
@@ -12,6 +12,7 @@ import numpy as np
 from PIL import Image
 
 import dat
+import seabed
 from lz2k import decompress
 from ui_hd import ENGINE, ROOT, dds_digest, texture_names
 
@@ -121,19 +122,22 @@ SURFACES = {
     ),
     '1-4jacksisland_a': (
         ('sh_rock_01_diff', 'sh_rock_01_nm'),
+        ('sh_rock_piece_01_diff', 'sh_rock_piece_02_nm'),
         ('lw_jettyplanks_diff', 'lw_jettyplanks_norm'),
+    ),
+    '1-1portroyal_c': (
+        ('sh_rock_piece_01_diff', 'sh_rock_piece_02_nm'),
     ),
 }
 
 
-def materials(scene, pairs):
+def textures(scene, wanted):
     path, = (p for p in dat.A if p.startswith('levels/') and p.endswith('/' + scene + '_nxg.gsc'))
     data, compressed = dat.rd(path)
     if compressed:
         data = decompress(data, dat.A[path][1][2])
     offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
     names = texture_names(data, offsets)
-    wanted = {name for pair in pairs for name in pair}
     textures = {}
     for off, name in zip(offsets, names):
         key = PurePosixPath(name).stem.lower()
@@ -143,7 +147,7 @@ def materials(scene, pairs):
         # Two same-named ledges in the forge. Only the large one is kept.
         if scene == '1-1portroyal_a' and key in ('de_ledge', 'de_ledge_norm') and w == 256:
             continue
-        fmt = b'DXT5' if key == 'ga_wood_01_norm' else b'DXT1'
+        fmt = b'DXT5' if key in ('ga_wood_01_norm', 'lw_seaweedscreendoor_diff', 'ga_seaweed_02_diff') else b'DXT1'
         if (key in textures or data[off+84:off+88] != fmt or max(w, h) > 1024
                 or min(w, h) < 128 or levels != max(w, h).bit_length()):
             raise ValueError(f'Unexpected texture in {scene} for {key}')
@@ -153,8 +157,9 @@ def materials(scene, pairs):
         if len(raw) != size:
             raise ValueError(f'DDS truncated for {key}')
         textures[key] = raw
-    for color, normal in pairs:
-        yield (color, textures[color]), (normal, textures[normal])
+    if wanted - textures.keys():
+        raise ValueError(f'Missing textures in {scene}: {sorted(wanted - textures.keys())}')
+    return textures
 
 
 def decode(raw):
@@ -208,25 +213,37 @@ def upscale(inputs, outputs, gpu):
 def build(dest, gpu):
     dest.mkdir(parents=True, exist_ok=True)
     index = {}
-    for scene, pairs in SURFACES.items():
+    for scene in SURFACES | seabed.SOURCES:
         print(scene, flush=True)
+        pairs = SURFACES.get(scene, ())
+        colors = {color for color, _ in pairs}
+        normals = {normal for _, normal in pairs}
+        extra = set(seabed.SOURCES.get(scene, ()))
+        pngs = {name for name in extra if not name.endswith('_norm')}
+        sources = textures(scene, colors | normals | extra)
         with tempfile.TemporaryDirectory(dir=ROOT / 'build') as temp:
             inputs, outputs = Path(temp) / 'in', Path(temp) / 'out'
             inputs.mkdir()
             outputs.mkdir()
-            textures = list(materials(scene, pairs))
-            for (color, raw), _ in textures:
-                Image.fromarray(decode(raw)).save(inputs / (color + '.png'))
-            upscale(inputs, outputs, gpu)
-            for pair in textures:
-                for i, (name, raw) in enumerate(pair):
-                    h, w = struct.unpack_from('<II', raw, 12)
-                    fmt = raw[84:88].decode('ascii')
-                    sha = dds_digest(raw, 0, w, h, fmt)
+            for name, raw in sources.items():
+                if name in colors:
+                    Image.fromarray(decode(raw)).save(inputs / (name + '.png'))
+                elif name in pngs:
+                    seabed.prepare(name, raw).save(inputs / (name + '.png'))
+            if colors or pngs:
+                upscale(inputs, outputs, gpu)
+            for name, raw in sources.items():
+                h, w = struct.unpack_from('<II', raw, 12)
+                fmt = raw[84:88].decode('ascii')
+                sha = dds_digest(raw, 0, w, h, fmt)
+                result = outputs / (name + '.png')
+                if name in pngs:
+                    file = f'scenery-{name}-{sha[:8]}.png'
+                    seabed.finish(name, raw, result).save(dest / file)
+                else:
                     file = f'scenery-{name}-{sha[:8]}.dds'
-                    result = outputs / (name + '.png') if i == 0 else None
-                    (dest / file).write_bytes(encode(raw, decode(raw), result))
-                    index[sha] = f'{w} {h} {fmt} {sha} {file}\n'
+                    (dest / file).write_bytes(encode(raw, decode(raw), result if name in colors else None))
+                index[sha] = f'{w} {h} {fmt} {sha} {file}\n'
     tmp = dest / 'scenery.tmp'
     tmp.write_text(''.join(sorted(index.values())), encoding='ascii')
     tmp.replace(dest / 'scenery.txt')

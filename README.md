@@ -58,7 +58,7 @@ without changing the shaders.
    in `build/ui-test/`. It checks every texture, the toggles, a device reset, a missing PNG and an unknown hash. To prepare
    the pack alone, use `python -B tools/ui_pack.py`, optionally with the same `--model` as for generation.
 3. With the game closed, copy `build/d3d9.dll` next to `LEGOPirates.exe` and the content of `build/ui/` into `remaster/ui/`
-   with its `index.txt` file and, for scenery, `scenery.txt` and the `scenery-*.dds` files.
+   with its `index.txt` file and, for scenery, `scenery.txt`, `scenery-*.dds` and `scenery-*.png`.
 
 The proxy compares the size, the DXT format and the SHA-256 of the texture's first mip level on first display. It only
 loads the matching PNG or DDS files. Identical textures share an entry and empty textures are skipped. Without a pack, or
@@ -103,14 +103,30 @@ and shadows. Without the supplement or with the HD pack disabled, the game keeps
 
 ### HD pack scenery
 
-`tools/scenery.py` selects 76 surfaces with their normal maps. Scenes that use the same textures benefit automatically.
-Woven patterns and transparent cut-outs stay original. Generation uses the same dependencies as the PNGs, with a DXT1 and
-DXT5 DDS encoder (tested with Pillow 12.1.1).
+`tools/scenery.py` selects 78 surface pairs and the seabed textures below. Scenes that use the same texture blocks
+benefit automatically. Generation uses the same dependencies as the PNGs, with a DXT1 and DXT5 DDS encoder
+(tested with Pillow 12.1.1).
 
-Only the most detailed level is added, at double resolution. The following levels reuse the game's compressed blocks
+For DDS files, only the most detailed level is added, at double resolution. The following levels reuse the game's compressed blocks
 unchanged. The photo model refines colors with a 16-pixel margin taken from the opposite edges. Normal maps are
 interpolated separately. The Direct3D test also checks the format, the level count and the original blocks of the first
 reduced level.
+
+#### Seabed materials
+
+`tools/seabed.py` supplies 15 double-resolution PNGs and five DDS normal maps through the same scenery index.
+The PNGs keep detail through the mip levels generated at load time. The ripple shading and grain are baked into the
+sand color in texture space. The existing water pass handles light patterns and attenuation with depth.
+
+| Surface | PC scenes and materials | Shared use |
+|---|---|---|
+| Wet sand | Jack's Island A/C and Isla Cruces A/C use the 512 px `lw_plainlightbeachsandwet_diff` | Also in Hub C and on exposed wet shoreline. Dry sand and the shared `lw_portbeachsmooth2_1k_norm` stay original. |
+| Sandy and stony beds | Isla Cruces A and Port Royal C use `lw_seabedgrassy_1k_diff` and `lw_seabedstony_1k_diff`. Pelegosto C and Hub A have larger variants. | Ridges fade over darker patches of the grassy bed. The stony bed gets no ridges. |
+| Seaweed | `lw_seaweedscreendoor_diff` at Jack's Island and Isla Cruces, `ga_seaweed_diff` and `ga_seaweed_02_diff` at Whitecap, `lw_rockseaweed_diff` at Port Royal C | Also found in Tortuga and Isla de Muerta. Color extends into transparent pixels. The original opacity is scaled separately, without wind. |
+| Rocks | `sh_rock_piece_01_diff` and `sh_rock_piece_02_nm` at Jack's Island A/C and Port Royal C, `lw_sandyfloorpebbles_diff` and `lw_floorpebbles_norm` at Isla Cruces A/C | The same rocks appear above water. Whitecap A already uses the pack's `ga_rockflat_01`, `ga_rockedge_01/02` and `ga_rockpool_01` pairs. |
+
+No separate coral texture was identified in the NXG level and common object texture tables. The pack leaves shared
+LEGO pieces, geometry and the underwater color maps untouched.
 
 ### Generating the textures locally
 

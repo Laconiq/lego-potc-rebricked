@@ -230,9 +230,15 @@ def margins(entry, scale=1):
     return scale * entry.get('wrap_x', both), scale * both
 
 
+def extend_color(rgb, clear):
+    """Keep black DXT blocks from bleeding into cutout edges during upscaling."""
+    if clear.any() and not clear.all():
+        _, labels = cv2.distanceTransformWithLabels(
+            clear.astype('uint8'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+        rgb[clear] = rgb[~clear][labels[clear] - 1]
+
+
 def prepare(entry, inputs):
-    # Extend the color under the invisible pixels before the network runs.
-    # Otherwise the black of the DXT blocks bleeds into the edges on a light background.
     file = entry['file']
     with Image.open(OUT / 'original' / file) as image:
         rgba = np.array(image)
@@ -243,10 +249,8 @@ def prepare(entry, inputs):
     clear = alpha == 0
     # Flames have a colored halo even in the transparent pixels.
     # Do not extend the fire over the black background used for additive blending.
-    if entry['source'] != FIRE and clear.any() and not clear.all():
-        _, labels = cv2.distanceTransformWithLabels(
-            clear.astype('uint8'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
-        rgb[clear] = rgb[~clear][labels[clear] - 1]
+    if entry['source'] != FIRE:
+        extend_color(rgb, clear)
     # The sea repeats on both axes, panoramas only in width.
     # Give the network the opposite edge as a neighbor before removing the margin.
     px, py = margins(entry)

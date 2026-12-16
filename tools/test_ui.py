@@ -35,6 +35,35 @@ def foliage_cases(out, index):
     return len(expected)
 
 
+def seabed_cases(out, folder, lines):
+    import io
+    from PIL import Image
+    import scenery
+    import seabed
+
+    expected = []
+    for scene, names in seabed.SOURCES.items():
+        colors = {name for name in names if not name.endswith('_norm')}
+        if not colors:
+            continue
+        for name, raw in scenery.textures(scene, colors).items():
+            h, w = struct.unpack_from('<II', raw, 12)
+            fmt = raw[84:88].decode('ascii')
+            size = w*h // (2 if fmt == 'DXT1' else 1)
+            blocks = raw[128:128+size]
+            sha = hashlib.sha256(blocks).hexdigest()
+            file = f'scenery-{name}-{sha[:8]}.png'
+            expected.append(f'{w} {h} {fmt} {sha} {file}')
+            with Image.open(io.BytesIO(raw)) as src, Image.open(folder / file) as hd:
+                assert hd.size == (2*w, 2*h)
+                alpha = src.getchannel('A').resize(hd.size, Image.Resampling.BILINEAR)
+                assert hd.convert('RGBA').getchannel('A').tobytes() == alpha.tobytes()
+            out.write(struct.pack('<II4sIIII', w, h, fmt.encode(), size, 0, 2, 0))
+            out.write(blocks)
+    assert sorted(expected) == sorted(lines)
+    return len(expected)
+
+
 def fixtures():
     catalog = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
     by_name = {item['file']: item for item in catalog}
@@ -61,9 +90,15 @@ def fixtures():
             total += foliage_cases(out, foliage_index)
         scenery = ROOT / 'build/ui/scenery.txt'
         if scenery.exists():
+            lines = scenery.read_text().splitlines()
+            pngs = [line for line in lines if line.endswith('.png')]
+            if pngs:
+                total += seabed_cases(out, scenery.parent, pngs)
             # Level 1 of the DDS is the original PC texture. Check its
             # digest, then submit it to the driver as the game would.
-            for line in scenery.read_text().splitlines():
+            for line in lines:
+                if line.endswith('.png'):
+                    continue
                 w, h, fmt, sha, file = line.split()
                 w, h = int(w), int(h)
                 data = (scenery.parent / file).read_bytes()
