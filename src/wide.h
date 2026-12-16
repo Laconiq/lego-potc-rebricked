@@ -98,16 +98,22 @@ static void HudFrame() { g_calm = g_step ? g_calm + 1 : 0; g_lastStep = g_step; 
 static float g_hudSize = .80f, g_hudMargin = .04f;  // taille ; marge, en part de la hauteur de l'image
 static bool g_hudEdges;  // ecran plus large que 16/9 : coins aux bords de l'image, et non de la zone 16/9
 static bool HudShown(); static bool IsPaused() { return *(int *)0xdff1c8 > 0; }
-static bool HudZone(float x, float y, float &s, float &tx, float &ty) {  // place d'origine, de -1 a 1 dans la zone 16/9
+// Selection de personnage, roue de la boussole : le jeu les dessine aussi pendant que les panneaux sont la, en partie au centre de
+// l'ecran, ou le HUD ne va jamais. Tant qu'un tel ecran est ouvert, rien n'est pris pour l'aide en bas : sa grille ou sa roue y
+// descend aussi, et ne doit pas se defaire.
+static unsigned g_menuAt = ~0u;  // derniere image ou l'interface a dessine au centre
+static bool HudZone(float x, float y, float &s, float &tx, float &ty, bool tight = true) {  // place d'origine, de -1 a 1 dans la zone 16/9
     static const float kX = .77f, kRing = .1014f, kTop = .842f, kBottom = .80f;  // centre et rayon du portrait ; bords d'origine
     if (!g_enabled || g_film || !HudShown()) return false;
+    bool menu = g_frame - g_menuAt < 4;
     float z = g_hudSize, m = 2 * g_hudMargin;
     if (y > .3f && fabsf(x) > .44f) {
         float r = HudRatio(); s = z; tx = 1 - m / r - z * (kX + kRing / r) + (g_hudEdges ? 1 / g_hudK - 1 : 0); if (x < 0) tx = -tx;
         ty = 1 - m - z * kTop; return true;
     }
     if (y > .5f && !IsPaused()) { s = z; tx = 0; ty = 1 - m - z * kTop; return true; }  // objets de la boussole ; en pause, total des pieces
-    if (y < -.4f && !IsPaused()) { s = z = min(z, 1.1f); tx = 0; ty = z * kBottom + m - 1; return true; }  // aide, qui toucherait les bords au-dela ; en pause, les objets trouves sont la
+    if (y < -.4f && !IsPaused() && !menu) { s = z = min(z, 1.1f); tx = 0; ty = z * kBottom + m - 1; return true; }  // aide, qui toucherait les bords au-dela ; en pause, les objets trouves sont la
+    if (tight && fabsf(x) < .44f && y > -.4f && y < .3f) g_menuAt = g_frame;
     return false;
 }
 // Texte : triangles deja a l'ecran, redessines a partir d'une copie deplacee.
@@ -119,7 +125,7 @@ static bool HudText(Dev *d, UINT first, UINT prims) {
     float x0 = 9, x1 = -9, x, y0 = 9, y1 = -9, s, tx, ty;
     for (UINT i = 0; ok && i < n; i++) { auto v = (float *)&c[i * st]; x0 = min(x0, v[0]); x1 = max(x1, v[0]); y0 = min(y0, v[1]); y1 = max(y1, v[1]); }
     x = x1 < 0 ? x0 : x0 > 0 ? x1 : 0;  // bord exterieur : un long compteur de pieces s'etend vers le centre
-    ok = ok && HudZone(x, (y0 + y1) / 2, s, tx, ty);
+    ok = ok && HudZone(x, (y0 + y1) / 2, s, tx, ty, x1 - x0 < 1 && y1 - y0 < 1);  // un fondu ou un cadre n'ouvre pas de menu
     if (ok) {
         for (UINT i = 0; i < n; i++) { auto v = (float *)&c[i * st]; v[0] = (v[0] * s + tx) * g_hudK; v[1] = v[1] * s + ty; }
         o_DPUP ? o_DPUP(d, D3DPT_TRIANGLELIST, prims, c.data(), st) : d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, prims, c.data(), st);
