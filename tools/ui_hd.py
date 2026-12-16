@@ -37,6 +37,28 @@ LOADING = {
     }),
 }
 
+# La scène commune et le premier film partagent la même mer. L'index du
+# pack déduplique les DDS identiques, y compris les nuages des autres films.
+SEA = {'lw_bigsolidcalmsea_diff', 'lw_bigsolidchoppysea1_diff'}
+PROGRESS = {
+    'levels/statusscreen/statusscreen_nxg.gsc': ('mer', SEA),
+    'stuff/status_screen/e1_status_screen_nxg.gsc': ('film1', SEA),
+    'stuff/status_screen/e2_status_screen_nxg.gsc': ('film2', {
+        'y2status_screen_clouds', 'y2status_screen_clouds_alpha', 'y2status_screen_flare',
+        'y2status_screen_clouds_overlay', 'y2status_screen_clouds_overlayb',
+        'y2status_screen_clouds_overlayc', 'y2status_screen_flare2',
+    }),
+    'stuff/status_screen/e3_status_screen_nxg.gsc': ('film3', {
+        'status_clouds_overlay', 'y3status_backdrop1', 'y3status_backdrop1_alpha', 'minikitglow',
+    }),
+    'stuff/status_screen/e4_status_screen_nxg.gsc': ('film4', {
+        'status_clouds_overlay', 'y4status_screen_clouds', 'y4status_screen_clouds_alpha',
+        'nd_waterfall1',
+    }),
+    'stuff/status_screen/status_screen_nxg.gsc': ('commun', {'status_clouds', 'status_clouds_overlay'}),
+}
+SCENES = LOADING | PROGRESS
+
 # Ce conteneur inclut aussi des textures de scène, des masques et des normales.
 HUD_NAMES = {
     'icon_greyscale', 'icon_gold', 'icon_shadow', 'heart_full', 'heart_silver',
@@ -66,6 +88,8 @@ def texture_names(data, offsets):
 
 
 def category(path):
+    if path in PROGRESS:
+        return 'Progression'
     if path in LOADING:
         return 'Chargements'
     # Les archives par langue ne contiennent que le logo. Exclure la scène titles_nxg.
@@ -100,12 +124,12 @@ def extract():
         offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
         if not offsets:
             raise ValueError(f'DDS absent de {path}')
-        names = texture_names(data, offsets) if path == THINGS or path in LOADING else None
+        names = texture_names(data, offsets) if path == THINGS or path in SCENES else None
         for index, start in enumerate(offsets):
             group = default_group
             name = Path(path).stem.removesuffix('_nxg')
-            if path in LOADING:
-                scene, selected = LOADING[path]
+            if path in SCENES:
+                scene, selected = SCENES[path]
                 stem = Path(names[index]).stem
                 if stem not in selected:
                     continue
@@ -141,8 +165,10 @@ def extract():
             if names:
                 entries[-1]['texture'] = names[index]
             # Plusieurs grandes planches coexistent dans le processus 32 bits.
-            if path in LOADING and max(w, h) >= 1024:
+            if path in SCENES and max(w, h) >= 1024:
                 entries[-1]['scale'] = 2
+            if path in PROGRESS and stem in SEA:
+                entries[-1]['wrap'] = 32
     if not entries or len({e['file'] for e in entries}) != len(entries):
         raise ValueError('Inventaire vide ou doublon de nom')
     return entries
@@ -160,6 +186,10 @@ def prepare(entry, inputs):
         _, labels = cv2.distanceTransformWithLabels(
             clear.astype('uint8'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
         rgb[clear] = rgb[~clear][labels[clear] - 1]
+    # La mer se répète. Donner au réseau le bord opposé comme voisin,
+    # puis retirer cette marge après l'inférence.
+    if pad := entry.get('wrap'):
+        rgb = cv2.copyMakeBorder(rgb, pad, pad, pad, pad, cv2.BORDER_WRAP)
     Image.fromarray(rgb).save(inputs / file)
     # Le DXT1 ne laisse qu'un bit de transparence. Lisser le masque séparément.
     use_mask = (entry['format'] == 'DXT1' and clear.any()) or entry['group'] == 'Polices'
@@ -196,9 +226,13 @@ def finish(entry, results, dest, use_mask):
     file = entry['file']
     size = (entry['w'] * 4, entry['h'] * 4)
     with Image.open(results / file) as result, Image.open(OUT / 'original' / file) as src:
-        if result.size != size or (not result.getbbox() and src.convert('RGB').getbbox()):
+        pad = 4 * entry.get('wrap', 0)
+        expected = (size[0] + 2*pad, size[1] + 2*pad)
+        if result.size != expected or (not result.getbbox() and src.convert('RGB').getbbox()):
             raise ValueError(f'Résultat invalide pour {file}')
         hd = result.convert('RGB')
+        if pad:
+            hd = hd.crop((pad, pad, pad + size[0], pad + size[1]))
         alpha = src.getchannel('A').resize(size, Image.Resampling.BICUBIC)
         mask = results / ('mask-' + file)
         if use_mask:

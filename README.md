@@ -67,12 +67,19 @@ signalées par `empty` et masquées dans la galerie.
 | Menus, commandes, polices | `framework-data/gui/`, `gui/textures/controller_*` et `gui/font/` | ×4 |
 | Logos localisés, dont `lego_potc_fra.nut` | `levels/titles/titles_*_nxg.gsc` | ×4, 10 variantes régionales pour 9 logos distincts |
 | Illustrations des chargements et de la sélection de chapitre | `levels/loading/`, `levels/loadingnight/`, `stuff/loading_nxg.gsc` | ×2 dès 1024 pixels sur le grand côté, ×4 en dessous |
-| Décors des écrans de progression | `stuff/status_screen/`, `levels/statusscreen/` | Inventoriés, originaux conservés |
+| Décors des écrans de progression | `stuff/status_screen/`, `levels/statusscreen/` | ×2 dès 1024 pixels sur le grand côté, ×4 en dessous |
 
 Pour les dessins des chargements et du choix de chapitre, le traitement compare
 la version HD ramenée à la taille d’origine avec la texture du jeu. Il rétablit
 les variations fines de luminosité du papier et les hachures perdues, en
 atténuant la correction sur les contours très contrastés.
+
+Les deux textures de mer des bilans servent aussi à l’écran titre. Une marge
+de 32 pixels prélevée sur le côté opposé avant agrandissement est retirée
+ensuite pour préserver les raccords. Les normales et les cartes de réflexion
+restent inchangées. Sur le bilan de Pelegosto, le journal confirme le chargement
+des deux mers et de la lueur du trésor. Les quatorze autres images de progression
+du pack sont vérifiées dans le test Direct3D uniquement.
 
 Dans `stuff/things_nxg.gsc`, la table META associe les noms internes aux DDS
 dans leur ordre de stockage. Les cœurs utilisent `heart_full`, `heart_silver`

@@ -43,7 +43,7 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **Interface HD** : logo du jeu, portraits, cœurs, pièces, boussole, menus, boutons et polices en définition 4 fois supérieure.
   Les dessins des chargements de jour et de nuit et du choix de chapitre gagnent en netteté tout en gardant
   les hachures et le grain du papier d’origine.
-  Les décors des écrans de progression restent ceux d'origine.
+  La mer de l’écran titre et des bilans de chapitre est plus détaillée, tout comme la lueur des trésors.
 
 ### Confort
 
