@@ -3,7 +3,7 @@
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
 static const char *const kMode[] = {"Classique", "Rebricked"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
@@ -40,6 +40,7 @@ static OptRow g_opts[O_COUNT] = {
     {"hudhide", "Afficher le HUD", 0, 0, 1, 1, kHide},
     {"hudedges", "HUD en écran large", 0, 0, 1, 1, kEdges},
     {"lightbar", "Lumière de la DualSense", 1, 0, 1, 1, kLamp},
+    {"sunrays", "Rayons de soleil", 2, 0, 3, 1, kLvl},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -94,7 +95,8 @@ struct Page { const char *name; int row[5]; int n = 5; };
 static const Page kPages[] = {
     {"Général", {O_MODE, O_SCALE, O_UIHD, RESET}, 4},
     {"Écran", {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
-    {"Ombres et lumière", {O_SHADOWRES, O_SHADOWSOFT, O_AO, G_BLOOM, RESET}},
+    {"Ombres", {O_SHADOWRES, O_SHADOWSOFT, O_AO, RESET}, 4},
+    {"Lumière", {G_BLOOM, O_RAYS, RESET}, 3},
     {"Eau", {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
     {"Couleurs", {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {"Finesse", {O_AA, O_SHARP, O_ANISO, G_DOF, G_BLUR}},
@@ -198,6 +200,10 @@ static bool Command(const std::string &s) {  // pilotage de dev : set <cle> <val
 }
 }  // namespace Menu
 
+static float SunRays() {
+    static const float power[] = {0, 0.5f, 1, 1.8f};
+    return power[Opt(O_RAYS)];
+}
 // Valeurs des reglages pour nos shaders, en c208..c211.
 static void OptConstants(Dev *d) {
     static const float lv[] = {0, 0.5f, 1, 1.7f}, soft[] = {0.4f, 1, 3.5f};

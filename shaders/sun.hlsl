@@ -70,7 +70,7 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	float z = v1.x / (1.0 - tex2Dlod(sDepth, float4(uv, 0, 0)).r * v1.y);
 	float3 p = float3(v0.zw * z + float2(v1.w, 0), z);
 	float4 nt = tex2Dlod(sNormal, float4(uv, 0, 0)), al = tex2Dlod(sAlbedo, float4(uv, 0, 0));
-	float2 ao = tex2Dlod(sAo, float4(uv, 0, 0)).rg;
+	float4 ao = tex2Dlod(sAo, float4(uv, 0, 0));
 
 	float3 n;
 	n.xy = nt.xy * 2 - 1;
@@ -107,6 +107,7 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	float3 env = lerp(float3(0.10, 0.09, 0.08), float3(0.62, 0.74, 0.88), smoothstep(-0.25, 0.55, dot(R, upv)));
 	c += oA.z * env * fr * gloss * ao.r * dot(gCol.rgb, 0.3333) * gPar.z * lerp(0.45, 1, sh);
 
+	c += sun * gPar.z * ao.a * float3(1, 0.91, 0.74);
 	float fade = 1 - saturate((z - gFall.x) * gFall.y);
 	return float4(c * fade, 1);
 }

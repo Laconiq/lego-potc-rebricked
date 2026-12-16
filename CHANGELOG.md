@@ -36,6 +36,7 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **Occlusion ambiante** : les creux et les angles s'assombrissent, les objets sont mieux posés dans le décor.
 - **Ombres de contact** pour les petits détails que les ombres du jeu ne captent pas.
 - **Éclairage du soleil refait** : reflets plus réalistes, lumière du ciel par le haut et rebond chaud par le bas.
+- **Rayons de soleil** — la lumière filtre entre les arbres et les cordages. Son intensité se règle dans la catégorie « Lumière ».
 - **Plastique LEGO verni** : les personnages reflètent le ciel comme de vraies figurines.
 - **Halos lumineux refaits** : les flammes, les objets qui brillent et les reflets du soleil rayonnent d'un halo large et
   doux, à la mesure de leur éclat, dans tous les niveaux, y compris ceux qui n'en avaient pas. Seul ce qui dépasse le

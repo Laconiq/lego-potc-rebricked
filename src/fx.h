@@ -5,6 +5,7 @@ static const D3DFORMAT kINTZ = (D3DFORMAT)MAKEFOURCC('I', 'N', 'T', 'Z'), kNULL 
 static const unsigned long long kSun = 0xadcb50f37115df66ull;
 static int kShadowScale = 4;                     // 1, 2 ou 4 (reglage "Definition des ombres")
 static void OptConstants(Dev *);
+static float SunRays();
 static bool WaterOn();
 static bool AnisoOn();
 static bool BloomOn();
@@ -209,7 +210,27 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     IDirect3DBaseTexture9 *depth = nullptr; d->GetTexture(0, &depth);
     PassState(d);
     IDirect3DSurface9 *ds = nullptr; d->GetDepthStencilSurface(&ds); o_SetDS(d, nullptr);
-    o_SetRT(d, 0, A.s); Samp(d, 0, depth, D3DTEXF_POINT); o_SetPS(d, ao); Quad(d, w, h);
+    Samp(d, 0, depth, D3DTEXF_POINT);
+    // B est libre jusqu'au flou. Marcher a demi-resolution dans son coin haut gauche,
+    // puis ranger les rayons dans l'alpha de A pour partager le filtre bilateral.
+    float rays[4] = {};
+    float power = SunRays();
+    if (power > 0 && B.s && g_smokeSun.shadow && g_smokeSun.data[10][0] > 0 &&
+        g_sunCol[0] > g_sunCol[2] * 0.72f) {
+        if (auto ps = PS(d, "sunrays")) {
+            UINT rw = (w + 1) / 2, rh = (h + 1) / 2;
+            D3DVIEWPORT9 rayVP = {0, 0, rw, rh, 0, 1};
+            if (SUCCEEDED(o_SetRT(d, 0, B.s)) && SUCCEEDED(o_SetVP(d, &rayVP))) {
+                o_SetPS(d, ps); Quad(d, rw, rh);
+                rays[0] = (float)rw / w; rays[1] = (float)rh / h; rays[2] = power;
+            }
+        }
+    }
+    o_SetRT(d, 0, A.s);
+    d->SetPixelShaderConstantF(221, rays, 1);
+    Samp(d, 1, rays[2] ? B.t : nullptr, D3DTEXF_POINT);
+    o_SetPS(d, ao); Quad(d, w, h);
+    o_SetTex(d, 1, nullptr);
     for (int i = 0; i < 2; i++) {
         float dir[4] = {i ? 0.f : 1.f / w, i ? 1.f / h : 0.f, 0, 0}; d->SetPixelShaderConstantF(220, dir, 1);
         o_SetRT(d, 0, i ? A.s : B.s); Samp(d, 1, i ? B.t : A.t, D3DTEXF_POINT); o_SetPS(d, blur); Quad(d, w, h);
