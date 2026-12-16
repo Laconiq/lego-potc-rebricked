@@ -43,7 +43,7 @@ static void Sweep() {  // releases HD textures whose game texture is gone
 }
 
 static DWORD Shape(UINT w, UINT h, D3DFORMAT fmt) {
-    if (w > 2048 || h > 1024 || (fmt != D3DFMT_DXT1 && fmt != D3DFMT_DXT5)) return 0;
+    if (w > 2048 || h > 2048 || (fmt != D3DFMT_DXT1 && fmt != D3DFMT_DXT5)) return 0;
     return (w << 16) | (h << 1) | (fmt == D3DFMT_DXT5);
 }
 static unsigned ReadIndex(const char *path) {
@@ -66,6 +66,7 @@ static void Init(const std::string &ini) {
     if (!load) { Log("UI HD unavailable"); return; }
     unsigned count = ReadIndex("index.txt");
     count += ReadIndex("scenery.txt");
+    count += ReadIndex("sails.txt");
     unsigned plants = ReadIndex("foliage.txt");
     hasFoliage = plants != 0;
     count += plants;

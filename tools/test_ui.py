@@ -1,13 +1,16 @@
 """Tests the 32-bit DLL in an isolated folder, without launching the game."""
+import guard
+guard.limit()
 import hashlib
+import io
 from functools import lru_cache
 import json
 import shutil
 import struct
 import subprocess
 
-import guard
-guard.limit()
+from PIL import Image
+
 import dat
 from lz2k import decompress
 from ui_pack import ROOT, SOURCE
@@ -36,8 +39,6 @@ def foliage_cases(out, index):
 
 
 def seabed_cases(out, folder, lines):
-    import io
-    from PIL import Image
     import scenery
     import seabed
 
@@ -64,6 +65,35 @@ def seabed_cases(out, folder, lines):
     return len(expected)
 
 
+def dds_cases(out, supplement, lines):
+    total = 0
+    # Level 1 of the DDS is the original PC texture. Check its
+    # digest, then submit it to the driver as the game would.
+    for line in lines:
+        w, h, fmt, sha, file = line.split()
+        w, h = int(w), int(h)
+        data = (supplement.parent / file).read_bytes()
+        assert fmt in ('DXT1', 'DXT5') and data[84:88] == fmt.encode()
+        assert struct.unpack_from('<II', data, 12) == (2*h, 2*w)
+        size = w*h // (2 if fmt == 'DXT1' else 1)
+        start = 128 + 4*size
+        blocks = data[start:start+size]
+        assert hashlib.sha256(blocks).hexdigest() == sha
+        if supplement.name == 'sails.txt':
+            # Decode both levels independently, including one-bit BC1 tears.
+            header = bytearray(data[:128])
+            struct.pack_into('<5I', header, 12, h, w, size, 0, max(w, h).bit_length())
+            mask = Image.open(io.BytesIO(header + data[start:])).getchannel('A')
+            hd = Image.open(io.BytesIO(data)).getchannel('A')
+            threshold = [0]*128 + [255]*128
+            original = mask.resize(hd.size, Image.Resampling.NEAREST)
+            assert hd.point(threshold).tobytes() == original.point(threshold).tobytes(), file
+        out.write(struct.pack('<II4sIIII', w, h, fmt.encode(), size, 0, 2, 1))
+        out.write(blocks)
+        total += 1
+    return total
+
+
 def fixtures():
     catalog = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
     by_name = {item['file']: item for item in catalog}
@@ -88,29 +118,17 @@ def fixtures():
         foliage_index = ROOT / 'build/ui/foliage.txt'
         if foliage_index.exists():
             total += foliage_cases(out, foliage_index)
-        scenery = ROOT / 'build/ui/scenery.txt'
-        if scenery.exists():
-            lines = scenery.read_text().splitlines()
-            pngs = [line for line in lines if line.endswith('.png')]
-            if pngs:
-                total += seabed_cases(out, scenery.parent, pngs)
-            # Level 1 of the DDS is the original PC texture. Check its
-            # digest, then submit it to the driver as the game would.
-            for line in lines:
-                if line.endswith('.png'):
-                    continue
-                w, h, fmt, sha, file = line.split()
-                w, h = int(w), int(h)
-                data = (scenery.parent / file).read_bytes()
-                assert fmt in ('DXT1', 'DXT5') and data[84:88] == fmt.encode()
-                assert struct.unpack_from('<II', data, 12) == (2*h, 2*w)
-                size = w*h // (2 if fmt == 'DXT1' else 1)
-                start = 128 + 4*size
-                blocks = data[start:start+size]
-                assert hashlib.sha256(blocks).hexdigest() == sha
-                out.write(struct.pack('<II4sIIII', w, h, fmt.encode(), size, 0, 2, 1))
-                out.write(blocks)
-                total += 1
+        for index in ('scenery.txt', 'sails.txt'):
+            supplement = ROOT / 'build/ui' / index
+            if not supplement.exists():
+                continue
+            lines = supplement.read_text().splitlines()
+            if index == 'scenery.txt':
+                pngs = [line for line in lines if line.endswith('.png')]
+                if pngs:
+                    total += seabed_cases(out, supplement.parent, pngs)
+                    lines = [line for line in lines if not line.endswith('.png')]
+            total += dds_cases(out, supplement, lines)
     return total
 
 

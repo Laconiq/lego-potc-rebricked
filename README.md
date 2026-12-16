@@ -53,7 +53,7 @@ without reading their content back on the CPU or changing the emitters.
 without changing the shaders.
 
 1. Generate the PNGs as described below. To include scenery, also run `python -B tools/scenery.py` from the root.
-   For animated plants, run `python -B tools/foliage.py` as well.
+   For animated plants, run `python -B tools/foliage.py`. For sails, run `python -B tools/sails.py`.
 2. Run `tools\test_ui.bat` from the root. The script builds the proxy, prepares `build/ui/` and runs the Direct3D 9 test
    in `build/ui-test/`. It checks every texture, the toggles, a device reset, a missing PNG and an unknown hash. To prepare
    the pack alone, use `python -B tools/ui_pack.py`, optionally with the same `--model` as for generation.
@@ -101,11 +101,21 @@ and the original animation. The pack identifies the fixed edge of each leaf or t
 textures and known vertex shaders get the extra bend. The shader uses the same world-space waves for color, depth
 and shadows. Without the supplement or with the HD pack disabled, the game keeps its own motion.
 
+### HD sails
+
+Ship `sails.txt` and the `sail-*.dds` files together in the optional pack. The generator reads 22 diffuse maps from
+ship models and scenery. The Black Pearl and Flying Dutchman share two animated sail textures. The game still controls
+the shape, rigging, motion, relief and lighting.
+
+A new level at twice the width and height adds woven threads, stitching and wear along existing tears. The crowned
+emblem stays clear of seams. The pack retains the original compressed levels for distance. The texture test checks
+the silhouette at half opacity after DXT compression and compares the first reduced level on the GPU.
+
 ### HD pack scenery
 
 `tools/scenery.py` selects 78 surface pairs and the seabed textures below. Scenes that use the same texture blocks
-benefit automatically. Generation uses the same dependencies as the PNGs, with a DXT1 and DXT5 DDS encoder
-(tested with Pillow 12.1.1).
+benefit automatically. Generation for scenery and sails uses the same dependencies as the PNGs, with a DXT1 and
+DXT5 DDS encoder (tested with Pillow 12.1.1).
 
 For DDS files, only the most detailed level is added, at double resolution. The following levels reuse the game's compressed blocks
 unchanged. The photo model refines colors with a 16-pixel margin taken from the opposite edges. Normal maps are
