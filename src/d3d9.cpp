@@ -29,7 +29,7 @@ static std::string g_root;  // <game>\remaster\
 static std::string IniPath();  // profile.h
 static FILE *g_log;
 static std::recursive_mutex g_mx;
-static bool g_enabled = true, g_dump, g_windowed;
+static bool g_enabled = true, g_dump, g_windowed, g_borderless;
 static HWND g_wnd;
 static int g_key = VK_F9;
 static CompileFn o_Compile;
@@ -157,6 +157,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "backup.h"
 #include "wide.h"
 #include "gameconfig.h"
+#include "framerate.h"
 
 // ---------------------------------------------------------------- device
 static HRESULT(STDMETHODCALLTYPE *o_Present)(Dev *, const RECT *, const RECT *, HWND, const RGNDATA *);
@@ -323,8 +324,10 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     g_wet = {};
     InstallDevice(d);
     DevFrame(d);
+    FrameRate::Draw(d, Opt(O_FPS) != 0);  // before the screenshot, which shows it
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
     PairFrame(d);
+    FrameRate::Limit(FrameRate::kCaps[Opt(O_FPSCAP)]);
     Bench::End(); auto t1 = Bench::Now();
     HRESULT hr = o_Present(d, a, b, w, r);
     Bench::Presented(t1); Bench::Begin(d);
@@ -338,7 +341,7 @@ static void Fix(D3DPRESENT_PARAMETERS *p) {
 static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Fix(p);
     Ui::Reset(d);
-    Bench::Free();
+    Bench::Free(); FrameRate::Release();
     FxRelease(false);
     HRESULT hr = o_Reset(d, p);
     if (SUCCEEDED(hr)) { InstallDevice(d); g_onBack = true; if (p) WideSize(p->BackBufferWidth, p->BackBufferHeight); }
@@ -423,6 +426,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         g_prevFg = GetForegroundWindow();
         char lv[128]; GetPrivateProfileStringA("dev", "level", "", lv, 128, ini.c_str()); g_level = lv;
         g_windowed = GetPrivateProfileIntA("dev", "windowed", 0, ini.c_str()) || Opt(O_WINDOW);
+        g_borderless = Opt(O_WINDOW) == 2 && !g_winW;  // borderless window: the whole screen, without a frame
         if (GetPrivateProfileIntA("dev", "vulkan", 0, ini.c_str())) real = LoadVulkan();
         if (!real) { GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str()); Log("renderer: Windows Direct3D 9"); }
     }

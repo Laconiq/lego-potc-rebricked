@@ -210,3 +210,25 @@ static constexpr Tx tCentered{"Centred", "Au centre", "Mittig", "Centrado", "Al 
                               "Midtstilt", "Centralizado", "Gecentreerd", "Centered"};
 static constexpr Tx tAtEdges{"At the edges", "Aux bords", "An den Rändern", "En los bordes", "Ai bordi", "I kanterne", "По краям", "Po okrajích",
                              "Przy krawędziach", "Vid kanterna", "Ved kantene", "Nas bordas", "Aan de randen"};
+
+// Graphics presets, borderless window, frame rate
+static constexpr Tx tFrameRate{"Frame rate", "Fréquence d'images", "Bildrate", "Fotogramas", "Fotogrammi", "Billedhastighed", "Частота кадров",
+                               "Snímková frekvence", "Klatki na sekundę", "Bildfrekvens", "Bildefrekvens", "Taxa de quadros", "Beeldsnelheid"};
+static constexpr Tx tPreset{"Graphics preset", "Profil graphique", "Grafikprofil", "Perfil gráfico", "Profilo grafico", "Grafikprofil", "Профиль графики",
+                            "Profil grafiky", "Profil grafiki", "Grafikprofil", "Grafikkprofil", "Perfil gráfico", "Grafisch profiel"};
+static constexpr Tx tFpsLimit{"Frame rate limit", "Limite d'images/s", "Bildratenlimit", "Límite de FPS", "Limite FPS", "FPS-grænse", "Ограничение FPS",
+                              "Limit FPS", "Limit FPS", "FPS-gräns", "FPS-grense", "Limite de FPS", "FPS-limiet"};
+static constexpr Tx tFpsCounter{"FPS counter", "Compteur d'images/s", "FPS-Anzeige", "Contador de FPS", "Contatore FPS", "FPS-tæller", "Счетчик FPS",
+                                "Počítadlo FPS", "Licznik FPS", "FPS-räknare", "FPS-teller", "Contador de FPS", "FPS-teller"};
+static constexpr Tx tCustom{"Custom", "Personnalisé", "Benutzerdefiniert", "Personalizado", "Personalizzato", "Brugerdefineret", "Свой", "Vlastní",
+                            "Własny", "Anpassad", "Egendefinert", "Personalizado", "Aangepast"};
+static constexpr Tx tPerformance{"Performance", "Performances", "Leistung", "Rendimiento", "Prestazioni", "Ydeevne", "Производительность", "Výkon",
+                                 "Wydajność", "Prestanda", "Ytelse", "Desempenho", "Prestaties"};
+static constexpr Tx tBalanced{"Balanced", "Équilibré", "Ausgewogen", "Equilibrado", "Bilanciato", "Balanceret", "Баланс", "Vyvážený", "Zrównoważony",
+                              "Balanserad", "Balansert", "Equilibrado", "Gebalanceerd"};
+static constexpr Tx tQuality{"Quality", "Qualité", "Qualität", "Calidad", "Qualità", "Kvalitet", "Качество", "Kvalita", "Jakość", "Kvalitet", "Kvalitet",
+                             "Qualidade", "Kwaliteit"};
+static constexpr Tx tUltra{"Ultra", "Ultra", "Ultra", "Ultra", "Ultra", "Ultra", "Ультра", "Ultra", "Ultra", "Ultra", "Ultra", "Ultra", "Ultra"};
+static constexpr Tx tBorderless{"Borderless window", "Fenêtre sans bordure", "Randloses Fenster", "Ventana sin bordes", "Finestra senza bordi",
+                                "Kantløst vindue", "Окно без рамки", "Okno bez okrajů", "Okno bez ramki", "Kantlöst fönster", "Rammeløst vindu",
+                                "Janela sem bordas", "Randloos venster"};

@@ -5,12 +5,12 @@
 #include "pads.h"
 #include "texts.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_COUNT };
 struct OptRow { const char *key; Tx label; int value, lo, hi, step; const Tx *names; bool restart; int def; };
 static const Tx kMode[] = {tClassic, {"Rebricked"}}, kRes[] = {{"1024"}, {"2048"}, {"4096"}}, kSoft[] = {tVerySharp, tSharp, tSoft},
                 kLvl[] = {tOff, tLight, tNormal, tStrong}, kWater[] = {tWaterOriginal, tReworked}, kYes[] = {tNo, tYes}, kUi[] = {tUiOriginal, {"HD"}};
 static const Tx kController[] = {{"Xbox"}, {"DualSense"}, tAuto}, kLamp[] = {tLampOriginal, tPlayerColour};
-static const Tx kWin[] = {tFullscreen, tWindowed}, kFormat[] = {tFree, t16x9, t21x9, t32x9}, kCine[] = {tWidescreen, tBlackBars},
+static const Tx kWin[] = {tFullscreen, tWindowed, tBorderless}, kCap[] = {tOff, {"60"}, {"120"}, {"144"}}, kFormat[] = {tFree, t16x9, t21x9, t32x9}, kCine[] = {tWidescreen, tBlackBars},
                 kJoin[] = {tLevelStart, tAlways}, kHide[] = {tAlways, tOnChange}, kEdges[] = {tCentered, tAtEdges};
 static OptRow g_opts[O_COUNT] = {
     {"start", tVersion, 1, 0, 1, 1, kMode},
@@ -31,7 +31,7 @@ static OptRow g_opts[O_COUNT] = {
     {"aniso", tAniso, 1, 0, 1, 1, kYes},
     {"hud", tInterface, 1, 0, 1, 1, kUi},
     {"dualsense", tIcons, 2, 0, 2, 1, kController},
-    {"window", tDisplay, 0, 0, 1, 1, kWin, true},
+    {"window", tDisplay, 0, 0, 2, 1, kWin, true},
     {"format", tFormat, 0, 0, 3, 1, kFormat},
     {"cinematics", tCine, 0, 0, 1, 1, kCine},
     {"logos", tLogos, 1, 0, 1, 1, kYes, true},
@@ -45,6 +45,8 @@ static OptRow g_opts[O_COUNT] = {
     {"sunrays", tSunRays, 2, 0, 3, 1, kLvl},
     {"wetness", tWet, 2, 0, 3, 1, kLvl},
     {"wind", tWind, 5, 0, 10, 1, nullptr},
+    {"fpslimit", tFpsLimit, 0, 0, 3, 1, kCap},
+    {"fpscounter", tFpsCounter, 0, 0, 1, 1, kYes},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -100,16 +102,17 @@ static void HookPads() {
 }
 
 // --- the game's page. Addresses in LEGOPirates.exe (Steam), checked by signature before touching anything.
-enum { G_BLOOM = 100, G_DOF, G_BLUR, RESET };  // original game settings, kept
+enum { G_BLOOM = 100, G_DOF, G_BLUR, RESET, PRESET };  // original game settings, kept; then two actions
 static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const Tx kGameName[] = {tBloom, tDof, tMotionBlur};
 struct Page { Tx name; int row[5]; int n = 5; };
 static const Page kPages[] = {
 #ifdef RELEASE
-    {tGeneral, {O_UIHD, O_WIND, RESET}, 3},  // "Version" row: development build only
+    {tGeneral, {PRESET, O_UIHD, O_WIND, RESET}, 4},  // "Version" row: development build only
 #else
-    {tGeneral, {O_MODE, O_UIHD, O_WIND, RESET}, 4},
+    {tGeneral, {O_MODE, PRESET, O_UIHD, O_WIND, RESET}},
 #endif
     {tScreen, {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
+    {tFrameRate, {O_FPSCAP, O_FPS, RESET}, 3},
     {tShadows, {O_SHADOWRES, O_SHADOWSOFT, O_AO, RESET}, 4},
     {tLighting, {G_BLOOM, O_RAYS, O_CAUSTIC, RESET}, 4},
     {tWater, {O_WATER, O_REFL, O_FOAM, O_WET, RESET}},
@@ -122,20 +125,43 @@ static const Page kPages[] = {
 static const int kPageN = sizeof kPages / sizeof *kPages; static int page;
 static int &I(DWORD a) { return *(int *)a; }
 static int &Game(int id) { return I(0xf57644 + kGameOff[id - G_BLOOM]); }
+// Graphics presets: what costs the most, internal resolution first. Quality is the default.
+static const int kPresetOpt[] = {O_SCALE, O_SHADOWRES, O_AO, O_REFL, O_CAUSTIC, O_RAYS};
+static const int kPreset[][6] = {{100, 0, 0, 1, 1, 0}, {125, 1, 2, 2, 2, 2}, {150, 2, 2, 2, 2, 2}, {200, 2, 2, 2, 2, 2}};
+static const Tx kPresetName[] = {tPerformance, tBalanced, tQuality, tUltra};
+static const int kPresetN = sizeof kPreset / sizeof *kPreset;
+static int PresetNow() {  // -1: custom
+    for (int p = 0; p < kPresetN; p++) {
+        bool same = true;
+        for (int i = 0; i < 6; i++) { int w = want[kPresetOpt[i]]; same &= (w ? w - 1 : g_opts[kPresetOpt[i]].value) == kPreset[p][i]; }
+        if (same) return p;
+    }
+    return -1;
+}
 static void Describe(int line, std::string &name, std::string &value) {
     if (!line) { name = tCategory(); value = kPages[page].name(); return; }
     int id = kPages[page].row[line - 1];
     if (id == RESET) { name = page ? tResetPage() : tResetAll(); value.clear(); return; }
+    if (id == PRESET) {
+        int p = PresetNow(); name = tPreset(); value = p < 0 ? tCustom() : kPresetName[p]();
+        for (int o : kPresetOpt) if (g_opts[o].restart && g_opts[o].value != atStart[o]) { value += tNextLaunch(); break; }
+        return;
+    }
     if (id >= G_BLOOM) { name = kGameName[id - G_BLOOM](); value = kYes[!!Game(id)](); return; }
     auto &o = g_opts[id]; name = o.label();
     value = o.names ? o.names[o.value]() : std::to_string(o.value) + (id == O_SCALE || id == O_HUDSIZE || id == O_HUDALPHA ? " %" : id == O_BACKUPS ? "" : "/10");
     if (o.restart && o.value != atStart[id]) value += tNextLaunch();
 }
-static void Reset(int id) { if (id < O_COUNT) want[id] = g_opts[id].def + 1; else if (id != RESET) Game(id) = 1; }
+static void Reset(int id) { if (id < O_COUNT) want[id] = g_opts[id].def + 1; else if (id >= G_BLOOM && id < RESET) Game(id) = 1; }
 static void Change(int line, int dir) {
     if (!line) { page = (page + dir + kPageN) % kPageN; return; }
     int id = kPages[page].row[line - 1];
     if (id == RESET) { for (int p = page ? page : 0; p < (page ? page + 1 : kPageN); p++) for (int r = 0; r < kPages[p].n; r++) Reset(kPages[p].row[r]); return; }
+    if (id == PRESET) {
+        int p = PresetNow(); p = p < 0 ? (dir > 0 ? 0 : kPresetN - 1) : (p + dir + kPresetN) % kPresetN;
+        for (int i = 0; i < 6; i++) want[kPresetOpt[i]] = kPreset[p][i] + 1;
+        return;
+    }
     if (id >= G_BLOOM) { Game(id) = !Game(id); return; }
     auto &o = g_opts[id]; int v = o.value + dir * o.step;
     if (o.names) v = v > o.hi ? o.lo : v < o.lo ? o.hi : v;

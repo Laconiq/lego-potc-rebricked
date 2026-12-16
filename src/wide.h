@@ -53,7 +53,7 @@ static void WideInit() {
 static bool g_wantSaved;
 static void WideSize(UINT w, UINT h) {  // on each creation or reset of the image
     if (!w || !h) return;
-    if (g_windowed && g_wantSaved) { char v[24]; sprintf(v, "%ux%u", w, h); WritePrivateProfileStringA("remaster", "size", v, IniPath().c_str()); }
+    if (g_windowed && !g_borderless && g_wantSaved) { char v[24]; sprintf(v, "%ux%u", w, h); WritePrivateProfileStringA("remaster", "size", v, IniPath().c_str()); }
     g_wantSaved = true;  // the first image comes from pcconfig.txt, not the player
     g_ratioW = w; g_ratioH = h; g_ratio = (float)w / h;
     g_hudK = g_wideOk && g_ratio > k169 * 1.01f ? k169 / g_ratio : 1;

@@ -13,14 +13,26 @@ ubershaders at startup with `D3DXCompileShader`: the DLL intercepts the call, co
   `remaster/profile/`; `tools/dev.sh clean` empties both.
 - Dev: write `on`, `off` or `shot <name>` to `remaster/cmd.txt`; screenshots go to `remaster/shots`.
 - Uninstall: delete `d3d9.dll` and `remaster/`.
+
+## The game's own graphics settings (`src/gameconfig.h`)
+
+- The 2011 settings the remaster replaces have no row any more and are forced in memory, from the moment the game reads
+  `pcconfig.txt` and at every frame: FSAA, edge AA, SSAO, shadow switches and method, texture quality, enhanced graphics,
+  aspect ratio, brightness, and the effects that have no row (exposure, speed blur, colour processing, water distortion, ring
+  effect, lens filter, at the game's defaults). The Video Settings page keeps resolution, refresh rate and vertical sync.
+- `pcconfig.txt` is still written with the player's own values: without the mod, the game finds its configuration intact.
+- In development, `game <key> <value>` in `remaster/cmd.txt` changes a forced value (`game EdgeAAEnabled 1`).
+- Mod settings without a row: `aniso` is always 1. Frame rate category: `fpslimit` (0 off, 1 60, 2 120, 3 144 frames per
+  second; the game moves by elapsed time) and `fpscounter`. The graphics preset (General) is not saved: it sets `scale`,
+  `shadowres`, `ao`, `reflections`, `caustics` and `sunrays`, and shows "Custom" when they match no preset.
 - `extracted/`, `captures/` and `backup/` hold game content: never committed.
 
 ## Wide screens and windowed mode (`src/wide.h`)
 
 - The game computes everything with a single aspect ratio. The camera gets the image's real ratio; the interface gets at
   most 16:9, then is re-centered when drawn. The game's functions are patched in memory, after their code is checked.
-- Settings: the "Screen" category of the menu, i.e. `window`, `format` and `cinematics` in `[remaster]`. `size` there keeps the
-  last window size.
+- Settings: the "Screen" category of the menu, i.e. `window` (0 fullscreen, 1 windowed, 2 borderless window: the whole screen
+  the game opened on), `format` and `cinematics` in `[remaster]`. `size` there keeps the last window size.
 - If the window is shorter than 720 lines, the image is rendered at 720 lines, then scaled down.
 - In development, `size <width> <height>` in `remaster/cmd.txt` changes the window size.
 - HUD and hint messages: shrunk and pushed towards the edges when drawn, in remaster mode only. In development,

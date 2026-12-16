@@ -46,6 +46,13 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   category.
 - **Every category of the effects settings shows all its lines**: switching to a longer category no longer hides its
   last lines, "Back" first.
+- **Graphics presets** (General): Performance, Balanced, Quality and Ultra set internal resolution, shadow definition,
+  contact shadows, reflections, underwater light and sun rays at once. Quality is the default; changing one of these
+  settings by hand shows "Custom".
+- **Borderless window**: a third choice for Display covers the whole screen without a frame, at its full resolution, and
+  lets other windows come to the front instantly.
+- **Frame rate limit and counter** (new Frame rate category): a cap at 60, 120 or 144 frames per second, without
+  changing the speed of the game, and a small counter in the top right corner.
 
 ## 0.9.0 (2026-12-16)
 

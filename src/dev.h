@@ -207,8 +207,15 @@ static LRESULT CALLBACK H_Wnd(HWND w, UINT m, WPARAM a, LPARAM b) {
 static void SmallWindow(HWND w) {
     if (!w || !g_windowed) return;
     if (!o_Wnd) o_Wnd = (WNDPROC)SetWindowLongA(w, GWL_WNDPROC, (LONG)H_Wnd);
-    SetWindowLongA(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
     SetWindowLongA(w, GWL_EXSTYLE, 0);
+    if (g_borderless) {  // the screen the game opened on, whole, taskbar included
+        MONITORINFO mi = {sizeof mi}; GetMonitorInfoA(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mi); RECT m = mi.rcMonitor;
+        SetWindowLongA(w, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        g_moving = true; SetWindowPos(w, HWND_TOP, m.left, m.top, m.right - m.left, m.bottom - m.top, SWP_FRAMECHANGED); g_moving = false;
+        RECT r; GetClientRect(w, &r); g_seen = {r.right, r.bottom}; WantSize(w);
+        return;
+    }
+    SetWindowLongA(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
     char v[24]; UINT sw = 0, sh = 0; GetPrivateProfileStringA("remaster", "size", "", v, 24, IniPath().c_str());
     bool saved = sscanf(v, "%ux%u", &sw, &sh) == 2 && sw >= 320 && sh >= 200;  // last size chosen
     if (!saved) sw = g_winW ? g_ratioW : 1600, sh = g_winW ? g_ratioH : 900;
@@ -225,7 +232,7 @@ static void SmallWindow(HWND w) {
     if (g_winW && g_prevFg && g_prevFg != w) SetForegroundWindow(g_prevFg);
 }
 static void WindowFormat() {  // "Window format" setting: same height, new width, without leaving the screen
-    float k = FormatRatio(); RECT c, o, wa; if (!k || !g_windowed || !g_wnd || IsZoomed(g_wnd) || !GetClientRect(g_wnd, &c) || !GetWindowRect(g_wnd, &o)) return;
+    float k = FormatRatio(); RECT c, o, wa; if (!k || !g_windowed || g_borderless || !g_wnd || IsZoomed(g_wnd) || !GetClientRect(g_wnd, &c) || !GetWindowRect(g_wnd, &o)) return;
     SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0);
     int dx = o.right - o.left - c.right, dy = o.bottom - o.top - c.bottom, H = c.bottom, W = (int)(H * k + .5f);
     if (W + dx > wa.right - wa.left) W = wa.right - wa.left - dx, H = (int)(W / k + .5f);
