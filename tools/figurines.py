@@ -4,6 +4,12 @@ from pathlib import PurePosixPath
 
 ROOT = 'chars/minifigs/super_characters/'
 
+
+def keep_original(path):
+    # Le réseau transforme le tissage fin des seize capes en rayures.
+    return path.startswith(ROOT + 'cape/')
+
+
 # Quelques doublures ont un tirage différent de celui de la figurine jouable.
 # Les autres réemploient automatiquement les dessins de même empreinte.
 EXTRAS = {
@@ -63,5 +69,7 @@ def validate(entries):
         raise ValueError('Impressions des doublures de cinématiques incomplètes')
     if not DETAILS.issubset(set().union(*embedded.values())):
         raise ValueError('Accessoires des figurines incomplets')
-    if len({e['sha256'] for e in prints}) != 557:
-        raise ValueError('Inventaire des figurines différent des 557 dessins attendus')
+    if any(keep_original(e['source']) for e in prints):
+        raise ValueError('Le tissu des capes doit rester celui du jeu')
+    if len({e['sha256'] for e in prints}) != 541:
+        raise ValueError('Inventaire des figurines différent des 541 dessins attendus')

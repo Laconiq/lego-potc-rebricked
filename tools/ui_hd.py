@@ -96,7 +96,7 @@ def texture_names(data, offsets):
 # Les personnages jouables et les doublures des cinématiques piochent dans
 # la même bibliothèque. Les minuscules nuanciers de plastique restent en place.
 FIGURES = {p for p in dat.A if p.startswith(figurines.ROOT)
-           and p.endswith('_nxg.tex')}
+           and p.endswith('_nxg.tex') and not figurines.keep_original(p)}
 
 
 def category(path):

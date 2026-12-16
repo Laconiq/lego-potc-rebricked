@@ -92,10 +92,11 @@ signalées par `empty` et masquées dans la galerie.
 | Ciels et couches de nuages | Scènes de `levels/` listées dans `tools/skies.py` | ×4 jusqu’à 1024 × 512 inclus, ×2 au-delà |
 | Flammes | `levels/vfx/vfx_fire/vfx_fire_nxg.gsc` | 32 images de 128 × 128 agrandies à 512 × 512 |
 | Fumée et projections d’eau | `stuff/particle_nxg.tex`, `stuff/particle_02_nxg.tex`, `stuff/particle_03_nxg.tex` | ×4 sur 21 cases, couleur et opacité séparées |
-| Figurines | `chars/minifigs/`, `chars/creatures/` et les doublures recensées dans `tools/figurines.py` | 531 dessins en ×4 et 26 en ×2 |
+| Figurines | `chars/minifigs/`, `chars/creatures/` et les doublures recensées dans `tools/figurines.py` | 531 dessins en ×4 et 10 en ×2 |
 
 Les impressions des vêtements, des têtes et des accessoires sont partagées entre les variantes
-jouables et les cinématiques. Le pack garde les aplats de couleur, les cartes de relief et de
+jouables et les cinématiques. Les 16 capes gardent le tissage d’origine dans toutes les couleurs.
+Le pack garde les aplats de couleur, les cartes de relief et de
 reflets ainsi que la barbe de Jocard déjà en 2 048 × 2 048 dans leur format d’origine.
 Les expressions animées par le maillage restent intactes. Les images de 512 pixels de côté sont
 ramenées à 1 024 après traitement pour limiter la mémoire occupée par les figurines à l’écran.

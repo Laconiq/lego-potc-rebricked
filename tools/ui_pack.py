@@ -7,6 +7,8 @@ import shutil
 
 from PIL import Image
 
+import figurines
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'extracted/ui'
 GUIDES = json.loads(Path(__file__).with_name('guides.json').read_text(encoding='utf-8'))
@@ -35,7 +37,8 @@ def build(model, dest, language='auto'):
     } if (controls / 'xbox-360.png').exists() else {}
     index = {}
     for entry in entries:
-        if entry['empty']:
+        # Un lot généré avant l'exclusion des capes peut encore les contenir.
+        if entry['empty'] or figurines.keep_original(entry['source']):
             continue
         w, h, fmt, sha, file = (entry[key] for key in ('w', 'h', 'format', 'sha256', 'file'))
         if not (re.fullmatch('[a-z0-9_-]+[.]png', file) and re.fullmatch('[a-f0-9]{64}', sha)
