@@ -92,7 +92,25 @@ def texture_names(data, offsets):
     return names
 
 
+# Pièces réellement référencées par les quatre fiches .cd du pilote.
+# Elizabeth en robe rouge utilise redgown, et non elizabethredgown.
+FIGURES = {
+    'chars/minifigs/super_characters/' + part + '_nxg.tex'
+    for part in (
+        'body/body_jacksparrowcaptain_front', 'body/body_jacksparrowcaptain_back',
+        'hips/hips_jacksparrowcaptain', 'leg/leg_jacksparrowcaptain',
+        'body/body_willturner_front', 'body/body_willturner_back',
+        'heads/head_willturner', 'leg/leg_brown',
+        'body/body_redgown_front', 'body/body_redgown_back', 'skirts/skirt_redgown',
+        'body/body_hectorbrethren_front', 'body/body_hectorbrethren_back',
+        'hips/hips_hectorbrethren', 'leg/leg_hectorbrethren',
+    )
+}
+
+
 def category(path):
+    if path in FIGURES:
+        return 'Figurines'
     if path == FIRE or path in particles.SHEETS:
         return 'Particules'
     if path in SKIES:
@@ -188,6 +206,8 @@ def extract():
                 entries[-1]['scale'] = 2
             if path in PROGRESS and stem in SEA:
                 entries[-1]['wrap'] = 32
+    if FIGURES - {e['source'] for e in entries if not e['empty']}:
+        raise ValueError('Impressions des figurines incomplètes')
     if {Path(e['texture']).stem.lower() for e in entries if e['source'] == FIRE} != FLAMES:
         raise ValueError('Séquence de flammes incomplète')
     if particles.SHEETS.keys() - {e['source'] for e in entries if not e['empty']}:

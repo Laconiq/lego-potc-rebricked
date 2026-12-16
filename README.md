@@ -92,6 +92,7 @@ signalées par `empty` et masquées dans la galerie.
 | Ciels et couches de nuages | Scènes de `levels/` listées dans `tools/skies.py` | ×4 jusqu’à 1024 × 512 inclus, ×2 au-delà |
 | Flammes | `levels/vfx/vfx_fire/vfx_fire_nxg.gsc` | 32 images de 128 × 128 agrandies à 512 × 512 |
 | Fumée et projections d’eau | `stuff/particle_nxg.tex`, `stuff/particle_02_nxg.tex`, `stuff/particle_03_nxg.tex` | ×4 sur 21 cases, couleur et opacité séparées |
+| Figurines (essai) | `chars/minifigs/super_characters/`, sélection dans `FIGURES` | ×4 sur 15 impressions de Jack capitaine, Will, Elizabeth en robe rouge et Barbossa |
 
 Les trois planches de particules contiennent aussi des pictogrammes et des débris.
 `tools/particles.py` isole les cases sélectionnées avant le traitement et conserve
