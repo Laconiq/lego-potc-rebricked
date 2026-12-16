@@ -2,7 +2,7 @@
 # Sauvegardes de developpement : saves.sh list | save <nom> [-f] | load <nom>. JEU=<dossier> vise une autre copie du jeu.
 # Ne touche que <jeu>/remaster/profile et la bibliotheque, jamais le vrai dossier du joueur.
 G="${JEU:-$(ls -d /s/SteamLibrary/steamapps/common/LEGO*Pirates*)}"; L=/s/Git/lego-potc-remaster/backup/saves-dev
-p=$(sed -n '/^\[dev\]/,/^\[/s/^profile *= *//p' "$G/remaster/remaster.ini" 2>/dev/null | tr -d '\r' | head -1)
+p=$(sed -n '/^\[dev\]/,/^\[/s/^profile *= *//p' "$([ -f "$G/remaster/dev.ini" ] && echo "$G/remaster/dev.ini" || echo "$G/remaster/remaster.ini")" 2>/dev/null | tr -d '\r' | head -1)
 [ -n "$p" ] && p=$(cygpath -u "$p") || p="$G/remaster/profile"
 S="$p/DisneyInteractiveStudios/LEGOPirates/SavedGames"
 die(){ echo "saves.sh : $*" >&2; exit 1; }

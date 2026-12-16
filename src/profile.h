@@ -55,7 +55,15 @@ static BOOL WINAPI H_Delete(const char *p) { return Real(p) ? FALSE : o_Delete(p
 static BOOL(WINAPI *o_Move)(const char *, const char *);
 static BOOL WINAPI H_Move(const char *a, const char *b) { return Real(a) || Real(b) ? FALSE : o_Move(a, b); }
 
-static bool DevMode(const char *ini) {  // une option de [dev] ni vide ni a 0
+// Reglages lus et ecrits par le mod. tools/dev.sh donne son propre fichier par REMASTER_INI : le remaster.ini du joueur
+// reste en mode normal, et un essai ne change jamais ses reglages.
+static bool DevIni() { return GetEnvironmentVariableA("REMASTER_INI", nullptr, 0) > 1; }
+static std::string IniPath() {
+    char b[MAX_PATH]; DWORD n = GetEnvironmentVariableA("REMASTER_INI", b, MAX_PATH);
+    return n && n < MAX_PATH ? std::string(b) : g_root + "remaster.ini";
+}
+static bool DevMode(const char *ini) {  // lance par les outils, ou une option de [dev] ni vide ni a 0
+    if (DevIni()) return true;
     static char b[32767]; GetPrivateProfileSectionA("dev", b, sizeof b, ini);
     for (char *s = b; *s; s += strlen(s) + 1) {
         char *v = strchr(s, '=');
@@ -68,7 +76,7 @@ static bool DevMode(const char *ini) {  // une option de [dev] ni vide ni a 0
 static void ProfileInit() {  // depuis DllMain : le jeu lit pcconfig.txt avant de creer Direct3D
     char b[MAX_PATH]; GetModuleFileNameA(nullptr, b, MAX_PATH);
     g_root = b; g_root = g_root.substr(0, g_root.rfind('\\') + 1) + "remaster\\";
-    auto ini = g_root + "remaster.ini";
+    auto ini = IniPath();
     if (!DevMode(ini.c_str())) return;
     DWORD n = GetEnvironmentVariableA("APPDATA", b, MAX_PATH);
     if (!n || n >= MAX_PATH) return Refuse("%APPDATA% inconnu");

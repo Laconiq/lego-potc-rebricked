@@ -26,6 +26,7 @@ using SaveSurfaceFn = HRESULT(WINAPI *)(const char *, int, IDirect3DSurface9 *, 
 using Blob = std::vector<char>;
 
 static std::string g_root;  // <jeu>\remaster\ 
+static std::string IniPath();  // profile.h
 static FILE *g_log;
 static std::recursive_mutex g_mx;
 static bool g_enabled = true, g_dump, g_windowed;
@@ -322,7 +323,8 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         g_root = p; g_root = g_root.substr(0, g_root.rfind('\\') + 1) + "remaster\\";
         for (auto s : {"", "cache", "dump", "shots", "shaders"}) CreateDirectoryA((g_root + s).c_str(), nullptr);
         DeleteFileA((g_root + "remaster.log").c_str()); g_log = fopen((g_root + "remaster.log").c_str(), "a");  // ajout : voir Refuse
-        auto ini = g_root + "remaster.ini";
+        auto ini = IniPath();
+        if (DevIni()) Log("reglages de developpement : %s", ini.c_str());
         Log(g_profile.empty() ? "sauvegardes : celles du joueur" : "sauvegardes separees : %s", g_profile.c_str());
         Log("%s", Backup::report.c_str());
         Ui::Init(ini);

@@ -90,6 +90,9 @@ comparaison devient la dernière version publiée.
   committer que ses propres changements (`git commit -- <fichiers>`), ne jamais annuler ceux qu'on ne reconnaît pas, ne
   jamais changer la branche du dossier principal.
 - `extracted/`, `captures/`, `backup/` et `build/` contiennent du contenu du jeu ou en dérivent : ne jamais les committer.
+- **Le jeu installé reste jouable normalement par Bastien.** Ne jamais mettre de section `[dev]` dans son `remaster.ini` :
+  lancer les essais par `tools/dev.sh start [clé=valeur...]`, qui utilise `remaster/dev.ini`. Si l'outil répond « le joueur
+  est en partie », attendre ou utiliser une copie isolée du jeu, ne pas fermer son jeu.
 - **La sauvegarde du joueur (partie à 100 %) est intouchable.** Elle est dans
   `%APPDATA%/DisneyInteractiveStudios/LEGOPirates/SavedGames`, partagée par toutes les copies du jeu sans
   option `[dev]`. Avec une option `[dev]`, le jeu utilise `remaster/profile/` et `tools/saves.sh` range et restaure des

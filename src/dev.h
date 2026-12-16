@@ -190,7 +190,7 @@ static void SmallWindow(HWND w) {
     if (!o_Wnd) o_Wnd = (WNDPROC)SetWindowLongA(w, GWL_WNDPROC, (LONG)H_Wnd);
     SetWindowLongA(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
     SetWindowLongA(w, GWL_EXSTYLE, 0);
-    char v[24]; UINT sw = 0, sh = 0; GetPrivateProfileStringA("remaster", "size", "", v, 24, (g_root + "remaster.ini").c_str());
+    char v[24]; UINT sw = 0, sh = 0; GetPrivateProfileStringA("remaster", "size", "", v, 24, IniPath().c_str());
     bool saved = sscanf(v, "%ux%u", &sw, &sh) == 2 && sw >= 320 && sh >= 200;  // derniere taille choisie
     if (!saved) sw = g_winW ? g_ratioW : 1600, sh = g_winW ? g_ratioH : 900;
     RECT wa, r = {0, 0, (LONG)sw, (LONG)sh}; SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0);

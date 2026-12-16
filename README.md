@@ -218,7 +218,15 @@ option `[dev]`, c'est le profil séparé qui est copié, à côté de lui (`src/
 
 ## Développement
 
-Section `[dev]` de `remaster.ini` : `windowed`, `window` (largeur), `level` (ex. `Hub_A`), `pad` (manette virtuelle), `dump`.
+Le jeu lancé normalement lit `remaster/remaster.ini`, les réglages du joueur : ne jamais y mettre de section `[dev]` dans le
+jeu installé par Steam. Lancé par `tools/dev.sh start`, il lit `remaster/dev.ini` à la place (variable `REMASTER_INI`) :
+un essai ne change donc ni le mode de jeu, ni les réglages, ni la sauvegarde du joueur.
+
+Section `[dev]` : `windowed`, `window` (largeur), `level` (ex. `Hub_A`), `pad` (manette virtuelle), `dump`. Elle se règle au
+lancement, `tools/dev.sh start level=Hub_B window=1280`, ou avec `tools/dev.sh set pad=1`. Les valeurs sont gardées d'un
+lancement à l'autre ; supprimer `dev.ini` les remet à zéro.
+
+Quand le joueur est en partie, `dev.sh` et `tour.sh` refusent d'agir (code 3) au lieu de fermer son jeu.
 
 - `tools/dev.sh` : build, start (jeu muet ; `start son` pour l'entendre), stop, `fx` (recharge les shaders à chaud), shot, log.
 - Avec `pad=1`, `pad <boutons> <gx> <gy> <dx> <dy> <images>` dans `remaster/cmd.txt` agit sur la manette virtuelle. `pad2 <boutons> <images>`
@@ -227,7 +235,7 @@ Section `[dev]` de `remaster.ini` : `windowed`, `window` (largeur), `level` (ex.
 
 ### Sauvegardes séparées
 
-Dès qu'une option de `[dev]` est active (ni vide, ni à 0), le jeu n'utilise plus `%APPDATA%` mais `remaster/profile/`, dans
+Lancé par les outils, ou dès qu'une option de `[dev]` est active (ni vide, ni à 0), le jeu n'utilise plus `%APPDATA%` mais `remaster/profile/`, dans
 son propre dossier : sauvegardes, réglages et cache de shaders. `profile=<dossier>` en choisit un autre. Les réglages du
 joueur (`pcconfig.txt`, `Mappings.dat`) y sont copiés au premier lancement, pas sa partie. Sans option `[dev]`, le jeu
 utilise la sauvegarde normale. La première ligne de `remaster/remaster.log` dit lequel des deux cas s'applique.

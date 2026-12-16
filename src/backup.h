@@ -39,7 +39,7 @@ static std::vector<fs::path> Copies(const fs::path &dir) {  // de la plus ancien
     std::sort(r.begin(), r.end()); return r;
 }
 static void Run() {
-    int keep = min(50, (int)GetPrivateProfileIntA("remaster", "backups", 10, (g_root + "remaster.ini").c_str()));
+    int keep = min(50, (int)GetPrivateProfileIntA("remaster", "backups", 10, IniPath().c_str()));
     if (keep <= 0) { report = "copie de la sauvegarde : desactivee"; return; }
     fs::path tmp; std::error_code ignore;
     try {

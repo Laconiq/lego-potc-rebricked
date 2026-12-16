@@ -12,7 +12,7 @@ ALL="Hub_A Hub_B Hub_C Hub_D Hub_Sunrise Hub_Sunset
 4-1London_A 4-1London_B 4-1London_C 4-1London_D 4-1London_E 4-2QueenAnn_A 4-2QueenAnn_B 4-2QueenAnn_C 4-2QueenAnn_IntroA 4-2QueenAnn_IntroB 4-3WhiteCap_A 4-3WhiteCap_B
 4-4PoncedeLeon_A 4-4PoncedeLeon_B 4-4PoncedeLeon_C 4-5Fountain_A 4-5Fountain_B 4-5Fountain_C 4-5Fountain_D 4-5Fountain_E TheRide_A TheRide_B TheRide_C"
 for l in ${@:-$ALL}; do
- bash $D/dev.sh stop; sleep 2; sed -i "s/^level=.*/level=$l\r/" "$G/remaster/remaster.ini"; : > "$L"; bash $D/dev.sh start
+ bash $D/dev.sh stop || exit; sleep 2; : > "$L"; bash $D/dev.sh start level=$l || exit
  n=0; for i in $(seq 45); do sleep 2; s=$(grep -oE "swaps=[0-9]+" "$L" | tail -1 | cut -d= -f2); [ "${s:-0}" -gt 12000 ] && n=$((n+1)); [ $n -ge 3 ] && break; done; sleep ${WAIT:-6}
  bash $D/dev.sh cmd eau; sleep 3; bash $D/dev.sh cmd eau; for i in $(seq 20); do [ $(grep -c "eau fin" "$L") -ge 2 ] && break; sleep .5; done
  { echo "== $l $((i)) $(grep images "$L" | tail -1) charge=$n"; awk '/eau fin/{k++} k==1&&/eau (vue|lumiere)/' "$L"; grep -E "gardee|ERREUR|ECHEC|hr=8" "$L" | sort | uniq -c | head -8; } | tee -a $C/tour.txt
