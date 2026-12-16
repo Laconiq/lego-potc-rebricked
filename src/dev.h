@@ -57,11 +57,11 @@ static HRESULT(STDMETHODCALLTYPE *o_DIP)(Dev *, D3DPRIMITIVETYPE, INT, UINT, UIN
 static HRESULT(STDMETHODCALLTYPE *o_DPUP)(Dev *, D3DPRIMITIVETYPE, UINT, const void *, UINT);
 static HRESULT(STDMETHODCALLTYPE *o_SR)(Dev *, IDirect3DSurface9 *, const RECT *, IDirect3DSurface9 *, const RECT *, D3DTEXTUREFILTERTYPE);
 static HRESULT(STDMETHODCALLTYPE *o_Clear)(Dev *, DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
-template <class F> static bool HudDraw(Dev *, UINT, UINT, F);
+template <class F> static bool HudDraw(Dev *, UINT, UINT, bool, F);
 static void WantSize(HWND);
 static void HudClear(DWORD); static void HudComposed(Dev *);
-static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (Skip()) return S_OK; if (FxDraw(d, t, s, n)) { HudComposed(d); return S_OK; } if (HudDraw(d, s, n, [&] { o_DP(d, t, s, n); })) return S_OK; return o_DP(d, t, s, n); }
-static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); WaterCount(d, n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; if (HudDraw(d, b + m, n, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return o_DIP(d, t, b, m, v, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (Skip()) return S_OK; if (FxDraw(d, t, s, n)) { HudComposed(d); return S_OK; } if (HudDraw(d, s, n, t == D3DPT_TRIANGLELIST, [&] { o_DP(d, t, s, n); })) return S_OK; return o_DP(d, t, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); WaterCount(d, n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; if (HudDraw(d, b + m, n, false, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return o_DIP(d, t, b, m, v, s, n); }
 static HRESULT STDMETHODCALLTYPE H_DPUP(Dev *d, D3DPRIMITIVETYPE t, UINT n, const void *v, UINT s) { TraceDraw(d, "DPUP", n); return o_DPUP(d, t, n, v, s); }
 static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *ar, IDirect3DSurface9 *b, const RECT *br, D3DTEXTUREFILTERTYPE f) {
     if (g_tr) {

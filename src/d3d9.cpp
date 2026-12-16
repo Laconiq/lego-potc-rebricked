@@ -249,6 +249,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
             }
             else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
             else if (s.rfind("pair ", 0) == 0) { g_pair = s.substr(5); g_pairT = 0; }
+            else if (sscanf(s.c_str(), "hud %f %f", &g_hudSize, &g_hudMargin) == 2) { g_hudSize /= 100; g_hudMargin /= 100; }
             else if (Menu::Command(s)) {}
             else DevCommand(s);
         }

@@ -93,24 +93,66 @@ static void HudComposed(Dev *d) {
 static std::vector<std::pair<float, float>> g_marks;  // reperes deja vus : le jeu les redessine avec l'interface
 static int g_calm;  // images d'affilee avec une scene 3D : pas de chargement en cours
 static void HudFrame() { g_calm = g_step ? g_calm + 1 : 0; g_lastStep = g_step; g_step = 0; if (g_film) g_film--; g_marks.clear(); }
-template <class F> static bool HudDraw(Dev *d, UINT first, UINT prims, F draw) {
-    if (g_hudK == 1 || g_inner || !g_onBack) return false;
+// HUD et aides du remaster : plus petits et pousses vers les bords de la zone 16/9. Chaque coin est reduit d'un bloc, donc ses
+// ecarts aussi. Le jeu dit s'il dessine les panneaux des joueurs (join.h) : sans eux, c'est un menu ou un chargement, intact.
+static float g_hudSize = .80f, g_hudMargin = .04f;  // taille ; marge, en part de la hauteur de l'image
+static bool HudShown(); static bool IsPaused() { return *(int *)0xdff1c8 > 0; }
+static bool HudZone(float x, float y, float &s, float &tx, float &ty) {  // place d'origine, de -1 a 1 dans la zone 16/9
+    static const float kX = .77f, kRing = .1014f, kTop = .842f, kBottom = .80f;  // centre et rayon du portrait ; bords d'origine
+    if (!g_enabled || g_film || !HudShown()) return false;
+    float z = g_hudSize, m = 2 * g_hudMargin;
+    if (y > .3f && fabsf(x) > .44f) {
+        float r = HudRatio(); s = z; tx = 1 - m / r - z * (kX + kRing / r); if (x < 0) tx = -tx;
+        ty = 1 - m - z * kTop; return true;
+    }
+    if (y > .5f && !IsPaused()) { s = z; tx = 0; ty = 1 - m - z * kTop; return true; }  // objets de la boussole ; en pause, total des pieces
+    if (y < -.4f && !IsPaused()) { s = z; tx = 0; ty = z * kBottom + m - 1; return true; }  // aide ; en pause, les objets trouves sont la
+    return false;
+}
+// Texte : triangles deja a l'ecran, redessines a partir d'une copie deplacee.
+static bool HudText(Dev *d, UINT first, UINT prims) {
+    IDirect3DVertexBuffer9 *b = nullptr; UINT off = 0, st = 0, n = prims * 3; void *p; static Blob c;
+    d->GetStreamSource(0, &b, &off, &st); if (!b) return false;
+    bool ok = st >= 8 && SUCCEEDED(b->Lock(off + first * st, n * st, &p, D3DLOCK_READONLY | D3DLOCK_NOOVERWRITE));
+    if (ok) { c.assign((char *)p, (char *)p + n * st); b->Unlock(); }
+    float x0 = 9, x1 = -9, x, y0 = 9, y1 = -9, s, tx, ty;
+    for (UINT i = 0; ok && i < n; i++) { auto v = (float *)&c[i * st]; x0 = min(x0, v[0]); x1 = max(x1, v[0]); y0 = min(y0, v[1]); y1 = max(y1, v[1]); }
+    x = x1 < 0 ? x0 : x0 > 0 ? x1 : 0;  // bord exterieur : un long compteur de pieces s'etend vers le centre
+    ok = ok && HudZone(x, (y0 + y1) / 2, s, tx, ty);
+    if (ok) {
+        for (UINT i = 0; i < n; i++) { auto v = (float *)&c[i * st]; v[0] = (v[0] * s + tx) * g_hudK; v[1] = v[1] * s + ty; }
+        o_DPUP ? o_DPUP(d, D3DPT_TRIANGLELIST, prims, c.data(), st) : d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, prims, c.data(), st);
+        d->SetStreamSource(0, b, off, st);  // DrawPrimitiveUP l'a detache
+    }
+    b->Release();
+    return ok;
+}
+template <class F> static bool HudDraw(Dev *d, UINT first, UINT prims, bool list, F draw) {
+    if (g_inner || !g_onBack) return false;
     if (prims == 1 && !g_step) { draw(); HudComposed(d); return true; }  // composition : un grand triangle
     IDirect3DVertexShader9 *v = nullptr; d->GetVertexShader(&v); if (!v) return false;
     int kind = VsKind(v); v->Release();
     bool mark = g_step == 1 && g_lastStep == 2;
     if (mark && kind != 2) return false;
-    if (kind == 2) {  // decale l'objet sans le deformer
+    if (kind == 2) {  // deplace l'objet sans le deformer
         float c[4][4], w[4], p[4][4]; d->GetVertexShaderConstantF(0, c[0], 4); d->GetVertexShaderConstantF(51, w, 1);
         float x = 0, y = 0, q = 0; for (int i = 0; i < 4; i++) x += w[i] * c[i][0], y += w[i] * c[i][1], q += w[i] * c[i][3];
         if (q <= 0) return false;
-        if (mark) { g_marks.push_back({x / q, y / q}); return false; }
-        for (auto &m : g_marks) if (fabsf(m.first - x / q) < .002f && fabsf(m.second - y / q) < .002f) return false;
-        float s = (g_hudK - 1) * x / q; memcpy(p, c, sizeof p); for (int i = 0; i < 4; i++) p[i][0] += s * c[i][3];
+        x /= q; y /= q;
+        if (mark) { g_marks.push_back({x, y}); return false; }
+        for (auto &m : g_marks) if (fabsf(m.first - x) < .002f && fabsf(m.second - y) < .002f) return false;
+        float s = 1, tx = 0, ty = 0;
+        // Coeurs bonus : ils avancent vers le centre, chacun juste apres le precedent.
+        static float lastX; float at = y > .3f && fabsf(x) > .33f && x * lastX > 0 && fabsf(x - lastX) < .08f ? (x < 0 ? -.77f : .77f) : x;
+        bool hud = g_step == 2 && HudZone(at, y, s, tx, ty); lastX = hud ? x : 0;
+        if (!hud && g_hudK == 1) return false;
+        float dx = (s * x + tx) * g_hudK - s * x;
+        memcpy(p, c, sizeof p); for (int i = 0; i < 4; i++) p[i][0] = s * c[i][0] + dx * c[i][3], p[i][1] = s * c[i][1] + ty * c[i][3];
         d->SetVertexShaderConstantF(0, p[0], 4); draw(); d->SetVertexShaderConstantF(0, c[0], 4);
         return true;
     }
-    if (prims <= 2 && FullWidth(d, first, prims == 1 ? 3 : 4)) return false;  // composition, fondus, bandes noires
+    if (list && g_step == 2 && HudText(d, first, prims)) return true;
+    if (g_hudK == 1 || (prims <= 2 && FullWidth(d, first, prims == 1 ? 3 : 4))) return false;  // composition, fondus, bandes noires
     D3DVIEWPORT9 a, b; o_GetVP(d, &a); b = a;
     b.Width = (DWORD)(a.Width * g_hudK + .5f); b.X = a.X + (a.Width - b.Width) / 2;
     o_SetVP(d, &b); draw(); o_SetVP(d, &a);

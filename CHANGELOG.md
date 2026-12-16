@@ -20,7 +20,7 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 ### Écrans larges et fenêtre
 
 - **Écrans larges jusqu'au 32/9** : l'image s'ouvre sur les côtés au lieu d'être étirée. Portraits, cœurs, textes et menus
-  gardent leurs proportions et restent regroupés au centre, à la place qu'ils ont en 16/9.
+  gardent leurs proportions et restent regroupés au centre, dans la zone qu'occupe une image 16/9.
 - **Cinématiques en pleine largeur** : elles montrent plus de décor sur les côtés, sans couper le haut et le bas de
   l'image. Un réglage les remet en 16/9 avec des bandes noires.
 - **Mode fenêtre** : la fenêtre se redimensionne librement et le jeu s'adapte à sa nouvelle forme, même en pause. Sa taille
@@ -52,6 +52,8 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 
 ### Interface
 
+- **Affichage plus discret pendant le jeu** : portraits, cœurs, pièces, objets de la boussole et messages d'aide sont 20 % plus
+  petits et rapprochés des bords, pour laisser plus de place à l'image. Les menus gardent leur taille.
 - **Interface HD** : logo du jeu, portraits, cœurs, pièces, boussole, menus, boutons et polices en définition 4 fois supérieure.
   Les dessins des chargements de jour et de nuit et du choix de chapitre gagnent en netteté tout en gardant
   les hachures et le grain du papier d’origine.

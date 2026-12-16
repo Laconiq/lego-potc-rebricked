@@ -10,7 +10,9 @@ static bool pending = true;                 // a relancer au prochain affichage
 static bool active;                         // adresses du jeu reconnues et crochets poses
 static DWORD until, last;                   // fin de l'invitation ; derniere image
 static void Show() { pending = true; }
+static unsigned seen;                         // derniere image ou le jeu a dessine un panneau
 static float __cdecl Alpha(BYTE *obj, int slot) {
+    seen = g_frame;
     float a = obj[0x18] ? *(float *)(obj + 0x10) : 1;  // ce que rend la fonction du jeu
     hidden = 0; BYTE *who = slot >= 0 && slot < 8 ? ((BYTE **)0xf772f0)[slot] : nullptr;
     if (!who) return a;
@@ -50,3 +52,4 @@ static void Frame() {  // apres Present
     for (auto &f : fade) f = on || pending ? min(1.f, f + step) : max(0.f, f - step);
 }
 }  // namespace Join
+static bool HudShown() { return g_frame - Join::seen < 3; }
