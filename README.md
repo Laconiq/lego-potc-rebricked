@@ -9,6 +9,22 @@ wide screens. Left of the white line, the original game; right, the same moment 
 
 ![Jungle near the Fountain of Youth: original game on the left, Rebricked on the right](media/jungle.jpg)
 
+## Features
+
+- **Sharper, richer image**: rendered at up to 200% of the screen resolution, in HDR, with filmic colors and smoothed edges.
+- **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun rays, flickering lanterns and glossy
+  LEGO plastic.
+- **Clear water**: reflections, transparency by depth with the seabed showing through, foam on the shore, sun glitter on
+  the open sea.
+- **Optional HD texture pack**: minifigures, scenery, skies and clouds, vegetation that sways in the breeze, sails, ship
+  timbers and the whole interface.
+- **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
+- **A lighter HUD**: smaller and closer to the edges, with adjustable size and opacity, and it can hide itself while playing.
+- **Comfort**: skip any cutscene, even the first time; skip the startup logos; a copy of the save at each launch;
+  DualSense light bar in the player's color.
+- **Settings in the game's own menu**, in its 13 languages.
+- **No game file modified**: installer or zip, and uninstalling removes everything.
+
 ## How it works
 
 A graphics remaster of LEGO Pirates of the Caribbean (PC), built as a proxy `d3d9.dll` (32-bit). The game compiles its HLSL

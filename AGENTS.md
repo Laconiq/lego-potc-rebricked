@@ -64,6 +64,8 @@ it before being declared done, in the same commit as the code.**
 - **Write for a player**: what they see first, a figure checked in the code if useful. No source file, function or shader
   name, no issue number.
 - **Add nothing** for a refactor, a development tool or documentation.
+- **The "Features" list at the top of `README.md` sums up the patch notes** in a few lines. When a change adds, changes or
+  removes an effect a player would look for first, update that list in the same commit. Nothing from "In progress".
 
 When a version is released, and only on request: rename "Unreleased" to `## 1.0.0 (YYYY-MM-DD)`, summarize the bugs still
 open under "Known limitations", and open a new empty "Unreleased" section above. From then on, the reference becomes the
