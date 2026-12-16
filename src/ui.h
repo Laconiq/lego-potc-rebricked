@@ -1,0 +1,120 @@
+// Interface HD. Les textures DXT du jeu restent intactes et proprietaires de
+// leur version HD. On ne lit les blocs qu'au premier SetTexture apres creation.
+#pragma once
+#include <wincrypt.h>
+#pragma comment(lib, "crypt32.lib")
+
+namespace Ui {
+using Texture = IDirect3DBaseTexture9;
+using LoadFn = HRESULT(WINAPI *)(Dev *, const char *, UINT, UINT, UINT, DWORD,
+    D3DFORMAT, D3DPOOL, DWORD, DWORD, D3DCOLOR, void *, PALETTEENTRY *, IDirect3DTexture9 **);
+static const GUID key = {0x91517569, 0x7523, 0x4786, {0xa8, 0x62, 0xb5, 0x74, 0x69, 0x10, 0x28, 0x07}};
+static LoadFn load;
+static bool enabled = true;
+static unsigned checked, failed, loaded, swaps;
+static std::unordered_map<DWORD, std::unordered_map<std::string, std::string>> files;
+static std::unordered_map<Texture *, bool> candidates; // false avant identification
+static Texture *bound[16]; // conserver l'original tant que sa version HD est liee
+
+static DWORD Shape(UINT w, UINT h, D3DFORMAT fmt) {
+    if (w > 1024 || h > 1024 || (fmt != D3DFMT_DXT1 && fmt != D3DFMT_DXT5)) return 0;
+    return (w << 16) | (h << 1) | (fmt == D3DFMT_DXT5);
+}
+static void Init(const std::string &ini) {
+    if (!GetPrivateProfileIntA("remaster", "ui", 1, ini.c_str())) return;
+    load = (LoadFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXCreateTextureFromFileExA");
+    FILE *f = fopen((g_root + "ui\\index.txt").c_str(), "r");
+    if (!f || !load) { if (f) fclose(f); Log("UI HD indisponible"); return; }
+    char line[384], sha[65], name[192], format[5];
+    unsigned w, h, count = 0;
+    while (fgets(line, sizeof line, f)) {
+        if (sscanf(line, "%u %u %4s %64[0-9a-f] %191[a-z0-9_.-]", &w, &h, format, sha, name) != 5 ||
+            strlen(sha) != 64 || !w || !h || (strcmp(format, "DXT1") && strcmp(format, "DXT5"))) continue;
+        DWORD shape = Shape(w, h, format[3] == '1' ? D3DFMT_DXT1 : D3DFMT_DXT5);
+        if (shape) { files[shape][sha] = name; count++; }
+    }
+    fclose(f);
+    Log("UI HD index=%u", count);
+}
+static void Created(Texture *t, UINT w, UINT h, D3DFORMAT fmt, DWORD usage, D3DPOOL pool) {
+    if (files.empty()) return;
+    candidates.erase(t); // adresse reutilisee
+    if (!usage && pool != D3DPOOL_SYSTEMMEM && pool != D3DPOOL_SCRATCH && files.count(Shape(w, h, fmt)))
+        candidates.emplace(t, false);
+}
+static bool Attach(Dev *d, IDirect3DTexture9 *src) {
+    D3DSURFACE_DESC q{};
+    if (FAILED(src->GetLevelDesc(0, &q))) return false;
+    auto group = files.find(Shape(q.Width, q.Height, q.Format));
+    if (group == files.end()) return false;
+    checked++;
+    const UINT row = ((q.Width + 3) / 4) * (q.Format == D3DFMT_DXT1 ? 8 : 16);
+    const UINT rows = (q.Height + 3) / 4;
+    Blob blocks(row * rows);
+    D3DLOCKED_RECT r{};
+    HRESULT hr = src->LockRect(0, &r, nullptr, D3DLOCK_READONLY);
+    if (FAILED(hr)) {
+        if (++failed <= 3) Log("UI lecture %ux%u pool=%d hr=%08lx", q.Width, q.Height, q.Pool, hr);
+        return false;
+    }
+    if (r.Pitch >= (int)row)
+        for (UINT y = 0; y < rows; y++) memcpy(blocks.data() + row*y, (BYTE *)r.pBits + r.Pitch*y, row);
+    src->UnlockRect(0);
+    if (r.Pitch < (int)row) return false;
+    BYTE digest[32]; DWORD n = sizeof digest;
+    if (!CryptHashCertificate(0, CALG_SHA_256, 0, (BYTE *)blocks.data(), row*rows, digest, &n) || n != 32) return false;
+    char sha[65];
+    for (unsigned i = 0; i < n; i++) sprintf(sha + 2*i, "%02x", digest[i]);
+    auto match = group->second.find(sha);
+    if (match == group->second.end()) return false;
+    const char *name = match->second.c_str();
+    IDirect3DTexture9 *hd = nullptr;
+    // Dimensions du PNG, mipmaps filtrees en boite pour les sprites reduits.
+    hr = load(d, (g_root + "ui\\" + name).c_str(), UINT(-3), UINT(-3), 0, 0,
+              D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, 1, 5, 0, nullptr, nullptr, &hd);
+    if (FAILED(hr) || !hd) { Log("UI original %s hr=%08lx", name, hr); return false; }
+    D3DSURFACE_DESC desc{};
+    hr = hd->GetLevelDesc(0, &desc);
+    if (desc.Width != 4*q.Width || desc.Height != 4*q.Height) hr = E_INVALIDARG;
+    if (SUCCEEDED(hr)) hr = src->SetPrivateData(key, hd, sizeof(IUnknown *), D3DSPD_IUNKNOWN);
+    hd->Release();
+    if (FAILED(hr)) { Log("UI original %s hr=%08lx", name, hr); return false; }
+    loaded++;
+    Log("UI HD %s %ux%u -> %ux%u", name, q.Width, q.Height, desc.Width, desc.Height);
+    return true;
+}
+static HRESULT Bind(Dev *d, DWORD stage, Texture *t) {
+    auto it = candidates.find(t);
+    if (t && enabled && g_enabled && it != candidates.end() && !it->second) {
+        // D3DX peut appeler CreateTexture et invalider les iterateurs.
+        if (Attach(d, static_cast<IDirect3DTexture9 *>(t))) candidates[t] = true;
+        else candidates.erase(t);
+        it = candidates.find(t);
+    }
+    IUnknown *hd = nullptr;
+    DWORD size = sizeof hd;
+    if (t && enabled && g_enabled && it != candidates.end() && it->second)
+        t->GetPrivateData(key, &hd, &size);
+    HRESULT hr = hd ? o_SetTex(d, stage, static_cast<Texture *>(hd)) : E_FAIL;
+    if (hd) hd->Release();
+    Texture *keep = nullptr;
+    if (SUCCEEDED(hr)) {
+        swaps++;
+        keep = t;
+        keep->AddRef();
+    } else {
+        auto twin = Twin(t);
+        hr = o_SetTex(d, stage, twin ? twin : t);
+    }
+    if (SUCCEEDED(hr)) {
+        if (bound[stage]) bound[stage]->Release();
+        bound[stage] = keep;
+        g_bound[stage] = t;
+    }
+    return hr;
+}
+static void Reset() {
+    for (auto &t : bound) { if (t) t->Release(); t = nullptr; }
+    memset(g_bound, 0, sizeof g_bound);
+}
+}

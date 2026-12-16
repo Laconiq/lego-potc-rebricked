@@ -35,12 +35,5 @@ float4 main(float2 uv : TEXCOORD0, float2 vpos : VPOS) : COLOR
 		sub = sub * sub * (3 - 2 * sub); o = max(o, sub * sub * 0.6);
 		col = tex2Dlod(sLdr, float4(uv + (hz ? float2(0, o * stp) : float2(o * stp, 0)), 0, 0)).rgb;
 	}
-	else
-	{
-		float3 nb = tex2Dlod(sLdr, float4(uv + float2(p.x, 0), 0, 0)).rgb + tex2Dlod(sLdr, float4(uv - float2(p.x, 0), 0, 0)).rgb
-				  + tex2Dlod(sLdr, float4(uv + float2(0, p.y), 0, 0)).rgb + tex2Dlod(sLdr, float4(uv - float2(0, p.y), 0, 0)).rgb;
-		col += clamp((col - nb * 0.25) * 0.25, -0.03, 0.03);
-	}
-	float d = frac(52.9829189 * frac(dot(vpos, float2(0.06711056, 0.00583715)))) - 0.5;
-	return float4(saturate(col + d / 255.0), 1);
+	return float4(col, 1);
 }

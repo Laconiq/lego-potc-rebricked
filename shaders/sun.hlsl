@@ -18,7 +18,7 @@ float4 gPar  : register(c182);
 float4 gFall : register(c183);
 
 static const float2 kSize = float2(4096, 16384);
-static const int kPcf = 28, kBlock = 10;
+static const int kPcf = 16, kBlock = 6;
 
 float2 Vogel(int i, float n, float phi) { float s, c; sincos(i * 2.39996 + phi, s, c); return float2(c, s) * sqrt((i + 0.5) / n); }
 
@@ -98,6 +98,14 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	// Remplissage : ciel par le haut, rebond chaud par le bas.
 	float up = dot(n, normalize(gUp.xyz)) * 0.5 + 0.5;
 	c += al.rgb * lerp(float3(0.034, 0.029, 0.023), float3(0.045, 0.060, 0.078), up) * ao.r * gPar.z * dot(gCol.rgb, 0.3333);
+
+	// Reflet du ciel (rasant) et vernis du plastique LEGO, marque par l'alpha de l'albedo.
+	float3 R = reflect(-V, n), upv = normalize(gUp.xyz);
+	float isChar = step(0.2, frac(al.a * 255.0 / 128.0) - 0.0) * step(0.45, frac(al.a * 255.0 / 128.0));
+	float gloss = saturate(nt.b * 1.2) * (1 - rough * 0.6) + isChar * 0.35;
+	float fr = 0.04 + 0.96 * pow(1 - saturate(dot(n, V)), 5);
+	float3 env = lerp(float3(0.10, 0.09, 0.08), float3(0.62, 0.74, 0.88), smoothstep(-0.25, 0.55, dot(R, upv)));
+	c += env * fr * gloss * ao.r * dot(gCol.rgb, 0.3333) * gPar.z * lerp(0.45, 1, sh);
 
 	float fade = 1 - saturate((z - gFall.x) * gFall.y);
 	return float4(c * fade, 1);

@@ -137,6 +137,7 @@ static HRESULT(STDMETHODCALLTYPE *o_SetPS)(Dev *, IDirect3DPixelShader9 *);
 static bool FxDraw(Dev *, D3DPRIMITIVETYPE, UINT, UINT);
 static IDirect3DSurface9 *TwinSurf(IDirect3DSurface9 *);
 static void FxRelease(bool);
+static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 #include "dev.h"
 #include "fx.h"
 
@@ -222,6 +223,9 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
             std::string s(c.begin(), c.end()); s.erase(s.find_last_not_of("\r\n ") + 1);
             if (s == "on") Toggle(d, true);
             else if (s == "off") Toggle(d, false);
+            else if (s == "ui on" || s == "ui off") {
+                Ui::enabled = s == "ui on"; FxToggled(d); Log("UI active=%d", Ui::enabled);
+            }
             else if (s.rfind("shot ", 0) == 0) Shot(d, s.substr(5));
             else if (s.rfind("pair ", 0) == 0) { g_pair = s.substr(5); g_pairT = 0; }
             else DevCommand(s);
@@ -231,6 +235,10 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (g_frame % 600 == 0) { DWORD t = GetTickCount(); Log("%.1f images/s", 600000.0 / max(1ul, t - t0)); t0 = t; }
     if (g_frame % 600 == 0) Log("frame %u compiles=%u echecs=%u shaders=%u swaps=%u", g_frame, g_nCompile, g_nFail, (unsigned)g_ps.size(), g_nSwap);
     g_nSwap = g_frame % 600 == 0 ? 0 : g_nSwap;
+    if (g_frame % 600 == 0 && !Ui::files.empty()) {
+        Log("UI tests=%u illisibles=%u chargees=%u substitutions=%u", Ui::checked, Ui::failed, Ui::loaded, Ui::swaps);
+        Ui::swaps = 0;
+    }
     g_posted = false;
     InstallDevice(d);
     DevFrame(d);
@@ -242,8 +250,10 @@ static void Fix(D3DPRESENT_PARAMETERS *p) {
 }
 static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Fix(p);
+    Ui::Reset();
     FxRelease(false);
     HRESULT hr = o_Reset(d, p);
+    if (SUCCEEDED(hr)) InstallDevice(d);
     Log("Reset %ux%u hr=%08lx", p ? p->BackBufferWidth : 0, p ? p->BackBufferHeight : 0, hr);
     return hr;
 }
@@ -287,8 +297,10 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         for (auto s : {"", "cache", "dump", "shots", "shaders"}) CreateDirectoryA((g_root + s).c_str(), nullptr);
         g_log = fopen((g_root + "remaster.log").c_str(), "w");
         auto ini = g_root + "remaster.ini";
+        Ui::Init(ini);
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
         g_enabled = GetPrivateProfileIntA("remaster", "start", 1, ini.c_str());
+        g_scale = min(200, max(100, (int)GetPrivateProfileIntA("remaster", "scale", 150, ini.c_str())));
         g_dump = GetPrivateProfileIntA("dev", "dump", 0, ini.c_str());
         g_devpad = GetPrivateProfileIntA("dev", "pad", 0, ini.c_str());
         g_winW = GetPrivateProfileIntA("dev", "window", 0, ini.c_str());

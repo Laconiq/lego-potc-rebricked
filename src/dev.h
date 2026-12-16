@@ -79,8 +79,8 @@ static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *
         if (SUCCEEDED(b->GetContainer(__uuidof(IDirect3DTexture9), (void **)&t))) { y = t; t->Release(); }
         fprintf(g_tr, "#%d COPY %p:%ux%u/%u -> %p:%ux%u/%u\n", g_draw++, x, p.Width, p.Height, (unsigned)p.Format, y, q.Width, q.Height, (unsigned)q.Format);
     }
-    auto x = TwinSurf(a), y = TwinSurf(b);
-    HRESULT hr = o_SR(d, x ? x : a, ar, y ? y : b, br, f);
+    auto x = TwinSurf(a), y = TwinSurf(b); RECT ra, rb;
+    HRESULT hr = o_SR(d, x ? x : a, ScRect(ar, x, ra), y ? y : b, ScRect(br, y, rb), f);
     if (x) x->Release(); if (y) y->Release();
     return hr;
 }
