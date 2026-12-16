@@ -145,6 +145,7 @@ struct WaterSeen; static WaterSeen *WaterCount(Dev *, UINT); static void WaterRe
 static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
 static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // reglages, definis apres menu.h
+#include "version.h"
 #include "dev.h"
 #include "fx.h"
 #include "profile.h"
@@ -204,6 +205,7 @@ static float FormatRatio() { static const float k[] = {0, 16 / 9.f, 43 / 18.f, 3
 static bool CineBars() { return Opt(O_CINE) != 0; }
 #include "startup.h"
 #include "join.h"
+#include "title.h"
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
 static void Toggle(Dev *d, bool on) { g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
@@ -328,6 +330,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         auto ini = IniPath();
         if (DevIni()) Log("reglages de developpement : %s", ini.c_str());
         Log(g_profile.empty() ? "sauvegardes : celles du joueur" : "sauvegardes separees : %s", g_profile.c_str());
+        Log("%s", kVersion);
         Log("%s", Backup::report.c_str());
         Ui::Init(ini);
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
@@ -344,7 +347,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookCompile();
     WideInit();
     HookRead();
-    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); Join::Init(); }
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); Join::Init(); Title::Init(); }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
     if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
     return o;

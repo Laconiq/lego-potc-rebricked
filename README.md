@@ -5,6 +5,8 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 
 - **F9** : original / remaster (`key` dans `remaster.ini`), pour le développement seulement : absent de la version publiée. F2 est pris par le jeu (joueur 2).
 - `build.bat` compile ; copier `build/d3d9.dll` et `shaders/` (vers `remaster/shaders/`) dans le dossier du jeu.
+- Nom et version affichés au menu principal : `src/version.h`. `VERSION` s'y change à la main, à chaque sortie ; le numéro de
+  build est le nombre de commits (0 si git est absent). `build.bat release` compile une version affichée sans ce numéro.
 - Après un changement de shader : vider `remaster/cache` **et** `%APPDATA%/DisneyInteractiveStudios/LEGOPirates/CachedShaders/*.shader`,
   sinon le jeu recharge son cache et ne recompile rien. Avec une option `[dev]` active, ce second cache est dans
   `remaster/profile/` ; `tools/dev.sh clean` vide les deux.

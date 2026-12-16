@@ -61,6 +61,7 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
   Les dessins des chargements de jour et de nuit et du choix de chapitre gagnent en netteté tout en gardant
   les hachures et le grain du papier d’origine.
   La mer de l’écran titre et des bilans de chapitre est plus détaillée, tout comme la lueur des trésors.
+- **Nom et version du remaster au menu principal** : « Rebricked » et son numéro de version, en petit en bas à gauche.
 
 ### Confort
 

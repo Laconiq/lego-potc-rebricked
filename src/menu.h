@@ -5,7 +5,7 @@
 #include <atomic>
 enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_LIGHT, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
-static const char *const kMode[] = {"Classique", "Anniversary"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
+static const char *const kMode[] = {"Classique", "Rebricked"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
 static const char *const kController[] = {"Xbox", "DualSense", "Auto"}, *const kLamp[] = {"D'origine", "Couleur du joueur"};
 static const char *const kWin[] = {"Plein écran", "Fenêtre"}, *const kFormat[] = {"Libre", "16/9", "21/9", "32/9"}, *const kCine[] = {"Image large", "Bandes noires"}, *const kJoin[] = {"Au début du niveau", "Toujours"};
