@@ -68,7 +68,7 @@ Le journal `remaster/remaster.log` indique les remplacements effectués.
 
 `python -B tools/ui_hd.py` lit les archives du jeu à l’emplacement défini dans
 `tools/dat.py`. Il décompresse les blocs LZ2K, extrait les textures DDS de
-l’interface, des ciels et des particules, puis lance Real-ESRGAN ×4 via Vulkan. Le jeu et la DLL restent inchangés.
+l’interface, des figurines, des ciels et des particules, puis lance Real-ESRGAN ×4 via Vulkan. Le jeu et la DLL restent inchangés.
 
 Ouvrir `extracted/ui/index.html` dans un navigateur pour comparer les PNG sur
 fond sombre, clair ou quadrillé. Les originaux sont dans `original/` et les
@@ -92,7 +92,13 @@ signalées par `empty` et masquées dans la galerie.
 | Ciels et couches de nuages | Scènes de `levels/` listées dans `tools/skies.py` | ×4 jusqu’à 1024 × 512 inclus, ×2 au-delà |
 | Flammes | `levels/vfx/vfx_fire/vfx_fire_nxg.gsc` | 32 images de 128 × 128 agrandies à 512 × 512 |
 | Fumée et projections d’eau | `stuff/particle_nxg.tex`, `stuff/particle_02_nxg.tex`, `stuff/particle_03_nxg.tex` | ×4 sur 21 cases, couleur et opacité séparées |
-| Figurines (essai) | `chars/minifigs/super_characters/`, sélection dans `FIGURES` | ×4 sur 15 impressions de Jack capitaine, Will, Elizabeth en robe rouge et Barbossa |
+| Figurines | `chars/minifigs/`, `chars/creatures/` et les doublures recensées dans `tools/figurines.py` | 531 dessins en ×4 et 26 en ×2 |
+
+Les impressions des vêtements, des têtes et des accessoires sont partagées entre les variantes
+jouables et les cinématiques. Le pack garde les aplats de couleur, les cartes de relief et de
+reflets ainsi que la barbe de Jocard déjà en 2 048 × 2 048 dans leur format d’origine.
+Les expressions animées par le maillage restent intactes. Les images de 512 pixels de côté sont
+ramenées à 1 024 après traitement pour limiter la mémoire occupée par les figurines à l’écran.
 
 Les trois planches de particules contiennent aussi des pictogrammes et des débris.
 `tools/particles.py` isole les cases sélectionnées avant le traitement et conserve

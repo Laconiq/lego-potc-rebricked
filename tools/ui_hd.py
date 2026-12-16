@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 
 import dat
+import figurines
 import particles
 import skies
 from lz2k import decompress
@@ -92,24 +93,14 @@ def texture_names(data, offsets):
     return names
 
 
-# Pièces réellement référencées par les quatre fiches .cd du pilote.
-# Elizabeth en robe rouge utilise redgown, et non elizabethredgown.
-FIGURES = {
-    'chars/minifigs/super_characters/' + part + '_nxg.tex'
-    for part in (
-        'body/body_jacksparrowcaptain_front', 'body/body_jacksparrowcaptain_back',
-        'hips/hips_jacksparrowcaptain', 'leg/leg_jacksparrowcaptain',
-        'body/body_willturner_front', 'body/body_willturner_back',
-        'heads/head_willturner', 'leg/leg_brown',
-        'body/body_redgown_front', 'body/body_redgown_back', 'skirts/skirt_redgown',
-        'body/body_hectorbrethren_front', 'body/body_hectorbrethren_back',
-        'hips/hips_hectorbrethren', 'leg/leg_hectorbrethren',
-    )
-}
+# Les personnages jouables et les doublures des cinématiques piochent dans
+# la même bibliothèque. Les minuscules nuanciers de plastique restent en place.
+FIGURES = {p for p in dat.A if p.startswith(figurines.ROOT)
+           and p.endswith('_nxg.tex')}
 
 
 def category(path):
-    if path in FIGURES:
+    if path in FIGURES or figurines.is_model(path):
         return 'Figurines'
     if path == FIRE or path in particles.SHEETS:
         return 'Particules'
@@ -158,13 +149,23 @@ def extract():
         if compressed:
             data = decompress(data, dat.A[path][1][2])
         offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
+        model = figurines.is_model(path)
+        if not offsets and model and path not in figurines.EXTRAS:
+            continue  # les expressions animées peuvent être entièrement en géométrie
         if not offsets:
             raise ValueError(f'DDS absent de {path}')
-        names = texture_names(data, offsets) if path == THINGS or path in SCENES else None
+        names = texture_names(data, offsets) if model or path == THINGS or path in SCENES else None
         for index, start in enumerate(offsets):
             group = default_group
             name = Path(path).stem.removesuffix('_nxg')
-            if path in SCENES:
+            # Deux dessins différents portent le nom head_clanker dans body et heads.
+            if path in FIGURES and '/body/' in path and not name.startswith('body_'):
+                name = 'body_' + name
+            if model:
+                name = figurines.print_name(path, names[index])
+                if not name:
+                    continue
+            elif path in SCENES:
                 scene, selected = SCENES[path]
                 # La première image des flammes est nommée flameA, les suivantes flamea.
                 stem = Path(names[index]).stem.lower()
@@ -191,6 +192,8 @@ def extract():
                 prefix = 'pieces' if group == 'Pièces' else group.lower()
                 filename = f'{prefix}-{name}.png'
                 rgba = image.convert('RGBA')
+                if path in FIGURES and rgba.getcolors(1):
+                    continue
                 empty = rgba.getchannel('A').getbbox() is None
                 rgba.save(originals / filename)
             digest = dds_digest(dds, 0, w, h, fmt)
@@ -202,12 +205,13 @@ def extract():
             # Plusieurs grandes planches coexistent dans le processus 32 bits.
             if path in SKIES:
                 skies.configure(entries[-1], stem)
+            elif group == 'Figurines' and max(w, h) >= 512:
+                entries[-1]['scale'] = 2
             elif path in SCENES and max(w, h) >= 1024:
                 entries[-1]['scale'] = 2
             if path in PROGRESS and stem in SEA:
                 entries[-1]['wrap'] = 32
-    if FIGURES - {e['source'] for e in entries if not e['empty']}:
-        raise ValueError('Impressions des figurines incomplètes')
+    figurines.validate(entries)
     if {Path(e['texture']).stem.lower() for e in entries if e['source'] == FIRE} != FLAMES:
         raise ValueError('Séquence de flammes incomplète')
     if particles.SHEETS.keys() - {e['source'] for e in entries if not e['empty']}:

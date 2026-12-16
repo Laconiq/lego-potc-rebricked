@@ -16,7 +16,7 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **Textures nettes de biais** : filtrage anisotrope 16x sur les sols et les murs vus en oblique.
 - **Ciels en HD** — le pack de textures affine les nuages et les dégradés sur 61 images de ciel,
   avec des panoramas qui atteignent 4 096 pixels de large.
-- **Tenues en HD** — le pack de textures affine les motifs des vêtements de Jack capitaine, de Will, d’Elizabeth en robe rouge et de Barbossa.
+- **Figurines en HD** — le pack de textures affine 557 dessins, des broderies des vestes aux barbes et aux motifs des chapeaux, en jeu et dans les cinématiques.
 
 ### Écrans larges et fenêtre
 
