@@ -72,6 +72,9 @@ comparaison devient la dernière version publiée.
 
 - **Jamais par Steam** (`steam://…`) : si une copie du jeu tourne déjà, Steam n'en lance pas d'autre et ne dit rien.
   `tools/dev.sh start` lance l'exe en direct avec `SteamAppId=311770`, et plusieurs copies peuvent tourner ensemble.
+- **Toujours sans le son** : Bastien ne doit pas entendre chaque essai. `tools/dev.sh start` coupe le son du jeu, et de lui
+  seul. Pour une copie isolée, passer par `tools/play_muted.ps1 <exe>` (avec `SteamAppId=311770`), jamais par l'exe nu.
+  `tools/dev.sh start son` seulement si l'essai porte sur le son, ou si Bastien demande à l'entendre.
 - Une session qui a besoin de son propre jeu travaille dans un worktree et une copie isolée, avec un exe renommé, pour
   que `tools/dev.sh stop` ne ferme que le sien.
 - Un réglage du joueur est une ligne de la table `g_opts` (`src/menu.h`) : elle est affichée, lue et sauvegardée.
