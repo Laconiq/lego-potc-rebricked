@@ -1,106 +1,108 @@
-# Patch note
+# Patch notes
 
-Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenue : voir `AGENTS.md`.
+Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep rules: see `AGENTS.md`.
 
-## Non publié (future première version)
+## Unreleased (upcoming first version)
 
 ### Image
 
-- **Résolution interne plus élevée** : le jeu est calculé à 150 % de la résolution de l'écran, puis réduit (en 2560x1440,
-  l'image est calculée en 4K). Réglable de 100 à 200 %.
-- **Rendu HDR** : l'image est calculée en 16 bits flottants au lieu de 8 bits. Les hautes lumières gardent leur détail
-  et leur teinte au lieu de virer au blanc.
-- **Nouvel étalonnage des couleurs** : contraste filmique, ombres plus lisibles, couleurs très saturées adoucies.
-- **Contours lissés** par un anticrénelage ajouté sur l'image finale, avec un léger gain de netteté.
-- **Dégradés plus propres** : un tramage invisible limite les bandes de couleur.
-- **Textures nettes de biais** : filtrage anisotrope 16x sur les sols et les murs vus en oblique.
-- **Ciels en HD** — le pack de textures affine les nuages et les dégradés sur 61 images de ciel,
-  avec des panoramas qui atteignent 4 096 pixels de large.
-- **Figurines en HD** — le pack de textures affine 541 dessins, des broderies des vestes aux barbes et aux motifs des chapeaux, en jeu et dans les cinématiques.
-- **Tenues imprimées** — sur 83 tenues du pack HD, les vestes, chemises et uniformes se prolongent sur les hanches et les jambes, jusque-là unies.
-- **Décors en HD** — le pack double la résolution de 76 surfaces et de leurs reliefs. De près, les veines du bois, les joints des pierres et le grain des sols sont plus nets.
+- **Higher internal resolution**: the game is rendered at 150% of the screen resolution, then scaled down (at 2560x1440,
+  the image is rendered in 4K). Adjustable from 100 to 200%.
+- **HDR rendering**: the image is computed in 16-bit floating point instead of 8-bit. Highlights keep their detail and
+  their hue instead of blowing out to white.
+- **New color grading**: filmic contrast, more readable shadows, softened oversaturated colors.
+- **Smoothed edges** with anti-aliasing added on the final image, plus a slight sharpness boost.
+- **Cleaner gradients**: invisible dithering reduces color banding.
+- **Sharp textures at an angle**: 16x anisotropic filtering on floors and walls seen at a slant.
+- **HD skies**: the texture pack refines clouds and gradients on 61 sky images, with panoramas up to 4,096 pixels wide.
+- **HD minifigures**: the texture pack refines 541 drawings, from jacket embroidery to beards and hat patterns, in game and
+  in cutscenes.
+- **Printed outfits**: on 83 outfits of the HD pack, jackets, shirts and uniforms now continue onto the hips and legs, which
+  used to be plain.
+- **HD scenery**: the pack doubles the resolution of 76 surfaces and their relief. Up close, wood grain, stone joints and
+  ground texture are sharper.
 
-### Écrans larges et fenêtre
+### Wide screens and windowed mode
 
-- **Écrans larges jusqu'au 32/9** : l'image s'ouvre sur les côtés au lieu d'être étirée. Portraits, cœurs, textes et menus
-  gardent leurs proportions et restent regroupés au centre, dans la zone qu'occupe une image 16/9.
-- **Cinématiques en pleine largeur** : elles montrent plus de décor sur les côtés, sans couper le haut et le bas de
-  l'image. Un réglage les remet en 16/9 avec des bandes noires.
-- **Mode fenêtre** : la fenêtre se redimensionne librement et le jeu s'adapte à sa nouvelle forme, même en pause. Sa taille
-  est retenue d'une partie à l'autre. Un réglage impose le 16/9, le 21/9 ou le 32/9.
+- **Wide screens up to 32:9**: the image opens up on the sides instead of being stretched. Portraits, hearts, text and menus
+  keep their proportions and stay grouped in the center, in the area a 16:9 image would cover.
+- **Full-width cutscenes**: they show more scenery on the sides, without cropping the top and bottom of the image. A setting
+  puts them back in 16:9 with black bars.
+- **Windowed mode**: the window resizes freely and the game adapts to its new shape, even when paused. Its size is
+  remembered between sessions. A setting locks it to 16:9, 21:9 or 32:9.
 
-### Lumière et ombres
+### Light and shadows
 
-- **Ombres 4 fois plus fines** : 4096 pixels de côté par zone d'ombre, contre 1024 à l'origine.
-- **Bord des ombres naturel** : net près de l'objet, plus doux en s'éloignant.
-- **Occlusion ambiante** : les creux et les angles s'assombrissent, les objets sont mieux posés dans le décor.
-- **Ombres de contact** pour les petits détails que les ombres du jeu ne captent pas.
-- **Éclairage du soleil refait** : reflets plus réalistes, lumière du ciel par le haut et rebond chaud par le bas.
-- **Rayons de soleil** — la lumière filtre entre les arbres et les cordages. Son intensité se règle dans la catégorie « Lumière ».
-- **Plastique LEGO verni** : les personnages reflètent le ciel comme de vraies figurines.
-- **Halos lumineux refaits** : les flammes, les objets qui brillent et les reflets du soleil rayonnent d'un halo large et
-  doux, à la mesure de leur éclat, dans tous les niveaux, y compris ceux qui n'en avaient pas. Seul ce qui dépasse le
-  blanc rayonne : pas de voile sur l'image. Le réglage « Halos lumineux » du jeu l'active ou le coupe.
+- **Shadows 4 times finer**: 4096 pixels per side for each shadow area, against 1024 originally.
+- **Natural shadow edges**: sharp near the object, softer further away.
+- **Ambient occlusion**: crevices and corners darken, objects sit better in the scenery.
+- **Contact shadows** for the small details the game's shadows miss.
+- **Reworked sunlight**: more realistic reflections, skylight from above and warm bounce light from below.
+- **Sun rays**: light filters between trees and rigging. Its intensity is set in the "Lumière" (lighting) category.
+- **Glossy LEGO plastic**: characters reflect the sky like real minifigures.
+- **Reworked bloom**: flames, glowing objects and sun reflections radiate a wide, soft halo, in proportion to their
+  brightness, in every level, including those that had none. Only what goes beyond white glows: no haze over the image.
+  The game's "Halos lumineux" (bloom) setting turns it on or off.
 
-### Feu, fumée et projections
+### Fire, smoke and splashes
 
-- **Flammes en HD** — le pack de textures affine les contours des flammes animées sur le pont des navires.
-- **Fumée et éclaboussures** — le pack de textures détaille les volutes de fumée et les gouttes d’eau.
-- **Contact avec le décor** — la fumée et les flammes s’estompent progressivement au ras des surfaces.
-- **Éclairage de la fumée** — les volutes prennent la teinte du soleil et s’assombrissent à l’ombre.
-- **Explosions** — de petites braises orangées se détachent des éclats dans les grosses gerbes.
+- **HD flames**: the texture pack sharpens the outlines of the animated flames on ship decks.
+- **Smoke and splashes**: the texture pack details smoke wisps and water droplets.
+- **Contact with the scenery**: smoke and flames fade out gradually where they meet surfaces.
+- **Lit smoke**: smoke wisps take on the sun's tint and darken in the shade.
+- **Explosions**: small orange embers break away from the sparks in large bursts.
 
-### Eau
+### Water
 
-- **Eau refaite dans tous les chapitres** : reflets du décor et des personnages, transparence selon la profondeur, jeux de
-  lumière sur le fond, écume au rivage et autour de ce qui perce la surface, visible de loin jusqu'à la coque des navires à
-  quai, scintillement du soleil.
-- **Pleine mer refaite** autour des navires : vagues plus détaillées, écume sur les crêtes, chemin de lumière du soleil ou de la lune.
-- **L'eau suit l'ambiance du lieu** : turquoise sous le soleil, sombre la nuit, dans les grottes et dans les marais.
+- **Water reworked in every chapter**: reflections of the scenery and characters, transparency by depth, light patterns on
+  the bottom, foam on the shore and around whatever breaks the surface, visible from afar down to the hulls of docked
+  ships, sun glitter.
+- **Open sea reworked** around ships: more detailed waves, foam on the crests, a path of sunlight or moonlight.
+- **Water matches the mood of each place**: turquoise in the sun, dark at night, in caves and in swamps.
 
 ### Interface
 
-- **Affichage plus discret pendant le jeu** : portraits, cœurs, pièces, objets de la boussole et messages d'aide sont 20 % plus
-  petits et rapprochés des bords, pour laisser plus de place à l'image. Les menus gardent leur taille. Dans « Paramètres Effets »,
-  catégorie HUD, la taille se règle de 60 à 120 %.
-- **Portrait, cœurs et pièces plus effacés, si on veut** : opacité réglable de 30 à 100 %, ou affichage seulement quand la vie,
-  les pièces ou le personnage changent : ils s'effacent après 5 secondes et restent visibles en pause. Sur un écran plus
-  large que 16/9, ils peuvent rejoindre les bords de l'image (catégorie HUD).
-- **Interface HD** : logo du jeu, portraits, cœurs, pièces, boussole, menus, boutons et polices en définition 4 fois supérieure.
-  Les dessins des chargements de jour et de nuit et du choix de chapitre gagnent en netteté tout en gardant
-  les hachures et le grain du papier d’origine.
-  La mer de l’écran titre et des bilans de chapitre est plus détaillée, tout comme la lueur des trésors.
-- **Nom et version du remaster au menu principal** : « Rebricked » et son numéro de version, en petit en bas à gauche.
-- **Titre de la fenêtre** : « LEGO® Pirates of the Caribbean — Rebricked », au lieu de « LEGO® Pirates ».
+- **Less intrusive HUD while playing**: portraits, hearts, studs, compass items and hint messages are 20% smaller and moved
+  closer to the edges, leaving more room for the image. Menus keep their size. In the effects settings, HUD category, the
+  size goes from 60 to 120%.
+- **Fainter portrait, hearts and studs, if you like**: opacity from 30 to 100%, or display only when health, studs or the
+  character change: they fade out after 5 seconds and stay visible when paused. On a screen wider than 16:9, they can move
+  to the edges of the image (HUD category).
+- **HD interface**: game logo, portraits, hearts, studs, compass, menus, buttons and fonts at 4 times the definition. The
+  day and night loading artwork and the chapter select gain sharpness while keeping the hatching and grain of the original
+  paper. The sea on the title screen and chapter summaries is more detailed, as is the treasure glow.
+- **Mod name and version on the main menu**: "Rebricked" and its version number, in small print at the bottom left.
+- **Window title**: "LEGO® Pirates of the Caribbean — Rebricked", instead of "LEGO® Pirates".
 
-### Confort
+### Comfort
 
-- **Réglages dans le menu du jeu** : Pause, Options, « Paramètres Effets ». Ombres, eau, couleurs, netteté et interface
-  se règlent séparément, avec effet immédiat. Résolution interne et définition des ombres s'appliquent au lancement suivant.
-- **Logos du lancement** : une touche ou un bouton passe l'écran des logos. Il peut aussi ne plus s'afficher du tout
-  (« Paramètres Effets », catégorie Confort).
-- **Le jeu ne bloque plus Windows** : la touche Windows, Win + Maj + S pour une capture d'écran et les autres raccourcis
-  marchent en pleine partie, et la souris sort librement de la fenêtre.
-- **Sauvegarde copiée à chaque lancement** : si la partie a changé, une copie datée est faite avant que le jeu ne démarre. Les
-  10 dernières sont gardées, nombre réglable de 0 à 50. Pour revenir en arrière, il suffit de recopier un dossier.
-- **L'invitation du joueur 2 se fait discrète** : en solo, « Appuyer sur F2 » et le portrait grisé s'effacent après 8 secondes
-  au lieu de rester toute la partie. Ils reviennent en pause, quand on branche une manette ou quand le joueur 2 s'en va.
-  On peut toujours rejoindre à tout moment. Un réglage les garde affichés en permanence.
-- **Barre lumineuse de la DualSense** : bleue pour le joueur 1, verte pour le joueur 2, comme les anneaux des portraits,
-  et rouge quand il ne reste qu'un cœur, en USB comme en Bluetooth. La manette reprend sa lumière habituelle en quittant
-  le jeu. Un réglage la laisse à sa couleur d'origine (« Paramètres Effets », catégorie Manette).
-- **Aucun fichier du jeu modifié** : pour désinstaller, supprimer `d3d9.dll` et le dossier `remaster/`.
+- **Settings in the game's menu**: Pause, Options, effects settings. Shadows, water, colors, sharpness and interface are
+  adjusted separately, with immediate effect. Internal resolution and shadow definition apply at the next launch.
+- **Startup logos**: a key or button skips the logo screen. It can also be turned off entirely (effects settings, Comfort
+  category).
+- **The game no longer locks Windows**: the Windows key, Win + Shift + S for a screenshot and other shortcuts work in the
+  middle of a game, and the mouse leaves the window freely.
+- **Save copied at each launch**: if the save has changed, a dated copy is made before the game starts. The last 10 are
+  kept, adjustable from 0 to 50. To go back, just copy a folder back.
+- **Player 2's invitation stays discreet**: in single player, "Press F2" and the grayed-out portrait fade after 8 seconds
+  instead of staying all game long. They come back when paused, when a controller is plugged in or when player 2 leaves.
+  Joining is still possible at any time. A setting keeps them on screen permanently.
+- **DualSense light bar**: blue for player 1, green for player 2, like the portrait rings, and red when only one heart is
+  left, over USB as over Bluetooth. The controller gets its usual light back when leaving the game. A setting leaves it at
+  its original color (effects settings, Controller category).
+- **No game file modified**: to uninstall, delete `d3d9.dll` and the `remaster/` folder.
 
-### Bugs du jeu d'origine corrigés
+### Original game bugs fixed
 
-Aucun pour l'instant.
+None so far.
 
-## En cours (à ne pas annoncer)
+## In progress (not to be announced)
 
-Code présent, mais pas encore validé. Une entrée monte dans « Non publié » une fois terminée et vérifiée en jeu.
+Code is there, but not validated yet. An entry moves up to "Unreleased" once finished and checked in game.
 
-- **Manettes récentes** — le jeu peut lire les commandes d’une DualSense et des manettes Xbox One et Series,
-  avec détection en cours de partie.
-- **Touches et guides de commandes** — pictogrammes Xbox Series et DualSense en HD, aux couleurs des boutons de chaque manette (A vert, B rouge, X bleu, Y jaune ; Croix, Rond, Carré, Triangle), et guides sur le fond d’origine.
-  Les deux guides suivent la langue du jeu, avec 16 variantes régionales et l’anglais par défaut.
-  Le choix des icônes est automatique ou manuel dans les réglages.
+- **Recent controllers**: the game can read the inputs of a DualSense and of Xbox One and Series controllers, with
+  detection during play.
+- **Button prompts and control guides**: HD Xbox Series and DualSense icons, in the colors of each controller's buttons
+  (A green, B red, X blue, Y yellow; Cross, Circle, Square, Triangle), and guides on the original background. Both guides
+  follow the game's language, with 16 regional variants and English by default. Icons are chosen automatically or by hand
+  in the settings.

@@ -1,6 +1,6 @@
 {
-  "project": "LEGO Pirates of the Caribbean : remaster",
-  "lang": "fr",
+  "project": "LEGO POTC Rebricked",
+  "lang": "en",
   "read": ["AGENTS.md", "README.md", "CHANGELOG.md"],
   "git": {
     "base": "dev",
@@ -12,40 +12,41 @@
   "tracker": {
     "kind": "github",
     "github": {
-      "repo": "Laconiq/lego-potc-remaster",
-      "inProgressLabel": "en-cours",
+      "repo": "Laconiq/lego-potc-rebricked",
+      "inProgressLabel": "in-progress",
       "closeKeyword": "Closes"
     },
     "labels": {
       "type": {
-        "bug": "quelque chose se comporte ou s'affiche mal, dans le mod ou dans le jeu d'origine",
-        "amélioration": "un effet, un réglage ou un confort nouveau ou meilleur",
-        "décision": "un choix à faire avant de coder"
+        "bug": "something behaves or displays wrong, in the mod or in the original game",
+        "enhancement": "a new or better effect, setting or comfort",
+        "decision": "a choice to make before coding"
       },
       "domain": {
-        "image": "résolution, couleurs, anticrénelage, netteté, textures du décor",
-        "lumière": "soleil, ombres, occlusion, reflets du plastique",
-        "eau": "",
-        "interface": "HUD, menus du jeu, polices, boutons, textures HD",
-        "sensations": "vibrations, secousses, particules, retours visuels des actions",
-        "confort": "passer, choisir, attendre moins : qualité de vie du joueur",
-        "son": "volumes, écho, spatialisation, musique et voix",
-        "réglages": "menu du mod, raccourcis, remaster.ini",
-        "compatibilité": "plantages, performances, cartes graphiques, formats d'écran",
-        "outils": "scripts, tests, compilation, configuration des agents",
-        "sortie": "paquet, installation, page et documentation de la version publiée"
+        "image": "resolution, colors, anti-aliasing, sharpness, scenery textures",
+        "lighting": "sun, shadows, occlusion, plastic reflections",
+        "water": "",
+        "ui": "HUD, game menus, fonts, buttons, HD textures",
+        "game-feel": "rumble, shakes, particles, visual feedback on actions",
+        "quality-of-life": "skip, choose, wait less: player quality of life",
+        "audio": "volumes, echo, spatialization, music and voices",
+        "settings": "mod menu, shortcuts, remaster.ini",
+        "compatibility": "crashes, performance, graphics cards, screen formats",
+        "tooling": "scripts, tests, build, agent configuration",
+        "release": "package, install, page and documentation of the released version"
       },
       "domainMax": 2,
       "extra": {
-        "jeu-original": "le défaut existe aussi sans le mod : une fois corrigé, il va dans « Bugs du jeu d'origine corrigés » du patch note"
+        "original-game": "the defect also exists without the mod: once fixed, it goes under \"Original game bugs fixed\" in the patch notes",
+        "accessibility": "barrier affecting people with disabilities"
       }
     },
     "routing": {
-      "décision": "pas de code : présenter les options, consigner la réponse en commentaire, proposer le ticket d'implémentation"
+      "decision": "no code: present the options, record the answer as a comment, propose the implementation issue"
     }
   },
   "checks": {
     "build": ["cmd //c '.\\build.bat'"],
-    "capture": "bash tools/ab.sh <nom>, jeu lancé avec le mod : original et remaster dans captures/<nom>_ab.jpg (voir .claude/toolkit/work.md)"
+    "capture": "bash tools/ab.sh <name>, game running with the mod: original and remaster in captures/<name>_ab.jpg (see .claude/toolkit/work.md)"
   }
 }

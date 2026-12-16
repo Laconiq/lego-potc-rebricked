@@ -1,101 +1,107 @@
-# LEGO Pirates of the Caribbean : remaster
+# LEGO POTC Rebricked
 
-Règles des agents qui travaillent dans ce dépôt : Claude Code les lit par `CLAUDE.md`, ChatGPT (Codex) directement.
+Rules for agents working in this repository: Claude Code reads them through `CLAUDE.md`, ChatGPT (Codex) directly.
 
-Mod graphique du jeu PC : un proxy `d3d9.dll` qui remplace les shaders, les cibles de rendu et les textures d'interface.
-Fonctionnement, compilation et outils : `README.md`. Le mod n'est pas encore publié.
+A graphics mod for the PC game LEGO Pirates of the Caribbean: a proxy `d3d9.dll` that replaces shaders, render targets
+and interface textures. How it works, how to build it, and the tools: `README.md`. The mod is not released yet.
 
-## Configuration des agents
+## Language: English everywhere
 
-La source est ce fichier et `.claude/` ; `CLAUDE.md` ne fait qu'importer ce fichier. Une règle du projet s'écrit ici, un
-skill du projet dans `.claude/skills/<nom>/SKILL.md`. ChatGPT y accède par `python tools/agent-config/sync.py`, à lancer
-une fois par clone ou worktree, puis après tout changement de `.claude/agents/`, des hooks ou de `.mcp.json`, et à la
-création du premier skill (`--check` dit ce qui n'est plus à jour). `.agents/` et `.codex/` sont générés : jamais modifiés
-à la main, jamais commités.
+Everything written in this repository and around it is in English: documentation, `CHANGELOG.md`, code comments and
+identifiers written from now on, commit messages (type, scope and subject, e.g. `feat(water): ...`), issue titles, bodies
+and comments, labels, release texts. Older commits stay as they are. Talking with Bastien in chat stays in French.
+
+## Agent configuration
+
+The source is this file and `.claude/`; `CLAUDE.md` only imports this file. A project rule is written here, a project
+skill in `.claude/skills/<name>/SKILL.md`. ChatGPT gets them through `python tools/agent-config/sync.py`, to run once per
+clone or worktree, then after any change to `.claude/agents/`, hooks or `.mcp.json`, and when the first skill is created
+(`--check` says what is out of date). `.agents/` and `.codex/` are generated: never edited by hand, never committed.
 
 ## Branches
 
-- `dev` : la branche de travail. Les commits y vont directement, sans PR.
-- `main` : vide jusqu'à la première version. Elle n'avance que sur demande, pour publier.
-- Conventional Commits en français, comme l'historique.
+- `dev`: the working branch. Commits go straight there, without a PR.
+- `main`: empty until the first release. It only moves on request, to publish.
+- Conventional Commits in English.
 
-## Tickets
+## Issues
 
-Le backlog est la liste des issues de `Laconiq/lego-potc-remaster`. Pas de liste parallèle dans un fichier.
+The backlog is the issue list of `Laconiq/lego-potc-rebricked`. No parallel list in a file.
 
-- **Noter** : le skill `create-ticket` du plugin `workflow`, ou `gh issue create` en français avec un label de type et un
-  label de domaine. Tout ce qu'on remarque et laisse pour plus tard y va : bug vu en passant, niveau non testé, valeur à
-  régler à l'œil.
-- **Traiter** : le skill `work` du même plugin (`/work 12`). Configuration : `.claude/toolkit.json` et
+- **Record**: the `create-ticket` skill of the `workflow` plugin, or `gh issue create` in English with a type label and a
+  domain label. Everything noticed and left for later goes there: a bug seen in passing, an untested level, a value to
+  tune by eye.
+- **Work on**: the `work` skill of the same plugin (`/work 12`). Configuration: `.claude/toolkit.json` and
   `.claude/toolkit/work.md`.
-- **Fermer** : `Closes #12` dans le message de commit ; l'issue se ferme quand le commit arrive sur `dev`.
-- Un défaut visible aussi dans le jeu sans le mod porte en plus le label `jeu-original`.
-- « Qu'est-ce qu'il reste à faire ? » : répondre depuis `gh issue list`.
+- **Close**: `Closes #12` in the commit message; the issue closes when the commit lands on `dev`.
+- A defect also visible in the game without the mod gets the extra label `original-game`.
+- "What is left to do?": answer from `gh issue list`.
 
-## Patch note : à tenir à chaque changement
+## Patch notes: keep them up to date with every change
 
-`CHANGELOG.md` servira de patch note à la sortie. **Toute tâche qui change ce que le joueur voit, entend ou peut faire
-le met à jour avant d'être déclarée finie, dans le même commit que le code.**
+`CHANGELOG.md` will be the patch notes at release. **Any task that changes what the player sees, hears or can do updates
+it before being declared done, in the same commit as the code.**
 
-- **Le point de comparaison est le jeu d'origine**, pas la version d'hier. Corriger un défaut introduit par le mod et
-  jamais publié n'ajoute pas de ligne : au besoin, corriger celle de l'effet concerné.
-- **Une ligne par effet, toujours à jour.** Si un effet change, modifier sa ligne ; s'il est retiré, la supprimer.
-- **« Bugs du jeu d'origine corrigés »** est réservé aux défauts constatés dans le jeu sans le mod (F9 en mode original,
-  ou mieux, sans la DLL) : ce sont les tickets `jeu-original` fermés.
-- **« En cours »** reçoit ce qui est codé mais pas vérifié en jeu. Monter l'entrée dans « Non publié » après avoir
-  regardé une capture avant / après (`tools/ab.sh`).
-- **Écrire pour un joueur** : ce qu'il voit d'abord, un chiffre vérifié dans le code si utile. Pas de nom de fichier
-  source, de fonction, de shader ni de numéro de ticket.
-- **Ne rien y mettre** pour un refactor, un outil de développement ou de la documentation.
+- **The reference is the original game**, not yesterday's build. Fixing a defect introduced by the mod and never released
+  adds no line: if needed, fix the line of the effect concerned.
+- **One line per effect, always current.** If an effect changes, edit its line; if it is removed, delete the line.
+- **"Original game bugs fixed"** is reserved for defects seen in the game without the mod (F9 in original mode, or better,
+  without the DLL): these are the closed `original-game` issues.
+- **"In progress"** receives what is coded but not checked in game. Move the entry up to "Unreleased" after looking at a
+  before / after capture (`tools/ab.sh`).
+- **Write for a player**: what they see first, a figure checked in the code if useful. No source file, function or shader
+  name, no issue number.
+- **Add nothing** for a refactor, a development tool or documentation.
 
-À la sortie d'une version, et seulement sur demande : renommer « Non publié » en `## 1.0.0 (AAAA-MM-JJ)`, y résumer sous
-« Limites connues » les bugs encore ouverts, et rouvrir une section « Non publié » vide au-dessus. Dès lors, le point de
-comparaison devient la dernière version publiée.
+When a version is released, and only on request: rename "Unreleased" to `## 1.0.0 (YYYY-MM-DD)`, summarize the bugs still
+open under "Known limitations", and open a new empty "Unreleased" section above. From then on, the reference becomes the
+last released version.
 
-## Livraison
+## Delivery
 
-- **Un zip et un installateur `.exe`, au même contenu** : le zip pour ceux qui se méfient d'un `.exe`, l'installateur
-  pour la facilité. Le pack de textures HD est séparé du mod de base. Les textures sont fournies, pas générées chez le joueur.
-- **Ne pas modifier les fichiers du jeu tant qu'une autre solution existe.** Dans l'ordre : remplacer en mémoire par la
-  DLL ; sinon, faire lire au jeu un fichier placé dans `remaster/` ; en dernier recours et avec l'accord de Bastien, un
-  patcheur qui vérifie la version, sauvegarde l'original et sait le restaurer. Le zip devrait alors contenir ce patcheur.
+- **A zip and an `.exe` installer, with the same content**: the zip for those wary of an `.exe`, the installer for
+  convenience. The HD texture pack is separate from the base mod. Textures are shipped, not generated on the player's
+  machine.
+- **Do not modify the game's files as long as another solution exists.** In order: replace in memory from the DLL;
+  otherwise, have the game read a file placed in `remaster/`; as a last resort and with Bastien's approval, a patcher that
+  checks the version, backs up the original and can restore it. The zip should then contain that patcher.
 
-## Mode classique : pour nous, jamais pour le joueur
+## Classic mode: for us, never for the player
 
-- **La version publiée n'a qu'un mode : le remaster.** Qui veut le jeu d'origine désinstalle le mod.
-- La bascule original / remaster (F9) sert au développement : comparer, trancher « mod ou jeu d'origine ? », et faire les
-  captures avant / après qui montrent ce que le mod apporte. La garder en état de marche dans la version de développement.
-- Dans la version publiée, rien ne permet d'y accéder : ni touche, ni ligne de menu, ni réglage de `remaster.ini`.
-- Ne pas la présenter comme une fonction du mod : pas dans le patch note, ni sur les pages de publication.
+- **The released version has a single mode: the remaster.** Whoever wants the original game uninstalls the mod.
+- The original / remaster toggle (F9) is for development: comparing, settling "mod or original game?", and taking the
+  before / after captures that show what the mod brings. Keep it working in the development build.
+- In the released version, nothing gives access to it: no key, no menu line, no `remaster.ini` setting.
+- Do not present it as a feature of the mod: not in the patch notes, nor on the release pages.
 
-## Lancer le jeu
+## Launching the game
 
-- **Jamais par Steam** (`steam://…`) : si une copie du jeu tourne déjà, Steam n'en lance pas d'autre et ne dit rien.
-  `tools/dev.sh start` lance l'exe en direct avec `SteamAppId=311770`, et plusieurs copies peuvent tourner ensemble.
-- **Toujours sans le son** : Bastien ne doit pas entendre chaque essai. `tools/dev.sh start` coupe le son du jeu, et de lui
-  seul. Pour une copie isolée, passer par `tools/play_muted.ps1 <exe>` (avec `SteamAppId=311770`), jamais par l'exe nu.
-  `tools/dev.sh start son` seulement si l'essai porte sur le son, ou si Bastien demande à l'entendre.
-- Une session qui a besoin de son propre jeu travaille dans un worktree et une copie isolée, avec un exe renommé, pour
-  que `tools/dev.sh stop` ne ferme que le sien.
-- Un réglage du joueur est une ligne de la table `g_opts` (`src/menu.h`) : elle est affichée, lue et sauvegardée.
+- **Never through Steam** (`steam://…`): if a copy of the game is already running, Steam starts no other and says nothing.
+  `tools/dev.sh start` launches the exe directly with `SteamAppId=311770`, and several copies can run together.
+- **Always muted**: Bastien must not hear every test. `tools/dev.sh start` mutes the game, and only the game. For an
+  isolated copy, go through `tools/play_muted.ps1 <exe>` (with `SteamAppId=311770`), never the bare exe.
+  `tools/dev.sh start son` only if the test is about sound, or if Bastien asks to hear it.
+- A session that needs its own game works in a worktree and an isolated copy, with a renamed exe, so that
+  `tools/dev.sh stop` only closes its own.
+- A player setting is a row of the `g_opts` table (`src/menu.h`): it is displayed, read and saved.
 
-## À savoir
+## Good to know
 
-- **Un essai ne doit jamais pouvoir remplir le disque** (290 Go écrits par erreur le 16/12/2026). Tout script d'essai Python
-  commence par `import garde; garde.limite()` ; toute autre commande d'essai qui écrit des fichiers, même jetable, se lance par
-  `python tools/garde.py <commande>`. Au-delà de 2 Go écrits, de 10 Go perdus sur le disque ou de 10 minutes, tout est arrêté.
-  Relever une limite seulement si l'essai en a besoin. Fichier géant factice : `fsutil file seteof` sur un fichier creux, jamais
-  `truncate()`, qui écrit vraiment les zéros.
-- Plusieurs sessions travaillent souvent dans ce dossier en même temps. Relire un fichier juste avant de le modifier, ne
-  committer que ses propres changements (`git commit -- <fichiers>`), ne jamais annuler ceux qu'on ne reconnaît pas, ne
-  jamais changer la branche du dossier principal.
-- `extracted/`, `captures/`, `backup/` et `build/` contiennent du contenu du jeu ou en dérivent : ne jamais les committer.
-- **Le jeu installé reste jouable normalement par Bastien.** Ne jamais mettre de section `[dev]` dans son `remaster.ini` :
-  lancer les essais par `tools/dev.sh start [clé=valeur...]`, qui utilise `remaster/dev.ini`. Si l'outil répond « le joueur
-  est en partie », attendre ou utiliser une copie isolée du jeu, ne pas fermer son jeu.
-- **La sauvegarde du joueur (partie à 100 %) est intouchable.** Elle est dans
-  `%APPDATA%/DisneyInteractiveStudios/LEGOPirates/SavedGames`, partagée par toutes les copies du jeu sans
-  option `[dev]`. Avec une option `[dev]`, le jeu utilise `remaster/profile/` et `tools/saves.sh` range et restaure des
-  états nommés (`README.md`). Avant de sauvegarder pendant un essai, vérifier que `remaster.log` commence par
-  `sauvegardes separees` : une DLL plus ancienne écrit encore dans la vraie partie. Copies de secours à ne jamais modifier : `backup/saves/2026-12-16_100pourcent/` et
+- **A test must never be able to fill the disk** (290 GB written by mistake on 2026-12-16). Every Python test script
+  starts with `import garde; garde.limite()`; any other test command that writes files, even a throwaway one, runs through
+  `python tools/garde.py <command>`. Beyond 2 GB written, 10 GB lost on the disk or 10 minutes, everything is stopped.
+  Raise a limit only if the test needs it. Fake huge file: `fsutil file seteof` on a sparse file, never `truncate()`,
+  which really writes the zeros.
+- Several sessions often work in this folder at the same time. Reread a file right before changing it, commit only your
+  own changes (`git commit -- <files>`), never revert changes you do not recognize, never switch the branch of the main
+  folder.
+- `extracted/`, `captures/`, `backup/` and `build/` contain game content or derive from it: never commit them.
+- **The installed game stays normally playable by Bastien.** Never put a `[dev]` section in Bastien's `remaster.ini`: run tests
+  through `tools/dev.sh start [key=value...]`, which uses `remaster/dev.ini`. If the tool answers that the player is in a
+  game ("le joueur est en partie"), wait or use an isolated copy of the game, do not close Bastien's game.
+- **The player's save (100% completion) is untouchable.** It lives in
+  `%APPDATA%/DisneyInteractiveStudios/LEGOPirates/SavedGames`, shared by every copy of the game without a `[dev]` option.
+  With a `[dev]` option, the game uses `remaster/profile/` and `tools/saves.sh` stores and restores named states
+  (`README.md`). Before saving during a test, check that `remaster.log` starts with `sauvegardes separees`: an older DLL
+  still writes to the real save. Backup copies never to be modified: `backup/saves/2026-12-16_100pourcent/` and
   `Documents/Sauvegardes LEGO Pirates/`.
