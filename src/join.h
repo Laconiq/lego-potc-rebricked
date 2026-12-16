@@ -7,6 +7,7 @@ static const DWORD kShow = 8000, kFade = 500;  // ms
 static float fade[8]; static bool human[8];
 static int hidden;                          // panneau en cours invisible
 static bool pending = true;                 // a relancer au prochain affichage
+static bool active;                         // adresses du jeu reconnues et crochets poses
 static DWORD until, last;                   // fin de l'invitation ; derniere image
 static void Show() { pending = true; }
 static float __cdecl Alpha(BYTE *obj, int slot) {
@@ -37,10 +38,11 @@ static void Init() {
         !Menu::Same(0x946e8d, "\x8b\x3c\x9d\xf0\x72\xf7\x00\x83\xc4\x04\x85\xff", 12)) { Log("invitation : version du jeu inconnue, rien de change"); return; }
     BYTE a[5] = {0xe8}, w[7] = {0xe8, 0, 0, 0, 0, 0x90, 0x90};
     *(int *)(a + 1) = (int)T_Alpha - (0x946e76 + 5); *(int *)(w + 1) = (int)T_Who - (0x946e8d + 5);
-    bool ok = Code(0x946e8d, "\x8b\x3c\x9d\xf0\x72\xf7\x00", w, 7) && Code(0x946e76, "\xe8\x95\x52\xe8\xff", a, 5);
-    Log("invitation du joueur 2 : %s", ok ? "ok" : "inactive");
+    active = Code(0x946e8d, "\x8b\x3c\x9d\xf0\x72\xf7\x00", w, 7) && Code(0x946e76, "\xe8\x95\x52\xe8\xff", a, 5);
+    Log("invitation du joueur 2 : %s", active ? "ok" : "inactive");
 }
 static void Frame() {  // apres Present
+    if (!active) return;
     DWORD now = GetTickCount(), dt = min(now - last, 100ul); float step = dt / (float)kFade; last = now;
     if (!Menu::I(0xf772f0) && !Menu::I(0xf772f4)) { Show(); memset(human, 0, sizeof human); }  // plus aucun personnage : un niveau se charge
     static long pads; long p = Pads::present; if (p & ~pads) Show(); pads = p;  // manette branchee
