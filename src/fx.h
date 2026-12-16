@@ -6,6 +6,7 @@ static const unsigned long long kSun = 0xadcb50f37115df66ull;
 static int kShadowScale = 4;                     // 1, 2 or 4 ("Shadow definition" setting)
 static void OptConstants(Dev *);
 static float SunRays();
+static float Wetness();
 static bool WaterOn();
 static bool AnisoOn();
 static bool BloomOn();
@@ -159,8 +160,13 @@ static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
 static Target g_rt[6 + 6];                       // 6..11: bloom levels
+static struct WetView {
+    bool water, rain;
+    float camera[3][4];  // inverse projection, up and near plane of this view
+} g_wet;
 static IDirect3DStateBlock9 *g_sb;
 static void FxRelease(bool shaders) {
+    g_wet = {};
     g_smokeSun.Clear();
     for (auto &r : g_rt) { if (r.s) r.s->Release(); if (r.t) r.t->Release(); r = {}; }
     if (g_sb) { g_sb->Release(); g_sb = nullptr; }
@@ -241,6 +247,7 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     o_SetDS(d, ds);
     D3DVIEWPORT9 vp; g_sb->Apply(); d->GetViewport(&vp);
     d->SetPixelShaderConstantF(216, c[0], 4); OptConstants(d);
+    memcpy(g_wet.camera, c[1], sizeof g_wet.camera);
     Samp(d, 9, A.t, D3DTEXF_LINEAR);
     o_SetPS(d, sun); (o_DP ? o_DP : nullptr)(d, t, s, n);
     g_sb->Apply();
@@ -317,9 +324,44 @@ static void WaterDetect(const DWORD *code, unsigned long long h) {
     auto name = "water@" + Hex(h);
     g_fxSrc[name] = s + "#include \"water_core.hlsl\"\n"; g_water[h] = name; Log("water %s recognized", Hex(h).c_str());
 }
+// The first bloom target is unused until post-processing. Project the actual
+// water mesh into it, even behind the rocks. Keep the original vertex shader.
+template <class F> static void WaterHeight(Dev *d, F draw, IDirect3DSurface9 *rt, IDirect3DSurface9 *ds,
+                                           UINT w, UINT h, const float *up) {
+    auto ps = PS(d, "water_height");
+    if (!ps) return;
+    auto mask = RT(d, 6, w / 2, h / 2, D3DFMT_A16B16G16R16F);
+    if (!mask.s) return;
+    Save(d);
+    IDirect3DSurface9 *extra[2]{};
+    for (int i = 0; i < 2; ++i) {
+        d->GetRenderTarget(i + 1, &extra[i]);
+        if (extra[i]) o_SetRT(d, i + 1, nullptr);
+    }
+    o_SetDS(d, nullptr);
+    if (SUCCEEDED(o_SetRT(d, 0, mask.s))) {
+        PassState(d);
+        if (!g_wet.water) o_Clear(d, 0, nullptr, D3DCLEAR_TARGET, 0, 1.f, 0);
+        d->SetPixelShaderConstantF(218, up, 1);
+        o_SetPS(d, ps);
+        draw();
+        g_wet.water = true;
+    }
+    o_SetRT(d, 0, rt);
+    for (int i = 0; i < 2; ++i) if (extra[i]) { o_SetRT(d, i + 1, extra[i]); extra[i]->Release(); }
+    o_SetDS(d, ds);
+    g_sb->Apply();
+}
 template <class F> static bool WaterPass(Dev *d, F draw) {
-    if (!g_enabled || !WaterOn() || g_inner || g_water.empty() || !g_cur) return false;
+    if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
+    // Rain sheets in Maelstrom. Check the streak texture as well as the shader.
+    if (!g_wet.rain && h->second == 0x36c4def10112a29full && g_bound[5] && g_bound[5]->GetType() == D3DRTYPE_TEXTURE) {
+        D3DSURFACE_DESC q{};
+        if (SUCCEEDED(static_cast<IDirect3DTexture9 *>(g_bound[5])->GetLevelDesc(0, &q)))
+            g_wet.rain = q.Width == 128 && q.Height == 64 && q.Format == D3DFMT_DXT5;
+    }
+    if (!WaterOn() || g_water.empty()) return false;
     auto k = g_water.find(h->second); if (k == g_water.end()) return false;
     auto sea = g_sea.find(h->second);
     // Wet rocks share this shader: only the sea slides the same wave texture twice.
@@ -347,7 +389,9 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         float c[8][4] = {{1.0f / w, 1.0f / hh, (float)w, (float)hh}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (GetTickCount() % 3600000) / 1000.0f},
                          {cam[0][0], cam[0][3], cam[3][0], 0}, {view[0][0], view[0][1], view[0][2], view[3][0]}, {view[2][0], view[2][1], view[2][2], view[3][1]},
                          {g_sunDir[0], g_sunDir[1], g_sunDir[2], view[3][2]}, {g_sunCol[0], g_sunCol[1], g_sunCol[2], 0}};
+        if (Wetness() > 0) WaterHeight(d, draw, rt, ds, w, hh, c[2]);
         if (sea == g_sea.end()) {
+        memcpy(g_wet.camera, c[1], sizeof g_wet.camera);
         Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
         if (!g_waterReady) {  // once per frame: copy of the scene and the depth
             g_waterReady = true;
@@ -426,9 +470,28 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     float c[4] = {1.0f / w, 1.0f / h, (float)w, (float)h}; d->SetPixelShaderConstantF(216, c, 1); OptConstants(d);
     IDirect3DSurface9 *ds = nullptr; d->GetDepthStencilSurface(&ds); o_SetDS(d, nullptr);
     PassState(d);
-    auto bloom = BloomPass(d, scene, w, h);
+    // Opaque sea is drawn before the sun, transparent water after it. In both
+    // cases use the depth of the solid scenery, before the transparent layers.
+    IDirect3DBaseTexture9 *input = scene;
+    if (Wetness() > 0 && (g_wet.rain || g_wet.water) && (g_waterReady || g_smokeSun.depth)) {
+        auto wet = PS(d, "wet");
+        auto depth = g_waterReady ? g_rt[5].t : g_smokeSun.depth;
+        if (wet && depth && T.s && SUCCEEDED(o_SetRT(d, 0, T.s))) {
+            float params[] = {Wetness(), g_wet.rain ? 1.f : 0.f, g_wet.water ? 1.f : 0.f, g_waterReady ? 1.f : 0.f};
+            d->SetPixelShaderConstantF(217, g_wet.camera[0], 3);
+            d->SetPixelShaderConstantF(220, params, 1);
+            Samp(d, 0, scene, D3DTEXF_LINEAR);
+            Samp(d, 1, depth, D3DTEXF_POINT);
+            Samp(d, 2, g_wet.water ? g_rt[6].t : nullptr, D3DTEXF_POINT);
+            o_SetPS(d, wet); Quad(d, w, h);
+            o_SetTex(d, 2, nullptr);
+            input = T.t;
+        }
+    }
+    auto bloom = BloomPass(d, input, w, h);
     float k[4] = {bloom ? 1.f : 0.f, 0, 0, 0}; d->SetPixelShaderConstantF(223, k, 1);
-    o_SetRT(d, 0, L.s); Samp(d, 0, scene, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
+    o_SetRT(d, 0, L.s); Samp(d, 0, input, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
+    o_SetTex(d, 0, nullptr);
     o_SetRT(d, 0, T.s); Samp(d, 0, L.t, D3DTEXF_LINEAR); o_SetPS(d, aa); Quad(d, w, h);
     float o[4] = {1.0f / bw, 1.0f / bh, (float)bw, (float)bh}; d->SetPixelShaderConstantF(217, o, 1);
     o_SetRT(d, 0, rt);
@@ -488,6 +551,7 @@ static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // true if the
     if (!last || q.Width != p.Width) return false;
     if (!PostPass(d, t, s, n)) return false;
     g_posted = true; composer = g_cur;
+    g_wet = {};
     g_waterReady = false; g_smokeSun.Clear();  // the next view has its own scene
     return true;
 }

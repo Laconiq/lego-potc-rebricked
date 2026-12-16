@@ -302,6 +302,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     Costumes::EndFrame();
     g_smokeSun.Clear();
     g_posted = false; g_waterReady = false; g_copy = nullptr;
+    g_wet = {};
     InstallDevice(d);
     DevFrame(d);
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }

@@ -59,6 +59,7 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   ships, sun glitter.
 - **Open sea reworked** around ships: more detailed waves, foam on the crests, a path of sunlight or moonlight.
 - **Water matches the mood of each place**: turquoise in the sun, dark at night, in caves and in swamps.
+- **Wet surfaces** darken and catch reflections just above the waterline and on rain-soaked decks.
 
 ### Interface
 

@@ -4,7 +4,7 @@
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_COUNT };
 static const bool g_french = (Guides::GameLanguage() & 0x3ff) == LANG_FRENCH;  // LanguageVal is a Windows LCID
 struct Tx { const char *en, *fr; const char *operator()() const { return g_french ? fr : en; } };
 struct OptRow { const char *key; Tx label; int value, lo, hi, step; const Tx *names; bool restart; int def; };
@@ -47,6 +47,7 @@ static OptRow g_opts[O_COUNT] = {
     {"hudedges", {"HUD on wide screens", "HUD en écran large"}, 0, 0, 1, 1, kEdges},
     {"lightbar", {"DualSense light", "Lumière de la DualSense"}, 1, 0, 1, 1, kLamp},
     {"sunrays", {"Sun rays", "Rayons de soleil"}, 2, 0, 3, 1, kLvl},
+    {"wetness", {"Wet surfaces", "Surfaces mouillées"}, 2, 0, 3, 1, kLvl},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -102,8 +103,8 @@ static const Page kPages[] = {
     {{"General", "Général"}, {O_MODE, O_SCALE, O_UIHD, RESET}, 4},
     {{"Screen", "Écran"}, {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
     {{"Shadows", "Ombres"}, {O_SHADOWRES, O_SHADOWSOFT, O_AO, RESET}, 4},
-    {{"Lighting", "Lumière"}, {G_BLOOM, O_RAYS, RESET}, 3},
-    {{"Water", "Eau"}, {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
+    {{"Lighting", "Lumière"}, {G_BLOOM, O_RAYS, O_CAUSTIC, RESET}, 4},
+    {{"Water", "Eau"}, {O_WATER, O_REFL, O_FOAM, O_WET, RESET}},
     {{"Colors", "Couleurs"}, {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {{"Detail", "Finesse"}, {O_AA, O_SHARP, O_ANISO, G_DOF, G_BLUR}},
     {{"Controller", "Manette"}, {O_CONTROLLER, O_LIGHT, RESET}, 3},
@@ -206,6 +207,10 @@ static bool Command(const std::string &s) {  // dev control: set <key> <value>
 }
 }  // namespace Menu
 
+static float Wetness() {
+    static const float power[] = {0, 0.5f, 1, 1.6f};
+    return power[Opt(O_WET)];
+}
 static float SunRays() {
     static const float power[] = {0, 0.5f, 1, 1.8f};
     return power[Opt(O_RAYS)];
