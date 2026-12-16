@@ -86,8 +86,10 @@ static void DevCommand(const std::string &s) {
     unsigned W, H; if (sscanf(s.c_str(), "size %u %u", &W, &H) == 2) { RECT r = {0, 0, (LONG)W, (LONG)H}; AdjustWindowRect(&r, GetWindowLongA(g_wnd, GWL_STYLE), FALSE);
         SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); WantSize(g_wnd); return; }
     unsigned b; int lx, ly, rx, ry, n;
+    char nm[64]; float sec;
     if (s == "trace") g_wantTrace = true;
     else if (s == "eau") WaterReport();
+    else if (sscanf(s.c_str(), "bench %63s %f", nm, &sec) == 2) Bench::Start(nm, sec);
     else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache : %s", Hex(g_skip).c_str()); }  // ne dessine plus ce shader (0 : tout)
     else if (s == "reload") { FxRelease(true); Log("shaders recharges"); }
     else if (s == "pad2 off") g_pad2on = false;

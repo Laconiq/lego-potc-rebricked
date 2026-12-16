@@ -310,6 +310,14 @@ Quand le joueur est en partie, `dev.sh` et `tour.sh` refusent d'agir (code 3) au
   en branche une seconde, pour le joueur 2, et `pad2 off` la débranche. Tenir un bouton 25 images : un appui plus bref peut se perdre.
 - `tools/ab.sh <nom>` : original et remaster à trois images d'écart. `tools/tour.sh <niveau>...` : la même chose sur plusieurs niveaux.
 
+### Rendu Vulkan (essai) et mesures
+
+- `tools/dev.sh start vulkan=1` (option `[dev]` de `dev.ini`) fait passer le jeu par [DXVK](https://github.com/doitsujin/dxvk) : copier `x32/d3d9.dll` de l'archive
+  officielle dans `remaster/dxvk/`. Sans cette DLL ou sans carte Vulkan 1.3, le jeu démarre en Direct3D 9 ; `remaster.log` dit lequel sert.
+  Bilan du 16/12/2026 : on garde Direct3D 9 (plus lent ou égal avec DXVK à 150 %, environ 200 Mo d'adresses en plus) ; chiffres dans le ticket #53.
+- `bench <nom> <secondes>` dans `remaster/cmd.txt` mesure images par seconde, saccades, temps de la carte graphique et mémoire.
+  Le résultat est dans `remaster.log`, chaque image dans `remaster/bench_<nom>.csv`. Fermer les autres jeux avant de mesurer.
+
 ### Sauvegardes séparées
 
 Lancé par les outils, ou dès qu'une option de `[dev]` est active (ni vide, ni à 0), le jeu n'utilise plus `%APPDATA%` mais `remaster/profile/`, dans

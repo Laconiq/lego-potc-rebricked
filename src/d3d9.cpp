@@ -146,6 +146,7 @@ static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
 static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // reglages, definis apres menu.h
 #include "version.h"
+#include "bench.h"
 #include "dev.h"
 #include "fx.h"
 #include "profile.h"
@@ -270,7 +271,9 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     DevFrame(d);
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
     PairFrame(d);
+    Bench::End(); auto t1 = Bench::Now();
     HRESULT hr = o_Present(d, a, b, w, r);
+    Bench::Presented(t1); Bench::Begin(d);
     WideFrame();
     Join::Frame();
     return hr;
@@ -281,6 +284,7 @@ static void Fix(D3DPRESENT_PARAMETERS *p) {
 static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Fix(p);
     Ui::Reset();
+    Bench::Free();
     FxRelease(false);
     HRESULT hr = o_Reset(d, p);
     if (SUCCEEDED(hr)) { InstallDevice(d); g_onBack = true; if (p) WideSize(p->BackBufferWidth, p->BackBufferHeight); }
@@ -342,7 +346,8 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         g_prevFg = GetForegroundWindow();
         char lv[128]; GetPrivateProfileStringA("dev", "level", "", lv, 128, ini.c_str()); g_level = lv;
         g_windowed = GetPrivateProfileIntA("dev", "windowed", 0, ini.c_str()) || Opt(O_WINDOW);
-        GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str());
+        if (GetPrivateProfileIntA("dev", "vulkan", 0, ini.c_str())) real = LoadVulkan();
+        if (!real) { GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str()); Log("rendu : Direct3D 9 de Windows"); }
     }
     HookCompile();
     WideInit();
