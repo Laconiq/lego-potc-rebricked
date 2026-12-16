@@ -14,6 +14,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   markings, tears and silhouette at sea.
 - **Weathered ship timbers** in the HD pack show finer grain on decks, hulls and masts, with worn edges and
   faint salt marks along exposed planks.
+- **Clouds and sunsets** in the HD pack have more depth. Sunlit clouds have cooler undersides, storm clouds
+  have darker bases and the horizon takes on a warmer glow at sunset.
 
 ### Light and shadows
 

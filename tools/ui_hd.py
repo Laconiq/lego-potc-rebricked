@@ -343,6 +343,8 @@ def finish(entry, results, dest, use_mask):
             hd = restore_pencil(src, hd)
         if entry.get('wrap_x') and entry['format'] == 'DXT5':
             join_clouds(hd)
+        if entry['group'] == 'Skies':
+            hd = skies.relight(entry, hd)
         hd.save(dest / file)
 
 

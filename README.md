@@ -182,7 +182,9 @@ smoke wisps.
 
 By default, the pack uses the photo model `realesrgan-x4plus` for skies and particles and the anime model for the
 interface. Panoramas get a 32-pixel margin from the opposite edge on the left and right. Square images and the four
-sunset backgrounds keep independent edges. Open `extracted/ui/index.html#skies` to compare the results.
+sunset backgrounds keep independent edges. After upscaling, `tools/skies.py` shades the folds and wider banks of
+clouds in 34 of the 61 images. It preserves opacity and uses the same warmth curve and dither for all four sunset
+phases. These changes are baked into the PNGs. Open `extracted/ui/index.html#skies` to compare the results.
 
 After generation, `python -B tools/audit_skies.py` rereads the level scenes and writes `extracted/ui/skies.csv`. This
 optional check decompresses several gigabytes. It matches each candidate to a PNG by hash or gives the reason it was kept
