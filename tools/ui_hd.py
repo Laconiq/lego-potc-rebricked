@@ -51,6 +51,9 @@ def texture_names(data, offsets):
 
 
 def category(path):
+    # Les archives par langue ne contiennent que le logo. Exclure la scène titles_nxg.
+    if re.fullmatch(r'levels/titles/titles_[a-z]+_nxg\.gsc', path):
+        return 'Logos'
     if path.startswith('stuff/icons/') and path.endswith(('.tex', '_nxg.gsc')):
         return 'Portraits'
     if path.startswith('levels/compassicons/') and path.endswith('_nxg.gsc'):

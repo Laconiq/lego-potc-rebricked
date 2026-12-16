@@ -40,8 +40,8 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 
 ### Interface
 
-- **Interface HD** : portraits, cœurs, pièces, boussole, menus, boutons et polices en définition 4 fois supérieure.
-  Les logos, les écrans de chargement et les décors des écrans de progression restent ceux d'origine.
+- **Interface HD** : logo du jeu, portraits, cœurs, pièces, boussole, menus, boutons et polices en définition 4 fois supérieure.
+  Les écrans de chargement et les décors des écrans de progression restent ceux d'origine.
 
 ### Confort
 

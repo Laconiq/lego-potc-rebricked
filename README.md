@@ -65,7 +65,7 @@ signalées par `empty` et masquées dans la galerie.
 | Boussole et pictogrammes | `levels/compassicons/*_nxg.gsc` et `commonobjects/cut_hudbits_nxg.gsc` | ×4 |
 | Cœurs, anneaux, ombre, marqueurs et pièces | `stuff/things_nxg.gsc` | ×4 sur 118 DDS sélectionnés |
 | Menus, commandes, polices | `framework-data/gui/`, `gui/textures/controller_*` et `gui/font/` | ×4 |
-| Logos localisés, dont `lego_potc_fra.nut` | `levels/titles/titles_*_nxg.gsc` | Inventoriés, originaux conservés |
+| Logos localisés, dont `lego_potc_fra.nut` | `levels/titles/titles_*_nxg.gsc` | ×4, 10 variantes régionales pour 9 logos distincts |
 | Chargement et décors des écrans de progression | `levels/loading/`, `levels/loadingnight/`, `stuff/loading_nxg.gsc`, `stuff/status_screen/`, `levels/statusscreen/` | Inventoriés, originaux conservés |
 
 Dans `stuff/things_nxg.gsc`, la table META associe les noms internes aux DDS
