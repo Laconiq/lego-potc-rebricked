@@ -28,16 +28,19 @@ def costumes(dest, textures):
     if not (source / 'index.txt').is_file():
         return
     names = set()
+    combinations = set()
     files = []
     for line in (source / 'index.txt').read_text(encoding='ascii').splitlines():
-        match = re.fullmatch(r'([a-z0-9_]{1,63}) ([a-z0-9_]{1,63}) [0-9a-f]{64}', line)
+        match = re.fullmatch(r'([a-z0-9_]{1,63}) ([a-z0-9_]{1,63}) [0-9a-f]{64}(?: ([a-z0-9_]{1,79}))?', line)
         if not match:
             raise ValueError(f'Tenue invalide : {line}')
-        body, leg = match.groups()
-        if (body in names or f'figurines-body_{body}_front.png' not in textures
+        body, leg, stem = match.groups()
+        stem = stem or f'{body}_front'
+        if (body in names or (stem, leg) in combinations or f'figurines-body_{stem}.png' not in textures
                 or f'figurines-leg_{leg}.png' not in textures):
             raise ValueError(f'Tenue en double ou pièce absente : {body}')
         names.add(body)
+        combinations.add((stem, leg))
         for piece, ratio in [('leg', 1), ('hips', 2)]:
             path = source / f'{body}-{piece}.png'
             with Image.open(path) as image:

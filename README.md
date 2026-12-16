@@ -79,11 +79,15 @@ Le lot local `extracted/ui/costumes/` est facultatif. `tools/ui_pack.py` le vali
 `build/ui/costumes/`. Conserver ce sous-dossier en installant le pack. Les deux PNG de chaque tenue
 sont livrés avec le pack, sans génération chez le joueur.
 
-Chaque ligne de son `index.txt` contient trois champs séparés par des espaces, dans cet ordre.
+Chaque ligne de son `index.txt` contient trois champs obligatoires et un quatrième facultatif, séparés par des espaces.
 
-1. Identifiant du torse dans `figurines-body_<identifiant>_front.png`.
+1. Identifiant unique de la tenue.
 2. Couleur du pantalon dans `figurines-leg_<couleur>.png`.
 3. Empreinte SHA-256 du premier niveau DXT1 de l'aplat 8 × 8 des hanches, hors en-tête DDS.
+4. Nom du torse dans `figurines-body_<nom>.png`. Par défaut, la DLL utilise `<identifiant>_front`.
+
+Un même torse peut servir à plusieurs tenues si la couleur du pantalon change. Le pack refuse les doublons
+d'identifiant ou de paire torse et couleur.
 
 Les impressions `<identifiant>-leg.png` et `<identifiant>-hips.png` sont en RGBA, larges de 512 ou 1 024 pixels,
 respectivement carrées et au format 2:1. Pour retoucher une tenue, modifier uniquement sa paire dans le lot local.

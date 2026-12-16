@@ -6,7 +6,7 @@
 namespace Costumes {
 using Texture = IDirect3DBaseTexture9;
 struct Style {
-    std::string name, leg, hip;
+    std::string name, hip;
     IDirect3DTexture9 *pants = nullptr, *belt = nullptr;
     unsigned last = 0;
     bool missing = false;
@@ -36,21 +36,23 @@ struct Style {
 static std::vector<Style> styles;
 static Cast passes[2];
 enum class Piece { Torso, Leg, Hip };
-struct Part { Piece piece; int style; std::string key; };
+struct Part { Piece piece; int torso; std::string key; };
 static std::unordered_map<Texture *, Part> parts;
-static std::unordered_map<std::string, int> fronts;
+static Wardrobe wardrobe;
 static std::set<std::string> hips;
 
 static void Init() {
     FILE *f = fopen((g_root + "ui\\costumes\\index.txt").c_str(), "r");
     if (!f) return;
-    char line[256], body[64], color[64], sha[65], extra;
+    char line[320], body[64], color[64], sha[65], stem[80], extra;
     while (fgets(line, sizeof line, f)) {
-        if (sscanf(line, "%63[a-z0-9_] %63[a-z0-9_] %64[0-9a-f] %c", body, color, sha, &extra) != 3 ||
-            strlen(sha) != 64) continue;
-        std::string front = std::string("figurines-body_") + body + "_front.png";
-        if (!fronts.emplace(front, (int)styles.size()).second) continue;
-        styles.push_back({body, std::string("figurines-leg_") + color + ".png", sha});
+        int fields = sscanf(line, "%63[a-z0-9_] %63[a-z0-9_] %64[0-9a-f] %79[a-z0-9_] %c",
+                            body, color, sha, stem, &extra);
+        if ((fields != 3 && fields != 4) || strlen(sha) != 64) continue;
+        std::string front = fields == 4 ? stem : std::string(body) + "_front";
+        if (!wardrobe.add("figurines-body_" + front + ".png",
+                          std::string("figurines-leg_") + color + ".png", (int)styles.size())) continue;
+        styles.push_back({body, sha});
         hips.insert(sha);
     }
     fclose(f);
@@ -59,9 +61,10 @@ static void Init() {
 static void Identify(Texture *t, const std::string &name) {
     if (styles.empty()) return;
     if (name.find("figurines-leg_") == 0) parts[t] = {Piece::Leg, -1, name};
-    if (name.find("figurines-body_") == 0 && name.find("_front.png") != std::string::npos) {
-        auto it = fronts.find(name);
-        parts[t] = {Piece::Torso, it == fronts.end() ? -1 : it->second, {}};
+    if (name.find("figurines-body_") == 0) {
+        int id = wardrobe.torso(name);
+        if (id >= 0 || name.find("_front.png") != std::string::npos)
+            parts[t] = {Piece::Torso, id, {}};
     }
 }
 static void EndFrame(bool reset = false) {
@@ -85,15 +88,15 @@ static Texture *Select(Dev *d, DWORD stage, UINT n, const Part &part) {
     Pose pose;
     if (FAILED(d->GetVertexShaderConstantF(48, pose.m, 4))) return nullptr;
     if (part.piece == Piece::Torso) {
-        cast.torso(pose, part.style);
+        cast.torso(pose, part.torso);
         return nullptr;
     }
     Actor *a = cast.leg(pose);
     if (!a) return nullptr;
-    Style &s = styles[a->style];
-    if (s.leg != part.key || !s.ready(d)) return nullptr;
-    a->legs = true;
-    return s.pants;
+    int id = wardrobe.match(a->torso, part.key);
+    if (id < 0 || !styles[id].ready(d)) return nullptr;
+    a->style = id;
+    return styles[id].pants;
 }
 }
 
