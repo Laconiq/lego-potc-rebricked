@@ -22,6 +22,8 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - En développement, `size <largeur> <hauteur>` dans `remaster/cmd.txt` change la taille de la fenêtre.
 - HUD et messages d'aide : réduits et poussés vers les bords au dessin, en mode remaster seulement. En développement,
   `hud <taille> <marge>` essaie d'autres valeurs, en % (`hud 80 4` : 80 % de la taille d'origine, marge de 4 % de la hauteur).
+  Le joueur règle la taille dans la catégorie « Confort » (`hudsize` dans `[remaster]`, 80 par défaut). Les messages d'aide
+  s'arrêtent à 110 % pour ne pas toucher les bords.
 
 ## Fondu, éclairage et densité des particules
 

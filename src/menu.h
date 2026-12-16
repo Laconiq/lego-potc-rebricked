@@ -3,7 +3,7 @@
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
 static const char *const kMode[] = {"Classique", "Anniversary"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
@@ -34,6 +34,7 @@ static OptRow g_opts[O_COUNT] = {
     {"logos", "Logos au lancement", 1, 0, 1, 1, kYes, true},
     {"backups", "Copies de la sauvegarde", 10, 0, 50, 5, nullptr, true},  // lu aussi par backup.h, au chargement
     {"join", "Invitation du joueur 2", 0, 0, 1, 1, kJoin},
+    {"hudsize", "Taille du HUD", 80, 60, 120, 10, nullptr},  // 100 : taille du jeu d'origine
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -44,7 +45,7 @@ static void Load(const std::string &path) {
     ini = path;
     for (auto &o : g_opts) { o.def = o.value; o.value = min(o.hi, max(o.lo, (int)GetPrivateProfileIntA("remaster", o.key, o.value, path.c_str()))); }
     for (int i = 0; i < O_COUNT; i++) atStart[i] = g_opts[i].value;
-    Ui::SetController(Opt(O_CONTROLLER) == 1);
+    Ui::SetController(Opt(O_CONTROLLER) == 1); g_hudSize = Opt(O_HUDSIZE) / 100.f;
 }
 static void Set(Dev *d, int i, int v) {
     auto &o = g_opts[i]; v = min(o.hi, max(o.lo, v));
@@ -54,6 +55,7 @@ static void Set(Dev *d, int i, int v) {
     if (i == O_CONTROLLER) Ui::SetController(v == 2 ? Pads::sony : v == 1);
     if (i == O_UIHD || i == O_ANISO || i == O_CONTROLLER) FxToggled(d);
     if (i == O_FORMAT) WindowFormat();
+    if (i == O_HUDSIZE) g_hudSize = v / 100.f;
 }
 static void Frame(Dev *d, bool focus) {
     Pads::Update(focus);
@@ -89,7 +91,7 @@ static const Page kPages[] = {
     {"Eau", {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
     {"Couleurs", {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {"Finesse", {O_AA, O_SHARP, O_ANISO, G_DOF, G_BLUR}},
-    {"Confort", {O_LOGOS, O_JOIN, O_BACKUPS, RESET}, 4},
+    {"Confort", {O_HUDSIZE, O_JOIN, O_LOGOS, O_BACKUPS, RESET}},
 };
 static const int kPageN = sizeof kPages / sizeof *kPages; static int page;
 static int &I(DWORD a) { return *(int *)a; }
@@ -100,7 +102,7 @@ static void Describe(int line, std::string &name, std::string &value) {
     if (id == RESET) { name = page ? "Réinitialiser cette catégorie" : "Tout réinitialiser"; value.clear(); return; }
     if (id >= G_BLOOM) { name = kGameName[id - G_BLOOM]; value = kYes[!!Game(id)]; return; }
     auto &o = g_opts[id]; name = o.label;
-    value = o.names ? o.names[o.value] : std::to_string(o.value) + (id == O_SCALE ? " %" : id == O_BACKUPS ? "" : "/10");
+    value = o.names ? o.names[o.value] : std::to_string(o.value) + (id == O_SCALE || id == O_HUDSIZE ? " %" : id == O_BACKUPS ? "" : "/10");
     if (o.restart && o.value != atStart[id]) value += " (au prochain lancement)";
 }
 static void Reset(int id) { if (id < O_COUNT) want[id] = g_opts[id].def + 1; else if (id != RESET) Game(id) = 1; }

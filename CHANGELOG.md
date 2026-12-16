@@ -54,7 +54,8 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 ### Interface
 
 - **Affichage plus discret pendant le jeu** : portraits, cœurs, pièces, objets de la boussole et messages d'aide sont 20 % plus
-  petits et rapprochés des bords, pour laisser plus de place à l'image. Les menus gardent leur taille.
+  petits et rapprochés des bords, pour laisser plus de place à l'image. Les menus gardent leur taille. « Taille du HUD » se règle
+  de 60 à 120 % (« Paramètres Effets », catégorie Confort).
 - **Interface HD** : logo du jeu, portraits, cœurs, pièces, boussole, menus, boutons et polices en définition 4 fois supérieure.
   Les dessins des chargements de jour et de nuit et du choix de chapitre gagnent en netteté tout en gardant
   les hachures et le grain du papier d’origine.

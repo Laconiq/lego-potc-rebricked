@@ -106,7 +106,7 @@ static bool HudZone(float x, float y, float &s, float &tx, float &ty) {  // plac
         ty = 1 - m - z * kTop; return true;
     }
     if (y > .5f && !IsPaused()) { s = z; tx = 0; ty = 1 - m - z * kTop; return true; }  // objets de la boussole ; en pause, total des pieces
-    if (y < -.4f && !IsPaused()) { s = z; tx = 0; ty = z * kBottom + m - 1; return true; }  // aide ; en pause, les objets trouves sont la
+    if (y < -.4f && !IsPaused()) { s = z = min(z, 1.1f); tx = 0; ty = z * kBottom + m - 1; return true; }  // aide, qui toucherait les bords au-dela ; en pause, les objets trouves sont la
     return false;
 }
 // Texte : triangles deja a l'ecran, redessines a partir d'une copie deplacee.
