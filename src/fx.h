@@ -42,7 +42,11 @@ static IDirect3DTexture9 *Twin(IDirect3DBaseTexture9 *t) {
 static IDirect3DSurface9 *TwinSurf(IDirect3DSurface9 *s) {  // reference a liberer
     IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *r = nullptr;
     if (!s || !g_enabled || FAILED(s->GetContainer(__uuidof(IDirect3DTexture9), (void **)&t)) || !t) return nullptr;
-    if (auto w = Twin(t)) w->GetSurfaceLevel(0, &r);
+    if (auto w = Twin(t)) {  // meme niveau de mip que la surface demandee
+        DWORD lv = 0, n = t->GetLevelCount();
+        for (DWORD i = 0; i < n && n > 1; i++) { IDirect3DSurface9 *q = nullptr; t->GetSurfaceLevel(i, &q); if (q) q->Release(); if (q == s) { lv = i; break; } }
+        w->GetSurfaceLevel(lv, &r);
+    }
     t->Release();
     return r;
 }
@@ -78,6 +82,22 @@ static HRESULT STDMETHODCALLTYPE H_SetSc(Dev *d, const RECT *r) {
     if (g_inner || !g_shadowPass || !r) return o_SetSc(d, r);
     RECT q = {r->left * kShadowScale, r->top * kShadowScale, r->right * kShadowScale, r->bottom * kShadowScale};
     return o_SetSc(d, &q);
+}
+
+// Filtrage anisotrope 16x pour tout ce que le jeu filtre en lineaire avec mipmaps.
+static HRESULT(STDMETHODCALLTYPE *o_SetSS)(Dev *, DWORD, D3DSAMPLERSTATETYPE, DWORD);
+static DWORD g_min[16], g_mip[16];
+static void Aniso(Dev *d, DWORD i) {
+    bool on = g_enabled && g_min[i] == D3DTEXF_LINEAR && g_mip[i] >= D3DTEXF_POINT;
+    if (on) o_SetSS(d, i, D3DSAMP_MAXANISOTROPY, 16);
+    if (g_min[i]) o_SetSS(d, i, D3DSAMP_MINFILTER, on ? D3DTEXF_ANISOTROPIC : g_min[i]);
+}
+static HRESULT STDMETHODCALLTYPE H_SetSS(Dev *d, DWORD i, D3DSAMPLERSTATETYPE t, DWORD v) {
+    if (g_inner || i > 15 || (t != D3DSAMP_MINFILTER && t != D3DSAMP_MIPFILTER)) return o_SetSS(d, i, t, v);
+    (t == D3DSAMP_MINFILTER ? g_min : g_mip)[i] = v;
+    if (t == D3DSAMP_MIPFILTER) o_SetSS(d, i, t, v);
+    Aniso(d, i);
+    return S_OK;
 }
 
 // ---------------------------------------------------------------- nos shaders (rechargeables a chaud)
@@ -199,8 +219,8 @@ static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // vrai si le 
     g_posted = PostPass(d);
     return g_posted;
 }
-static void FxToggled(Dev *d) { for (int i = 0; i < 16; i++) if (g_bound[i] && g_twins.count(g_bound[i])) { auto w = Twin(g_bound[i]); o_SetTex(d, i, w ? w : g_bound[i]); } }
+static void FxToggled(Dev *d) { for (int i = 0; i < 16; i++) Aniso(d, i); for (int i = 0; i < 16; i++) if (g_bound[i] && g_twins.count(g_bound[i])) { auto w = Twin(g_bound[i]); o_SetTex(d, i, w ? w : g_bound[i]); } }
 static void FxHooks(Dev *d) {
     Hook(d, 23, H_CreateTex, o_CreateTex); Hook(d, 65, H_SetTex, o_SetTex); Hook(d, 37, H_SetRT, o_SetRT); Hook(d, 39, H_SetDS, o_SetDS);
-    Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 34, H_SR, o_SR);
+    Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 34, H_SR, o_SR); Hook(d, 69, H_SetSS, o_SetSS);
 }

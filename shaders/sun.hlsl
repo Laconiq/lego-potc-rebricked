@@ -34,14 +34,14 @@ float Shadow(float3 p, float3 n, float ndl, float noise)
 	float texel = 2.0 / (4096.0 * uvs);						// taille d'un texel, en unites du monde
 	float zUnit = length(float3(gLightMtx[0].z, gLightMtx[1].z, gLightMtx[2].z)) * zs;
 
-	float3 q = mul(float4(p + n * (texel * 2.0 + 0.004) * (1.6 - ndl), 1), gLightMtx).xyz;
+	float3 q = mul(float4(p + n * (texel * 1.5 + 0.0008) * (1.5 - ndl), 1), gLightMtx).xyz;
 	float2 uv = q.xy * uvs * float2(0.5, -0.125) + float2(0.5, 0.125 + tile);
 	float z = min(q.z * zs + zo, 0.99);
 	float2 toUv = uvs * float2(0.5, 0.125);
 	float phi = noise * 6.2831853;
 
 	// Distance moyenne de ce qui fait de l'ombre.
-	float search = max(0.10, texel * 4.0), sum = 0, cnt = 0;
+	float search = max(0.006, texel * 2.0), sum = 0, cnt = 0;
 	[unroll] for (int i = 0; i < kBlock; i++)
 	{
 		float4 s = tex2Dlod(sShadow, float4(uv + Vogel(i, kBlock, phi) * search * toUv, 0, 0));
@@ -49,7 +49,8 @@ float Shadow(float3 p, float3 n, float ndl, float noise)
 		sum += dot(s, b); cnt += dot(b, 1);
 	}
 	float dist = cnt > 0 ? max(0, z - sum / cnt) / zUnit : 0;
-	float r = clamp(dist * 0.035, max(texel * 1.5, 0.0035), 0.10);
+	// Penombre volontairement courte : les feuillages et claires-voies lointains doivent rester lisibles.
+	float r = clamp(dist * 0.0012, texel * 1.25, max(texel * 1.25, 0.0035));
 
 	float lit = 0, bias = r * zUnit * 0.6 * sqrt(saturate(1 - ndl * ndl)) / max(ndl, 0.25);
 	[unroll] for (int j = 0; j < kPcf; j++)
@@ -96,7 +97,7 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 
 	// Remplissage : ciel par le haut, rebond chaud par le bas.
 	float up = dot(n, normalize(gUp.xyz)) * 0.5 + 0.5;
-	c += al.rgb * lerp(float3(0.045, 0.038, 0.030), float3(0.060, 0.080, 0.105), up) * ao.r * gPar.z;
+	c += al.rgb * lerp(float3(0.034, 0.029, 0.023), float3(0.045, 0.060, 0.078), up) * ao.r * gPar.z * dot(gCol.rgb, 0.3333);
 
 	float fade = 1 - saturate((z - gFall.x) * gFall.y);
 	return float4(c * fade, 1);

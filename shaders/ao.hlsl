@@ -2,7 +2,7 @@
 #include "common.hlsl"
 sampler2D sDepth : register(s0);
 float4 gLight : register(c180);
-static const float kRadius = 0.45;
+static const float kRadius = 0.16;
 static const int kN = 20;
 
 float3 P(float2 uv) { return EyePos(uv, LinZ(sDepth, uv)); }
@@ -27,20 +27,20 @@ float4 main(float2 uv : TEXCOORD0, float2 vpos : VPOS) : COLOR
 		sincos(a, s, c);
 		float3 v = P(uv + float2(c, s) * rad * k) - p;
 		float vv = dot(v, v), vn = dot(v, n);
-		sum += saturate(1.0 - vv / (kRadius * kRadius)) * max(0, vn - 0.0015 * z) / sqrt(vv + 1e-4);
+		sum += saturate(1.0 - vv / (kRadius * kRadius)) * max(0, vn - 0.0012 * z) / sqrt(vv + 1e-4);
 	}
 	float ao = saturate(1.0 - sum * 2.2 / kN);
 
 	// Petit lancer de rayon vers le soleil, pour les details trop fins pour la carte d'ombre.
 	float3 L = -normalize(gLight.xyz);
-	float contact = 1, len = 0.10;
-	float3 o = p + n * (0.003 + 0.0012 * z);
+	float contact = 1, len = 0.03;
+	float3 o = p + n * (0.0006 + 0.0008 * z);
 	[unroll] for (int j = 0; j < 12; j++)
 	{
 		float3 q = o + L * len * (j + noise) / 12.0;
 		float dz = q.z - LinZ(sDepth, EyeUv(q));
-		if (dz > 0.002 + 0.0006 * z && dz < 0.08) contact = 0;
+		if (dz > 0.0005 + 0.0005 * z && dz < 0.02) contact = 0;
 	}
-	contact = lerp(contact, 1, saturate((z - 12.0) / 8.0));
+	contact = lerp(contact, 1, saturate((z - 2.0) / 2.0));
 	return float4(ao, contact, z, 1);
 }

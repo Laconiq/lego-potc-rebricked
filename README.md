@@ -10,3 +10,19 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - Dev : écrire `on`, `off` ou `shot <nom>` dans `remaster/cmd.txt` ; captures dans `remaster/shots`.
 - Désinstaller : supprimer `d3d9.dll` et `remaster/`.
 - `extracted/`, `captures/` et `backup/` contiennent du contenu du jeu : jamais commités.
+
+## Rendu
+
+`src/fx.h` double les cibles de rendu du jeu et n'utilise les doubles qu'en mode remaster ; en classique tout passe par les originales.
+
+- Image en 16 bits flottants, ombres 4096 par cascade (1024 à l'origine), filtrage anisotrope 16x.
+- `sun.hlsl` (soleil, ombres, reflets), `ao.hlsl` + `blur.hlsl` + `ao_apply.hlsl` (occlusion), `grade.hlsl` (couleurs), `fxaa.hlsl` (anticrénelage).
+- `ps_<empreinte>.hlsl` remplace un shader précompilé du jeu, identifié par l'empreinte FNV-1a de son bytecode.
+- **Échelle** : un personnage fait environ 0,3 unité. Une pénombre de quelques centièmes suffit à effacer l'ombre des arbres.
+
+## Développement
+
+Section `[dev]` de `remaster.ini` : `windowed`, `window` (largeur), `level` (ex. `Hub_A`), `pad` (manette virtuelle), `dump`.
+
+- `tools/dev.sh` : build, start, stop, `fx` (recharge les shaders à chaud), shot, log.
+- `tools/ab.sh <nom>` : original et remaster à trois images d'écart. `tools/tour.sh <niveau>...` : la même chose sur plusieurs niveaux.

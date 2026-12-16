@@ -9,6 +9,6 @@ start) start "" "steam://rungameid/311770";;
 stop) powershell -NoProfile -c '$p=Get-Process LEGOPirates -EA SilentlyContinue;if($p){[void]$p.CloseMainWindow();if(-not $p.WaitForExit(12000)){$p.Kill()}}';;
 fx) cp $P/shaders/* "$G/remaster/shaders/"; send reload; sleep 1.5; tail -12 "$G/remaster/remaster.log" | grep ERREUR;;
 cmd) send "$2";;
-shot) send "shot $2"; sleep 1.5; mkdir -p $P/captures; ffmpeg -v error -y -i "$G/remaster/shots/$2.png" -vf "scale=${3:-1280}:-1" -q:v 3 $P/captures/$2.jpg;;
+shot) rm -f "$G/remaster/shots/$2.png"; send "shot $2"; for i in $(seq 60); do sleep .25; [ -s "$G/remaster/shots/$2.png" ] && break; done; sleep 1; mkdir -p $P/captures; ffmpeg -v error -y -i "$G/remaster/shots/$2.png" -vf "scale=${3:-1280}:-1" -q:v 3 $P/captures/$2.jpg;;
 log) tail -${2:-8} "$G/remaster/remaster.log";;
 esac
