@@ -383,12 +383,41 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     g_inner = false;
     return true;
 }
+// Exposition automatique : le jeu compte, par une requete d'occlusion, les pixels lumineux d'un carre de 256 x 256 au centre de
+// l'image. Le carre grandit avec la resolution interne : sans correction, l'image s'assombrit quand elle monte. L'etalonnage du
+// mod est regle a 150 % : on ramene donc toujours le compte a cette echelle.
+static const unsigned long long kMeter = 0xdf774eb6986346f0ull;
+static const float kMeterScale = 1.5f;
+static IDirect3DQuery9 *g_query;                                  // requete en cours
+static std::unordered_map<IDirect3DQuery9 *, float> g_meter;      // requetes d'exposition -> facteur du compte
+static HRESULT(STDMETHODCALLTYPE *o_CreateQuery)(Dev *, D3DQUERYTYPE, IDirect3DQuery9 **);
+static HRESULT(STDMETHODCALLTYPE *o_Issue)(IDirect3DQuery9 *, DWORD);
+static HRESULT(STDMETHODCALLTYPE *o_GetData)(IDirect3DQuery9 *, void *, DWORD, DWORD);
+static HRESULT STDMETHODCALLTYPE H_Issue(IDirect3DQuery9 *q, DWORD f) {
+    if (f & D3DISSUE_BEGIN) { g_query = q; g_meter.erase(q); }
+    else if (g_query == q) g_query = nullptr;
+    return o_Issue(q, f);
+}
+static HRESULT STDMETHODCALLTYPE H_GetData(IDirect3DQuery9 *q, void *p, DWORD n, DWORD f) {
+    HRESULT hr = o_GetData(q, p, n, f);
+    if (hr != S_OK || !p || n < sizeof(DWORD)) return hr;
+    auto m = g_meter.find(q);
+    if (m != g_meter.end()) *(DWORD *)p = (DWORD)(*(DWORD *)p * m->second + 0.5f);
+    return hr;
+}
+static HRESULT STDMETHODCALLTYPE H_CreateQuery(Dev *d, D3DQUERYTYPE t, IDirect3DQuery9 **out) {
+    HRESULT hr = o_CreateQuery(d, t, out);
+    if (SUCCEEDED(hr) && out && *out) { g_meter.erase(*out); Hook(*out, 6, H_Issue, o_Issue); Hook(*out, 7, H_GetData, o_GetData); }
+    return hr;
+}
+
 static bool g_posted;
 static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // vrai si le dessin du jeu est remplace
     if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
     if (h->second == 0x203e4808fb4e70dfull && !g_onBack) return ParticlePass(d, t, s, n);
     if (h->second == kSun) return SunPass(d, t, s, n);
+    if (h->second == kMeter) { if (g_query) g_meter[g_query] = kMeterScale * kMeterScale / (g_vs * g_vs); return false; }
     // Composition d'une vue : un grand triangle, ou en ecran partage un maillage par joueur, avec le meme shader.
     static IDirect3DPixelShader9 *composer;
     if (n > 2 && !g_onBack) return false;
@@ -411,5 +440,5 @@ static void FxToggled(Dev *d) {
 }
 static void FxHooks(Dev *d) {
     Hook(d, 23, H_CreateTex, o_CreateTex); Hook(d, 65, H_SetTex, o_SetTex); Hook(d, 37, H_SetRT, o_SetRT); Hook(d, 39, H_SetDS, o_SetDS);
-    Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 48, H_GetVP, o_GetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 43, H_Clear, o_Clear); Hook(d, 34, H_SR, o_SR); Hook(d, 69, H_SetSS, o_SetSS);
+    Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 48, H_GetVP, o_GetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 43, H_Clear, o_Clear); Hook(d, 34, H_SR, o_SR); Hook(d, 69, H_SetSS, o_SetSS); Hook(d, 118, H_CreateQuery, o_CreateQuery);
 }

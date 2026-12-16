@@ -230,6 +230,8 @@ dans le pack multilingue. Seul le guide demandé est chargé en mémoire.
 `src/fx.h` double les cibles de rendu du jeu et n'utilise les doubles qu'en mode remaster ; en classique tout passe par les originales.
 
 - Rendu interne à 150 % (2560x1440 -> 3840x2160) puis réduction par `down.hlsl` ; `scale=100..200` dans `[remaster]`, au prochain lancement.
+- Exposition automatique : le jeu compte les pixels lumineux au centre de l'image. Le mod ramène ce compte à 150 %, l'échelle pour
+  laquelle `grade.hlsl` est réglé : la luminosité ne dépend pas de `scale`.
 - Écran partagé : le jeu calcule chaque vue en entier, puis la compose avec un maillage qui couvre sa part de l'écran. Les passes
   du mod sont refaites pour chaque vue et dessinent la composition avec ce maillage.
 - Image en 16 bits flottants, ombres 4096 par cascade (1024 à l'origine), filtrage anisotrope 16x.
