@@ -16,8 +16,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
   LEGO plastic.
 - **Clear water**: reflections, transparency by depth with the seabed showing through, foam on the shore, sun glitter on
   the open sea.
-- **Optional HD texture pack**: minifigures, scenery, skies and clouds, vegetation that sways in the breeze, sails, ship
-  timbers and the whole interface.
+- **Optional HD texture pack**: minifigures, scenery, skies and clouds, vegetation that sways in the breeze, flames and
+  smoke, sails, ship timbers and the whole interface.
 - **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
   original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
