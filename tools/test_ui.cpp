@@ -8,7 +8,7 @@
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "Ligne %d: %s\n", __LINE__, #x); exit(1); } } while (0)
 using Dev = IDirect3DDevice9;
 using Tex = IDirect3DTexture9;
-struct Header { UINT w, h; D3DFORMAT fmt; UINT size, controller; };
+struct Header { UINT w, h; D3DFORMAT fmt; UINT size, controller, scale; };
 
 // Comparer les pixels effectivement liés et non les adresses des textures.
 static unsigned signature(Dev *device) {
@@ -35,7 +35,7 @@ static void checkBound(Dev *device, Tex *src, Header q, bool hd) {
     CHECK((tex != src) == hd);
     D3DSURFACE_DESC desc;
     CHECK(SUCCEEDED(static_cast<Tex *>(tex)->GetLevelDesc(0, &desc)));
-    CHECK(desc.Width == q.w*(hd ? 4 : 1) && desc.Height == q.h*(hd ? 4 : 1));
+    CHECK(desc.Width == q.w*(hd ? q.scale : 1) && desc.Height == q.h*(hd ? q.scale : 1));
     CHECK(desc.Format == (hd ? D3DFMT_A8R8G8B8 : q.fmt));
     tex->Release();
 }

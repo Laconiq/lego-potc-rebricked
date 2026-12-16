@@ -65,7 +65,8 @@ function show(i){
   el('title').textContent = e.group+' / '+e.name.replaceAll('_',' ');
   el('count').textContent = (index+1)+' sur '+items.length;
   el('before').textContent = e.w+' × '+e.h+' · '+e.format;
-  el('open').textContent = e.w*4+' × '+e.h*4+' ↗';
+  const scale = e.scale || 4;
+  el('open').textContent = e.w*scale+' × '+e.h*scale+' ↗';
   el('path').textContent = e.source+(e.texture?' / '+e.texture.split('/').pop():'');
   el('low').src = 'original/'+e.file;
   const guide = e.name.startsWith('controller_');
@@ -82,7 +83,7 @@ function show(i){
     el('title').textContent='Commandes / Guide de la manette · '+el('lang').selectedOptions[0].text;
     el('before').textContent=(ps?'PS3':'Xbox 360')+' · EN · '+el('before').textContent;
   }
-  el('label').textContent = key ? (profile==='dual'?'DualSense':'Xbox One / Series')+(guide?' · 16:9':' · HD ×4') : 'HD ×4';
+  el('label').textContent = key ? (profile==='dual'?'DualSense':'Xbox One / Series')+(guide?' · 16:9':' · HD ×4') : 'HD ×'+scale;
   el('open').href = el('high').src = key ? 'controls/'+profile+'-'+key+'.png' : '__MODEL__/'+e.file;
 }
 function filter(){

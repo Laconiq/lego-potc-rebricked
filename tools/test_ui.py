@@ -36,8 +36,8 @@ def fixtures():
             switches = file in ('commandes-buttons_360.png', 'commandes-buttons_pc.png',
                                 'commandes-buttons_onlive.png', 'commandes-controller_360_english.png')
             has_profiles = (ROOT / 'build/ui/dual-commandes-buttons_onlive.png').exists()
-            out.write(struct.pack('<II4sII', int(w), int(h), fmt.encode(), size,
-                                  int(switches and has_profiles)))
+            out.write(struct.pack('<II4sIII', int(w), int(h), fmt.encode(), size,
+                                  int(switches and has_profiles), entry.get('scale', 4)))
             out.write(blocks)
     return len(lines)
 

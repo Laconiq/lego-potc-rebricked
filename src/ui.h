@@ -28,7 +28,7 @@ static void SetController(bool dual) {
 static Texture *bound[16]; // conserver l'original tant que sa version HD est liee
 
 static DWORD Shape(UINT w, UINT h, D3DFORMAT fmt) {
-    if (w > 1024 || h > 1024 || (fmt != D3DFMT_DXT1 && fmt != D3DFMT_DXT5)) return 0;
+    if (w > 2048 || h > 1024 || (fmt != D3DFMT_DXT1 && fmt != D3DFMT_DXT5)) return 0;
     return (w << 16) | (h << 1) | (fmt == D3DFMT_DXT5);
 }
 static void Init(const std::string &ini) {
@@ -103,7 +103,8 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     if (FAILED(hr) || !hd) { Log("UI original %s hr=%08lx", name, hr); return false; }
     D3DSURFACE_DESC desc{};
     hr = hd->GetLevelDesc(0, &desc);
-    if (desc.Width != 4*q.Width || desc.Height != 4*q.Height) hr = E_INVALIDARG;
+    if ((desc.Width != 4*q.Width || desc.Height != 4*q.Height) &&
+        (desc.Width != 2*q.Width || desc.Height != 2*q.Height)) hr = E_INVALIDARG;
     if (SUCCEEDED(hr)) hr = src->SetPrivateData(key, hd, sizeof(IUnknown *), D3DSPD_IUNKNOWN);
     hd->Release();
     if (FAILED(hr)) { Log("UI original %s hr=%08lx", name, hr); return false; }

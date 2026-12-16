@@ -22,6 +22,21 @@ MODEL = 'realesrgan-x4plus-anime'
 OUT = ROOT / 'extracted/ui'
 THINGS = 'stuff/things_nxg.gsc'
 
+# Dessins des écrans de chargement, sans les normales ni les cartes de lumière.
+LOADING = {
+    'levels/loading/loading_nxg.gsc': ('jour', {
+        'wavetex', 'lw_corrugatedcard', 'loadingback', 'cl_rope_diff', 'clouds',
+        'black pearl new layout', 'captains', 'jack in sea', 'dutchman', 'empress',
+        'sea serpent', 'qar', 'blackbeard',
+    }),
+    'levels/loadingnight/loadingnight_nxg.gsc': ('nuit', {
+        'wavetex', 'lw_corrugatedcard', 'night sky', 'cl_rope_diff',
+    }),
+    'stuff/loading_nxg.gsc': ('film', {
+        'film1_textures1', 'film1_textures2', 'film1_textures3', 'loadingback', 'lw_corrugatedcard',
+    }),
+}
+
 # Ce conteneur inclut aussi des textures de scène, des masques et des normales.
 HUD_NAMES = {
     'icon_greyscale', 'icon_gold', 'icon_shadow', 'heart_full', 'heart_silver',
@@ -51,6 +66,8 @@ def texture_names(data, offsets):
 
 
 def category(path):
+    if path in LOADING:
+        return 'Chargements'
     # Les archives par langue ne contiennent que le logo. Exclure la scène titles_nxg.
     if re.fullmatch(r'levels/titles/titles_[a-z]+_nxg\.gsc', path):
         return 'Logos'
@@ -83,11 +100,17 @@ def extract():
         offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
         if not offsets:
             raise ValueError(f'DDS absent de {path}')
-        names = texture_names(data, offsets) if path == THINGS else None
+        names = texture_names(data, offsets) if path == THINGS or path in LOADING else None
         for index, start in enumerate(offsets):
             group = default_group
             name = Path(path).stem.removesuffix('_nxg')
-            if names:
+            if path in LOADING:
+                scene, selected = LOADING[path]
+                stem = Path(names[index]).stem
+                if stem not in selected:
+                    continue
+                name = scene + '-' + stem.replace(' ', '_')
+            elif names:
                 name = Path(names[index]).stem
                 stud = re.fullmatch(r'stud_pickup_(silver|blue|purple)_64\.(\d+)', name)
                 if stud:
@@ -117,6 +140,9 @@ def extract():
                                 empty=empty))
             if names:
                 entries[-1]['texture'] = names[index]
+            # Plusieurs grandes planches coexistent dans le processus 32 bits.
+            if path in LOADING and max(w, h) >= 1024:
+                entries[-1]['scale'] = 2
     if not entries or len({e['file'] for e in entries}) != len(entries):
         raise ValueError('Inventaire vide ou doublon de nom')
     return entries
@@ -142,6 +168,30 @@ def prepare(entry, inputs):
     return use_mask
 
 
+def restore_pencil(src, hd):
+    """Réinjecte les hachures et le grain du papier perdus à l'agrandissement."""
+    # Comparer les luminances à la même échelle pour ne reprendre que les
+    # détails manquants, sans doubler les traits déjà reconstruits.
+    original = np.asarray(src.convert('L'), dtype=np.float32)
+    reduced = cv2.resize(np.asarray(hd.convert('L'), dtype=np.float32),
+                         src.size, interpolation=cv2.INTER_AREA)
+    delta = original - reduced
+    detail = delta - cv2.GaussianBlur(delta, (0, 0), 2.0)
+
+    # Écarter les contours francs et les bords transparents des découpes.
+    span = cv2.dilate(reduced, None) - cv2.erode(reduced, None)
+    weight = np.clip((80 - span) / 60, 0, 1)
+    weight[cv2.erode(np.asarray(src.getchannel('A')), None) < 255] = 0
+    residual = cv2.resize(weight * np.clip(detail, -32, 32), hd.size,
+                          interpolation=cv2.INTER_CUBIC)
+    pixels = np.array(hd)
+    # Même correction sur chaque canal, sans modifier la transparence.
+    for channel in range(3):
+        value = pixels[:, :, channel] + residual
+        pixels[:, :, channel] = np.clip(np.rint(value), 0, 255)
+    return Image.fromarray(pixels)
+
+
 def finish(entry, results, dest, use_mask):
     file = entry['file']
     size = (entry['w'] * 4, entry['h'] * 4)
@@ -163,6 +213,10 @@ def finish(entry, results, dest, use_mask):
                 limited[fixed] = base[fixed]
                 alpha = Image.fromarray(limited.astype('uint8'))
         hd.putalpha(alpha)
+        if entry.get('scale') == 2:
+            hd = hd.resize((2*entry['w'], 2*entry['h']), Image.Resampling.LANCZOS)
+        if entry['source'] in LOADING:
+            hd = restore_pencil(src, hd)
         hd.save(dest / file)
 
 

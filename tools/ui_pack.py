@@ -12,9 +12,9 @@ SOURCE = ROOT / 'extracted/ui'
 GUIDES = json.loads(Path(__file__).with_name('guides.json').read_text(encoding='utf-8'))
 
 
-def copy_texture(path, target, w, h):
+def copy_texture(path, target, w, h, scale=4):
     with Image.open(path) as image:
-        if image.mode != 'RGBA' or image.size != (4*w, 4*h):
+        if scale not in (2, 4) or image.mode != 'RGBA' or image.size != (scale*w, scale*h):
             raise ValueError(f'Taille ou format incorrect pour {path.name}')
         image.verify()
     shutil.copyfile(path, target)
@@ -45,7 +45,7 @@ def build(model, dest, language='auto'):
         if key in index:
             continue
         path = controls / replacements[file] if file in replacements else SOURCE / model / file
-        copy_texture(path, dest / file, w, h)
+        copy_texture(path, dest / file, w, h, entry.get('scale', 4))
         if file in replacements and replacements[file] in ('xbox-360.png', 'xbox-onlive.png'):
             alt = replacements[file].replace('xbox-', 'dual-')
             copy_texture(controls / alt, dest / ('dual-' + file), w, h)
