@@ -96,13 +96,14 @@ static void HudFrame() { g_calm = g_step ? g_calm + 1 : 0; g_lastStep = g_step; 
 // HUD et aides du remaster : plus petits et pousses vers les bords de la zone 16/9. Chaque coin est reduit d'un bloc, donc ses
 // ecarts aussi. Le jeu dit s'il dessine les panneaux des joueurs (join.h) : sans eux, c'est un menu ou un chargement, intact.
 static float g_hudSize = .80f, g_hudMargin = .04f;  // taille ; marge, en part de la hauteur de l'image
+static bool g_hudEdges;  // ecran plus large que 16/9 : coins aux bords de l'image, et non de la zone 16/9
 static bool HudShown(); static bool IsPaused() { return *(int *)0xdff1c8 > 0; }
 static bool HudZone(float x, float y, float &s, float &tx, float &ty) {  // place d'origine, de -1 a 1 dans la zone 16/9
     static const float kX = .77f, kRing = .1014f, kTop = .842f, kBottom = .80f;  // centre et rayon du portrait ; bords d'origine
     if (!g_enabled || g_film || !HudShown()) return false;
     float z = g_hudSize, m = 2 * g_hudMargin;
     if (y > .3f && fabsf(x) > .44f) {
-        float r = HudRatio(); s = z; tx = 1 - m / r - z * (kX + kRing / r); if (x < 0) tx = -tx;
+        float r = HudRatio(); s = z; tx = 1 - m / r - z * (kX + kRing / r) + (g_hudEdges ? 1 / g_hudK - 1 : 0); if (x < 0) tx = -tx;
         ty = 1 - m - z * kTop; return true;
     }
     if (y > .5f && !IsPaused()) { s = z; tx = 0; ty = 1 - m - z * kTop; return true; }  // objets de la boussole ; en pause, total des pieces

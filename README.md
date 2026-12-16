@@ -24,8 +24,11 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - En développement, `size <largeur> <hauteur>` dans `remaster/cmd.txt` change la taille de la fenêtre.
 - HUD et messages d'aide : réduits et poussés vers les bords au dessin, en mode remaster seulement. En développement,
   `hud <taille> <marge>` essaie d'autres valeurs, en % (`hud 80 4` : 80 % de la taille d'origine, marge de 4 % de la hauteur).
-  Le joueur règle la taille dans la catégorie « Confort » (`hudsize` dans `[remaster]`, 80 par défaut). Les messages d'aide
+  Le joueur règle la taille dans la catégorie « HUD » (`hudsize` dans `[remaster]`, 80 par défaut). Les messages d'aide
   s'arrêtent à 110 % pour ne pas toucher les bords.
+- Même catégorie : `hudopacity` (30 à 100), `hudhide` (1 : panneau masqué 5 s après le dernier changement de vie, de pièces ou
+  de personnage) et `hudedges` (1 : panneaux aux bords de l'image au-delà de 16/9). Opacité et masquage passent par la
+  fonction du jeu qui donne l'opacité de chaque panneau (`src/join.h`). Objets de la boussole et messages d'aide n'en dépendent pas.
 
 ## Fondu, éclairage et densité des particules
 
