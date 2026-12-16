@@ -1,5 +1,16 @@
 # LEGO POTC Rebricked
 
+A graphics remaster for LEGO Pirates of the Caribbean on PC: new lighting and shadows, clear water, HD textures and
+wide screens. Left of the white line, the original game; right, the same moment with Rebricked.
+
+![Jack's Island: original game on the left, Rebricked on the right](media/jacks-island.jpg)
+
+![Port Royal: original game on the left, Rebricked on the right](media/port-royal.jpg)
+
+![Jungle near the Fountain of Youth: original game on the left, Rebricked on the right](media/jungle.jpg)
+
+## How it works
+
 A graphics remaster of LEGO Pirates of the Caribbean (PC), built as a proxy `d3d9.dll` (32-bit). The game compiles its HLSL
 ubershaders at startup with `D3DXCompileShader`: the DLL intercepts the call, compiles a second version wrapped by
 `shaders/<entry>.post.hlsl`, and picks one or the other in `SetPixelShader`.
@@ -398,6 +409,13 @@ When the player is in a game, `dev.sh` and `tour.sh` refuse to act (exit code 3)
 - `tools\test_texts.bat`: every text of the mod menu (`src/texts.h`) in every language, each glyph already drawn by the
   game's font for that language, and the `LanguageVal` mapping of `tools/guides.json`.
 - `tools/ab.sh <name>`: original and remaster three frames apart. `tools/tour.sh <level>...`: the same over several levels.
+  `GAME=<folder>` before `dev.sh` or `ab.sh` targets an isolated copy of the game, whose exe may be renamed.
+- Before / after images (`media/`, shown at the top of this file and of the release notes): `nohud` in `remaster/cmd.txt`
+  hides the interface in both modes (`hud on` shows it again). If the camera or the characters move, open the pause menu
+  first (`pad 10 0 0 0 0 6` with `pad=1`), then `photo on`: the game draws the paused scene live, without the menu, so
+  both halves show the same moment; `photo off` before leaving the menu. Then `tools/ab.sh <name>` and
+  `python -B tools/showcase.py <name> <image> [--split 0.5] [--crop x0 y0 x1 y1]`, and look at `media/<image>.jpg`.
+  In the copy's `dev.ini`, keep `window=<width>` under `[dev]`: with `window=0`, the game stops drawing once it loses focus.
 
 ### Vulkan rendering (experiment) and measurements
 

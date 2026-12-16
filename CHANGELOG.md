@@ -4,6 +4,10 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ## Unreleased
 
+![HD vegetation in the jungle: original game on the left, Rebricked on the right](media/jungle.jpg)
+
+![HD seabeds under clear water on Jack's Island: original game on the left, Rebricked on the right](media/jacks-island.jpg)
+
 ### Image
 
 - **Complete HD texture pack**: the 0.9.0 pack left out the 61 skies, the day and night loading artwork, the chapter
