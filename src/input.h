@@ -22,6 +22,7 @@ static HRESULT STDMETHODCALLTYPE H_CreateDevice(void *di, REFGUID g, void **out,
 }
 static HRESULT WINAPI H_Create(HINSTANCE h, DWORD v, REFIID r, void **out, IUnknown *u) {
     HRESULT hr = o_Create(h, v, r, out, u);
+    if (SUCCEEDED(hr) && out && *out) PadSearch::Watch(*out, h, v, r, o_Create);  // gamepad search without freezes
     if (SUCCEEDED(hr) && out && *out) Hook(*out, 3, H_CreateDevice, o_CreateDevice);  // IDirectInput8::CreateDevice
     return hr;
 }

@@ -95,7 +95,9 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Original game bugs fixed
 
-None so far.
+- **No more freezes when a device is plugged in or unplugged**: at every change (a controller, a USB key, a headset), the
+  game stopped for about 2 seconds while it searched every device of the PC for controllers, longer on PCs with many
+  devices. The search now answers at once.
 
 ## In progress (not to be announced)
 

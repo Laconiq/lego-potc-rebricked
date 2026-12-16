@@ -151,6 +151,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "dev.h"
 #include "fx.h"
 #include "profile.h"
+#include "padsearch.h"
 #include "input.h"
 #include "backup.h"
 #include "wide.h"
@@ -400,4 +401,4 @@ extern "C" int WINAPI Proxy_PerfEnd() { return 0; }
 extern "C" DWORD WINAPI Proxy_PerfStatus() { return 0; }
 extern "C" void WINAPI Proxy_PerfOptions(DWORD) {}
 extern "C" void WINAPI Proxy_PerfMarker(D3DCOLOR, LPCWSTR) {}
-BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); Mem::Reserve(IniPath().c_str()); Input::Init(); Backup::Run(); } return TRUE; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); Mem::Reserve(IniPath().c_str()); Input::Init(); PadSearch::Init(); Backup::Run(); } return TRUE; }
