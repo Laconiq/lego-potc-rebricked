@@ -40,9 +40,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Reworked sunlight**: more realistic reflections, skylight from above and warm bounce light from below.
 - **Sun rays**: light filters between trees and rigging. Its intensity is set in the Lighting category.
 - **Glossy LEGO plastic**: characters reflect the sky like real minifigures.
-- **Reworked bloom**: flames, glowing objects and sun reflections radiate a wide, soft halo, in proportion to their
-  brightness, in every level, including those that had none. Only what goes beyond white glows: no haze over the image.
-  The game's Bloom setting turns it on or off.
+- **Reworked bloom** gives flames, glowing objects and sun reflections a soft halo that fades quickly with distance,
+  keeping nearby details clear. The game's Bloom setting controls the effect in every level.
 
 ### Fire, smoke and splashes
 

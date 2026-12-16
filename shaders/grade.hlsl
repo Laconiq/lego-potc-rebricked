@@ -1,7 +1,7 @@
 // Grading: recovered highlights, readable shadows, rich colors that are never garish.
 float4 oC : register(c210);	// settings: saturation, contrast, brightness
 float4 oBloom : register(c223);	// x: bloom active (0 or 1)
-static const float kHalo = 1.5;
+static const float kHalo = 0.8;
 sampler2D sScene : register(s0);
 sampler2D sBloom : register(s1);	// bloom, already in linear light
 float4 main(float2 uv : TEXCOORD0) : COLOR
