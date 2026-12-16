@@ -210,6 +210,7 @@ static void Toggle(Dev *, bool);
 static float FormatRatio() { static const float k[] = {0, 16 / 9.f, 43 / 18.f, 32 / 9.f}; return k[Opt(O_FORMAT)]; }
 static bool CineBars() { return Opt(O_CINE) != 0; }
 #include "startup.h"
+#include "cutscenes.h"
 #include "join.h"
 #include "title.h"
 static bool WaterOn() { return Opt(O_WATER) != 0; }
@@ -286,6 +287,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     Menu::Frame(d, pid == GetCurrentProcessId());
     if (Ui::hasFoliage) Wind::Frame(Opt(O_WIND));
     Startup::Frame();
+    Cutscenes::Frame();
     if (++g_frame % 30 == 0) {  // dev control: remaster\cmd.txt contains on | off | shot <name>
         Blob c; std::string p = g_root + "cmd.txt";
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {

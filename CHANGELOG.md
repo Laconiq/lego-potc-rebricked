@@ -16,6 +16,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Low mist** drifts across the swamp in Upriver, the Singapore waterfront and the jungle near the Fountain of Youth.
   It thins above the ground so characters and objects stay in view.
 
+### Comfort
+
+- **Skip any cutscene, even the first time**: press a button during a cutscene, then confirm with the one shown on
+  screen. The original game only allowed this for cutscenes already seen. Without a press, cutscenes play in full.
+
 ## 0.9.0 (2026-12-16)
 
 ### Image
