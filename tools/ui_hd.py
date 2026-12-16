@@ -1,4 +1,4 @@
-"""Extrait l'interface et lance Real-ESRGAN localement, sans écrire dans le jeu."""
+"""Extrait l'interface et les ciels, puis lance Real-ESRGAN sans écrire dans le jeu."""
 import argparse
 import hashlib
 import io
@@ -14,6 +14,7 @@ import numpy as np
 from PIL import Image
 
 import dat
+import skies
 from lz2k import decompress
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,7 +58,8 @@ PROGRESS = {
     }),
     'stuff/status_screen/status_screen_nxg.gsc': ('commun', {'status_clouds', 'status_clouds_overlay'}),
 }
-SCENES = LOADING | PROGRESS
+SKIES = skies.scenes(dat.A)
+SCENES = LOADING | PROGRESS | SKIES
 
 # Ce conteneur inclut aussi des textures de scène, des masques et des normales.
 HUD_NAMES = {
@@ -88,11 +90,13 @@ def texture_names(data, offsets):
 
 
 def category(path):
+    if path in SKIES:
+        return 'Ciels'
     if path in PROGRESS:
         return 'Progression'
     if path in LOADING:
         return 'Chargements'
-    # Les archives par langue ne contiennent que le logo. Exclure la scène titles_nxg.
+    # Les archives par langue ne contiennent que le logo.
     if re.fullmatch(r'levels/titles/titles_[a-z]+_nxg\.gsc', path):
         return 'Logos'
     if path.startswith('stuff/icons/') and path.endswith(('.tex', '_nxg.gsc')):
@@ -108,6 +112,15 @@ def category(path):
             return 'Commandes'
     if path.startswith('gui/font/') and path.endswith('.ft2'):
         return 'Polices'
+
+
+def dds_digest(data, start, w, h, fmt):
+    """Empreinte du niveau principal compressé, sans en-tête ni mipmaps."""
+    size = ((w+3)//4) * ((h+3)//4) * (8 if fmt == 'DXT1' else 16)
+    blocks = memoryview(data)[start+128:start+128+size]
+    if len(blocks) != size:
+        raise ValueError(f'DDS tronqué à la position {start}')
+    return hashlib.sha256(blocks).hexdigest()
 
 
 def extract():
@@ -156,22 +169,31 @@ def extract():
                 rgba = image.convert('RGBA')
                 empty = rgba.getchannel('A').getbbox() is None
                 rgba.save(originals / filename)
-            # Empreinte du niveau principal compressé, sans en-tête ni mipmaps.
-            size = ((w+3)//4) * ((h+3)//4) * (8 if fmt == 'DXT1' else 16)
-            digest = hashlib.sha256(dds[128:128+size]).hexdigest()
+            digest = dds_digest(dds, 0, w, h, fmt)
             entries.append(dict(file=filename, name=name, group=group, source=path,
                                 offset=start, format=fmt, w=w, h=h, sha256=digest,
                                 empty=empty))
             if names:
                 entries[-1]['texture'] = names[index]
             # Plusieurs grandes planches coexistent dans le processus 32 bits.
-            if path in SCENES and max(w, h) >= 1024:
+            if path in SKIES:
+                skies.configure(entries[-1], stem)
+            elif path in SCENES and max(w, h) >= 1024:
                 entries[-1]['scale'] = 2
             if path in PROGRESS and stem in SEA:
                 entries[-1]['wrap'] = 32
+    expected = sum(len(names) for _, names in SKIES.values())
+    found = [e for e in entries if e['source'] in SKIES and not e['empty']]
+    if len(found) != expected or len({e['sha256'] for e in found}) != expected:
+        raise ValueError('Inventaire des ciels incomplet ou dupliqué')
     if not entries or len({e['file'] for e in entries}) != len(entries):
         raise ValueError('Inventaire vide ou doublon de nom')
     return entries
+
+
+def margins(entry, scale=1):
+    both = entry.get('wrap', 0)
+    return scale * entry.get('wrap_x', both), scale * both
 
 
 def prepare(entry, inputs):
@@ -186,10 +208,11 @@ def prepare(entry, inputs):
         _, labels = cv2.distanceTransformWithLabels(
             clear.astype('uint8'), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
         rgb[clear] = rgb[~clear][labels[clear] - 1]
-    # La mer se répète. Donner au réseau le bord opposé comme voisin,
-    # puis retirer cette marge après l'inférence.
-    if pad := entry.get('wrap'):
-        rgb = cv2.copyMakeBorder(rgb, pad, pad, pad, pad, cv2.BORDER_WRAP)
+    # La mer se répète sur les deux axes, les panoramas seulement en largeur.
+    # Donner au réseau le bord opposé comme voisin avant de retirer la marge.
+    px, py = margins(entry)
+    if px or py:
+        rgb = cv2.copyMakeBorder(rgb, py, py, px, px, cv2.BORDER_WRAP)
     Image.fromarray(rgb).save(inputs / file)
     # Le DXT1 ne laisse qu'un bit de transparence. Lisser le masque séparément.
     use_mask = (entry['format'] == 'DXT1' and clear.any()) or entry['group'] == 'Polices'
@@ -222,17 +245,34 @@ def restore_pencil(src, hd):
     return Image.fromarray(pixels)
 
 
+def join_clouds(hd):
+    """Raccord des calques de nuages dont l'opacité diffère aux deux bords."""
+    # Le réseau ne traite pas l'alpha. Mélanger en couleurs prémultipliées
+    # pour que le noir des pixels invisibles ne crée pas de trait sombre.
+    width = 8
+    left = hd.crop((0, 0, width, hd.height)).convert('RGBa')
+    right = hd.crop((hd.width-width, 0, hd.width, hd.height)).convert('RGBa')
+    mirror = Image.Transpose.FLIP_LEFT_RIGHT
+    right = right.transpose(mirror)
+    middle = Image.blend(left, right, 0.5)
+    weights = np.linspace(0, 255, width, dtype='uint8')
+    ramp = Image.fromarray(np.tile(weights, (hd.height, 1)))
+    hd.paste(Image.composite(left, middle, ramp).convert('RGBA'), (0, 0))
+    hd.paste(Image.composite(right, middle, ramp).transpose(mirror).convert('RGBA'),
+             (hd.width-width, 0))
+
+
 def finish(entry, results, dest, use_mask):
     file = entry['file']
     size = (entry['w'] * 4, entry['h'] * 4)
     with Image.open(results / file) as result, Image.open(OUT / 'original' / file) as src:
-        pad = 4 * entry.get('wrap', 0)
-        expected = (size[0] + 2*pad, size[1] + 2*pad)
+        px, py = margins(entry, 4)
+        expected = (size[0] + 2*px, size[1] + 2*py)
         if result.size != expected or (not result.getbbox() and src.convert('RGB').getbbox()):
             raise ValueError(f'Résultat invalide pour {file}')
         hd = result.convert('RGB')
-        if pad:
-            hd = hd.crop((pad, pad, pad + size[0], pad + size[1]))
+        if px or py:
+            hd = hd.crop((px, py, px + size[0], py + size[1]))
         alpha = src.getchannel('A').resize(size, Image.Resampling.BICUBIC)
         mask = results / ('mask-' + file)
         if use_mask:
@@ -251,22 +291,38 @@ def finish(entry, results, dest, use_mask):
             hd = hd.resize((2*entry['w'], 2*entry['h']), Image.Resampling.LANCZOS)
         if entry['source'] in LOADING:
             hd = restore_pencil(src, hd)
+        if entry.get('wrap_x') and entry['format'] == 'DXT5':
+            join_clouds(hd)
         hd.save(dest / file)
+
+
+def texture_model(entry, model):
+    # Le modèle d'interface découpe les nuages en aplats. Garder les nuances
+    # avec le modèle photo, tout en produisant un seul dossier pour le pack.
+    return 'realesrgan-x4plus' if model == MODEL and entry['group'] == 'Ciels' else model
 
 
 def upscale(entries, model, gpu):
     dest = OUT / model
     dest.mkdir(exist_ok=True)
+    batches = {}
+    for entry in entries:
+        batches.setdefault(texture_model(entry, model), []).append(entry)
+    with (dest / 'inference.log').open('wb') as log:
+        for batch_model, batch in batches.items():
+            upscale_batch(batch, batch_model, gpu, dest, log)
+
+
+def upscale_batch(entries, model, gpu, dest, log):
     with tempfile.TemporaryDirectory(dir=ROOT / 'build') as temp:
         inputs, results = Path(temp) / 'in', Path(temp) / 'out'
         inputs.mkdir()
         results.mkdir()
         masks = [prepare(entry, inputs) for entry in entries]
         print(f'{len(entries)} textures, modèle {model}, GPU {gpu}', flush=True)
-        with (dest / 'inference.log').open('wb') as log:
-            subprocess.run([ENGINE, '-i', inputs, '-o', results, '-n', model,
-                            '-s', '4', '-g', str(gpu), '-t', '256', '-f', 'png'],
-                           cwd=ENGINE.parent, stdout=log, stderr=subprocess.STDOUT, check=True)
+        subprocess.run([ENGINE, '-i', inputs, '-o', results, '-n', model,
+                        '-s', '4', '-g', str(gpu), '-t', '256', '-f', 'png'],
+                       cwd=ENGINE.parent, stdout=log, stderr=subprocess.STDOUT, check=True)
         for entry, use_mask in zip(entries, masks):
             finish(entry, results, dest, use_mask)
 
@@ -288,7 +344,7 @@ def main():
 
 def write_gallery(entries, model=MODEL):
     template = Path(__file__).with_name('ui_gallery.html').read_text(encoding='utf-8')
-    visible = [e for e in entries if not e['empty']]
+    visible = [dict(e, model=texture_model(e, model)) for e in entries if not e['empty']]
     print(f'{len(visible)} textures visibles, {len(entries)-len(visible)} transparentes')
     page = template.replace('__MODEL__', model).replace('__ENTRIES__', json.dumps(visible))
     page = page.replace('__CONTROLS__', json.dumps((OUT / 'controls/xbox-360.png').exists()))

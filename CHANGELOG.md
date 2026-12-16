@@ -14,6 +14,8 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **Contours lissés** par un anticrénelage ajouté sur l'image finale, avec un léger gain de netteté.
 - **Dégradés plus propres** : un tramage invisible limite les bandes de couleur.
 - **Textures nettes de biais** : filtrage anisotrope 16x sur les sols et les murs vus en oblique.
+- **Ciels en HD** — le pack de textures affine les nuages et les dégradés sur 61 images de ciel,
+  avec des panoramas qui atteignent 4 096 pixels de large.
 
 ### Écrans larges et fenêtre
 

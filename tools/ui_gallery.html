@@ -2,7 +2,7 @@
 <html lang="fr">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Interface HD · LEGO Pirates des Caraïbes</title>
+<title>Interface et ciels HD · LEGO Pirates des Caraïbes</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;max-width:1390px;padding:24px;color:#f5f2e7;background:#10171d;font:15px/1.45 system-ui,sans-serif}
@@ -28,7 +28,7 @@ section{grid-template-columns:repeat(2,minmax(0,1fr))}
 footer{margin-top:12px;overflow-wrap:anywhere} [hidden]{display:none}
 @media(max-width:680px){body{padding:12px}section{gap:6px}.image{height:42vw}article .row{padding:8px;font-size:13px}nav{margin-top:14px}}
 </style>
-<header><h1>LEGO Pirates des Caraïbes <strong> / Interface HD</strong></h1><p>Real-ESRGAN · __MODEL__</p></header>
+<header><h1>LEGO Pirates des Caraïbes <strong> / Pack HD</strong></h1><p id="model"></p></header>
 <nav>
  <select id="group" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
  <input id="query" type="search" placeholder="Rechercher une texture…" aria-label="Rechercher une texture">
@@ -41,7 +41,7 @@ footer{margin-top:12px;overflow-wrap:anywhere} [hidden]{display:none}
 <main>
  <section>
   <article><div class="row">Original <small id="before"></small></div><div class="image"><img id="low" alt="Texture originale"></div></article>
-  <article><div class="row"><strong id="label">HD ×4</strong> <a id="open" target="_blank" rel="noopener"></a></div><div class="image"><img id="high" alt="Interface HD"></div></article>
+  <article><div class="row"><strong id="label">HD ×4</strong> <a id="open" target="_blank" rel="noopener"></a></div><div class="image"><img id="high" alt="Texture HD"></div></article>
  </section>
  <div id="strip"></div>
  <footer><span id="path"></span><span>Utiliser ← et → pour parcourir le lot</span></footer>
@@ -60,6 +60,7 @@ function show(i){
   strip.children[index]?.removeAttribute('aria-current');
   index = (i + items.length) % items.length;
   const e = items[index], button = strip.children[index];
+  el('model').textContent = 'Real-ESRGAN · '+(e.model || '__MODEL__');
   button.setAttribute('aria-current','true');
   strip.scrollLeft = button.offsetLeft-strip.offsetLeft-strip.clientWidth/2+button.offsetWidth/2;
   el('title').textContent = e.group+' / '+e.name.replaceAll('_',' ');
@@ -118,6 +119,7 @@ document.onkeydown = e=>{
   }
 };
 if(location.hash==='#commandes') el('group').value='Commandes';
+if(location.hash==='#ciels') el('group').value='Ciels';
 filter();
 if(location.hash==='#commandes') show(items.findIndex(e=>e.name==='controller_360_english'));
 </script>

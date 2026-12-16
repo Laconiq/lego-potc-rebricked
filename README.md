@@ -21,12 +21,12 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - Si la fenêtre a moins de 720 lignes, l'image est calculée en 720 lignes, puis réduite.
 - En développement, `size <largeur> <hauteur>` dans `remaster/cmd.txt` change la taille de la fenêtre.
 
-## Interface HD dans le jeu
+## Interface et ciels HD dans le jeu
 
-**F9** bascule aussi les textures de l’interface. Pour ne garder que les effets
+**F9** bascule aussi les textures de l’interface et des ciels. Pour ne garder que les effets
 du remaster, définir `ui=0` dans la section `[remaster]` de `remaster.ini` et
 relancer. En développement, envoyer `ui off` ou `ui on` dans `remaster/cmd.txt`
-pour isoler l’effet sur l’interface sans changer les shaders.
+pour activer ou désactiver le pack sans changer les shaders.
 
 1. Générer les PNG selon la procédure ci-dessous.
 2. Exécuter `tools\test_ui.bat` depuis la racine. Le script compile le proxy,
@@ -47,7 +47,7 @@ Le journal `remaster/remaster.log` indique les remplacements effectués.
 
 `python -B tools/ui_hd.py` lit les archives du jeu à l’emplacement défini dans
 `tools/dat.py`. Il décompresse les blocs LZ2K, extrait les textures DDS de
-l’interface et lance Real-ESRGAN ×4 via Vulkan. Le jeu et la DLL restent inchangés.
+l’interface et des ciels et lance Real-ESRGAN ×4 via Vulkan. Le jeu et la DLL restent inchangés.
 
 Ouvrir `extracted/ui/index.html` dans un navigateur pour comparer les PNG sur
 fond sombre, clair ou quadrillé. Les originaux sont dans `original/` et les
@@ -57,7 +57,7 @@ conserve les chemins, les décalages dans les fichiers décompressés et les emp
 SHA-256 du niveau DDS principal. Les entrées entièrement transparentes sont
 signalées par `empty` et masquées dans la galerie.
 
-### Où trouver les textures de l’interface
+### Où trouver les textures du pack
 
 | Éléments | Fichiers dans les archives | Traitement |
 |---|---|---|
@@ -68,6 +68,19 @@ signalées par `empty` et masquées dans la galerie.
 | Logos localisés, dont `lego_potc_fra.nut` | `levels/titles/titles_*_nxg.gsc` | ×4, 10 variantes régionales pour 9 logos distincts |
 | Illustrations des chargements et de la sélection de chapitre | `levels/loading/`, `levels/loadingnight/`, `stuff/loading_nxg.gsc` | ×2 dès 1024 pixels sur le grand côté, ×4 en dessous |
 | Décors des écrans de progression | `stuff/status_screen/`, `levels/statusscreen/` | ×2 dès 1024 pixels sur le grand côté, ×4 en dessous |
+| Ciels et couches de nuages | Scènes de `levels/` listées dans `tools/skies.py` | ×4 jusqu’à 1024 × 512 inclus, ×2 au-delà |
+
+Par défaut, le pack utilise le modèle photo `realesrgan-x4plus` pour les ciels
+et le modèle anime pour l’interface. Les panoramas reçoivent une marge de
+32 pixels du bord opposé à gauche et à droite. Les images carrées et les
+quatre fonds du coucher de soleil gardent leurs bords indépendants.
+Ouvrir `extracted/ui/index.html#ciels` pour comparer les résultats.
+
+Après génération, `python -B tools/audit_skies.py` relit les scènes des niveaux
+et écrit `extracted/ui/ciels.csv`. Ce contrôle facultatif décompresse plusieurs
+gigaoctets. Il associe chaque candidat à un PNG par empreinte ou indique le
+motif de conservation. Les variantes LR distinctes restent d’origine. Les
+captures PC ont confirmé les textures NXG. Les cartes de réflexion sont exclues.
 
 Pour les dessins des chargements et du choix de chapitre, le traitement compare
 la version HD ramenée à la taille d’origine avec la texture du jeu. Il rétablit
