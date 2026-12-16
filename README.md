@@ -21,7 +21,7 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - Si la fenêtre a moins de 720 lignes, l'image est calculée en 720 lignes, puis réduite.
 - En développement, `size <largeur> <hauteur>` dans `remaster/cmd.txt` change la taille de la fenêtre.
 
-## Fondu et éclairage des particules
+## Fondu, éclairage et densité des particules
 
 Dans `1-3PearlvInter_A`, activer `SoftParticles` dans le profil d’essai n’a pas changé
 les shaders des particules. Le remaster traite directement la fumée et le feu des deux
@@ -34,6 +34,11 @@ Sans texture de profondeur INTZ à la bonne taille, le jeu conserve son rendu.
 La fumée reprend la couleur du soleil et reçoit les ombres du décor à sa propre
 distance de la caméra. La carte d’ombres ne sert que pour la vue qui l’a produite.
 En son absence, le fondu reste actif. Les flammes gardent leur éclat d’origine.
+
+Sur la première planche, une seconde passe additive dessine une petite braise près de
+chaque éclat incandescent reconnu par ses coordonnées de texture. Elle commence au-delà
+de huit sprites par lot et atteint sa pleine intensité à vingt. Elle réutilise les sommets
+du jeu sans relire leur contenu sur le processeur ni modifier les émetteurs.
 
 ## Pack de textures HD dans le jeu
 

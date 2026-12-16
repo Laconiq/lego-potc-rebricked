@@ -35,6 +35,14 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **Éclairage du soleil refait** : reflets plus réalistes, lumière du ciel par le haut et rebond chaud par le bas.
 - **Plastique LEGO verni** : les personnages reflètent le ciel comme de vraies figurines.
 
+### Feu, fumée et projections
+
+- **Flammes en HD** — le pack de textures affine les contours des flammes animées sur le pont des navires.
+- **Fumée et éclaboussures** — le pack de textures détaille les volutes de fumée et les gouttes d’eau.
+- **Contact avec le décor** — la fumée et les flammes s’estompent progressivement au ras des surfaces.
+- **Éclairage de la fumée** — les volutes prennent la teinte du soleil et s’assombrissent à l’ombre.
+- **Explosions** — de petites braises orangées se détachent des éclats dans les grosses gerbes.
+
 ### Eau
 
 - **Eau refaite dans tous les chapitres** : reflets du décor et des personnages, transparence selon la profondeur, jeux de
@@ -70,10 +78,6 @@ Aucun pour l'instant.
 
 Code présent, mais pas encore validé. Une entrée monte dans « Non publié » une fois terminée et vérifiée en jeu.
 
-- **Flammes en HD** — le pack de textures affine les contours des flammes animées sur le pont des navires.
-- **Fumée et éclaboussures** — le pack de textures détaille les volutes de fumée et les gouttes d’eau.
-- **Contact avec le décor** — la fumée et les flammes s’estompent progressivement au ras des surfaces.
-- **Éclairage de la fumée** — les volutes prennent la teinte du soleil et s’assombrissent à l’ombre.
 - **Manettes récentes** — le jeu peut lire les commandes d’une DualSense et des manettes Xbox One et Series,
   avec détection en cours de partie.
 - **Touches et guides de commandes** — pictogrammes Xbox et DualSense en HD et guides sur le fond d’origine.

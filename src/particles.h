@@ -103,7 +103,7 @@ static bool ParticlePass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
             d->GetTexture(13 - j, &old[j]);
             for (int i = 0; i < 4; ++i) d->GetSamplerState(13 - j, ss[i], &prev[j][i]);
         }
-        float c[] = {1.f/q.Width, 1.f/q.Height, camera[0], camera[3], (float)sheet, 0, 0, 0}, saved[14][4]{};
+        float c[] = {1.f/q.Width, 1.f/q.Height, camera[0], camera[3], (float)sheet, 0, n * 0.5f, 0}, saved[14][4]{};
         const UINT first = lit ? 204 : 216, count = 218 - first;
         d->GetPixelShaderConstantF(first, saved[0], count);
         if (SUCCEEDED(o_SetTex(d, 13, depth)) && SUCCEEDED(d->SetVertexShader(vertex)) && SUCCEEDED(o_SetPS(d, pixel))) {
@@ -113,6 +113,18 @@ static bool ParticlePass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
                 SUCCEEDED(d->SetPixelShaderConstantF(204, g_smokeSun.data[0], 12))) c[5] = 1;
             d->SetPixelShaderConstantF(216, c, 2);
             drawn = SUCCEEDED(o_DP(d, t, s, n));
+            // Seulement les lots additifs de la premiere planche. La fumee
+            // est deja dessinee et les petites gerbes gardent leur densite.
+            if (drawn && sheet == 1 && t == D3DPT_TRIANGLELIST && n > 16) {
+                DWORD dest = 0;
+                d->GetRenderState(D3DRS_DESTBLEND, &dest);
+                if (dest == D3DBLEND_ONE) {
+                    auto sparks = (IDirect3DVertexShader9 *)Fx(d, "embers.vs", "vs_3_0");
+                    auto hot = PS(d, "embers");
+                    if (sparks && hot && SUCCEEDED(d->SetVertexShader(sparks)) && SUCCEEDED(o_SetPS(d, hot)))
+                        o_DP(d, t, s, n);
+                }
+            }
         }
         d->SetPixelShaderConstantF(first, saved[0], count);
         for (int j = 0; j < slots; ++j) {
