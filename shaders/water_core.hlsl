@@ -94,18 +94,19 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float2 d3 = tex2D(sSurf, v4.yx * 0.23 + time * float2(0.004, -0.003)).xy * 2 - 1, d4 = tex2D(sSurf, v4.xy * 0.071 - time * float2(0.0015, 0.002)).xy * 2 - 1;
 	w += (d3 * 0.8 + d4 * 0.6) * mSurf.x * saturate(P.z * 0.05 - 0.15);
 	// Objets qui percent la surface : on cherche tout autour un point du decor pose sur le plan d'eau.
+	// Au loin (navire a quai vu du ponton), le collier s'elargit pour rester lisible, jusqu'a quatre fois.
 	float near_ = 0; float2 away = 0;
-	float rot = noise * 6.2831853;
+	float rot = noise * 6.2831853, wide = clamp(P.z * 0.25, 1, 4);
 	[loop] for (int o = 0; o < 14; o++)
 	{
 		float sn, cs; sincos(o * 2.39996 + rot, sn, cs);
-		float rd = 0.14 * sqrt((o + 0.5) / 14);
+		float rd = 0.14 * wide * sqrt((o + 0.5) / 14);
 		float3 q = P + (T * cs + B * sn) * rd;
 		float2 quv = EyeUv(q); float3 E = EyePos(quv, Z(quv)) - q;
-		float hh = saturate(1 - abs(E.z) / 0.075) * saturate(1.15 - rd / 0.15);
+		float hh = saturate(1 - abs(E.z) / (0.075 * wide)) * saturate(1.15 - rd / (0.15 * wide));
 		near_ = max(near_, hh); away += float2(cs, sn) * hh;
 	}
-	near_ *= saturate(3 - P.z * 0.4);
+	near_ *= saturate(2 - P.z * 0.025);
 	float ring = sin(near_ * 26 + time * 5.5) * near_ * (1 - near_) * 4;
 	w += away / (length(away) + 0.3) * ring * 0.55;
 	float flat_ = 1 / (1 + P.z * 0.06);
@@ -210,12 +211,15 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	// Ecume au rivage et autour des objets : deux vaguelettes qui avancent vers le bord
 	float2 wp = World(P).xz + (N - N0).xz * 0.02;
 	float nse = Cells(wp * 17, time * 0.7) * 0.85 + Cells(wp * 41 + 7, time * 1.1) * 0.45;
+	// Au loin, la dentelle fine fourmille : une dentelle trois fois plus grosse prend le relais.
+	float far_ = saturate((wide - 1) * 0.5);	// 0 a 4 unites, 1 a partir de 12
+	[branch] if (far_ > 0) nse = lerp(nse, Cells(wp * 6 + 3, time * 0.5) * 0.85 + Cells(wp * 14 + 11, time * 0.8) * 0.45, far_);
 	float shore = saturate(1 - depthV / 0.075);
 	float wave = saturate(sin(depthV * 80 + time * 1.5 + nse * 3) * 0.5 + 0.5);
 	float cover = shore * (0.35 + 0.50 * wave);
 	// Collier vivant autour des personnages, pontons et rochers : plein contre l'objet, dentelle ensuite
-	cover = max(cover, near_ * (0.72 + 0.22 * sin(near_ * 24 + time * 4)));
-	float foam = smoothstep(0, 0.26, nse - lerp(1.02, 0.50, saturate(cover))) * saturate(cover * 4);	// jamais pleine : la dentelle reste visible
+	cover = max(cover, near_ * (0.72 + 0.15 * far_ + 0.22 * sin(near_ * 24 + time * 4)));
+	float foam = smoothstep(0, 0.26, nse - lerp(1.02, 0.50, saturate(cover)) + 0.22 * far_ * near_) * saturate(cover * 4);	// jamais pleine : la dentelle reste visible
 	foam = saturate(foam * oB.z);
 	c = lerp(c, float3(0.86, 0.90, 0.92) * (0.35 + 0.65 * sunL) * lerp(0.22, 1, max(day, lit * 0.6)) * mExpo.y, foam * 0.85 * saturate(v0.w + near_ * 2));
 
