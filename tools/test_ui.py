@@ -21,6 +21,20 @@ def source_data(key):
     return decompress(data, dat.A[key][1][2]) if compressed else data
 
 
+def foliage_cases(out, index):
+    import foliage
+    expected = []
+    for entry, raw in foliage.textures():
+        w, h, fmt, sha, file = (entry[key] for key in ('w', 'h', 'format', 'sha256', 'file'))
+        expected.append(f'{w} {h} {fmt} {sha} {file}')
+        blocks = raw[128:]
+        assert hashlib.sha256(blocks).hexdigest() == sha
+        out.write(struct.pack('<II4sIIII', w, h, fmt.encode(), len(blocks), 0, entry['scale'], 0))
+        out.write(blocks)
+    assert sorted(expected) == index.read_text(encoding='ascii').splitlines()
+    return len(expected)
+
+
 def fixtures():
     catalog = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
     by_name = {item['file']: item for item in catalog}
@@ -42,6 +56,9 @@ def fixtures():
                                   int(switches and has_profiles), entry.get('scale', 4), 0))
             out.write(blocks)
         total = len(lines)
+        foliage_index = ROOT / 'build/ui/foliage.txt'
+        if foliage_index.exists():
+            total += foliage_cases(out, foliage_index)
         scenery = ROOT / 'build/ui/scenery.txt'
         if scenery.exists():
             # Level 1 of the DDS is the original PC texture. Check its

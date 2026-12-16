@@ -53,6 +53,7 @@ without reading their content back on the CPU or changing the emitters.
 without changing the shaders.
 
 1. Generate the PNGs as described below. To include scenery, also run `python -B tools/scenery.py` from the root.
+   For animated plants, run `python -B tools/foliage.py` as well.
 2. Run `tools\test_ui.bat` from the root. The script builds the proxy, prepares `build/ui/` and runs the Direct3D 9 test
    in `build/ui-test/`. It checks every texture, the toggles, a device reset, a missing PNG and an unknown hash. To prepare
    the pack alone, use `python -B tools/ui_pack.py`, optionally with the same `--model` as for generation.
@@ -87,6 +88,18 @@ The DLL pairs the legs with the torso drawn with the same matrix in the same pas
 overlap is ambiguous, they keep their swatch. Two minifigures sharing the same three pieces wear the same print. Extra
 textures are released after 300 frames unused. The test `tools/test_costumes.cpp` checks the pairings independently of
 the game.
+
+### HD foliage and wind
+
+Run `python -B tools/foliage.py` to add the foliage supplement to `build/ui/`. Ship `foliage.txt` and the
+`foliage-*.png` files together. The photo model refines 30 cutouts at 4× per side (2× for 1024-wide grass).
+Color is extended under transparent pixels before processing. The alpha mask is handled separately to keep the
+gaps between blades and leaflets.
+
+**General → Wind (HD plants)** controls the extra motion (`wind=0..10`, default 5). Zero keeps the HD textures
+and the original animation. The pack identifies the fixed edge of each leaf or tuft by its filename. Only matching
+textures and known vertex shaders get the extra bend. The shader uses the same world-space waves for color, depth
+and shadows. Without the supplement or with the HD pack disabled, the game keeps its own motion.
 
 ### HD pack scenery
 

@@ -63,8 +63,16 @@ static void WantSize(HWND);
 static bool FromBack(Dev *, IDirect3DSurface9 *); static void NoteCopy(IDirect3DSurface9 *);
 static void HudClear(DWORD); static void HudComposed(Dev *);
 static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (Skip()) return S_OK; if (FxDraw(d, t, s, n)) { HudComposed(d); return S_OK; } if (HudDraw(d, s, n, t == D3DPT_TRIANGLELIST, [&] { o_DP(d, t, s, n); })) return S_OK; return o_DP(d, t, s, n); }
+namespace Wind { template<class Draw> static HRESULT Apply(Dev *, Draw); }
 static HRESULT DrawFigure(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
-static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); WaterCount(d, n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; if (HudDraw(d, b + m, n, false, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return DrawFigure(d, t, b, m, v, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) {
+    TraceDraw(d, "DIP", n);
+    WaterCount(d, n);
+    if (Skip()) return S_OK;
+    auto draw = [&] { o_DIP(d, t, b, m, v, s, n); };
+    if (WaterPass(d, draw) || HudDraw(d, b + m, n, false, draw)) return S_OK;
+    return Wind::Apply(d, [&] { return DrawFigure(d, t, b, m, v, s, n); });
+}
 static HRESULT STDMETHODCALLTYPE H_DPUP(Dev *d, D3DPRIMITIVETYPE t, UINT n, const void *v, UINT s) { TraceDraw(d, "DPUP", n); return o_DPUP(d, t, n, v, s); }
 static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *ar, IDirect3DSurface9 *b, const RECT *br, D3DTEXTUREFILTERTYPE f) {
     if (g_tr) {

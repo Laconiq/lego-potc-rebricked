@@ -1,11 +1,12 @@
 // Rebricked settings. One row in g_opts = one setting read, saved and shown in the game's
 // effects settings page, which we take over in memory: its rows, its font, its navigation, our texts.
-// Texts follow the game's language: French when the game is in French, English otherwise.
+// Legacy settings use French and English. New labels follow the game's LanguageVal.
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_COUNT };
-static const bool g_french = (Guides::GameLanguage() & 0x3ff) == LANG_FRENCH;  // LanguageVal is a Windows LCID
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_COUNT };
+static const DWORD g_language = Guides::GameLanguage();
+static const bool g_french = (g_language & 0x3ff) == LANG_FRENCH;  // LanguageVal is a Windows LCID
 struct Tx { const char *en, *fr; const char *operator()() const { return g_french ? fr : en; } };
 struct OptRow { const char *key; Tx label; int value, lo, hi, step; const Tx *names; bool restart; int def; };
 static const Tx kMode[] = {{"Classic", "Classique"}, {"Rebricked", "Rebricked"}}, kRes[] = {{"1024", "1024"}, {"2048", "2048"}, {"4096", "4096"}},
@@ -16,6 +17,26 @@ static const Tx kController[] = {{"Xbox", "Xbox"}, {"DualSense", "DualSense"}, {
 static const Tx kWin[] = {{"Fullscreen", "Plein écran"}, {"Windowed", "Fenêtre"}}, kFormat[] = {{"Free", "Libre"}, {"16:9", "16/9"}, {"21:9", "21/9"}, {"32:9", "32/9"}},
                 kCine[] = {{"Widescreen", "Image large"}, {"Black bars", "Bandes noires"}}, kJoin[] = {{"At level start", "Au début du niveau"}, {"Always", "Toujours"}},
                 kHide[] = {{"Always", "Toujours"}, {"When it changes", "Quand il change"}}, kEdges[] = {{"Centered", "Au centre"}, {"At the edges", "Aux bords"}};
+// LanguageVal uses Windows LCIDs. Regional variants share these short labels.
+static const char *WindLabel(DWORD language) {
+    switch (PRIMARYLANGID(language)) {
+        case LANG_FRENCH: return "Vent (végétation HD)";
+        case LANG_GERMAN: return "Wind (HD-Pflanzen)";
+        case LANG_SPANISH: return "Viento (plantas HD)";
+        case LANG_ITALIAN: return "Vento (piante HD)";
+        case LANG_DANISH: return "Vind (HD-planter)";
+        case LANG_RUSSIAN: return "Ветер (растения HD)";
+        case LANG_CZECH: return "Vítr (HD rostliny)";
+        case LANG_POLISH: return "Wiatr (rośliny HD)";
+        case LANG_SWEDISH: return "Vind (HD-växter)";
+        case LANG_NORWEGIAN: return "Vind (HD-planter)";
+        case LANG_PORTUGUESE: return "Vento (plantas HD)";
+        case LANG_DUTCH: return "Wind (HD-planten)";
+        case LANG_ENGLISH: return "Wind (HD plants)";
+        default: return "Wind (HD plants)";
+    }
+}
+static const char *const kWind = WindLabel(g_language);
 static OptRow g_opts[O_COUNT] = {
     {"start", {"Version", "Version"}, 1, 0, 1, 1, kMode},
     {"scale", {"Internal resolution", "Résolution interne"}, 150, 100, 200, 25, nullptr, true},
@@ -48,6 +69,7 @@ static OptRow g_opts[O_COUNT] = {
     {"lightbar", {"DualSense light", "Lumière de la DualSense"}, 1, 0, 1, 1, kLamp},
     {"sunrays", {"Sun rays", "Rayons de soleil"}, 2, 0, 3, 1, kLvl},
     {"wetness", {"Wet surfaces", "Surfaces mouillées"}, 2, 0, 3, 1, kLvl},
+    {"wind", {kWind, kWind}, 5, 0, 10, 1, nullptr},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -107,9 +129,9 @@ static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const Tx kGameName[] = 
 struct Page { Tx name; int row[5]; int n = 5; };
 static const Page kPages[] = {
 #ifdef RELEASE
-    {{"General", "Général"}, {O_SCALE, O_UIHD, RESET}, 3},  // "Version" row: development build only
+    {{"General", "Général"}, {O_SCALE, O_UIHD, O_WIND, RESET}, 4},  // "Version" row: development build only
 #else
-    {{"General", "Général"}, {O_MODE, O_SCALE, O_UIHD, RESET}, 4},
+    {{"General", "Général"}, {O_MODE, O_SCALE, O_UIHD, O_WIND, RESET}},
 #endif
     {{"Screen", "Écran"}, {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
     {{"Shadows", "Ombres"}, {O_SHADOWRES, O_SHADOWSOFT, O_AO, RESET}, 4},

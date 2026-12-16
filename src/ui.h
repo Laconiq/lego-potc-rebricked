@@ -12,13 +12,14 @@ using LoadFn = HRESULT(WINAPI *)(Dev *, const char *, UINT, UINT, UINT, DWORD,
 static const GUID key = {0x91517569, 0x7523, 0x4786, {0xa8, 0x62, 0xb5, 0x74, 0x69, 0x10, 0x28, 0x07}};
 static LoadFn load;
 static std::string guideLanguage;
-static bool enabled = true;
+static bool enabled = true, hasFoliage;
 }
 #include "costumes.h"
 namespace Ui {
 static unsigned checked, failed, loaded, swaps;
 static std::unordered_map<DWORD, std::unordered_map<std::string, std::string>> files;
-enum State { Pending, Shared, Controller };
+enum State { Pending, Shared, Controller, Left, Right, Bottom };
+static State leaf[16];
 static std::unordered_map<Texture *, State> candidates;
 static bool dualSense;
 static void SetController(bool dual) {
@@ -65,6 +66,9 @@ static void Init(const std::string &ini) {
     if (!load) { Log("UI HD unavailable"); return; }
     unsigned count = ReadIndex("index.txt");
     count += ReadIndex("scenery.txt");
+    unsigned plants = ReadIndex("foliage.txt");
+    hasFoliage = plants != 0;
+    count += plants;
     if (!count) { Log("UI HD unavailable"); return; }
     Costumes::Init();
     Log("UI HD index=%u", count);
@@ -119,6 +123,9 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
         file == "controls-buttons_onlive.png") alt = "dual-" + file;
     if (file == "controls-controller_360_english.png") alt = "controls-controller_ps3_english.png";
     state = alt.empty() ? Shared : Controller;
+    if (file.rfind("foliage-left-", 0) == 0) state = Left;
+    if (file.rfind("foliage-right-", 0) == 0) state = Right;
+    if (file.rfind("foliage-bottom-", 0) == 0) state = Bottom;
     const char *name = file.c_str();
     if (dualSense && !alt.empty() && GetFileAttributesA((g_root + "ui\\" + alt).c_str()) != INVALID_FILE_ATTRIBUTES)
         name = alt.c_str();
@@ -179,6 +186,7 @@ static HRESULT Bind(Dev *d, DWORD stage, Texture *t) {
     if (SUCCEEDED(hr)) {
         if (bound[stage]) bound[stage]->Release();
         bound[stage] = keep;
+        leaf[stage] = keep && it->second >= Left ? it->second : Pending;
         g_bound[stage] = t;
     }
     return hr;
@@ -188,6 +196,7 @@ static void Reset(Dev *d) {
     for (DWORD i = 0; i < 16; i++) if (bound[i]) o_SetTex(d, i, nullptr);  // an HD texture still bound would block the Reset
     for (auto &t : bound) { if (t) t->Release(); t = nullptr; }
     memset(g_bound, 0, sizeof g_bound);
+    memset(leaf, 0, sizeof leaf);
     for (auto &l : live) {
         if (!Alone(l.hd)) {  // the game texture is alive: drop its HD version, reloaded when next drawn
             static_cast<IDirect3DResource9 *>(l.owner)->FreePrivateData(key);

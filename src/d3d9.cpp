@@ -150,6 +150,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "bench.h"
 #include "dev.h"
 #include "fx.h"
+#include "wind.h"
 #include "profile.h"
 #include "padsearch.h"
 #include "input.h"
@@ -199,6 +200,7 @@ static void Shot(Dev *d, const std::string &name) {
     Log("capture %s hr=%08lx remaster=%d swaps=%u", name.c_str(), hr, g_enabled, g_nSwap);
 }
 static void InstallDevice(Dev *d) {
+    if (Ui::hasFoliage) Hook(d, 91, Wind::Created, Wind::create);
     Hook(d, 106, H_CreatePS, o_CreatePS);
     Hook(d, 107, H_SetPS, o_SetPS);
     FxHooks(d);
@@ -282,6 +284,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (k && !down) Toggle(d, !g_enabled);
     down = k;
     Menu::Frame(d, pid == GetCurrentProcessId());
+    if (Ui::hasFoliage) Wind::Frame(Opt(O_WIND));
     Startup::Frame();
     if (++g_frame % 30 == 0) {  // dev control: remaster\cmd.txt contains on | off | shot <name>
         Blob c; std::string p = g_root + "cmd.txt";
