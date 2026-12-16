@@ -221,6 +221,8 @@ option `[dev]`, c'est le profil séparé qui est copié, à côté de lui (`src/
 Section `[dev]` de `remaster.ini` : `windowed`, `window` (largeur), `level` (ex. `Hub_A`), `pad` (manette virtuelle), `dump`.
 
 - `tools/dev.sh` : build, start, stop, `fx` (recharge les shaders à chaud), shot, log.
+- Avec `pad=1`, `pad <boutons> <gx> <gy> <dx> <dy> <images>` dans `remaster/cmd.txt` agit sur la manette virtuelle. `pad2 <boutons> <images>`
+  en branche une seconde, pour le joueur 2, et `pad2 off` la débranche. Tenir un bouton 25 images : un appui plus bref peut se perdre.
 - `tools/ab.sh <nom>` : original et remaster à trois images d'écart. `tools/tour.sh <niveau>...` : la même chose sur plusieurs niveaux.
 
 ### Sauvegardes séparées

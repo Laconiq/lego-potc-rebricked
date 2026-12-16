@@ -201,6 +201,7 @@ static void Toggle(Dev *, bool);
 static float FormatRatio() { static const float k[] = {0, 16 / 9.f, 43 / 18.f, 32 / 9.f}; return k[Opt(O_FORMAT)]; }
 static bool CineBars() { return Opt(O_CINE) != 0; }
 #include "startup.h"
+#include "join.h"
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
 static void Toggle(Dev *d, bool on) { g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
@@ -265,6 +266,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     PairFrame(d);
     HRESULT hr = o_Present(d, a, b, w, r);
     WideFrame();
+    Join::Frame();
     return hr;
 }
 static void Fix(D3DPRESENT_PARAMETERS *p) {
@@ -337,7 +339,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookCompile();
     WideInit();
     HookRead();
-    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookPage(); }
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookPage(); Join::Init(); }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
     if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
     return o;

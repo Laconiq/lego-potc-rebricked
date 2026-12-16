@@ -55,6 +55,9 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
   (« Paramètres Effets », catégorie Confort).
 - **Sauvegarde copiée à chaque lancement** : si la partie a changé, une copie datée est faite avant que le jeu ne démarre. Les
   10 dernières sont gardées, nombre réglable de 0 à 50. Pour revenir en arrière, il suffit de recopier un dossier.
+- **L'invitation du joueur 2 se fait discrète** : en solo, « Appuyer sur F2 » et le portrait grisé s'effacent après 8 secondes
+  au lieu de rester toute la partie. Ils reviennent en pause, quand on branche une manette ou quand le joueur 2 s'en va.
+  On peut toujours rejoindre à tout moment. Un réglage les garde affichés en permanence.
 - **Aucun fichier du jeu modifié** : pour désinstaller, supprimer `d3d9.dll` et le dossier `remaster/`.
 
 ### Bugs du jeu d'origine corrigés

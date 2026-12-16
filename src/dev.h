@@ -4,12 +4,13 @@
 #include <xinput.h>
 static bool g_devpad;
 static XINPUT_GAMEPAD g_pad; static int g_padFrames; static DWORD g_padPacket = 1;
+static bool g_pad2on; static XINPUT_GAMEPAD g_pad2; static int g_pad2Frames;  // seconde manette : "pad2 <boutons> <images>", "pad2 off"
 static DWORD WINAPI H_PadState(DWORD i, XINPUT_STATE *s) {
-    if (i) return ERROR_DEVICE_NOT_CONNECTED;
-    memset(s, 0, sizeof *s); s->dwPacketNumber = g_padPacket; s->Gamepad = g_pad; return 0;
+    if (i > 1 || (i && !g_pad2on)) return ERROR_DEVICE_NOT_CONNECTED;
+    memset(s, 0, sizeof *s); s->dwPacketNumber = g_padPacket; s->Gamepad = i ? g_pad2 : g_pad; return 0;
 }
 static DWORD WINAPI H_PadCaps(DWORD i, DWORD, XINPUT_CAPABILITIES *c) {
-    if (i) return ERROR_DEVICE_NOT_CONNECTED;
+    if (i > 1 || (i && !g_pad2on)) return ERROR_DEVICE_NOT_CONNECTED;
     memset(c, 0, sizeof *c); c->Type = 1; c->SubType = 1; memset(&c->Gamepad, 0xff, sizeof c->Gamepad); return 0;
 }
 
@@ -86,6 +87,8 @@ static void DevCommand(const std::string &s) {
     if (s == "trace") g_wantTrace = true;
     else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache : %s", Hex(g_skip).c_str()); }  // ne dessine plus ce shader (0 : tout)
     else if (s == "reload") { FxRelease(true); Log("shaders recharges"); }
+    else if (s == "pad2 off") g_pad2on = false;
+    else if (sscanf(s.c_str(), "pad2 %x %d", &b, &n) == 2) { g_pad2on = true; g_pad2 = {}; g_pad2.wButtons = (WORD)b; g_pad2Frames = n; g_padPacket++; }
     else if (sscanf(s.c_str(), "pad %x %d %d %d %d %d", &b, &lx, &ly, &rx, &ry, &n) == 6) {
         g_pad = {}; g_pad.wButtons = (WORD)b; g_pad.sThumbLX = (SHORT)lx; g_pad.sThumbLY = (SHORT)ly; g_pad.sThumbRX = (SHORT)rx; g_pad.sThumbRY = (SHORT)ry;
         g_padFrames = n; g_padPacket++;
@@ -93,6 +96,7 @@ static void DevCommand(const std::string &s) {
 }
 static void DevFrame(Dev *d) {  // appele juste avant Present
     if (g_padFrames && !--g_padFrames) { g_pad = {}; g_padPacket++; }
+    if (g_pad2Frames && !--g_pad2Frames) { g_pad2 = {}; g_padPacket++; }
     if (g_tr) { fclose(g_tr); g_tr = nullptr; Log("trace: %d evenements", g_draw); }
     if (g_wantTrace) {
         g_wantTrace = false; g_draw = 0;

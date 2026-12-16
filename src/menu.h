@@ -3,12 +3,12 @@
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
 static const char *const kMode[] = {"Classique", "Anniversary"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
 static const char *const kController[] = {"Xbox", "DualSense", "Auto"};
-static const char *const kWin[] = {"Plein écran", "Fenêtre"}, *const kFormat[] = {"Libre", "16/9", "21/9", "32/9"}, *const kCine[] = {"Image large", "Bandes noires"};
+static const char *const kWin[] = {"Plein écran", "Fenêtre"}, *const kFormat[] = {"Libre", "16/9", "21/9", "32/9"}, *const kCine[] = {"Image large", "Bandes noires"}, *const kJoin[] = {"Au début du niveau", "Toujours"};
 static OptRow g_opts[O_COUNT] = {
     {"start", "Version", 1, 0, 1, 1, kMode},
     {"scale", "Résolution interne", 150, 100, 200, 25, nullptr, true},
@@ -33,6 +33,7 @@ static OptRow g_opts[O_COUNT] = {
     {"cinematics", "Cinématiques", 0, 0, 1, 1, kCine},
     {"logos", "Logos au lancement", 1, 0, 1, 1, kYes, true},
     {"backups", "Copies de la sauvegarde", 10, 0, 50, 5, nullptr, true},  // lu aussi par backup.h, au chargement
+    {"join", "Invitation du joueur 2", 0, 0, 1, 1, kJoin},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -88,7 +89,7 @@ static const Page kPages[] = {
     {"Eau", {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
     {"Couleurs", {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {"Finesse", {O_AA, O_SHARP, O_ANISO, G_DOF, G_BLUR}},
-    {"Confort", {O_LOGOS, O_BACKUPS, RESET}, 3},
+    {"Confort", {O_LOGOS, O_JOIN, O_BACKUPS, RESET}, 4},
 };
 static const int kPageN = sizeof kPages / sizeof *kPages; static int page;
 static int &I(DWORD a) { return *(int *)a; }

@@ -51,6 +51,7 @@ static Backend selected;
 struct Snapshot { Backend native; XINPUT_STATE state[4]; bool connected[4]; };
 static Snapshot frame;
 static SRWLOCK lock = SRWLOCK_INIT;
+static volatile long present; // manettes vues par le jeu, un bit par place
 
 static DWORD WINAPI State(DWORD i, XINPUT_STATE *s) {
     if (i >= 4 || !s) return ERROR_BAD_ARGUMENTS;
@@ -59,7 +60,9 @@ static DWORD WINAPI State(DWORD i, XINPUT_STATE *s) {
     bool ok = frame.connected[i];
     if (!fn && ok) *s = frame.state[i];
     ReleaseSRWLockShared(&lock);
-    return fn ? fn(i, s) : ok ? ERROR_SUCCESS : ERROR_DEVICE_NOT_CONNECTED;
+    DWORD r = fn ? fn(i, s) : ok ? ERROR_SUCCESS : ERROR_DEVICE_NOT_CONNECTED;
+    if (r) _InterlockedAnd(&present, ~(1L << i)); else _InterlockedOr(&present, 1L << i);
+    return r;
 }
 static DWORD WINAPI Caps(DWORD i, DWORD flags, XINPUT_CAPABILITIES *c) {
     if (i >= 4 || !c || (flags & ~XINPUT_FLAG_GAMEPAD)) return ERROR_BAD_ARGUMENTS;
