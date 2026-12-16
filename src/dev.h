@@ -56,8 +56,11 @@ static HRESULT(STDMETHODCALLTYPE *o_DIP)(Dev *, D3DPRIMITIVETYPE, INT, UINT, UIN
 static HRESULT(STDMETHODCALLTYPE *o_DPUP)(Dev *, D3DPRIMITIVETYPE, UINT, const void *, UINT);
 static HRESULT(STDMETHODCALLTYPE *o_SR)(Dev *, IDirect3DSurface9 *, const RECT *, IDirect3DSurface9 *, const RECT *, D3DTEXTUREFILTERTYPE);
 static HRESULT(STDMETHODCALLTYPE *o_Clear)(Dev *, DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
-static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (Skip()) return S_OK; if (FxDraw(d, t, s, n)) return S_OK; return o_DP(d, t, s, n); }
-static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return o_DIP(d, t, b, m, v, s, n); }
+template <class F> static bool HudDraw(Dev *, UINT, UINT, F);
+static void WantSize(HWND);
+static void HudClear(DWORD); static void HudComposed(Dev *);
+static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (Skip()) return S_OK; if (FxDraw(d, t, s, n)) { HudComposed(d); return S_OK; } if (HudDraw(d, s, n, [&] { o_DP(d, t, s, n); })) return S_OK; return o_DP(d, t, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; if (HudDraw(d, b + m, n, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return o_DIP(d, t, b, m, v, s, n); }
 static HRESULT STDMETHODCALLTYPE H_DPUP(Dev *d, D3DPRIMITIVETYPE t, UINT n, const void *v, UINT s) { TraceDraw(d, "DPUP", n); return o_DPUP(d, t, n, v, s); }
 static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *ar, IDirect3DSurface9 *b, const RECT *br, D3DTEXTUREFILTERTYPE f) {
     if (g_tr) {
@@ -73,9 +76,12 @@ static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *
 }
 static HRESULT STDMETHODCALLTYPE H_Clear(Dev *d, DWORD n, const D3DRECT *r, DWORD f, D3DCOLOR c, float z, DWORD s) {
     if (g_tr) fprintf(g_tr, "#%d CLEAR flags=%lx color=%08lx\n", g_draw++, f, c);
+    HudClear(f);
     return o_Clear(d, n, r, f, c, z, s);
 }
 static void DevCommand(const std::string &s) {
+    unsigned W, H; if (sscanf(s.c_str(), "size %u %u", &W, &H) == 2) { RECT r = {0, 0, (LONG)W, (LONG)H}; AdjustWindowRect(&r, GetWindowLongA(g_wnd, GWL_STYLE), FALSE);
+        SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); WantSize(g_wnd); return; }
     unsigned b; int lx, ly, rx, ry, n;
     if (s == "trace") g_wantTrace = true;
     else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache : %s", Hex(g_skip).c_str()); }  // ne dessine plus ce shader (0 : tout)
@@ -148,28 +154,57 @@ static void HookRead() {
 }
 
 // --- petite fenetre en arriere-plan, sans prendre le focus ; le jeu garde sa resolution de rendu
-static int g_winW; static WNDPROC o_Wnd; static HWND g_prevFg;
+static int g_winW; static UINT g_ratioW = 16, g_ratioH = 9; static WNDPROC o_Wnd; static HWND g_prevFg;
+static bool g_applying, g_moving; static SIZE g_seen;  // derniere taille interieure vue
+static void Resized(HWND w) {
+    RECT c; if (!GetClientRect(w, &c) || !c.right || (c.right == g_seen.cx && c.bottom == g_seen.cy)) return;
+    g_seen = {c.right, c.bottom}; WantSize(w);
+}
 static LRESULT CALLBACK H_Wnd(HWND w, UINT m, WPARAM a, LPARAM b) {
-    // Le jeu ne voit ni le redimensionnement (image etiree par Present) ni la perte de focus (il continue de tourner).
-    if (m == WM_SIZE || m == WM_KILLFOCUS || (m == WM_ACTIVATEAPP && !a) || (m == WM_ACTIVATE && !LOWORD(a))) return 0;
+    // Le jeu ne voit ni la perte de focus (il continue de tourner) ni WM_SIZE : c'est nous qui changeons sa resolution, une fois la taille choisie.
+    // Tout changement compte : bord tire a la souris (a la fin du geste), Windows + fleche, ou outil comme FancyZones, qui place la fenetre apres coup.
+    if (m == WM_ENTERSIZEMOVE) g_moving = true;
+    if (m == WM_EXITSIZEMOVE) { g_moving = false; Resized(w); }
+    if (m == WM_SIZE) { if (a != SIZE_MINIMIZED && !g_moving && !g_applying) Resized(w); return 0; }
+    if (m == WM_WINDOWPOSCHANGING && g_applying) { ((WINDOWPOS *)b)->flags |= SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE; return 0; }
+    if (g_winW && (m == WM_KILLFOCUS || (m == WM_ACTIVATEAPP && !a) || (m == WM_ACTIVATE && !LOWORD(a)))) return 0;
     if (m == WM_GETMINMAXINFO || m == WM_NCHITTEST || m == WM_WINDOWPOSCHANGING || (m == WM_SYSCOMMAND && (a & 0xfff0) != SC_CLOSE)) return DefWindowProcA(w, m, a, b);
-    if (m == WM_SIZING) {  // garde le 16/9
+    if (m == WM_SIZING) {  // proportions libres entre 4/3 et 32/9, ou celles du reglage
         RECT *r = (RECT *)b, f = {0, 0, 0, 0}; AdjustWindowRect(&f, GetWindowLongA(w, GWL_STYLE), FALSE);
-        int dx = f.right - f.left, dy = f.bottom - f.top;
-        if (a == WMSZ_TOP || a == WMSZ_BOTTOM) r->right = r->left + (r->bottom - r->top - dy) * 16 / 9 + dx;
-        else { int h = (r->right - r->left - dx) * 9 / 16 + dy; if (a == WMSZ_TOPLEFT || a == WMSZ_TOPRIGHT) r->top = r->bottom - h; else r->bottom = r->top + h; }
+        int dx = f.right - f.left, dy = f.bottom - f.top, W = r->right - r->left - dx, H = max(200l, r->bottom - r->top - dy);
+        float k = FormatRatio(), lo = k ? k : 4 / 3.f, hi = k ? k : 32 / 9.f;
+        if (a == WMSZ_LEFT || a == WMSZ_RIGHT) H = min(max(H, (int)ceilf(W / hi)), (int)(W / lo)); else W = min(max(W, (int)ceilf(H * lo)), (int)(H * hi));
+        if (a == WMSZ_LEFT || a == WMSZ_TOPLEFT || a == WMSZ_BOTTOMLEFT) r->left = r->right - W - dx; else r->right = r->left + W + dx;
+        if (a == WMSZ_TOP || a == WMSZ_TOPLEFT || a == WMSZ_TOPRIGHT) r->top = r->bottom - H - dy; else r->bottom = r->top + H + dy;
         return TRUE;
     }
     return CallWindowProcA(o_Wnd, w, m, a, b);
 }
 static void SmallWindow(HWND w) {
-    if (!g_winW || !w) return;
+    if (!w || !g_windowed) return;
     if (!o_Wnd) o_Wnd = (WNDPROC)SetWindowLongA(w, GWL_WNDPROC, (LONG)H_Wnd);
     SetWindowLongA(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
     SetWindowLongA(w, GWL_EXSTYLE, 0);
-    RECT wa, r = {0, 0, g_winW, g_winW * 9 / 16};
-    SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0); AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
+    char v[24]; UINT sw = 0, sh = 0; GetPrivateProfileStringA("remaster", "size", "", v, 24, (g_root + "remaster.ini").c_str());
+    bool saved = sscanf(v, "%ux%u", &sw, &sh) == 2 && sw >= 320 && sh >= 200;  // derniere taille choisie
+    if (!saved) sw = g_winW ? g_ratioW : 1600, sh = g_winW ? g_ratioH : 900;
+    RECT wa, r = {0, 0, (LONG)sw, (LONG)sh}; SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0);
+    if (g_winW) r.right = g_winW, r.bottom = g_winW * sh / sw;
+    else { float k = min(1.f, min((wa.right - wa.left) * .98f / sw, (wa.bottom - wa.top) * .94f / sh)); r.right = (LONG)(sw * k); r.bottom = (LONG)(sh * k); }
+    AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     int W = r.right - r.left, H = r.bottom - r.top;
-    SetWindowPos(w, HWND_BOTTOM, wa.right - W, wa.bottom - H, W, H, SWP_NOACTIVATE | SWP_FRAMECHANGED);
-    if (g_prevFg && g_prevFg != w) SetForegroundWindow(g_prevFg);
+    g_moving = true;  // placement initial : l'image garde sa taille
+    if (g_winW) SetWindowPos(w, HWND_BOTTOM, wa.right - W, wa.bottom - H, W, H, SWP_NOACTIVATE | SWP_FRAMECHANGED);
+    else SetWindowPos(w, HWND_TOP, (wa.left + wa.right - W) / 2, (wa.top + wa.bottom - H) / 2, W, H, SWP_FRAMECHANGED);
+    g_moving = false; GetClientRect(w, &r); g_seen = {r.right, r.bottom};
+    if (saved || !g_winW) WantSize(w);
+    if (g_winW && g_prevFg && g_prevFg != w) SetForegroundWindow(g_prevFg);
+}
+static void WindowFormat() {  // reglage "Format de la fenetre" : meme hauteur, nouvelle largeur, sans sortir de l'ecran
+    float k = FormatRatio(); RECT c, o, wa; if (!k || !g_windowed || !g_wnd || IsZoomed(g_wnd) || !GetClientRect(g_wnd, &c) || !GetWindowRect(g_wnd, &o)) return;
+    SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0);
+    int dx = o.right - o.left - c.right, dy = o.bottom - o.top - c.bottom, H = c.bottom, W = (int)(H * k + .5f);
+    if (W + dx > wa.right - wa.left) W = wa.right - wa.left - dx, H = (int)(W / k + .5f);
+    int x = max(wa.left, min(o.left, wa.right - W - dx)), y = max(wa.top, min(o.top, wa.bottom - H - dy));
+    SetWindowPos(g_wnd, nullptr, x, y, W + dx, H + dy, SWP_NOZORDER | SWP_NOACTIVATE); WantSize(g_wnd);
 }

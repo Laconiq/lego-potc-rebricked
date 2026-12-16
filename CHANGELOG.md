@@ -15,6 +15,15 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **Dégradés plus propres** : un tramage invisible limite les bandes de couleur.
 - **Textures nettes de biais** : filtrage anisotrope 16x sur les sols et les murs vus en oblique.
 
+### Écrans larges et fenêtre
+
+- **Écrans larges jusqu'au 32/9** : l'image s'ouvre sur les côtés au lieu d'être étirée. Portraits, cœurs, textes et menus
+  gardent leurs proportions et restent regroupés au centre, à la place qu'ils ont en 16/9.
+- **Cinématiques en pleine largeur** : elles montrent plus de décor sur les côtés, sans couper le haut et le bas de
+  l'image. Un réglage les remet en 16/9 avec des bandes noires.
+- **Mode fenêtre** : la fenêtre se redimensionne librement et le jeu s'adapte à sa nouvelle forme, même en pause. Sa taille
+  est retenue d'une partie à l'autre. Un réglage impose le 16/9, le 21/9 ou le 32/9.
+
 ### Lumière et ombres
 
 - **Ombres 4 fois plus fines** : 4096 pixels de côté par zone d'ombre, contre 1024 à l'origine.

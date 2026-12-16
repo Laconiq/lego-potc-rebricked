@@ -4,6 +4,7 @@
 #include <d3d9.h>
 #include <cstdarg>
 #include <cstdio>
+#include <intrin.h>
 #include <mutex>
 #include <set>
 #include <string>
@@ -141,9 +142,11 @@ template <class F> static bool WaterPass(Dev *, F);
 static void WaterDetect(const DWORD *, unsigned long long);
 static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
+static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // reglages, definis apres menu.h
 #include "dev.h"
 #include "fx.h"
 #include "profile.h"
+#include "wide.h"
 
 // ---------------------------------------------------------------- device
 static HRESULT(STDMETHODCALLTYPE *o_Present)(Dev *, const RECT *, const RECT *, HWND, const RGNDATA *);
@@ -194,6 +197,8 @@ static void InstallDevice(Dev *d) {
 }
 static void Toggle(Dev *, bool);
 #include "menu.h"
+static float FormatRatio() { static const float k[] = {0, 16 / 9.f, 43 / 18.f, 32 / 9.f}; return k[Opt(O_FORMAT)]; }
+static bool CineBars() { return Opt(O_CINE) != 0; }
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
 static void Toggle(Dev *d, bool on) { g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
@@ -255,7 +260,9 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     DevFrame(d);
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
     PairFrame(d);
-    return o_Present(d, a, b, w, r);
+    HRESULT hr = o_Present(d, a, b, w, r);
+    WideFrame();
+    return hr;
 }
 static void Fix(D3DPRESENT_PARAMETERS *p) {
     if (g_windowed && p) { p->Windowed = TRUE; p->FullScreen_RefreshRateInHz = 0; }
@@ -265,7 +272,7 @@ static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Ui::Reset();
     FxRelease(false);
     HRESULT hr = o_Reset(d, p);
-    if (SUCCEEDED(hr)) InstallDevice(d);
+    if (SUCCEEDED(hr)) { InstallDevice(d); g_onBack = true; if (p) WideSize(p->BackBufferWidth, p->BackBufferHeight); }
     Log("Reset %ux%u hr=%08lx", p ? p->BackBufferWidth : 0, p ? p->BackBufferHeight : 0, hr);
     return hr;
 }
@@ -278,6 +285,7 @@ static HRESULT STDMETHODCALLTYPE H_CreateDevice(IDirect3D9 *o, UINT a, D3DDEVTYP
         InstallDevice(*out);
         Hook(*out, 16, H_Reset, o_Reset);
         Hook(*out, 17, H_Present, o_Present);
+        if (p) WideSize(p->BackBufferWidth, p->BackBufferHeight);
         SmallWindow(w);
     }
     return hr;
@@ -319,10 +327,11 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         g_winW = GetPrivateProfileIntA("dev", "window", 0, ini.c_str());
         g_prevFg = GetForegroundWindow();
         char lv[128]; GetPrivateProfileStringA("dev", "level", "", lv, 128, ini.c_str()); g_level = lv;
-        g_windowed = GetPrivateProfileIntA("dev", "windowed", 0, ini.c_str());
+        g_windowed = GetPrivateProfileIntA("dev", "windowed", 0, ini.c_str()) || Opt(O_WINDOW);
         GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str());
     }
     HookCompile();
+    WideInit();
     HookRead();
     static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookPage(); }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);

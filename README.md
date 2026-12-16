@@ -12,6 +12,15 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - Désinstaller : supprimer `d3d9.dll` et `remaster/`.
 - `extracted/`, `captures/` et `backup/` contiennent du contenu du jeu : jamais commités.
 
+## Écrans larges et fenêtre (`src/wide.h`)
+
+- Le jeu calcule tout avec un seul ratio. La caméra reçoit le vrai ratio de l'image ; l'interface reçoit au plus 16/9, puis
+  est recentrée au dessin. Les fonctions du jeu sont reprises en mémoire, après vérification de leur code.
+- Réglages : catégorie « Écran » du menu, soit `window`, `format` et `cinematics` dans `[remaster]`. `size` y retient la
+  dernière taille de la fenêtre.
+- Si la fenêtre a moins de 720 lignes, l'image est calculée en 720 lignes, puis réduite.
+- En développement, `size <largeur> <hauteur>` dans `remaster/cmd.txt` change la taille de la fenêtre.
+
 ## Interface HD dans le jeu
 
 **F9** bascule aussi les textures de l’interface. Pour ne garder que les effets

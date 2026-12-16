@@ -3,11 +3,12 @@
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
 static const char *const kMode[] = {"Classique", "Anniversary"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
 static const char *const kController[] = {"Xbox", "DualSense", "Auto"};
+static const char *const kWin[] = {"Plein écran", "Fenêtre"}, *const kFormat[] = {"Libre", "16/9", "21/9", "32/9"}, *const kCine[] = {"Image large", "Bandes noires"};
 static OptRow g_opts[O_COUNT] = {
     {"start", "Version", 1, 0, 1, 1, kMode},
     {"scale", "Résolution interne", 150, 100, 200, 25, nullptr, true},
@@ -27,6 +28,9 @@ static OptRow g_opts[O_COUNT] = {
     {"aniso", "Textures nettes de biais", 1, 0, 1, 1, kYes},
     {"hud", "Interface", 1, 0, 1, 1, kUi},
     {"dualsense", "Icônes de manette", 2, 0, 2, 1, kController},
+    {"window", "Affichage", 0, 0, 1, 1, kWin, true},
+    {"format", "Format de la fenêtre", 0, 0, 3, 1, kFormat},
+    {"cinematics", "Cinématiques", 0, 0, 1, 1, kCine},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -46,6 +50,7 @@ static void Set(Dev *d, int i, int v) {
     if (i == O_UIHD) Ui::enabled = !!v;
     if (i == O_CONTROLLER) Ui::SetController(v == 2 ? Pads::sony : v == 1);
     if (i == O_UIHD || i == O_ANISO || i == O_CONTROLLER) FxToggled(d);
+    if (i == O_FORMAT) WindowFormat();
 }
 static void Frame(Dev *d, bool focus) {
     Pads::Update(focus);
@@ -76,6 +81,7 @@ static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const char *const kGame
 struct Page { const char *name; int row[5]; };
 static const Page kPages[] = {
     {"Général", {O_MODE, O_SCALE, O_UIHD, O_CONTROLLER, RESET}},
+    {"Écran", {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
     {"Ombres et lumière", {O_SHADOWRES, O_SHADOWSOFT, O_AO, G_BLOOM, RESET}},
     {"Eau", {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
     {"Couleurs", {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},

@@ -10,6 +10,7 @@ static bool AnisoOn();
 static bool g_inner, g_noTwin;
 static int g_scale = 150;                        // resolution interne, en % (150 : 2560x1440 -> 3840x2160)
 static UINT g_bbw, g_bbh;
+static bool g_onBack = true;                     // le jeu dessine dans l'image finale
 static float g_vs = 1;                           // echelle du viewport pour la cible courante
 static std::set<void *> g_twins;                 // filtre rapide, confirme par GetPrivateData
 static IDirect3DBaseTexture9 *g_bound[16];
@@ -80,7 +81,7 @@ static HRESULT STDMETHODCALLTYPE H_SetRT(Dev *d, DWORD i, IDirect3DSurface9 *s) 
     if (g_inner) return o_SetRT(d, i, s);
     auto w = TwinSurf(s);
     HRESULT hr = o_SetRT(d, i, w ? w : s);
-    if (i == 0) g_vs = ScaleOf(w ? w : s);
+    if (i == 0) { g_vs = ScaleOf(w ? w : s); IDirect3DSurface9 *b = nullptr; d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &b); g_onBack = b == s; if (b) b->Release(); }
     if (w) w->Release();
     return hr;
 }
@@ -313,5 +314,5 @@ static void FxToggled(Dev *d) {
 }
 static void FxHooks(Dev *d) {
     Hook(d, 23, H_CreateTex, o_CreateTex); Hook(d, 65, H_SetTex, o_SetTex); Hook(d, 37, H_SetRT, o_SetRT); Hook(d, 39, H_SetDS, o_SetDS);
-    Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 48, H_GetVP, o_GetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 34, H_SR, o_SR); Hook(d, 69, H_SetSS, o_SetSS);
+    Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 48, H_GetVP, o_GetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 43, H_Clear, o_Clear); Hook(d, 34, H_SR, o_SR); Hook(d, 69, H_SetSS, o_SetSS);
 }
