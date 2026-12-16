@@ -57,11 +57,17 @@ static std::atomic<int> want[O_COUNT];  // menu request + 1, applied at the next
 static void Load(const std::string &path) {
     ini = path;
     for (auto &o : g_opts) { o.def = o.value; o.value = min(o.hi, max(o.lo, (int)GetPrivateProfileIntA("remaster", o.key, o.value, path.c_str()))); }
+#ifdef RELEASE
+    g_opts[O_MODE].value = 1;
+#endif
     for (int i = 0; i < O_COUNT; i++) atStart[i] = g_opts[i].value;
     Ui::SetController(Opt(O_CONTROLLER) == 1); g_hudSize = Opt(O_HUDSIZE) / 100.f; g_hudEdges = Opt(O_HUDEDGES) != 0;
 }
 static void Set(Dev *d, int i, int v) {
     auto &o = g_opts[i]; v = min(o.hi, max(o.lo, v));
+#ifdef RELEASE
+    if (i == O_MODE) return;  // a single mode in the released build
+#endif
     if (i == O_MODE && g_enabled != !!v) Toggle(d, !!v);
     o.value = v; WritePrivateProfileStringA("remaster", o.key, std::to_string(v).c_str(), ini.c_str());
     if (i == O_UIHD) Ui::enabled = !!v;
@@ -100,7 +106,11 @@ enum { G_BLOOM = 100, G_DOF, G_BLUR, RESET };  // original game settings, kept
 static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const Tx kGameName[] = {{"Bloom", "Halos lumineux"}, {"Depth of field", "Flou de profondeur"}, {"Motion blur", "Flou de mouvement"}};
 struct Page { Tx name; int row[5]; int n = 5; };
 static const Page kPages[] = {
+#ifdef RELEASE
+    {{"General", "Général"}, {O_SCALE, O_UIHD, RESET}, 3},  // "Version" row: development build only
+#else
     {{"General", "Général"}, {O_MODE, O_SCALE, O_UIHD, RESET}, 4},
+#endif
     {{"Screen", "Écran"}, {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
     {{"Shadows", "Ombres"}, {O_SHADOWRES, O_SHADOWSOFT, O_AO, RESET}, 4},
     {{"Lighting", "Lumière"}, {G_BLOOM, O_RAYS, O_CAUSTIC, RESET}, 4},

@@ -91,7 +91,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **DualSense light bar**: blue for player 1, green for player 2, like the portrait rings, and red when only one heart is
   left, over USB as over Bluetooth. The controller gets its usual light back when leaving the game. A setting leaves it at
   its original color (effects settings, Controller category).
-- **No game file modified**: to uninstall, delete `d3d9.dll` and the `remaster/` folder.
+- **Install as you prefer**: an installer that finds the game in Steam, or a zip to extract into the game folder. The HD
+  texture pack is optional. An update keeps your settings, and its effects apply from the next launch, with no cache to
+  clear. An existing `d3d9.dll` (ReShade, another mod) is never overwritten by the installer.
+- **No game file modified**: uninstall from Windows' installed apps or, with the zip, by deleting `d3d9.dll` and the
+  `remaster/` folder.
 
 ### Original game bugs fixed
 

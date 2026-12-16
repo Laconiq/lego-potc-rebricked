@@ -277,6 +277,31 @@ To restore a copy:
 If the copy fails (full disk, protected folder), the game starts anyway and `remaster/remaster.log` says so. With a
 `[dev]` option, the separate profile is the one copied, next to itself (`src/backup.h`).
 
+## Release packages
+
+`python -B tools/package.py --verify` builds the released version (`build.bat release`: no F9, no "Version" row, classic
+mode is unreachable) and stores in `build/package/<version>/`:
+
+- `Rebricked-<version>.zip`: `d3d9.dll`, `remaster/shaders/`, SDL3 and `Rebricked-README.txt` (`release/README.txt`).
+  No `remaster.ini`: the player's own is kept.
+- `Rebricked-<version>-hd-textures.zip`: `remaster/ui/`, copied from `build/ui` as `tools/ui_pack.py` prepared it (`--ui`
+  for another folder). Nothing is regenerated.
+- `Rebricked-<version>-setup.exe` (Inno Setup, `tools/installer.iss`): the same files, with the HD pack as a checkbox. It
+  looks for the game in the Steam libraries, replaces `remaster/shaders` and `remaster/ui` entirely, refuses a `d3d9.dll`
+  that is not its own (ReShade) and uninstalls from `remaster/uninstall/`.
+
+`--verify` installs into a fake game folder and checks: same files as the zips, `remaster.ini` kept, old shader deleted,
+foreign `d3d9.dll` untouched, complete uninstall. On the first launch of a new version, the DLL itself empties
+`remaster/cache` and the game's `CachedShaders/*.shader` (the number is recorded in `remaster/cache/version.txt`).
+
+Inno Setup: `winget install JRSoftware.InnoSetup`. Release page texts: `release/`.
+
+**Publishing.** Rename "Unreleased" in `CHANGELOG.md` to `## x.y.z (YYYY-MM-DD)`, with the same number as `VERSION`
+(`src/version.h`), then bring `dev` onto `main`. The `.github/workflows/release.yml` workflow runs on a disposable runner
+on the PC (`gh-runners` skill, `.claude/gh-runners.conf`, started with `up`) and creates a draft release `v<version>` with
+the three files and the patch notes section (`tools/release_notes.py`). The draft is reviewed and published by hand.
+The HD pack is read from `S:\Git\lego-potc-remaster\build\ui`, or from the repository variable `REBRICKED_UI`.
+
 ## Development
 
 The game launched normally reads `remaster/remaster.ini`, the player's settings: never put a `[dev]` section in it in the

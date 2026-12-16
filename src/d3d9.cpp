@@ -213,7 +213,12 @@ static bool CineBars() { return Opt(O_CINE) != 0; }
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
 static bool BloomOn() { return Menu::Game(Menu::G_BLOOM) != 0; }  // "Bloom", game setting
-static void Toggle(Dev *d, bool on) { g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
+// Released build: a single mode, the remaster. Neither F9, the menu, cmd.txt nor remaster.ini bring classic mode back.
+static void Toggle(Dev *d, bool on) {
+#ifdef RELEASE
+    if (!on) return;
+#endif
+    g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
 
 // Before / after: the displayed mode is taken right away, its exposure is already its own. The other mode only is once
 // the game has finished adapting its exposure: we wait until the average brightness of the image stops moving. Copies in memory
@@ -269,7 +274,11 @@ static void PairFrame(Dev *d) {
 static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b, HWND w, const RGNDATA *r) {
     static bool down;
     DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+#ifdef RELEASE
+    bool k = false;
+#else
     bool k = pid == GetCurrentProcessId() && (GetAsyncKeyState(g_key) & 0x8000);
+#endif
     if (k && !down) Toggle(d, !g_enabled);
     down = k;
     Menu::Frame(d, pid == GetCurrentProcessId());
@@ -362,6 +371,26 @@ static void HookCompile() {  // import table of the exe
     Log("D3DXCompileShader NOT FOUND in the imports");
 }
 
+// Mod update: shaders compiled by the previous version, ours (remaster\cache) and the game's (CachedShaders, next to the
+// saves, which are never touched), are thrown away once, at the first launch.
+static void NewVersion() {
+    static const char kStamp[] = VERSION " " TEXT_OF2(BUILD);
+    Blob b; std::string p = g_root + "cache\\version.txt";
+    if (ReadAll(p, b) && std::string(b.begin(), b.end()) == kStamp) return;
+    std::string game = g_profile;
+    if (game.empty()) { char a[MAX_PATH]; DWORD n = GetEnvironmentVariableA("APPDATA", a, MAX_PATH); if (n && n < MAX_PATH) game = a; }
+    int k = 0;
+    for (auto dir : {g_root + "cache\\", game.empty() ? std::string() : game + kGameDir + "\\CachedShaders\\"}) {
+        if (dir.empty()) continue;
+        WIN32_FIND_DATAA f; HANDLE h = FindFirstFileA((dir + (k++ ? "*.shader" : "*.cso")).c_str(), &f);
+        if (h == INVALID_HANDLE_VALUE) continue;
+        do DeleteFileA((dir + f.cFileName).c_str()); while (FindNextFileA(h, &f));
+        FindClose(h);
+    }
+    WriteAll(p, kStamp, sizeof kStamp - 1);
+    Log("new version (%s): shader caches cleared", kStamp);
+}
+
 extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     static HMODULE real;
     if (!real) {
@@ -375,6 +404,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         Log("%s", kVersion);
         Log("%s", Backup::report.c_str());
         Mem::Report();
+        NewVersion();
         Ui::Init(ini);
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
         Menu::Load(ini); g_enabled = Opt(O_MODE) != 0; Ui::enabled = Opt(O_UIHD) != 0; kShadowScale = 1 << Opt(O_SHADOWRES);
