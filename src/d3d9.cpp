@@ -294,6 +294,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (g_frame % 600 == 0) { DWORD t = GetTickCount(); auto m = Mem::Read(); Log("%.1f images/s adresses=%uMo trou=%uMo", 600000.0 / max(1ul, t - t0), m.used, m.hole); t0 = t; }
     if (g_frame % 600 == 0) Log("frame %u compiles=%u echecs=%u shaders=%u swaps=%u", g_frame, g_nCompile, g_nFail, (unsigned)g_ps.size(), g_nSwap);
     g_nSwap = g_frame % 600 == 0 ? 0 : g_nSwap;
+    if (g_frame % 300 == 0) Ui::Sweep();
     if (g_frame % 600 == 0 && !Ui::files.empty()) {
         Log("UI tests=%u illisibles=%u chargees=%u substitutions=%u", Ui::checked, Ui::failed, Ui::loaded, Ui::swaps);
         Ui::swaps = 0;
@@ -317,7 +318,7 @@ static void Fix(D3DPRESENT_PARAMETERS *p) {
 }
 static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Fix(p);
-    Ui::Reset();
+    Ui::Reset(d);
     Bench::Free();
     FxRelease(false);
     HRESULT hr = o_Reset(d, p);

@@ -21,7 +21,7 @@ struct Style {
             std::string path = g_root + "ui\\costumes\\" + name + part;
             D3DSURFACE_DESC q{};
             return SUCCEEDED(Ui::load(d, path.c_str(), UINT(-3), UINT(-3), 0, 0,
-                D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, 1, 5, 0, nullptr, nullptr, out)) && *out &&
+                D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, 1, 5, 0, nullptr, nullptr, out)) && *out &&
                 SUCCEEDED((*out)->GetLevelDesc(0, &q)) && (q.Width == 512 || q.Width == 1024) &&
                 q.Height * ratio == q.Width;
         };

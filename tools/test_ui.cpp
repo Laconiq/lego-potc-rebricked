@@ -10,21 +10,60 @@ using Dev = IDirect3DDevice9;
 using Tex = IDirect3DTexture9;
 struct Header { UINT w, h; D3DFORMAT fmt; UINT size, controller, scale, dds; };
 
+// HD textures are in D3DPOOL_DEFAULT, so LockRect cannot read them: draw them 1:1 into a render target surface
+// (which the mod does not twin), the requested level acting as the most detailed one, then read that surface back.
+// restore: original texture to bind afterwards, so the mod gets its state back (it tracks bound textures).
+static std::vector<DWORD> pixels(Dev *device, IDirect3DBaseTexture9 *tex, UINT w, UINT h, DWORD level, Tex *restore) {
+    IDirect3DStateBlock9 *saved = nullptr;
+    IDirect3DSurface9 *rt = nullptr, *copy = nullptr, *old = nullptr;
+    CHECK(SUCCEEDED(device->CreateStateBlock(D3DSBT_ALL, &saved)));
+    CHECK(SUCCEEDED(device->CreateRenderTarget(w, h, D3DFMT_A8R8G8B8, D3DMULTISAMPLE_NONE, 0, FALSE, &rt, nullptr)));
+    CHECK(SUCCEEDED(device->CreateOffscreenPlainSurface(w, h, D3DFMT_A8R8G8B8, D3DPOOL_SYSTEMMEM, &copy, nullptr)));
+    CHECK(SUCCEEDED(device->GetRenderTarget(0, &old)));
+    CHECK(SUCCEEDED(device->SetRenderTarget(0, rt)));
+    D3DVIEWPORT9 vp = {0, 0, w, h, 0, 1};
+    device->SetViewport(&vp);
+    device->SetDepthStencilSurface(nullptr);
+    device->SetVertexShader(nullptr); device->SetPixelShader(nullptr);
+    device->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1);
+    for (auto [k, v] : {std::pair{D3DRS_ZENABLE, 0ul}, {D3DRS_ALPHABLENDENABLE, 0ul}, {D3DRS_ALPHATESTENABLE, 0ul},
+                        {D3DRS_CULLMODE, (DWORD)D3DCULL_NONE}, {D3DRS_LIGHTING, 0ul}, {D3DRS_FOGENABLE, 0ul}, {D3DRS_COLORWRITEENABLE, 15ul}})
+        device->SetRenderState(k, v);
+    device->SetTextureStageState(0, D3DTSS_COLOROP, D3DTOP_SELECTARG1); device->SetTextureStageState(0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
+    device->SetTextureStageState(0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1); device->SetTextureStageState(0, D3DTSS_ALPHAARG1, D3DTA_TEXTURE);
+    device->SetTextureStageState(1, D3DTSS_COLOROP, D3DTOP_DISABLE);
+    device->SetSamplerState(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT); device->SetSamplerState(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+    device->SetSamplerState(0, D3DSAMP_MIPFILTER, D3DTEXF_POINT); device->SetSamplerState(0, D3DSAMP_MAXMIPLEVEL, level);
+    device->SetSamplerState(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP); device->SetSamplerState(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    CHECK(SUCCEEDED(device->SetTexture(0, tex)));
+    float x = -.5f, y = -.5f, X = w - .5f, Y = h - .5f;
+    float quad[4][6] = {{x, y, 0, 1, 0, 0}, {X, y, 0, 1, 1, 0}, {x, Y, 0, 1, 0, 1}, {X, Y, 0, 1, 1, 1}};
+    CHECK(SUCCEEDED(device->BeginScene()));
+    CHECK(SUCCEEDED(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof quad[0])));
+    CHECK(SUCCEEDED(device->EndScene()));
+    CHECK(SUCCEEDED(device->GetRenderTargetData(rt, copy)));
+    D3DLOCKED_RECT r;
+    CHECK(SUCCEEDED(copy->LockRect(&r, nullptr, D3DLOCK_READONLY)));
+    std::vector<DWORD> out(w * h);
+    for (UINT j = 0; j < h; j++) memcpy(&out[j * w], (BYTE *)r.pBits + j * r.Pitch, w * 4);
+    copy->UnlockRect();
+    device->SetRenderTarget(0, old); old->Release();
+    saved->Apply(); saved->Release(); copy->Release(); rt->Release();
+    if (restore) CHECK(SUCCEEDED(device->SetTexture(0, restore)));
+    return out;
+}
 // Comparer les pixels effectivement liés et non les adresses des textures.
-static unsigned signature(Dev *device) {
+static unsigned signature(Dev *device, Tex *src) {
     IDirect3DBaseTexture9 *tex = nullptr;
     CHECK(SUCCEEDED(device->GetTexture(0, &tex)) && tex);
-    auto t = static_cast<Tex *>(tex);
     D3DSURFACE_DESC q;
-    D3DLOCKED_RECT r;
-    CHECK(SUCCEEDED(t->GetLevelDesc(0, &q)) && q.Format == D3DFMT_A8R8G8B8);
-    CHECK(SUCCEEDED(t->LockRect(0, &r, nullptr, D3DLOCK_READONLY)));
+    CHECK(SUCCEEDED(static_cast<Tex *>(tex)->GetLevelDesc(0, &q)) && q.Format == D3DFMT_A8R8G8B8);
+    auto px = pixels(device, tex, q.Width, q.Height, 0, src);
     unsigned h = 2166136261u;
     for (UINT y=0; y<q.Height; y+=7)
         for (UINT x=0; x<q.Width; x+=7)
-            h = (h ^ ((DWORD *)((BYTE *)r.pBits + y*r.Pitch))[x]) * 16777619u;
-    t->UnlockRect(0);
-    t->Release();
+            h = (h ^ px[y*q.Width + x]) * 16777619u;
+    tex->Release();
     return h;
 }
 
@@ -37,18 +76,23 @@ static void checkBound(Dev *device, Tex *src, Header q, bool hd) {
     CHECK(SUCCEEDED(static_cast<Tex *>(tex)->GetLevelDesc(0, &desc)));
     CHECK(desc.Width == q.w*(hd ? q.scale : 1) && desc.Height == q.h*(hd ? q.scale : 1));
     CHECK(desc.Format == (hd && !q.dds ? D3DFMT_A8R8G8B8 : q.fmt));
+    CHECK(!hd || desc.Pool == D3DPOOL_DEFAULT);  // outside the game's 2 GB
     if (hd && q.dds) {
         UINT levels = 0;
         for (UINT n = max(desc.Width, desc.Height); n; n >>= 1) ++levels;
         CHECK(tex->GetLevelCount() == levels);
+        // Level 1 of the HD version reuses the game's blocks: decoded, it gives the same pixels as the original.
+        // The original goes through a dynamic copy, which the mod does not replace.
+        Tex *plain = nullptr;
         D3DLOCKED_RECT a, b;
-        auto t = static_cast<Tex *>(tex);
+        CHECK(SUCCEEDED(device->CreateTexture(q.w, q.h, 1, D3DUSAGE_DYNAMIC, q.fmt, D3DPOOL_DEFAULT, &plain, nullptr)));
         CHECK(SUCCEEDED(src->LockRect(0, &a, nullptr, D3DLOCK_READONLY)));
-        CHECK(SUCCEEDED(t->LockRect(1, &b, nullptr, D3DLOCK_READONLY)));
-        for (UINT y = 0; y < q.h/4; ++y)
-            CHECK(!memcmp((BYTE *)a.pBits + a.Pitch*y, (BYTE *)b.pBits + b.Pitch*y, q.size/(q.h/4)));
-        t->UnlockRect(1);
+        CHECK(SUCCEEDED(plain->LockRect(0, &b, nullptr, D3DLOCK_DISCARD)));
+        for (UINT y = 0; y < q.h/4; ++y) memcpy((BYTE *)b.pBits + b.Pitch*y, (BYTE *)a.pBits + a.Pitch*y, q.size/(q.h/4));
+        plain->UnlockRect(0);
         src->UnlockRect(0);
+        CHECK(pixels(device, tex, q.w, q.h, 1, src) == pixels(device, plain, q.w, q.h, 0, src));
+        plain->Release();
     }
     tex->Release();
 }
@@ -116,15 +160,15 @@ int main(int argc, char **argv) {
         if (q.controller) {
             controllers++;
             command(d, "set dualsense 0");
-            unsigned xbox = signature(d);
+            unsigned xbox = signature(d, t);
             command(d, "set dualsense 1");
             checkBound(d, t, q, true);
-            CHECK(signature(d) != xbox);
+            CHECK(signature(d, t) != xbox);
             command(d, "off"); checkBound(d, t, q, false);
             command(d, "on"); checkBound(d, t, q, true);
-            CHECK(signature(d) != xbox);
+            CHECK(signature(d, t) != xbox);
             command(d, "set dualsense 0");
-            CHECK(signature(d) == xbox);
+            CHECK(signature(d, t) == xbox);
         }
         if (total == 0) {
             for (int n = 0; n < 4; n++) {

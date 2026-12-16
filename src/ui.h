@@ -29,6 +29,17 @@ static void SetController(bool dual) {
     Log("UI manette %s", dual ? "DualSense" : "Xbox");
 }
 static Texture *bound[16]; // conserver l'original tant que sa version HD est liee
+// HD textures live in video memory only (D3DPOOL_DEFAULT): the pack takes nothing from the game's 2 GB (#76).
+// We keep a reference on each, with the game texture that carries it: if ours is the only one left, that texture
+// was destroyed. Before a device Reset all of them must be released; they reload when next drawn.
+struct Live { IDirect3DTexture9 *hd; Texture *owner; };
+static std::vector<Live> live;
+static bool Alone(IDirect3DTexture9 *t) { t->AddRef(); return t->Release() == 1; }
+static void Sweep() {  // releases HD textures whose game texture is gone
+    size_t n = 0;
+    for (auto &l : live) if (Alone(l.hd)) l.hd->Release(); else live[n++] = l;
+    live.resize(n);
+}
 
 static DWORD Shape(UINT w, UINT h, D3DFORMAT fmt) {
     if (w > 2048 || h > 1024 || (fmt != D3DFMT_DXT1 && fmt != D3DFMT_DXT5)) return 0;
@@ -122,7 +133,7 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     const bool dds = file.size() > 4 && file.compare(file.size()-4, 4, ".dds") == 0;
     const UINT fromFile = UINT(-3);
     hr = load(d, (g_root + "ui\\" + name).c_str(), fromFile, fromFile, dds ? fromFile : 0, 0,
-              dds ? q.Format : D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, 1, dds ? 1 : 5, 0, nullptr, nullptr, &hd);
+              dds ? q.Format : D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, 1, dds ? 1 : 5, 0, nullptr, nullptr, &hd);
     if (FAILED(hr) || !hd) { Log("UI original %s hr=%08lx", name, hr); return false; }
     D3DSURFACE_DESC desc{};
     hr = hd->GetLevelDesc(0, &desc);
@@ -134,8 +145,8 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     if ((desc.Width != 4*q.Width || desc.Height != 4*q.Height) &&
         (desc.Width != 2*q.Width || desc.Height != 2*q.Height)) hr = E_INVALIDARG;
     if (SUCCEEDED(hr)) hr = src->SetPrivateData(key, hd, sizeof(IUnknown *), D3DSPD_IUNKNOWN);
-    hd->Release();
-    if (FAILED(hr)) { Log("UI original %s hr=%08lx", name, hr); return false; }
+    if (FAILED(hr)) { hd->Release(); Log("UI original %s hr=%08lx", name, hr); return false; }
+    live.push_back({hd, src});  // our reference
     loaded++;
     Costumes::Identify(src, file);
     Log("UI HD %s %ux%u -> %ux%u", name, q.Width, q.Height, desc.Width, desc.Height);
@@ -147,7 +158,7 @@ static HRESULT Bind(Dev *d, DWORD stage, Texture *t) {
         // D3DX peut appeler CreateTexture et invalider les iterateurs.
         State state = Shared;
         if (Attach(d, static_cast<IDirect3DTexture9 *>(t), state)) candidates[t] = state;
-        else candidates.erase(t);
+        else if (d->TestCooperativeLevel() == D3D_OK) candidates.erase(t);  // device lost: try again later
         it = candidates.find(t);
     }
     IUnknown *hd = nullptr;
@@ -172,9 +183,19 @@ static HRESULT Bind(Dev *d, DWORD stage, Texture *t) {
     }
     return hr;
 }
-static void Reset() {
+static void Reset(Dev *d) {
     Costumes::EndFrame(true);
+    for (DWORD i = 0; i < 16; i++) if (bound[i]) o_SetTex(d, i, nullptr);  // an HD texture still bound would block the Reset
     for (auto &t : bound) { if (t) t->Release(); t = nullptr; }
     memset(g_bound, 0, sizeof g_bound);
+    for (auto &l : live) {
+        if (!Alone(l.hd)) {  // the game texture is alive: drop its HD version, reloaded when next drawn
+            static_cast<IDirect3DResource9 *>(l.owner)->FreePrivateData(key);
+            auto c = candidates.find(l.owner);
+            if (c != candidates.end()) c->second = Pending;
+        }
+        l.hd->Release();
+    }
+    live.clear();
 }
 }
