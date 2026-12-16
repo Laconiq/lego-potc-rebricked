@@ -5,16 +5,28 @@ Rules for agents working in this repository: Claude Code reads them through `CLA
 A graphics mod for the PC game LEGO Pirates of the Caribbean: a proxy `d3d9.dll` that replaces shaders, render targets
 and interface textures. How it works, how to build it, and the tools: `README.md`. The mod is not released yet.
 
-## Language: English everywhere
+## Project language
 
-Everything written in this repository and around it is in English: documentation, `CHANGELOG.md`, code comments and
-identifiers written from now on, commit messages (type, scope and subject, e.g. `feat(water): ...`), issue titles, bodies
-and comments, labels, release texts. Older commits stay as they are. Talking with Bastien in chat stays in French.
+Use English for documentation, `CHANGELOG.md`, new code comments and identifiers, commit messages (type, scope and
+subject), issue titles, bodies and comments, labels and release texts. Older commits stay as they are. Talking with
+Bastien in chat stays in French.
+
+## In-game settings localization
+
+- Every new or changed player setting must ship in **every language and regional variant supported by the game** in
+  the same commit. Translate categories, labels, value names, help, reset actions, confirmations and restart notices.
+  Keep configuration keys stable.
+- Follow the game's `LanguageVal` through `Guides::GameLanguage()`. Use the language columns of `stuff/text/text.csv`
+  and the locale mapping in `tools/guides.json` (currently 13 languages, 16 variants). Share identical wording across
+  regions where appropriate. English is a safety fallback for unknown IDs or missing text. Fallback does not count
+  as translation coverage.
+- Before marking the change complete, check that every supported locale resolves all changed strings and that the
+  game displays them without clipping or missing glyphs, including Cyrillic.
 
 ## Agent configuration
 
-The source is this file and `.claude/`; `CLAUDE.md` only imports this file. A project rule is written here, a project
-skill in `.claude/skills/<name>/SKILL.md`. ChatGPT gets them through `python tools/agent-config/sync.py`, to run once per
+The source is this file and `.claude/`. `CLAUDE.md` imports this file and highlights the localization rule. A project
+rule goes here and a project skill in `.claude/skills/<name>/SKILL.md`. Run `python tools/agent-config/sync.py` once per
 clone or worktree, then after any change to `.claude/agents/`, hooks or `.mcp.json`, and when the first skill is created
 (`--check` says what is out of date). `.agents/` and `.codex/` are generated: never edited by hand, never committed.
 
