@@ -59,6 +59,7 @@ static HRESULT(STDMETHODCALLTYPE *o_SR)(Dev *, IDirect3DSurface9 *, const RECT *
 static HRESULT(STDMETHODCALLTYPE *o_Clear)(Dev *, DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
 template <class F> static bool HudDraw(Dev *, UINT, UINT, bool, F);
 static void WantSize(HWND);
+static bool FromBack(Dev *, IDirect3DSurface9 *); static void NoteCopy(IDirect3DSurface9 *);
 static void HudClear(DWORD); static void HudComposed(Dev *);
 static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (Skip()) return S_OK; if (FxDraw(d, t, s, n)) { HudComposed(d); return S_OK; } if (HudDraw(d, s, n, t == D3DPT_TRIANGLELIST, [&] { o_DP(d, t, s, n); })) return S_OK; return o_DP(d, t, s, n); }
 static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); WaterCount(d, n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; if (HudDraw(d, b + m, n, false, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return o_DIP(d, t, b, m, v, s, n); }
@@ -71,6 +72,7 @@ static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *
         fprintf(g_tr, "#%d COPY %p:%ux%u/%u -> %p:%ux%u/%u\n", g_draw++, x, p.Width, p.Height, (unsigned)p.Format, y, q.Width, q.Height, (unsigned)q.Format);
     }
     auto x = TwinSurf(a), y = TwinSurf(b); RECT ra, rb;
+    if (y && FromBack(d, a)) { o_SR(d, a, ar, b, br, f); NoteCopy(b); }  // ecran partage : la premiere vue, recollee a cote de la seconde
     HRESULT hr = o_SR(d, x ? x : a, ScRect(ar, x, ra), y ? y : b, ScRect(br, y, rb), f);
     if (x) x->Release(); if (y) y->Release();
     return hr;

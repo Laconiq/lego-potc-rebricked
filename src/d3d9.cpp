@@ -263,7 +263,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
         Ui::swaps = 0;
     }
     g_smokeSun.Clear();
-    g_posted = false; g_waterReady = false;
+    g_posted = false; g_waterReady = false; g_copy = nullptr;
     InstallDevice(d);
     DevFrame(d);
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }

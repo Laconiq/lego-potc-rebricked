@@ -230,6 +230,8 @@ dans le pack multilingue. Seul le guide demandé est chargé en mémoire.
 `src/fx.h` double les cibles de rendu du jeu et n'utilise les doubles qu'en mode remaster ; en classique tout passe par les originales.
 
 - Rendu interne à 150 % (2560x1440 -> 3840x2160) puis réduction par `down.hlsl` ; `scale=100..200` dans `[remaster]`, au prochain lancement.
+- Écran partagé : le jeu calcule chaque vue en entier, puis la compose avec un maillage qui couvre sa part de l'écran. Les passes
+  du mod sont refaites pour chaque vue et dessinent la composition avec ce maillage.
 - Image en 16 bits flottants, ombres 4096 par cascade (1024 à l'origine), filtrage anisotrope 16x.
 - `sun.hlsl` (soleil, ombres, reflets), `ao.hlsl` + `blur.hlsl` + `ao_apply.hlsl` (occlusion), `grade.hlsl` (couleurs), `fxaa.hlsl` (anticrénelage).
 - `ps_<empreinte>.hlsl` remplace un shader précompilé du jeu, identifié par l'empreinte FNV-1a de son bytecode.

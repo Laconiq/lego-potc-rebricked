@@ -84,8 +84,8 @@ static bool FullWidth(Dev *d, UINT first, UINT n) {
 static int g_step, g_lastStep = 2;  // 0 : avant la composition, 1 : reperes, 2 : interface
 static void HudClear(DWORD flags) { if (g_step == 1 && g_onBack && (flags & D3DCLEAR_ZBUFFER)) g_step = 2; }
 static void HudComposed(Dev *d) {
-    if (!g_onBack || g_step) return;
-    g_step = 1;
+    if (!g_onBack) return;
+    g_step = 1;  // une fois par vue en ecran partage
     if (!CineBars() || !g_film || g_hudK == 1) return;
     LONG w = g_ratioW, h = g_ratioH, x = (LONG)(w * (1 - g_hudK) / 2 + .5f); D3DRECT r[2] = {{0, 0, x, h}, {w - x, 0, w, h}};
     o_Clear(d, 2, r, D3DCLEAR_TARGET, 0xff000000, 1, 0);

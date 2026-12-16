@@ -14,6 +14,7 @@ static bool g_onBack = true;                     // le jeu dessine dans l'image 
 static float g_vs = 1;                           // echelle du viewport pour la cible courante
 static std::set<void *> g_twins;                 // filtre rapide, confirme par GetPrivateData
 static IDirect3DBaseTexture9 *g_bound[16];
+static void *g_copy;                             // copie de l'image finale faite par le jeu pendant cette image : deja etalonnee, lue telle quelle
 
 static HRESULT(STDMETHODCALLTYPE *o_CreateTex)(Dev *, UINT, UINT, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DTexture9 **, HANDLE *);
 static HRESULT(STDMETHODCALLTYPE *o_SetTex)(Dev *, DWORD, IDirect3DBaseTexture9 *);
@@ -47,7 +48,7 @@ static HRESULT STDMETHODCALLTYPE H_CreateTex(Dev *d, UINT w, UINT h, UINT l, DWO
 }
 // Renvoie la jumelle (reference empruntee) ou nullptr.
 static IDirect3DTexture9 *Twin(IDirect3DBaseTexture9 *t) {
-    if (!t || !g_enabled || !g_twins.count(t)) return nullptr;
+    if (!t || !g_enabled || t == g_copy || !g_twins.count(t)) return nullptr;
     IUnknown *u = nullptr; DWORD n = sizeof u;
     if (FAILED(t->GetPrivateData(kTwin, &u, &n)) || !u) { g_twins.erase(t); return nullptr; }
     u->Release();
@@ -64,6 +65,8 @@ static IDirect3DSurface9 *TwinSurf(IDirect3DSurface9 *s) {  // reference a liber
     t->Release();
     return r;
 }
+static bool FromBack(Dev *d, IDirect3DSurface9 *s) { IDirect3DSurface9 *b = nullptr; d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &b); if (b) b->Release(); return b && b == s; }
+static void NoteCopy(IDirect3DSurface9 *s) { IDirect3DTexture9 *t = nullptr; if (SUCCEEDED(s->GetContainer(__uuidof(IDirect3DTexture9), (void **)&t)) && t) { g_copy = static_cast<IDirect3DBaseTexture9 *>(t); t->Release(); } }
 static float ScaleOf(IDirect3DSurface9 *s) {
     D3DSURFACE_DESC q; if (!s || FAILED(s->GetDesc(&q))) return 1;
     if (q.Width == 1024u * kShadowScale && q.Height == 4096u * kShadowScale) return (float)kShadowScale;
@@ -352,8 +355,8 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
     if (dt) dt->Release(); if (ds) ds->Release(); if (rt) rt->Release();
     return ok;
 }
-// Image finale, juste avant l'interface : etalonnage filmique puis anticrenelage.
-static bool PostPass(Dev *d) {
+// Image finale, juste avant l'interface : etalonnage filmique puis anticrenelage. En ecran partage, une fois par vue, dans sa zone.
+static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     auto grade = PS(d, "grade"), aa = PS(d, "fxaa"), dn = PS(d, "down");
     if (!grade || !aa || !dn) return false;
     g_inner = true;
@@ -369,8 +372,13 @@ static bool PostPass(Dev *d) {
     o_SetRT(d, 0, L.s); Samp(d, 0, scene, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
     o_SetRT(d, 0, T.s); Samp(d, 0, L.t, D3DTEXF_LINEAR); o_SetPS(d, aa); Quad(d, w, h);
     float o[4] = {1.0f / bw, 1.0f / bh, (float)bw, (float)bh}; d->SetPixelShaderConstantF(217, o, 1);
-    o_SetRT(d, 0, rt); Samp(d, 0, T.t, D3DTEXF_LINEAR); o_SetPS(d, dn); Quad(d, bw, bh);
-    o_SetDS(d, ds); if (ds) ds->Release();
+    o_SetRT(d, 0, rt);
+    if (n <= 2) { Samp(d, 0, T.t, D3DTEXF_LINEAR); o_SetPS(d, dn); Quad(d, bw, bh); o_SetDS(d, ds); }
+    else {  // maillage du jeu : la moitie d'ecran de cette vue
+        o_SetDS(d, ds); g_sb->Apply();
+        d->SetPixelShaderConstantF(217, o, 1); OptConstants(d); Samp(d, 0, T.t, D3DTEXF_LINEAR); o_SetPS(d, dn); o_DP(d, t, s, n);
+    }
+    if (ds) ds->Release();
     g_sb->Apply(); if (scene) scene->Release(); rt->Release();
     g_inner = false;
     return true;
@@ -380,15 +388,19 @@ static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // vrai si le 
     if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
     if (h->second == 0x203e4808fb4e70dfull && !g_onBack) return ParticlePass(d, t, s, n);
-    if (n > 2) return false;
     if (h->second == kSun) return SunPass(d, t, s, n);
-    if (g_posted || !Twin(g_bound[0])) return false;
+    // Composition d'une vue : un grand triangle, ou en ecran partage un maillage par joueur, avec le meme shader.
+    static IDirect3DPixelShader9 *composer;
+    if (n > 2 && !g_onBack) return false;
+    if ((g_posted && (n <= 2 || g_cur != composer)) || !Twin(g_bound[0])) return false;
     IDirect3DSurface9 *rt = nullptr, *bb = nullptr; d->GetRenderTarget(0, &rt); d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb);
     bool last = rt == bb; D3DSURFACE_DESC q{}, p{}; ((IDirect3DTexture9 *)g_bound[0])->GetLevelDesc(0, &q); if (bb) bb->GetDesc(&p);
     if (rt) rt->Release(); if (bb) bb->Release();
     if (!last || q.Width != p.Width) return false;
-    g_posted = PostPass(d);
-    return g_posted;
+    if (!PostPass(d, t, s, n)) return false;
+    g_posted = true; composer = g_cur;
+    g_waterReady = false; g_smokeSun.Clear();  // la vue suivante a sa propre scene
+    return true;
 }
 static void FxToggled(Dev *d) {
     for (int i = 0; i < 16; i++) {
