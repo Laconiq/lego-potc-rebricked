@@ -6,6 +6,8 @@ import shutil
 import struct
 import subprocess
 
+import garde
+garde.limite()
 import dat
 from lz2k import decompress
 from ui_pack import ROOT, SOURCE

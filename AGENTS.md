@@ -78,6 +78,11 @@ comparaison devient la dernière version publiée.
 
 ## À savoir
 
+- **Un essai ne doit jamais pouvoir remplir le disque** (290 Go écrits par erreur le 16/12/2026). Tout script d'essai Python
+  commence par `import garde; garde.limite()` ; toute autre commande d'essai qui écrit des fichiers, même jetable, se lance par
+  `python tools/garde.py <commande>`. Au-delà de 2 Go écrits, de 10 Go perdus sur le disque ou de 10 minutes, tout est arrêté.
+  Relever une limite seulement si l'essai en a besoin. Fichier géant factice : `fsutil file seteof` sur un fichier creux, jamais
+  `truncate()`, qui écrit vraiment les zéros.
 - Plusieurs sessions travaillent souvent dans ce dossier en même temps. Relire un fichier juste avant de le modifier, ne
   committer que ses propres changements (`git commit -- <fichiers>`), ne jamais annuler ceux qu'on ne reconnaît pas, ne
   jamais changer la branche du dossier principal.

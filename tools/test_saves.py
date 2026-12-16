@@ -7,6 +7,10 @@ import sys
 import time
 from pathlib import Path
 
+import garde
+
+garde.limite(go=1, minutes=5)
+
 ROOT = Path(__file__).resolve().parents[1]
 DIR = ROOT / "build/saves-test"
 APP = DIR / "appdata"
