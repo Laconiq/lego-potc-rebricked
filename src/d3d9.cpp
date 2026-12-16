@@ -140,6 +140,7 @@ static void FxRelease(bool);
 static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 #include "dev.h"
 #include "fx.h"
+#include "profile.h"
 
 // ---------------------------------------------------------------- device
 static HRESULT(STDMETHODCALLTYPE *o_Present)(Dev *, const RECT *, const RECT *, HWND, const RGNDATA *);
@@ -295,8 +296,9 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         char p[MAX_PATH]; GetModuleFileNameA(nullptr, p, MAX_PATH);
         g_root = p; g_root = g_root.substr(0, g_root.rfind('\\') + 1) + "remaster\\";
         for (auto s : {"", "cache", "dump", "shots", "shaders"}) CreateDirectoryA((g_root + s).c_str(), nullptr);
-        g_log = fopen((g_root + "remaster.log").c_str(), "w");
+        DeleteFileA((g_root + "remaster.log").c_str()); g_log = fopen((g_root + "remaster.log").c_str(), "a");  // ajout : voir Refuse
         auto ini = g_root + "remaster.ini";
+        Log(g_profile.empty() ? "sauvegardes : celles du joueur" : "sauvegardes separees : %s", g_profile.c_str());
         Ui::Init(ini);
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
         g_enabled = GetPrivateProfileIntA("remaster", "start", 1, ini.c_str());
@@ -321,4 +323,4 @@ extern "C" int WINAPI Proxy_PerfEnd() { return 0; }
 extern "C" DWORD WINAPI Proxy_PerfStatus() { return 0; }
 extern "C" void WINAPI Proxy_PerfOptions(DWORD) {}
 extern "C" void WINAPI Proxy_PerfMarker(D3DCOLOR, LPCWSTR) {}
-BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) DisableThreadLibraryCalls(h); return TRUE; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); } return TRUE; }

@@ -83,7 +83,8 @@ comparaison devient la dernière version publiée.
   jamais changer la branche du dossier principal.
 - `extracted/`, `captures/`, `backup/` et `build/` contiennent du contenu du jeu ou en dérivent : ne jamais les committer.
 - **La sauvegarde du joueur (partie à 100 %) est intouchable.** Elle est dans
-  `%APPDATA%/DisneyInteractiveStudios/LEGOPirates/SavedGames`, partagée par toutes les copies du jeu. Tant que les
-  sauvegardes séparées (#8) n'existent pas : ne pas sauvegarder ni finir de niveau pendant un essai, et comparer son
-  SHA-256 avant et après. Copies de secours à ne jamais modifier : `backup/saves/2026-12-16_100pourcent/` et
+  `%APPDATA%/DisneyInteractiveStudios/LEGOPirates/SavedGames`, partagée par toutes les copies du jeu sans
+  option `[dev]`. Avec une option `[dev]`, le jeu utilise `remaster/profile/` et `tools/saves.sh` range et restaure des
+  états nommés (`README.md`). Avant de sauvegarder pendant un essai, vérifier que `remaster.log` commence par
+  `sauvegardes separees` : une DLL plus ancienne écrit encore dans la vraie partie. Copies de secours à ne jamais modifier : `backup/saves/2026-12-16_100pourcent/` et
   `Documents/Sauvegardes LEGO Pirates/`.

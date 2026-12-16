@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pilotage du jeu : dev.sh build|start|stop|cmd <commande>|shot <nom>|clean
-P=/s/Git/lego-potc-remaster; G="$(ls -d /s/SteamLibrary/steamapps/common/LEGO*Pirates*)"; R="/c/Users/lacon/AppData/Roaming/DisneyInteractiveStudios/LEGOPirates"
+P=/s/Git/lego-potc-remaster; G="$(ls -d /s/SteamLibrary/steamapps/common/LEGO*Pirates*)"; R="$G/remaster/profile/DisneyInteractiveStudios/LEGOPirates"
 send(){ while [ -f "$G/remaster/cmd.txt" ] && [ $((++n)) -lt 40 ]; do sleep .1; done; echo -n "$1" > "$G/remaster/c.tmp"; mv "$G/remaster/c.tmp" "$G/remaster/cmd.txt"; }
 case $1 in
 build) (cd $P && cmd //c '.\build.bat' 2>&1 | grep -E "error|warning C4|erreur"); cp $P/build/d3d9.dll "$G/" && cp $P/shaders/* "$G/remaster/shaders/" && echo installe;;
