@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interface HD · LEGO Pirates des Caraïbes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:auto;max-width:1390px;padding:24px;color:#f5f2e7;background:#10171d;font:15px/1.45 system-ui,sans-serif}
+header,nav,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}
+h1,h2,p{margin:0} h1{font-size:23px;letter-spacing:-.7px} h2{font-size:18px;font-weight:600}
+small,p,footer{color:#afbec6;font-size:13px} strong,a{color:#ffcb72}
+button,select,input{font:inherit;background:#1a2934;color:inherit;padding:8px 12px;border:1px solid #394957;border-radius:7px;min-width:0}
+button,select{cursor:pointer} button:hover,button[aria-current=true]{border-color:#ffcb72;background:#36404a}
+nav{margin:22px 0 16px} input{flex:1;min-width:145px} select{max-width:100%}
+section{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:12px 0}
+article{background:#1b2731;border-radius:10px;overflow:hidden}
+article .row{padding:10px 14px} a{text-decoration:none} a:hover{text-decoration:underline}
+.image{display:grid;place-items:center;height:clamp(240px,55vh,600px);background:#26333e}
+.light .image{background:#f4efe6}
+.grid .image{background:repeating-conic-gradient(#4b575e 0% 25%,#626f76 0% 50%) 0 0/24px 24px}
+.image img{width:100%;height:100%;min-height:0;object-fit:contain}
+.guide .image{height:auto;aspect-ratio:16/9;display:block}
+.guide .image img{display:block;object-fit:fill}
+section{grid-template-columns:repeat(2,minmax(0,1fr))}
+#strip{display:flex;gap:6px;overflow:auto;padding:6px 0 12px;scrollbar-color:#506574 transparent}
+#strip button{padding:4px;flex:none} #strip img{width:64px;height:64px;object-fit:contain;display:block}
+footer{margin-top:12px;overflow-wrap:anywhere} [hidden]{display:none}
+@media(max-width:680px){body{padding:12px}section{gap:6px}.image{height:42vw}article .row{padding:8px;font-size:13px}nav{margin-top:14px}}
+</style>
+<header><h1>LEGO Pirates des Caraïbes <strong> / Interface HD</strong></h1><p>Real-ESRGAN · __MODEL__</p></header>
+<nav>
+ <select id="group" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
+ <input id="query" type="search" placeholder="Rechercher une texture…" aria-label="Rechercher une texture">
+ <select hidden id="pad" aria-label="Manette PC"><option value="xbox">Xbox One / Series</option><option value="dual">DualSense</option></select>
+ <select hidden id="lang" aria-label="Langue du guide"></select>
+ <select id="bg" aria-label="Fond"><option value="">Fond sombre</option><option value="light">Fond clair</option><option value="grid">Damier</option></select>
+ <button id="prev" aria-label="Précédente">←</button><button id="next" aria-label="Suivante">→</button>
+</nav>
+<div class="row"><h2 id="title"></h2><p id="count"></p></div>
+<main>
+ <section>
+  <article><div class="row">Original <small id="before"></small></div><div class="image"><img id="low" alt="Texture originale"></div></article>
+  <article><div class="row"><strong id="label">HD ×4</strong> <a id="open" target="_blank" rel="noopener"></a></div><div class="image"><img id="high" alt="Interface HD"></div></article>
+ </section>
+ <div id="strip"></div>
+ <footer><span id="path"></span><span>Utiliser ← et → pour parcourir le lot</span></footer>
+</main>
+<script>
+const all = __ENTRIES__;
+const el = id => document.getElementById(id);
+for(const [code,name] of Object.entries(__LANGUAGES__)) el('lang').add(new Option(name,code));
+let items = [], index = 0;
+for(const name of [...new Set(all.map(e=>e.group))].sort()){
+  el('group').add(new Option(name+' ('+all.filter(e=>e.group===name).length+')',name));
+}
+function show(i){
+  if(!items.length) return;
+  const strip = el('strip');
+  strip.children[index]?.removeAttribute('aria-current');
+  index = (i + items.length) % items.length;
+  const e = items[index], button = strip.children[index];
+  button.setAttribute('aria-current','true');
+  strip.scrollLeft = button.offsetLeft-strip.offsetLeft-strip.clientWidth/2+button.offsetWidth/2;
+  el('title').textContent = e.group+' / '+e.name.replaceAll('_',' ');
+  el('count').textContent = (index+1)+' sur '+items.length;
+  el('before').textContent = e.w+' × '+e.h+' · '+e.format;
+  el('open').textContent = e.w*4+' × '+e.h*4+' ↗';
+  el('path').textContent = e.source+(e.texture?' / '+e.texture.split('/').pop():'');
+  el('low').src = 'original/'+e.file;
+  const guide = e.name.startsWith('controller_');
+  const ps = e.name.includes('ps3');
+  const profile = ps ? 'dual' : el('pad').value;
+  const key = __CONTROLS__ && e.group==='Commandes' && ({
+    buttons_360:'360',buttons_pc:'360',buttons_onlive:'onlive',buttons_ps3:'ps3',
+    controller_360_english:el('lang').value,controller_ps3_english:el('lang').value
+  })[e.name];
+  document.querySelector('section').classList.toggle('guide',guide);
+  el('pad').hidden = !key || ps;
+  el('lang').hidden = !key || !guide;
+  if(key && guide){
+    el('title').textContent='Commandes / Guide de la manette · '+el('lang').selectedOptions[0].text;
+    el('before').textContent=(ps?'PS3':'Xbox 360')+' · EN · '+el('before').textContent;
+  }
+  el('label').textContent = key ? (profile==='dual'?'DualSense':'Xbox One / Series')+(guide?' · 16:9':' · HD ×4') : 'HD ×4';
+  el('open').href = el('high').src = key ? 'controls/'+profile+'-'+key+'.png' : '__MODEL__/'+e.file;
+}
+function filter(){
+  const selected = items[index]?.file || 'portraits-jacksparrow_captain.png';
+  const query = el('query').value.trim().toLowerCase().replaceAll(' ','_');
+  items = all.filter(e=>(!el('group').value||e.group===el('group').value)&&
+    (e.file.includes(query)||e.texture?.split('/').pop().includes(query)));
+  el('strip').replaceChildren(...items.map((e,i)=>{
+    const b = document.createElement('button'), img = new Image();
+    b.title = img.alt = e.name;
+    img.loading = 'lazy';
+    img.src = 'original/'+e.file;
+    b.append(img);
+    b.onclick = ()=>show(i);
+    return b;
+  }));
+  document.querySelector('main').hidden = !items.length;
+  el('title').textContent = 'Aucune texture trouvée';
+  el('count').textContent = '';
+  show(Math.max(0,items.findIndex(e=>e.file===selected)));
+}
+el('pad').onchange = el('lang').onchange = ()=>show(index);
+el('query').oninput = el('group').onchange = filter;
+el('bg').onchange = ()=>document.body.className = el('bg').value;
+el('prev').onclick = ()=>show(index-1);
+el('next').onclick = ()=>show(index+1);
+document.onkeydown = e=>{
+  if(e.target.matches('input,select')) return;
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault();
+    show(index+(e.key==='ArrowLeft'?-1:1));
+  }
+};
+if(location.hash==='#commandes') el('group').value='Commandes';
+filter();
+if(location.hash==='#commandes') show(items.findIndex(e=>e.name==='controller_360_english'));
+</script>
+</html>

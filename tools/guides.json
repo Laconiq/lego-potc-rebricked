@@ -1,0 +1,114 @@
+{
+  "fr": {
+    "name": "Français", "ids": [1036, 2060, 4108],
+    "left": [["Se déplacer","Stick gauche"],["Caméra","Stick droit"],"Pause",["Changer de héros","En jeu libre"]],
+    "right": [["Sauter","Valider un choix"],["Interagir","Construire ou utiliser"],["Attaquer","Maintenir pour viser"],["Changer de héros","Maintenir pour la roue"]],
+    "tips": ["Maintiens {B} pour ouvrir la boussole de Jack.","Maintiens {Y} pour ouvrir la roue et choisir un membre de ton équipage."],
+    "symbols": ["Cercle","Triangle"]
+  },
+  "fr-ca": {
+    "name": "Français (Canada)", "ids": [3084],
+    "left": [["Se déplacer","Levier gauche"],["Caméra","Levier droit"],"Pause",["Changer de héros","En jeu libre"]],
+    "right": [["Sauter","Confirmer un choix"],["Interagir","Construire ou utiliser"],["Attaquer","Maintenir pour viser"],["Changer de héros","Maintenir pour la roue"]],
+    "tips": ["Maintiens {B} pour ouvrir la boussole de Jack.","Maintiens {Y} pour afficher la roue et choisir un membre de ton équipage."],
+    "symbols": ["Cercle","Triangle"]
+  },
+  "en": {
+    "name": "English (UK)", "ids": [2057, 3081, 5129],
+    "left": [["Move","Left stick"],["Camera","Right stick"],"Pause",["Switch character","In Free Play"]],
+    "right": [["Jump","Confirm a selection"],["Interact","Build or use"],["Attack","Hold to aim"],["Switch character","Hold for the wheel"]],
+    "tips": ["Hold {B} to open Jack’s compass.","Hold {Y} to open the character wheel and select a member of your crew."],
+    "symbols": ["Circle","Triangle"]
+  },
+  "en-us": {
+    "name": "English (US)", "ids": [1033, 4105],
+    "left": [["Move","Left stick"],["Camera","Right stick"],"Pause",["Switch character","In Free Play"]],
+    "right": [["Jump","Confirm selection"],["Interact","Build or use"],["Attack","Hold to aim"],["Switch character","Hold for the wheel"]],
+    "tips": ["Hold {B} to open Jack’s compass.","Hold {Y} to open the character wheel and pick a crew member."],
+    "symbols": ["Circle","Triangle"]
+  },
+  "de": {
+    "name": "Deutsch", "ids": [1031, 2055, 3079],
+    "left": [["Bewegen","Linker Stick"],["Kamera","Rechter Stick"],"Pause",["Figur wechseln","Im Freien Spiel"]],
+    "right": [["Springen","Auswahl bestätigen"],["Interagieren","Bauen oder benutzen"],["Angreifen","Zum Zielen halten"],["Figur wechseln","Für das Rad halten"]],
+    "tips": ["Halte {B} gedrückt, um Jacks Kompass zu öffnen.","Halte {Y} gedrückt, um über das Figurenrad ein Mitglied deiner Crew auszuwählen."],
+    "symbols": ["Kreis","Dreieck"]
+  },
+  "es": {
+    "name": "Español (España)", "ids": [1034, 3082],
+    "left": [["Moverse","Joystick izquierdo"],["Cámara","Joystick derecho"],"Pausa",["Cambiar de héroe","En juego libre"]],
+    "right": [["Saltar","Confirmar selección"],["Interactuar","Construir o usar"],["Atacar","Mantén para apuntar"],["Cambiar de héroe","Mantén para ver la rueda"]],
+    "tips": ["Mantén pulsado {B} para abrir la brújula de Jack.","Mantén pulsado {Y} para abrir la rueda y elegir a un miembro de tu tripulación."],
+    "symbols": ["Círculo","Triángulo"]
+  },
+  "es-la": {
+    "name": "Español (Latinoamérica)", "ids": [2058, 22538, 4106, 5130, 6154, 7178, 8202, 9226, 10250, 11274, 12298, 13322, 14346, 15370, 16394, 17418, 18442, 19466, 20490, 21514],
+    "left": [["Moverse","Palanca izquierda"],["Cámara","Palanca derecha"],"Pausa",["Cambiar de héroe","En juego libre"]],
+    "right": [["Saltar","Confirmar selección"],["Interactuar","Construir o usar"],["Atacar","Mantén para apuntar"],["Cambiar de héroe","Mantén para ver la rueda"]],
+    "tips": ["Mantén presionado {B} para abrir la brújula de Jack.","Mantén presionado {Y} para abrir la rueda y elegir a un miembro de tu tripulación."],
+    "symbols": ["Círculo","Triángulo"]
+  },
+  "it": {
+    "name": "Italiano", "ids": [1040, 2064],
+    "left": [["Muoviti","Levetta sinistra"],["Telecamera","Levetta destra"],"Pausa",["Cambia eroe","In Gioco libero"]],
+    "right": [["Salta","Conferma la scelta"],["Interagisci","Costruisci o usa"],["Attacca","Tieni premuto per mirare"],["Cambia eroe","Tieni premuto per la ruota"]],
+    "tips": ["Tieni premuto {B} per aprire la bussola di Jack.","Tieni premuto {Y} per aprire la ruota e scegliere un membro della ciurma."],
+    "symbols": ["Cerchio","Triangolo"]
+  },
+  "da": {
+    "name": "Dansk", "ids": [1030],
+    "left": [["Bevæg dig","Venstre styrepind"],["Kamera","Højre styrepind"],"Pause",["Skift figur","I frit spil"]],
+    "right": [["Hop","Bekræft valg"],["Interagér","Byg eller brug"],["Angrib","Hold inde for at sigte"],["Skift figur","Hold inde for at se hjulet"]],
+    "tips": ["Hold {B} inde for at åbne Jacks kompas.","Hold {Y} inde for at åbne figurhjulet og vælge et medlem af besætningen."],
+    "symbols": ["Cirkel","Trekant"]
+  },
+  "ru": {
+    "name": "Русский", "ids": [1049],
+    "left": [["Движение","Левый джойстик"],["Камера","Правый джойстик"],"Пауза",["Смена героя","В свободной игре"]],
+    "right": [["Прыжок","Подтвердить выбор"],["Действие","Строить или применить"],["Атака","Удерживай для прицела"],["Смена героя","Удерживай для выбора"]],
+    "tips": ["Удерживай {B}, чтобы открыть компас Джека.","Удерживай {Y}, чтобы открыть колесо персонажей и выбрать члена команды."],
+    "symbols": ["«Круг»","«Треугольник»"]
+  },
+  "cs": {
+    "name": "Čeština", "ids": [1029],
+    "left": [["Pohyb","Levá páčka"],["Kamera","Pravá páčka"],"Pauza",["Změna postavy","Ve volné hře"]],
+    "right": [["Skok","Potvrdit výběr"],["Interakce","Stavět nebo použít"],["Útok","Podržením zamíříš"],["Změna postavy","Podržením otevřeš kolo"]],
+    "tips": ["Podržením tlačítka {B} otevřeš Jackův kompas.","Podrž tlačítko {Y} a na kole postav si vyber člena posádky."],
+    "symbols": ["kruh","trojúhelník"]
+  },
+  "pl": {
+    "name": "Polski", "ids": [1045],
+    "left": [["Ruch","Lewy drążek"],["Kamera","Prawy drążek"],"Pauza",["Zmiana postaci","W grze swobodnej"]],
+    "right": [["Skok","Potwierdź wybór"],["Interakcja","Buduj lub użyj"],["Atak","Przytrzymaj, aby celować"],["Zmiana postaci","Przytrzymaj, aby wybrać"]],
+    "tips": ["Przytrzymaj {B}, aby otworzyć kompas Jacka.","Przytrzymaj {Y}, aby otworzyć koło postaci i wybrać członka załogi."],
+    "symbols": ["kółko","trójkąt"]
+  },
+  "sv": {
+    "name": "Svenska", "ids": [1053, 2077],
+    "left": [["Förflyttning","Vänster styrspak"],["Kamera","Höger styrspak"],"Paus",["Byt figur","I fritt spel"]],
+    "right": [["Hoppa","Bekräfta val"],["Interagera","Bygg eller använd"],["Attackera","Håll in för att sikta"],["Byt figur","Håll in för att visa hjulet"]],
+    "tips": ["Håll in {B} för att öppna Jacks kompass.","Håll in {Y} för att öppna figurhjulet och välja en besättningsmedlem."],
+    "symbols": ["cirkel","triangel"]
+  },
+  "nb": {
+    "name": "Norsk", "ids": [1044, 2068],
+    "left": [["Bevegelse","Venstre spak"],["Kamera","Høyre spak"],"Pause",["Bytt figur","I frispill"]],
+    "right": [["Hopp","Bekreft valg"],["Samhandle","Bygg eller bruk"],["Angrip","Hold inne for å sikte"],["Bytt figur","Hold inne for å se hjulet"]],
+    "tips": ["Hold inne {B} for å åpne Jacks kompass.","Hold inne {Y} for å åpne figurhjulet og velge et medlem av mannskapet."],
+    "symbols": ["sirkel","trekant"]
+  },
+  "pt-br": {
+    "name": "Português (Brasil)", "ids": [1046, 2070],
+    "left": [["Mover","Analógico esquerdo"],["Câmera","Analógico direito"],"Pausa",["Trocar de herói","No jogo livre"]],
+    "right": [["Pular","Confirmar seleção"],["Interagir","Construir ou usar"],["Atacar","Segure para mirar"],["Trocar de herói","Segure para ver a roda"]],
+    "tips": ["Segure {B} para abrir a bússola de Jack.","Segure {Y} para abrir a roda de personagens e escolher um membro da tripulação."],
+    "symbols": ["Círculo","Triângulo"]
+  },
+  "nl": {
+    "name": "Nederlands", "ids": [1043, 2067],
+    "left": [["Bewegen","Linkerstick"],["Camera","Rechterstick"],"Pauze",["Personage kiezen","In vrij spel"]],
+    "right": [["Springen","Keuze bevestigen"],["Interactie","Bouwen of gebruiken"],["Aanvallen","Houd vast om te richten"],["Personage kiezen","Houd vast voor het wiel"]],
+    "tips": ["Houd {B} ingedrukt om Jacks kompas te openen.","Houd {Y} ingedrukt om via het personagewiel een bemanningslid te kiezen."],
+    "symbols": ["cirkel","driehoek"]
+  }
+}

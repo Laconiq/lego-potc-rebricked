@@ -1,12 +1,13 @@
 """Lecture seule des archives GAME*.DAT : dat.py ls <regex> | cat <chemin> | grep <regex> [regex chemin]"""
-import sys, struct, re, glob, pathlib
-sys.stdout.reconfigure(errors='replace')
+import sys, struct, re, pathlib
 G = next(pathlib.Path('S:/SteamLibrary/steamapps/common').glob('LEGO*Pirates*'))
 A = {}
 for p in sorted(G.glob('GAME*.DAT')):
-    f = open(p, 'rb'); o, z = struct.unpack('<II', f.read(8))
-    if o >> 31: o = ((o ^ 0xffffffff) << 8) + 256
-    f.seek(o); t = f.read(z); n = struct.unpack('<I', t[4:8])[0]; q = 8
+    with open(p, 'rb') as f:
+        o, z = struct.unpack('<II', f.read(8))
+        if o >> 31: o = ((o ^ 0xffffffff) << 8) + 256
+        f.seek(o); t = f.read(z)
+    n = struct.unpack('<I', t[4:8])[0]; q = 8
     E = [struct.unpack('<4I', t[q+i*16:q+i*16+16]) for i in range(n)]; q += 16*n
     m = struct.unpack('<I', t[q:q+4])[0]; q += 4; r = q+m*8+4; P = {}; full = ''
     for i in range(m):
@@ -18,13 +19,16 @@ for p in sorted(G.glob('GAME*.DAT')):
 def rd(k):
     p, (a, z, u, t) = A[k]
     with open(p, 'rb') as f: f.seek((a << 8)+(t >> 24)); return f.read(z), z != u
-c, x = sys.argv[1:3]
-if c == 'ls': print('\n'.join(f'{A[k][1][2]:>9} {k} {A[k][0].name}' for k in sorted(A) if re.search(x, k)))
-if c == 'cat': print(rd(x)[0].decode('latin1'))
-if c == 'grep':
-    for k in sorted(A):
-        if re.search(sys.argv[3] if len(sys.argv) > 3 else r'\.(txt|cfg|scp|lua|csv)$', k):
-            b, comp = rd(k)
-            if not comp:
-                for i, l in enumerate(b.decode('latin1').splitlines()):
-                    if re.search(x, l, re.I): print(f'{k}:{i+1}: {l.strip()[:160]}')
+
+if __name__ == '__main__':
+    sys.stdout.reconfigure(errors='replace')
+    c, x = sys.argv[1:3]
+    if c == 'ls': print('\n'.join(f'{A[k][1][2]:>9} {k} {A[k][0].name}' for k in sorted(A) if re.search(x, k)))
+    if c == 'cat': print(rd(x)[0].decode('latin1'))
+    if c == 'grep':
+        for k in sorted(A):
+            if re.search(sys.argv[3] if len(sys.argv) > 3 else r'\.(txt|cfg|scp|lua|csv)$', k):
+                b, comp = rd(k)
+                if not comp:
+                    for i, l in enumerate(b.decode('latin1').splitlines()):
+                        if re.search(x, l, re.I): print(f'{k}:{i+1}: {l.strip()[:160]}')

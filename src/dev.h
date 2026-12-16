@@ -15,21 +15,6 @@ static DWORD WINAPI H_PadCaps(DWORD i, DWORD, XINPUT_CAPABILITIES *c) {
 
 static unsigned long long g_skip;
 static bool Skip() { return g_skip && g_cur && g_hash[g_cur] == g_skip; }
-static void HookPad() {
-    static bool done; if (done) return; done = true;
-    auto base = (BYTE *)GetModuleHandleA(nullptr);
-    auto nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
-    HMODULE x = LoadLibraryA("xinput1_3.dll");
-    void *a = (void *)GetProcAddress(x, (char *)2), *b = (void *)GetProcAddress(x, (char *)4);
-    auto imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + nt->OptionalHeader.DataDirectory[1].VirtualAddress);
-    for (; imp->Name; imp++)
-        for (auto t = (void **)(base + imp->FirstThunk); *t; t++)
-            if (*t == a || *t == b) {
-                DWORD o; VirtualProtect(t, 4, PAGE_READWRITE, &o);
-                *t = *t == a ? (void *)H_PadState : (void *)H_PadCaps;
-                VirtualProtect(t, 4, o, &o); Log("manette virtuelle active");
-            }
-}
 static FILE *g_tr; static bool g_wantTrace; static int g_draw;
 static std::string TexStr(IDirect3DBaseTexture9 *b) {
     if (!b) return "-";

@@ -2,6 +2,7 @@
 // leur version HD. On ne lit les blocs qu'au premier SetTexture apres creation.
 #pragma once
 #include <wincrypt.h>
+#include "guides.h"
 #pragma comment(lib, "crypt32.lib")
 
 namespace Ui {
@@ -10,10 +11,20 @@ using LoadFn = HRESULT(WINAPI *)(Dev *, const char *, UINT, UINT, UINT, DWORD,
     D3DFORMAT, D3DPOOL, DWORD, DWORD, D3DCOLOR, void *, PALETTEENTRY *, IDirect3DTexture9 **);
 static const GUID key = {0x91517569, 0x7523, 0x4786, {0xa8, 0x62, 0xb5, 0x74, 0x69, 0x10, 0x28, 0x07}};
 static LoadFn load;
+static std::string guideLanguage;
 static bool enabled = true;
 static unsigned checked, failed, loaded, swaps;
 static std::unordered_map<DWORD, std::unordered_map<std::string, std::string>> files;
-static std::unordered_map<Texture *, bool> candidates; // false avant identification
+enum State { Pending, Shared, Controller };
+static std::unordered_map<Texture *, State> candidates;
+static bool dualSense;
+static void SetController(bool dual) {
+    if (dualSense == dual) return;
+    dualSense = dual;
+    for (auto &entry : candidates)
+        if (entry.second == Controller) entry.second = Pending;
+    Log("UI manette %s", dual ? "DualSense" : "Xbox");
+}
 static Texture *bound[16]; // conserver l'original tant que sa version HD est liee
 
 static DWORD Shape(UINT w, UINT h, D3DFORMAT fmt) {
@@ -35,14 +46,17 @@ static void Init(const std::string &ini) {
     }
     fclose(f);
     Log("UI HD index=%u", count);
+    DWORD language = Guides::GameLanguage();
+    guideLanguage = Guides::Lookup(g_root + "ui\\", language);
+    Log("UI guides LanguageVal=%lu pack=%s", language, guideLanguage.empty() ? "base" : guideLanguage.c_str());
 }
 static void Created(Texture *t, UINT w, UINT h, D3DFORMAT fmt, DWORD usage, D3DPOOL pool) {
     if (files.empty()) return;
     candidates.erase(t); // adresse reutilisee
     if (!usage && pool != D3DPOOL_SYSTEMMEM && pool != D3DPOOL_SCRATCH && files.count(Shape(w, h, fmt)))
-        candidates.emplace(t, false);
+        candidates.emplace(t, Pending);
 }
-static bool Attach(Dev *d, IDirect3DTexture9 *src) {
+static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     D3DSURFACE_DESC q{};
     if (FAILED(src->GetLevelDesc(0, &q))) return false;
     auto group = files.find(Shape(q.Width, q.Height, q.Format));
@@ -67,7 +81,21 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src) {
     for (unsigned i = 0; i < n; i++) sprintf(sha + 2*i, "%02x", digest[i]);
     auto match = group->second.find(sha);
     if (match == group->second.end()) return false;
-    const char *name = match->second.c_str();
+    const auto &file = match->second;
+    // Les UV de la planche PC sont ceux de la 360, pas ceux de la PS3.
+    std::string alt;
+    if (file == "commandes-buttons_360.png" || file == "commandes-buttons_pc.png" ||
+        file == "commandes-buttons_onlive.png") alt = "dual-" + file;
+    if (file == "commandes-controller_360_english.png") alt = "commandes-controller_ps3_english.png";
+    state = alt.empty() ? Shared : Controller;
+    const char *name = file.c_str();
+    if (dualSense && !alt.empty() && GetFileAttributesA((g_root + "ui\\" + alt).c_str()) != INVALID_FILE_ATTRIBUTES)
+        name = alt.c_str();
+    std::string translated;
+    if (q.Width == 1024 && q.Height == 1024) {
+        translated = Guides::File(g_root + "ui\\", guideLanguage, name);
+        if (!translated.empty()) name = translated.c_str();
+    }
     IDirect3DTexture9 *hd = nullptr;
     // Dimensions du PNG, mipmaps filtrees en boite pour les sprites reduits.
     hr = load(d, (g_root + "ui\\" + name).c_str(), UINT(-3), UINT(-3), 0, 0,
@@ -85,15 +113,16 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src) {
 }
 static HRESULT Bind(Dev *d, DWORD stage, Texture *t) {
     auto it = candidates.find(t);
-    if (t && enabled && g_enabled && it != candidates.end() && !it->second) {
+    if (t && enabled && g_enabled && it != candidates.end() && it->second == Pending) {
         // D3DX peut appeler CreateTexture et invalider les iterateurs.
-        if (Attach(d, static_cast<IDirect3DTexture9 *>(t))) candidates[t] = true;
+        State state = Shared;
+        if (Attach(d, static_cast<IDirect3DTexture9 *>(t), state)) candidates[t] = state;
         else candidates.erase(t);
         it = candidates.find(t);
     }
     IUnknown *hd = nullptr;
     DWORD size = sizeof hd;
-    if (t && enabled && g_enabled && it != candidates.end() && it->second)
+    if (t && enabled && g_enabled && it != candidates.end() && it->second != Pending)
         t->GetPrivateData(key, &hd, &size);
     HRESULT hr = hd ? o_SetTex(d, stage, static_cast<Texture *>(hd)) : E_FAIL;
     if (hd) hd->Release();

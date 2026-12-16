@@ -225,7 +225,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     bool k = pid == GetCurrentProcessId() && (GetAsyncKeyState(g_key) & 0x8000);
     if (k && !down) Toggle(d, !g_enabled);
     down = k;
-    Menu::Frame(d);
+    Menu::Frame(d, pid == GetCurrentProcessId());
     if (++g_frame % 30 == 0) {  // pilotage de dev : remaster\cmd.txt contient on | off | shot <nom>
         Blob c; std::string p = g_root + "cmd.txt";
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {
@@ -324,7 +324,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     }
     HookCompile();
     HookRead();
-    static bool menu; if (!menu) { menu = true; if (g_devpad) HookPad(); Menu::HookPage(); }
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookPage(); }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
     if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
     return o;

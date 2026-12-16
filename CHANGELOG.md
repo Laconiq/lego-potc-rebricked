@@ -48,4 +48,8 @@ Aucun pour l'instant.
 
 Code présent, mais pas encore validé. Une entrée monte dans « Non publié » une fois terminée et vérifiée en jeu.
 
-Rien pour l'instant.
+- **Manettes récentes** — le jeu peut lire les commandes d’une DualSense et des manettes Xbox One et Series,
+  avec détection en cours de partie.
+- **Touches et guides de commandes** — pictogrammes Xbox et DualSense en HD et guides sur le fond d’origine.
+  Les deux guides suivent la langue du jeu, avec 16 variantes régionales et l’anglais par défaut.
+  Le choix des icônes est automatique ou manuel dans les réglages.

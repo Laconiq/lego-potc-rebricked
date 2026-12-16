@@ -1,11 +1,13 @@
 // Reglages du remaster. Une ligne dans g_opts = un reglage lu, sauvegarde et affiche dans la page
 // "Parametres Effets" du jeu, que l'on reprend en memoire : ses lignes, sa police, sa navigation, nos textes.
 #pragma once
+#include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
 static const char *const kMode[] = {"Classique", "Anniversary"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
+static const char *const kController[] = {"Xbox", "DualSense", "Auto"};
 static OptRow g_opts[O_COUNT] = {
     {"start", "Version", 1, 0, 1, 1, kMode},
     {"scale", "Résolution interne", 150, 100, 200, 25, nullptr, true},
@@ -24,6 +26,7 @@ static OptRow g_opts[O_COUNT] = {
     {"sharpness", "Netteté", 2, 0, 3, 1, kLvl},
     {"aniso", "Textures nettes de biais", 1, 0, 1, 1, kYes},
     {"hud", "Interface", 1, 0, 1, 1, kUi},
+    {"dualsense", "Icônes de manette", 2, 0, 2, 1, kController},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -34,16 +37,37 @@ static void Load(const std::string &path) {
     ini = path;
     for (auto &o : g_opts) { o.def = o.value; o.value = min(o.hi, max(o.lo, (int)GetPrivateProfileIntA("remaster", o.key, o.value, path.c_str()))); }
     for (int i = 0; i < O_COUNT; i++) atStart[i] = g_opts[i].value;
+    Ui::SetController(Opt(O_CONTROLLER) == 1);
 }
 static void Set(Dev *d, int i, int v) {
     auto &o = g_opts[i]; v = min(o.hi, max(o.lo, v));
     if (i == O_MODE && g_enabled != !!v) Toggle(d, !!v);
     o.value = v; WritePrivateProfileStringA("remaster", o.key, std::to_string(v).c_str(), ini.c_str());
     if (i == O_UIHD) Ui::enabled = !!v;
-    if (i == O_UIHD || i == O_ANISO) FxToggled(d);
+    if (i == O_CONTROLLER) Ui::SetController(v == 2 ? Pads::sony : v == 1);
+    if (i == O_UIHD || i == O_ANISO || i == O_CONTROLLER) FxToggled(d);
 }
-static void Frame(Dev *d) {
+static void Frame(Dev *d, bool focus) {
+    Pads::Update(focus);
+    if (Opt(O_CONTROLLER) == 2 && Ui::dualSense != Pads::sony) { Ui::SetController(Pads::sony); FxToggled(d); }
     for (int i = 0; i < O_COUNT; i++) if (int w = want[i].exchange(0)) Set(d, i, w - 1);
+}
+static void HookPads() {
+    HMODULE x = LoadLibraryA("xinput1_3.dll");
+    if (!x) return;
+    if (g_devpad) Pads::testPad = {H_PadState, H_PadCaps};
+    Pads::Backend legacy{(Pads::StateFn)GetProcAddress(x, (char *)2), (Pads::CapsFn)GetProcAddress(x, (char *)4)};
+    if (!legacy.state || !legacy.caps) return;
+    Pads::Init(legacy, GetPrivateProfileIntA("remaster", "pads", 1, ini.c_str()), g_root + "SDL3.dll");
+    auto base = (BYTE *)GetModuleHandleA(nullptr); auto nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    for (auto imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + nt->OptionalHeader.DataDirectory[1].VirtualAddress); imp->Name; imp++)
+        for (auto t = (void **)(base + imp->FirstThunk); *t; t++)
+            if (*t == (void *)legacy.state || *t == (void *)legacy.caps) {
+                DWORD o;
+                if (!VirtualProtect(t, sizeof *t, PAGE_READWRITE, &o)) continue;
+                *t = *t == (void *)legacy.state ? (void *)Pads::State : (void *)Pads::Caps;
+                VirtualProtect(t, sizeof *t, o, &o);
+            }
 }
 
 // --- la page du jeu. Adresses de LEGOPirates.exe (Steam), verifiees par signature avant de toucher a quoi que ce soit.
@@ -51,7 +75,7 @@ enum { G_BLOOM = 100, G_DOF, G_BLUR, RESET };  // reglages du jeu d'origine, gar
 static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const char *const kGameName[] = {"Halos lumineux", "Flou de profondeur", "Flou de mouvement"};
 struct Page { const char *name; int row[5]; };
 static const Page kPages[] = {
-    {"Général", {O_MODE, O_SCALE, O_UIHD, O_ANISO, RESET}},
+    {"Général", {O_MODE, O_SCALE, O_UIHD, O_CONTROLLER, RESET}},
     {"Ombres et lumière", {O_SHADOWRES, O_SHADOWSOFT, O_AO, G_BLOOM, RESET}},
     {"Eau", {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
     {"Couleurs", {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},

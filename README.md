@@ -12,6 +12,146 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - Désinstaller : supprimer `d3d9.dll` et `remaster/`.
 - `extracted/`, `captures/` et `backup/` contiennent du contenu du jeu : jamais commités.
 
+## Interface HD dans le jeu
+
+**F9** bascule aussi les textures de l’interface. Pour ne garder que les effets
+du remaster, définir `ui=0` dans la section `[remaster]` de `remaster.ini` et
+relancer. En développement, envoyer `ui off` ou `ui on` dans `remaster/cmd.txt`
+pour isoler l’effet sur l’interface sans changer les shaders.
+
+1. Générer les PNG selon la procédure ci-dessous.
+2. Exécuter `tools\test_ui.bat` depuis la racine. Le script compile le proxy,
+   prépare `build/ui/` et lance le test Direct3D 9 dans `build/ui-test/`.
+   Il vérifie chaque texture, les bascules, une réinitialisation du périphérique,
+   un PNG absent et une empreinte inconnue. Pour préparer le pack seul, utiliser
+   `python -B tools/ui_pack.py` avec éventuellement le même `--model` que pour la génération.
+3. Jeu fermé, copier `build/d3d9.dll` à côté de `LEGOPirates.exe` et le contenu
+   de `build/ui/` dans `remaster/ui/` avec son fichier `index.txt`.
+
+Le proxy compare la taille, le format DXT et le SHA-256 du premier niveau de
+texture au premier affichage. Il charge uniquement les PNG correspondants.
+Les textures identiques partagent une entrée et les textures vides sont ignorées.
+Sans pack, ou en cas d’échec de chargement, le jeu conserve les originaux.
+Le journal `remaster/remaster.log` indique les remplacements effectués.
+
+### Génération locale des textures
+
+`python -B tools/ui_hd.py` lit les archives du jeu à l’emplacement défini dans
+`tools/dat.py`. Il décompresse les blocs LZ2K, extrait les textures DDS de
+l’interface et lance Real-ESRGAN ×4 via Vulkan. Le jeu et la DLL restent inchangés.
+
+Ouvrir `extracted/ui/index.html` dans un navigateur pour comparer les PNG sur
+fond sombre, clair ou quadrillé. Les originaux sont dans `original/` et les
+résultats dans le dossier du modèle, sous `extracted/ui/`. Une nouvelle exécution
+réécrit les résultats de ce modèle et la galerie. Le fichier `manifest.json`
+conserve les chemins, les décalages dans les fichiers décompressés et les empreintes
+SHA-256 du niveau DDS principal. Les entrées entièrement transparentes sont
+signalées par `empty` et masquées dans la galerie.
+
+### Où trouver les textures de l’interface
+
+| Éléments | Fichiers dans les archives | Traitement |
+|---|---|---|
+| Portraits et variantes | `stuff/icons/*.tex` et `stuff/icons/*_nxg.gsc` | ×4 |
+| Boussole et pictogrammes | `levels/compassicons/*_nxg.gsc` et `commonobjects/cut_hudbits_nxg.gsc` | ×4 |
+| Cœurs, anneaux, ombre, marqueurs et pièces | `stuff/things_nxg.gsc` | ×4 sur 118 DDS sélectionnés |
+| Menus, commandes, polices | `framework-data/gui/`, `gui/textures/controller_*` et `gui/font/` | ×4 |
+| Logos localisés, dont `lego_potc_fra.nut` | `levels/titles/titles_*_nxg.gsc` | Inventoriés, originaux conservés |
+| Chargement et décors des écrans de progression | `levels/loading/`, `levels/loadingnight/`, `stuff/loading_nxg.gsc`, `stuff/status_screen/`, `levels/statusscreen/` | Inventoriés, originaux conservés |
+
+Dans `stuff/things_nxg.gsc`, la table META associe les noms internes aux DDS
+dans leur ordre de stockage. Les cœurs utilisent `heart_full`, `heart_silver`
+et `heart_water`. Le jeu colore `icon_greyscale` pour les anneaux. Les séries
+`stud_pickup_*` contiennent 32 images chacune en argent, bleu et violet.
+La sélection exclut les normales, les masques de scène et les cubemaps.
+Les écrans légaux et de démo restent également inchangés.
+
+Après la génération, `python -B tools/ui_inventory.py` produit
+`extracted/ui/inventaire-gsc.csv` pour les scènes listées hors boussole.
+Il indique le nom interne, la position du DDS, les dimensions, le format et
+le PNG associé lorsqu’il existe. La galerie accepte aussi les noms internes
+de `stuff/things_nxg.gsc` dans son champ de recherche.
+
+### Installation sur une autre machine Windows
+
+Utiliser Python avec Pillow, NumPy et OpenCV, ainsi qu’un pilote Vulkan.
+Décompresser les [binaires Windows de Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0)
+dans `build/realesrgan/` pour y placer directement `realesrgan-ncnn-vulkan.exe` et
+`models/`. Depuis la racine du dépôt, ces commandes préparent les dépendances.
+
+```powershell
+python -m pip install pillow numpy opencv-python
+New-Item -ItemType Directory -Force build | Out-Null
+Invoke-WebRequest https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip -OutFile build/realesrgan.zip
+if ((Get-FileHash build/realesrgan.zip).Hash -ne 'ABC02804E17982A3BE33675E4D471E91EA374E65B70167ABC09E31ACB412802D') { throw 'Archive inattendue' }
+Expand-Archive build/realesrgan.zip -DestinationPath build/realesrgan
+```
+
+Le traitement fonctionne ensuite hors ligne. Le modèle par défaut est
+`realesrgan-x4plus-anime`. Les options `--model realesrgan-x4plus` et
+`--model realesr-animevideov3` permettent de comparer les variantes.
+`--gpu 0` sélectionne ici la RX 6900 XT. Vérifier le numéro sur une autre
+machine dans le fichier `inference.log` du modèle.
+
+## Manettes Xbox et PlayStation
+
+Le remaster privilégie la manette que le jeu voit déjà via XInput 1.3, y compris
+avec Steam Input. À défaut, il essaie XInput 1.4 puis SDL 3. Les commandes sont
+traduites par position, par exemple Croix correspond à A et Options à Menu.
+Le jeu ne demande que les boutons, les axes et les capacités de la manette.
+Les gâchettes adaptatives et les effets haptiques DualSense ne sont pas gérés.
+
+1. Sous PowerShell, exécuter `./tools/setup_pads.ps1`. Le script vérifie le
+   SHA-256 du SDK SDL officiel puis extrait la version x86 dans `build/`.
+2. Lancer `tools\test_pads.bat` sans manette branchée pour tester deux
+   périphériques virtuels dans le processus de test.
+3. Copier `build/SDL3.dll` et `build/SDL3-LICENSE.txt` dans le dossier
+   `remaster/` du jeu et installer la DLL du mod comme indiqué plus haut.
+   Aucun pilote Windows à installer. Sans SDL, XInput reste disponible.
+
+Dans `remaster/remaster.ini`, section `[remaster]`, le réglage `pads` est lu au démarrage.
+
+| Réglage | Fonction |
+|---|---|
+| `pads=1` | Détection automatique par défaut. Une seule source pour éviter les doubles entrées. |
+| `pads=2` | SDL pour tous les joueurs, utile pour associer une Xbox et une DualSense en coop locale. Désactiver Steam Input pour ce jeu en cas de doublon. |
+| `pads=0` | Entrées d'origine. |
+
+Dans **Paramètres Effets → Général → Icônes de manette**, choisir Auto
+(`dualsense=2`, par défaut), Xbox (`0`) ou DualSense (`1`). Le choix est commun
+aux deux joueurs. Auto suit la première manette détectée. Si Steam Input
+présente une DualSense comme une Xbox, choisir DualSense manuellement.
+En mode automatique, la manette de test `[dev] pad=1` ne prend la main
+qu'en l'absence de manette détectée.
+
+### Régénérer les touches et les guides
+
+Après l'extraction HD, exécuter `./tools/setup_controls.ps1` sous PowerShell.
+Le script récupère [l’illustration du ponton sans texte](https://images.launchbox-app.com/fbf80bf3-4855-4467-b196-b4c6759522a7.jpg)
+depuis [LaunchBox](https://gamesdb.launchbox-app.com/games/images/2456-lego-pirates-of-the-caribbean-the-video-game),
+vérifie son empreinte et l’agrandit localement si Real-ESRGAN est installé.
+Elle reste dans `build/`. Le cadrage reprend celui de l’aide d’origine.
+Avec Node.js et Chrome installés, exécuter ensuite
+`npm install --prefix build playwright-core` puis `python -B tools/controls.py`.
+Le script lit les coordonnées des touches dans les fichiers FT2 du jeu,
+produit les PNG ×4 et rafraîchit la galerie. Les guides sont stockés en
+4096 × 4096 et prévisualisés en 16:9. Les illustrations et leurs consignes
+de génération sont dans `assets/controls/`. La Wii conserve son agrandissement.
+
+Ouvrir `extracted/ui/index.html#commandes` pour comparer les manettes et
+les langues. `python -B tools/ui_pack.py` prépare automatiquement les deux
+guides dans les 16 variantes de `stuff/text/text.csv` (13 langues, dont
+trois ont une seconde variante régionale). Les traductions de cette aide
+sont dans `tools/guides.json`. Les archives PC ne fournissent que les images
+anglaises. Pour un pack monolingue, ajouter par exemple `--language fr` ou
+`--language en` et utiliser un dossier de destination vide pour la distribution.
+
+Copier le pack selon la procédure HD, y compris `guides.txt` et les fichiers
+`guide-*.png`. Au lancement, le mod lit la valeur de registre 32 bits
+`LanguageVal` du jeu, sans la modifier. Le journal indique le code sélectionné.
+Une langue inconnue ou une image absente utilise l’image de base, en anglais
+dans le pack multilingue. Seul le guide demandé est chargé en mémoire.
+
 ## Rendu
 
 `src/fx.h` double les cibles de rendu du jeu et n'utilise les doubles qu'en mode remaster ; en classique tout passe par les originales.
