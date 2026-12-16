@@ -52,6 +52,14 @@ le met à jour avant d'être déclarée finie, dans le même commit que le code.
 « Limites connues » les bugs encore ouverts, et rouvrir une section « Non publié » vide au-dessus. Dès lors, le point de
 comparaison devient la dernière version publiée.
 
+## Livraison
+
+- **Un zip et un installateur `.exe`, au même contenu** : le zip pour ceux qui se méfient d'un `.exe`, l'installateur
+  pour la facilité. Le pack de textures HD est séparé du mod de base. Les textures sont fournies, pas générées chez le joueur.
+- **Ne pas modifier les fichiers du jeu tant qu'une autre solution existe.** Dans l'ordre : remplacer en mémoire par la
+  DLL ; sinon, faire lire au jeu un fichier placé dans `remaster/` ; en dernier recours et avec l'accord de Bastien, un
+  patcheur qui vérifie la version, sauvegarde l'original et sait le restaurer. Le zip devrait alors contenir ce patcheur.
+
 ## Lancer le jeu
 
 - **Jamais par Steam** (`steam://…`) : si une copie du jeu tourne déjà, Steam n'en lance pas d'autre et ne dit rien.
