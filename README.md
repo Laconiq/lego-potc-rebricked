@@ -184,6 +184,25 @@ dans le pack multilingue. Seul le guide demandé est chargé en mémoire.
 - `ps_<empreinte>.hlsl` remplace un shader précompilé du jeu, identifié par l'empreinte FNV-1a de son bytecode.
 - **Échelle** : un personnage fait environ 0,3 unité. Une pénombre de quelques centièmes suffit à effacer l'ombre des arbres.
 
+## Copies automatiques de la sauvegarde
+
+À chaque lancement, si la partie a changé depuis la dernière copie, le mod la copie dans
+`%APPDATA%\DisneyInteractiveStudios\LEGOPirates Backups\<date>_<heure>\`. Les 10 dernières copies sont gardées
+(« Copies de la sauvegarde » dans le menu, `backups` dans `[remaster]`, 0 pour désactiver). Elles restent en place après
+une désinstallation. Un dossier renommé, par exemple `avant le boss`, n'est jamais effacé.
+
+Pour restaurer une copie :
+
+1. Fermer le jeu.
+2. Faire Windows + R et ouvrir `%APPDATA%\DisneyInteractiveStudios`.
+3. Par précaution, copier ailleurs le dossier `LEGOPirates\SavedGames`.
+4. Ouvrir la copie voulue dans `LEGOPirates Backups`, puis copier son contenu (`Slot1`, etc.) dans `LEGOPirates\SavedGames`
+   en remplaçant les fichiers.
+5. Relancer le jeu. Si Steam signale un conflit de sauvegarde, garder les fichiers de cet ordinateur.
+
+Si la copie échoue (disque plein, dossier protégé), le jeu démarre quand même et `remaster/remaster.log` le dit. Avec une
+option `[dev]`, c'est le profil séparé qui est copié, à côté de lui (`src/backup.h`).
+
 ## Développement
 
 Section `[dev]` de `remaster.ini` : `windowed`, `window` (largeur), `level` (ex. `Hub_A`), `pad` (manette virtuelle), `dump`.
@@ -211,4 +230,4 @@ tools/saves.sh load neuve          # aucune partie
 ```
 
 `JEU=<dossier du jeu>` devant la commande vise une copie isolée au lieu du jeu installé par Steam.
-`tools\test_saves.bat` vérifie la séparation et les refus avec un faux jeu et un faux `%APPDATA%`.
+`tools\test_saves.bat` vérifie la séparation, les refus et la copie automatique avec un faux jeu et un faux `%APPDATA%`.

@@ -146,6 +146,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "dev.h"
 #include "fx.h"
 #include "profile.h"
+#include "backup.h"
 #include "wide.h"
 
 // ---------------------------------------------------------------- device
@@ -320,6 +321,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         DeleteFileA((g_root + "remaster.log").c_str()); g_log = fopen((g_root + "remaster.log").c_str(), "a");  // ajout : voir Refuse
         auto ini = g_root + "remaster.ini";
         Log(g_profile.empty() ? "sauvegardes : celles du joueur" : "sauvegardes separees : %s", g_profile.c_str());
+        Log("%s", Backup::report.c_str());
         Ui::Init(ini);
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
         Menu::Load(ini); g_enabled = Opt(O_MODE) != 0; Ui::enabled = Opt(O_UIHD) != 0; kShadowScale = 1 << Opt(O_SHADOWRES);
@@ -345,4 +347,4 @@ extern "C" int WINAPI Proxy_PerfEnd() { return 0; }
 extern "C" DWORD WINAPI Proxy_PerfStatus() { return 0; }
 extern "C" void WINAPI Proxy_PerfOptions(DWORD) {}
 extern "C" void WINAPI Proxy_PerfMarker(D3DCOLOR, LPCWSTR) {}
-BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); } return TRUE; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); Backup::Run(); } return TRUE; }

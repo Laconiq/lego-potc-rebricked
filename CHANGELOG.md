@@ -51,6 +51,8 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
   se règlent séparément, avec effet immédiat. Résolution interne et définition des ombres s'appliquent au lancement suivant.
 - **Logos du lancement** : une touche ou un bouton passe l'écran des logos. Il peut aussi ne plus s'afficher du tout
   (« Paramètres Effets », catégorie Confort).
+- **Sauvegarde copiée à chaque lancement** : si la partie a changé, une copie datée est faite avant que le jeu ne démarre. Les
+  10 dernières sont gardées, nombre réglable de 0 à 50. Pour revenir en arrière, il suffit de recopier un dossier.
 - **Aucun fichier du jeu modifié** : pour désinstaller, supprimer `d3d9.dll` et le dossier `remaster/`.
 
 ### Bugs du jeu d'origine corrigés

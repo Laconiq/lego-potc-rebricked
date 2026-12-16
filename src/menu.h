@@ -3,7 +3,7 @@
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
 static const char *const kMode[] = {"Classique", "Anniversary"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
@@ -32,6 +32,7 @@ static OptRow g_opts[O_COUNT] = {
     {"format", "Format de la fenêtre", 0, 0, 3, 1, kFormat},
     {"cinematics", "Cinématiques", 0, 0, 1, 1, kCine},
     {"logos", "Logos au lancement", 1, 0, 1, 1, kYes, true},
+    {"backups", "Copies de la sauvegarde", 10, 0, 50, 5, nullptr, true},  // lu aussi par backup.h, au chargement
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -87,7 +88,7 @@ static const Page kPages[] = {
     {"Eau", {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
     {"Couleurs", {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {"Finesse", {O_AA, O_SHARP, O_ANISO, G_DOF, G_BLUR}},
-    {"Confort", {O_LOGOS, RESET}, 2},
+    {"Confort", {O_LOGOS, O_BACKUPS, RESET}, 3},
 };
 static const int kPageN = sizeof kPages / sizeof *kPages; static int page;
 static int &I(DWORD a) { return *(int *)a; }
@@ -98,7 +99,7 @@ static void Describe(int line, std::string &name, std::string &value) {
     if (id == RESET) { name = page ? "Réinitialiser cette catégorie" : "Tout réinitialiser"; value.clear(); return; }
     if (id >= G_BLOOM) { name = kGameName[id - G_BLOOM]; value = kYes[!!Game(id)]; return; }
     auto &o = g_opts[id]; name = o.label;
-    value = o.names ? o.names[o.value] : std::to_string(o.value) + (id == O_SCALE ? " %" : "/10");
+    value = o.names ? o.names[o.value] : std::to_string(o.value) + (id == O_SCALE ? " %" : id == O_BACKUPS ? "" : "/10");
     if (o.restart && o.value != atStart[id]) value += " (au prochain lancement)";
 }
 static void Reset(int id) { if (id < O_COUNT) want[id] = g_opts[id].def + 1; else if (id != RESET) Game(id) = 1; }

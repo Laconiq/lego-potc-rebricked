@@ -7,8 +7,9 @@
 #include <string>
 static int Fail(const char *s) { printf("  ECHEC : %s\n", s); return 2; }
 int main(int n, char **a) {
-    volatile auto keep = &Direct3DCreate9; (void)keep;  // charge d3d9.dll avant main, comme le jeu
     std::string want = n > 1 ? a[1] : "";
+    // L'import charge d3d9.dll avant main, comme dans le jeu ; l'appel ouvre le journal, sauf pour "tient" : l'essai doit pouvoir l'effacer.
+    if (want != "tient") if (auto d = Direct3DCreate9(D3D_SDK_VERSION)) d->Release();
     char p[MAX_PATH], env[MAX_PATH]; GetEnvironmentVariableA("APPDATA", env, MAX_PATH);
     if (FAILED(SHGetFolderPathA(nullptr, CSIDL_APPDATA, nullptr, 0, p))) return Fail("SHGetFolderPathA");
     bool separate = GetFileAttributesA((std::string(p) + "\\.verrou").c_str()) != INVALID_FILE_ATTRIBUTES;
