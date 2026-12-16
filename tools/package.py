@@ -3,7 +3,8 @@
     python -B tools/package.py [--ui <pack folder>] [--verify]
 
 Output: build/package/<version>/. The DLL is built as the released version (build.bat release, no classic mode).
-The HD pack is taken as tools/ui_pack.py prepared it (build/ui): it is never regenerated here.
+The HD pack is taken as tools/ui_pack.py prepared it (build/ui): it is never regenerated here, and
+tools/pack_check.py must find every texture group in it first.
 --verify runs the installer in throwaway folders (fake game) and checks: same files as the zips, an update keeps
 remaster.ini, a foreign d3d9.dll is never overwritten, uninstalling removes everything.
 Needs: Visual Studio 2022 (build.bat), Inno Setup 6 (winget install JRSoftware.InnoSetup).
@@ -20,6 +21,8 @@ import tempfile
 import time
 import zipfile
 from pathlib import Path
+
+import pack_check
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / 'build'
@@ -143,6 +146,9 @@ def main():
     ui = a.ui.resolve()
     if not (ui / 'index.txt').is_file():
         fail(f'HD pack missing ({ui}): prepare it with python -B tools/ui_pack.py, or pass --ui')
+    incomplete = pack_check.check(ui)
+    if incomplete:
+        fail('incomplete HD pack, nothing built:\n  ' + '\n  '.join(incomplete))
 
     if subprocess.run(['cmd', '/c', str(ROOT / 'build.bat'), 'release'], cwd=ROOT).returncode or b'Rebricked' not in (BUILD / 'd3d9.dll').read_bytes():
         fail('building the released version failed')

@@ -1,0 +1,81 @@
+"""Checks a prepared HD pack before it is shipped: every texture group, every listed file, nothing extra.
+
+    python -B tools/pack_check.py [pack folder, default build/ui]
+
+The 0.9.0 pack went out without its skies, loading artwork, logos, flames and particles: the local batch came from a
+partial extraction and nothing compared it with what the generators produce. The counts below are that reference.
+When a generator deliberately adds or removes textures, update its count here in the same commit.
+"""
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# index.txt: distinct textures per file name prefix (tools/ui_hd.py, then tools/ui_pack.py).
+INDEX = {
+    'compass': 130, 'controls': 6, 'fonts': 2, 'hud': 25, 'logos': 9, 'loading': 18, 'menus': 13,
+    'minifigs': 541, 'particles': 35, 'portraits': 211, 'progress': 17, 'skies': 61, 'studs': 96,
+}
+# Side indexes written by their own generators, in lines.
+SIDES = {'scenery.txt': 182, 'foliage.txt': 30, 'sails.txt': 22, 'costumes/index.txt': 83}
+
+
+def entries(path, columns):
+    lines = path.read_text(encoding='ascii').splitlines() if path.is_file() else []
+    rows = [line.split(' ') for line in lines if line]
+    bad = [line for line, row in zip(lines, rows) if len(row) not in columns]
+    if bad:
+        raise ValueError(f'{path.name}: malformed line {bad[0]!r}')
+    return rows
+
+
+def check(ui):
+    """Returns the list of problems, empty when the pack is complete."""
+    errors = []
+    listed = {'index.txt', 'guides.txt', *SIDES}
+    try:
+        index = entries(ui / 'index.txt', {5})
+        counts = {}
+        for row in index:
+            group = row[4].split('-')[0]
+            counts[group] = counts.get(group, 0) + 1
+            listed.add(row[4])
+        for group in sorted(INDEX.keys() | counts.keys()):
+            want, got = INDEX.get(group, 0), counts.get(group, 0)
+            if want != got:
+                errors.append(f'index.txt: {got} {group} textures, {want} expected')
+        # The pad pictures have a DualSense twin (ui_pack.replacements).
+        for row in index:
+            twin = ui / ('dual-' + row[4])
+            if twin.is_file():
+                listed.add(twin.name)
+        for side, want in SIDES.items():
+            rows = entries(ui / side, {3, 4} if side.startswith('costumes/') else {5})
+            if len(rows) != want:
+                errors.append(f'{side}: {len(rows)} lines, {want} expected')
+            if side.startswith('costumes/'):
+                listed.update(f'costumes/{row[0]}-{piece}.png' for row in rows for piece in ('leg', 'hips'))
+            else:
+                listed.update(row[4] for row in rows)
+        codes = {row[1] for row in entries(ui / 'guides.txt', {2})}
+        if not codes:
+            errors.append('guides.txt: no language guide')
+        listed.update(f'guide-{pad}-{code}.png' for code in codes for pad in ('xbox', 'dual'))
+    except ValueError as e:
+        errors.append(str(e))
+    present = {p.relative_to(ui).as_posix() for p in ui.rglob('*') if p.is_file()}
+    missing = sorted(listed - present)
+    extra = sorted(present - listed)
+    if missing:
+        errors.append(f'{len(missing)} listed files missing, e.g. {missing[:3]}')
+    if extra:
+        errors.append(f'{len(extra)} files listed nowhere, e.g. {extra[:3]}')
+    return errors
+
+
+if __name__ == '__main__':
+    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'build/ui'
+    problems = check(folder.resolve())
+    for p in problems:
+        print('FAILED', p)
+    sys.exit(1 if problems else print(f'HD pack complete: {folder}'))

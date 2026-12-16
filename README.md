@@ -172,7 +172,8 @@ LEGO pieces, geometry and the underwater color maps untouched.
 
 `python -B tools/ui_hd.py` reads the game archives at the location set in `tools/dat.py`. It decompresses the LZ2K blocks,
 extracts the DDS textures of the interface, minifigures, skies and particles, then runs Real-ESRGAN ×4 through Vulkan.
-The game and the DLL stay unchanged.
+The game and the DLL stay unchanged. The inventory is always rebuilt in full; with `--missing`, only textures that have
+no result yet go through Real-ESRGAN, which completes a partial batch in minutes.
 
 Open `extracted/ui/index.html` in a browser to compare the PNGs on a dark, light or checkered background. The originals
 are in `original/` and the results in the model's folder, under `extracted/ui/`. A new run rewrites that model's results
@@ -357,7 +358,10 @@ mode is unreachable) and stores in `build/package/<version>/`:
   and `Rebricked-CREDITS.txt` (`release/CREDITS.txt`, author and third-party resources with their licenses).
   No `remaster.ini`: the player's own is kept.
 - `Rebricked-<version>-hd-textures.zip`: `remaster/ui/`, copied from `build/ui` as `tools/ui_pack.py` prepared it (`--ui`
-  for another folder). Nothing is regenerated.
+  for another folder). Nothing is regenerated. Before building anything, `tools/pack_check.py` compares the pack with
+  the expected count of each texture group (61 skies, 18 loading images, 9 logos, 35 flames and particle sheets, 17
+  progress screens and so on), checks that every listed file exists and refuses files listed nowhere. Run it alone with
+  `python -B tools/pack_check.py [folder]`. When a generator deliberately changes a count, update it there.
 - `Rebricked-<version>-setup.exe` (Inno Setup, `tools/installer.iss`): the same files, with the HD pack as a checkbox. It
   looks for the game in the Steam libraries, replaces `remaster/shaders` and `remaster/ui` entirely, refuses a `d3d9.dll`
   that is not its own (ReShade) and uninstalls from `remaster/uninstall/`.

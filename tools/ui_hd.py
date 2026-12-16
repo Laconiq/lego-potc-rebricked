@@ -355,11 +355,14 @@ def texture_model(entry, model):
     return 'realesrgan-x4plus' if model == MODEL and natural else model
 
 
-def upscale(entries, model, gpu):
+def upscale(entries, model, gpu, missing=False):
     dest = OUT / model
     dest.mkdir(exist_ok=True)
     batches = {}
     for entry in entries:
+        # Empty textures are never shipped.
+        if missing and (entry['empty'] or (dest / entry['file']).exists()):
+            continue
         batches.setdefault(texture_model(entry, model), []).append(entry)
     with (dest / 'inference.log').open('wb') as log:
         for batch_model, batch in batches.items():
@@ -385,11 +388,13 @@ def main():
     parser.add_argument('--gpu', type=int, default=0)
     parser.add_argument('--model', choices=[MODEL, 'realesrgan-x4plus', 'realesr-animevideov3'],
                         default=MODEL)
+    parser.add_argument('--missing', action='store_true',
+                        help='only upscale textures that have no result yet; the inventory is always rebuilt')
     args = parser.parse_args()
     if not ENGINE.exists():
         parser.error(f'Install Real-ESRGAN in {ENGINE.parent} (see README.md)')
     entries = extract()
-    upscale(entries, args.model, args.gpu)
+    upscale(entries, args.model, args.gpu, args.missing)
     manifest = json.dumps(entries, ensure_ascii=False, indent=2)
     (OUT / 'manifest.json').write_text(manifest, encoding='utf-8')
     write_gallery(entries, args.model)

@@ -6,6 +6,9 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Image
 
+- **Complete HD texture pack**: the 0.9.0 pack left out the 61 skies, the day and night loading artwork, the chapter
+  select, the game logos, the progress screens, the animated flames and the smoke and splash sheets. They are all
+  included now.
 - **HD vegetation**: the texture pack sharpens 30 textures for palm fronds, tropical leaves, shrubs and grass.
   A breeze bends their tips. Adjust the wind in General or set it to zero to keep just the sharper plants.
 - **HD seabeds** show fine grain and shallow ripples in wet sand, with sharper seaweed, pebbles and rocks
