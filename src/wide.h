@@ -16,8 +16,13 @@ static float __fastcall H_Aspect(void *) {
     return text || !memcmp((void *)at, hud, 6) ? HudRatio() : g_ratio;
 }
 static bool Code(DWORD at, const char *want, const void *put, size_t n) {
-    if (memcmp((void *)at, want, n)) return false;
-    DWORD o; VirtualProtect((void *)at, n, PAGE_EXECUTE_READWRITE, &o); memcpy((void *)at, put, n); VirtualProtect((void *)at, n, o, &o);
+    // L'adresse du jeu peut être absente dans un autre exécutable (test_ui).
+    BYTE bytes[16]; SIZE_T got;
+    if (n > sizeof bytes || !ReadProcessMemory(GetCurrentProcess(), (void *)at, bytes, n, &got) ||
+        got != n || memcmp(bytes, want, n)) return false;
+    DWORD o;
+    if (!VirtualProtect((void *)at, n, PAGE_EXECUTE_READWRITE, &o)) return false;
+    memcpy((void *)at, put, n); VirtualProtect((void *)at, n, o, &o);
     FlushInstructionCache(GetCurrentProcess(), (void *)at, n); return true;
 }
 // Cinematiques : champ vertical = pellicule * (hauteur / largeur) / focale. Au-dela de 16/9 le jeu rognait le haut et le bas ;
