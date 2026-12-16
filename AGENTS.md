@@ -60,6 +60,14 @@ comparaison devient la dernière version publiée.
   DLL ; sinon, faire lire au jeu un fichier placé dans `remaster/` ; en dernier recours et avec l'accord de Bastien, un
   patcheur qui vérifie la version, sauvegarde l'original et sait le restaurer. Le zip devrait alors contenir ce patcheur.
 
+## Mode classique : pour nous, jamais pour le joueur
+
+- **La version publiée n'a qu'un mode : le remaster.** Qui veut le jeu d'origine désinstalle le mod.
+- La bascule original / remaster (F9) sert au développement : comparer, trancher « mod ou jeu d'origine ? », et faire les
+  captures avant / après qui montrent ce que le mod apporte. La garder en état de marche dans la version de développement.
+- Dans la version publiée, rien ne permet d'y accéder : ni touche, ni ligne de menu, ni réglage de `remaster.ini`.
+- Ne pas la présenter comme une fonction du mod : pas dans le patch note, ni sur les pages de publication.
+
 ## Lancer le jeu
 
 - **Jamais par Steam** (`steam://…`) : si une copie du jeu tourne déjà, Steam n'en lance pas d'autre et ne dit rien.

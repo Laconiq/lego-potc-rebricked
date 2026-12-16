@@ -31,7 +31,6 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 
 ### Confort
 
-- **F9 : original ou remaster**, instantanément et en pleine partie. La touche se change dans `remaster.ini`.
 - **Aucun fichier du jeu modifié** : pour désinstaller, supprimer `d3d9.dll` et le dossier `remaster/`.
 
 ### Bugs du jeu d'origine corrigés
