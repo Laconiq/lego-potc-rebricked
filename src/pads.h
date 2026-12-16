@@ -1,5 +1,5 @@
 // Le jeu PC ne demande que l'état et les capacités XInput. SDL reste facultative.
-// Seul le thread de rendu manipule SDL. Le jeu lit un instantané par image.
+// Seul le thread de rendu manipule SDL, sauf End() à la fermeture. Le jeu lit un instantané par image.
 #pragma once
 #include <xinput.h>
 
@@ -27,7 +27,26 @@ struct Api {
     unsigned short (__cdecl *GetGamepadVendor)(void *);
     short (__cdecl *GetGamepadAxis)(void *, int);
     bool (__cdecl *GetGamepadButton)(void *, int);
-    bool Load(const std::string &path) {
+    int (__cdecl *GetGamepadTypeForID)(unsigned);
+    bool (__cdecl *SetGamepadLED)(void *, BYTE, BYTE, BYTE);
+    bool (__cdecl *SendGamepadEffect)(void *, const void *, int);
+    bool (__cdecl *SetHintWithPriority)(const char *, const char *, int);
+    // Steam Input cache à SDL les manettes qu'il présente déjà en XInput, par une liste « 0xVVVV/0xPPPP,... ». On en retire les
+    // DualSense, pour leur lumière. Leurs commandes ne sont lues que si XInput ne voit rien : aucune entrée en double.
+    void Unhide() {
+        static const char name[] = "SDL_GAMECONTROLLER_IGNORE_DEVICES";
+        std::string list(GetEnvironmentVariableA(name, nullptr, 0), 0), kept;
+        if (list.empty()) return;
+        list.resize(GetEnvironmentVariableA(name, &list[0], (DWORD)list.size()));
+        for (size_t i = 0, e; i < list.size(); i = e + 1) {
+            e = min(list.find(',', i), list.size());
+            auto id = list.substr(i, e - i);
+            if (_stricmp(id.c_str(), "0x054c/0x0ce6") && _stricmp(id.c_str(), "0x054c/0x0df2")) kept += id + ',';
+        }
+        SetHintWithPriority(name, kept.c_str(), 2);
+        SetHintWithPriority("SDL_GAMECONTROLLER_ALLOW_STEAM_VIRTUAL_GAMEPAD", "0", 2);  // la même, vue par Steam : XInput la donne déjà
+    }
+    bool Load(const std::string &path, bool unhide) {
         HMODULE lib = LoadLibraryA(path.c_str());
         if (!lib) return false;
 #define PAD_API(name) if (!(name = (decltype(name))GetProcAddress(lib, "SDL_" #name))) return false
@@ -35,7 +54,10 @@ struct Api {
         PAD_API(GetGamepads); PAD_API(free); PAD_API(UpdateGamepads); PAD_API(OpenGamepad);
         PAD_API(CloseGamepad); PAD_API(GamepadConnected); PAD_API(GetGamepadType);
         PAD_API(GetGamepadVendor); PAD_API(GetGamepadAxis); PAD_API(GetGamepadButton);
+        PAD_API(GetGamepadTypeForID); PAD_API(SetGamepadLED); PAD_API(SendGamepadEffect);
+        PAD_API(SetHintWithPriority);
 #undef PAD_API
+        if (unhide) Unhide();
         if (!InitSubSystem(0x2000)) return false;
         SetGamepadEventsEnabled(false);
         SetJoystickEventsEnabled(false);
@@ -52,6 +74,16 @@ struct Snapshot { Backend native; XINPUT_STATE state[4]; bool connected[4]; };
 static Snapshot frame;
 static SRWLOCK lock = SRWLOCK_INIT;
 static volatile long present; // manettes vues par le jeu, un bit par place
+
+// Barre lumineuse des DualSense, ouvertes ici en plus des places ci-dessus : SDL compte les ouvertures d'une même manette,
+// et le jeu peut lire celle-ci par XInput (Steam Input) pendant que SDL ne sert qu'à la lumière.
+static const unsigned kFree = 1u << 24, kUnset = ~0u;  // lumière rendue à la manette ; rien d'envoyé
+struct Lamp { unsigned id; void *pad; unsigned shown; DWORD at; };
+static Lamp lamps[4];
+static bool light = true;
+static unsigned tint[4] = {0x0000ff, 0x00ff00, kFree, kFree};  // couleur voulue par joueur, RRGGBB
+static SRWLOCK sdl = SRWLOCK_INIT;
+static bool ended;
 
 static DWORD WINAPI State(DWORD i, XINPUT_STATE *s) {
     if (i >= 4 || !s) return ERROR_BAD_ARGUMENTS;
@@ -116,6 +148,51 @@ static void Scan() {
     }
     api.free(ids);
 }
+static void Paint(Lamp &l, unsigned c) {
+    DWORD now = GetTickCount();
+    if (l.shown == c && (c == kFree || now - l.at < 5000)) return;  // répétée, car Steam règle parfois la sienne
+    l.shown = c; l.at = now;
+    if (c != kFree) { api.SetGamepadLED(l.pad, BYTE(c >> 16), BYTE(c >> 8), BYTE(c)); return; }
+    // Rapport de sortie DualSense, sans son en-tête : le bit 3 du deuxième octet rend les lumières au micrologiciel.
+    BYTE effect[47] = {0, 0x08};
+    api.SendGamepadEffect(l.pad, effect, sizeof effect);
+}
+static void Drop(Lamp &l) { if (l.pad) { Paint(l, kFree); api.CloseGamepad(l.pad); } l = {}; }
+static void ScanLamps() {
+    for (auto &l : lamps) if (l.pad && !api.GamepadConnected(l.pad)) { api.CloseGamepad(l.pad); l = {}; }
+    int count = 0, n = 0, seen = 0;
+    auto ids = api.GetGamepads(&count);
+    unsigned want[4] = {};
+    if (!selected.state) for (int i = 0; i < 4; i++) { if (slots[i].pad && api.GetGamepadType(slots[i].pad) == 6) want[i] = slots[i].id; }
+    else if (light) {
+        // XInput ne dit pas quelle manette est la DualSense : on n'allume que s'il n'y a aucun doute, toutes l'étant.
+        int at[4];
+        XINPUT_STATE s{};
+        for (DWORD i = 0; i < 4; i++) if (!selected.state(i, &s)) at[seen++] = i;
+        for (int j = 0; ids && j < count; j++) if (api.GetGamepadTypeForID(ids[j]) == 6 && n++ < seen) want[at[n - 1]] = ids[j];
+        if (n != seen) memset(want, 0, sizeof want);
+    }
+    api.free(ids);
+    for (int i = 0; i < 4; i++) if (lamps[i].id != want[i]) {
+        Drop(lamps[i]);
+        if (want[i]) if (auto pad = api.OpenGamepad(want[i])) { lamps[i] = {want[i], pad, kUnset, 0}; Log("DualSense du joueur %d : lumiere%s", i + 1, selected.state ? ", commandes par XInput" : ""); }
+    }
+}
+// Fermeture du jeu : les lumières reviennent à la manette. Fermer une manette attend que SDL ait tout envoyé.
+static void End() {
+    for (int i = 0; !TryAcquireSRWLockExclusive(&sdl); i++) { if (i >= 50) return; Sleep(10); }
+    if (!ended && ready) {
+        int n = 0;
+        for (int i = 0; i < 4; i++) {
+            if (lamps[i].pad) n++;
+            Drop(lamps[i]);
+            if (slots[i].pad) { api.CloseGamepad(slots[i].pad); slots[i] = {}; }
+        }
+        Log("manettes : %d lumiere(s) rendue(s)", n);
+    }
+    ended = true;
+    ReleaseSRWLockExclusive(&sdl);
+}
 static XINPUT_GAMEPAD Read(void *pad) {
     // SDL_GAMEPAD_BUTTON_SOUTH ... DPAD_RIGHT, par position physique.
     static constexpr WORD buttons[] = {0x1000,0x2000,0x4000,0x8000,32,0,16,64,128,256,512,1,2,4,8};
@@ -129,12 +206,12 @@ static XINPUT_GAMEPAD Read(void *pad) {
     g.bLeftTrigger = BYTE(axis(4) >> 7); g.bRightTrigger = BYTE(axis(5) >> 7);
     return g;
 }
-static void Update(bool focus) {
-    if (!mode) return;
+static void Refresh(bool focus) {
     DWORD now = GetTickCount();
     bool scan = !scanned || (LONG)(now - nextScan) >= 0;
     if (ready && (!selected.state || scan)) api.UpdateGamepads();
-    if (scan) { Scan(); scanned = true; nextScan = now + 500; }
+    if (scan) { Scan(); if (ready) ScanLamps(); scanned = true; nextScan = now + 500; }
+    for (int i = 0; i < 4; ++i) if (lamps[i].pad) Paint(lamps[i], light ? tint[i] : kFree);
     Snapshot snap{selected};
     sony = false;
     bool first = true;
@@ -153,6 +230,12 @@ static void Update(bool focus) {
     frame = snap;
     ReleaseSRWLockExclusive(&lock);
 }
+static void Update(bool focus) {
+    if (!mode) return;
+    AcquireSRWLockExclusive(&sdl);
+    if (!ended) Refresh(focus);
+    ReleaseSRWLockExclusive(&sdl);
+}
 static void Init(Backend legacy, int setting, const std::string &path) {
     original = legacy;
     frame.native = original;
@@ -164,7 +247,7 @@ static void Init(Backend legacy, int setting, const std::string &path) {
     if (HMODULE m = LoadLibraryExW(L"xinput1_4.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32)) {
         modern = {(StateFn)GetProcAddress(m, "XInputGetState"), (CapsFn)GetProcAddress(m, "XInputGetCapabilities")};
     }
-    ready = api.Load(path);
+    ready = api.Load(path, mode == 1);
     Log("Manettes mode %d, SDL3 %s, XInput 1.4 %s", mode, ready ? "OK" : "absente", modern.state ? "OK" : "absent");
     Update(true);
 }

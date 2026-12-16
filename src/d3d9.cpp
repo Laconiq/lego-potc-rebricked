@@ -344,7 +344,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookCompile();
     WideInit();
     HookRead();
-    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookPage(); Join::Init(); }
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); Join::Init(); }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
     if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
     return o;

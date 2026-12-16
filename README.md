@@ -176,8 +176,8 @@ Les gâchettes adaptatives et les effets haptiques DualSense ne sont pas gérés
 
 1. Sous PowerShell, exécuter `./tools/setup_pads.ps1`. Le script vérifie le
    SHA-256 du SDK SDL officiel puis extrait la version x86 dans `build/`.
-2. Lancer `tools\test_pads.bat` sans manette branchée pour tester deux
-   périphériques virtuels dans le processus de test.
+2. Lancer `tools\test_pads.bat` pour tester des périphériques virtuels dans le
+   processus de test. Les vraies manettes branchées sont ignorées.
 3. Copier `build/SDL3.dll` et `build/SDL3-LICENSE.txt` dans le dossier
    `remaster/` du jeu et installer la DLL du mod comme indiqué plus haut.
    Aucun pilote Windows à installer. Sans SDL, XInput reste disponible.
@@ -190,12 +190,27 @@ Dans `remaster/remaster.ini`, section `[remaster]`, le réglage `pads` est lu au
 | `pads=2` | SDL pour tous les joueurs, utile pour associer une Xbox et une DualSense en coop locale. Désactiver Steam Input pour ce jeu en cas de doublon. |
 | `pads=0` | Entrées d'origine. |
 
-Dans **Paramètres Effets → Général → Icônes de manette**, choisir Auto
+Dans **Paramètres Effets → Manette → Icônes de manette**, choisir Auto
 (`dualsense=2`, par défaut), Xbox (`0`) ou DualSense (`1`). Le choix est commun
 aux deux joueurs. Auto suit la première manette détectée. Si Steam Input
 présente une DualSense comme une Xbox, choisir DualSense manuellement.
 En mode automatique, la manette de test `[dev] pad=1` ne prend la main
 qu'en l'absence de manette détectée.
+
+### Barre lumineuse de la DualSense
+
+Bleue pour le joueur 1, verte pour le joueur 2, rouge au dernier cœur. Réglage
+**Paramètres Effets → Manette → Lumière de la DualSense**, ou `lightbar=0`.
+
+- Le premier qui appuie devient le joueur 1, quelle que soit sa manette : la couleur suit
+  la table du jeu (`Lights` dans `src/menu.h`), pas l'ordre de branchement.
+- Steam Input cache la DualSense à SDL par la variable `SDL_GAMECONTROLLER_IGNORE_DEVICES`.
+  Avec `pads=1`, le mod l'en retire. Si XInput voit déjà la manette, SDL ne sert qu'à la
+  lumière. S'il voit aussi une autre manette, la lumière n'est pas touchée : rien ne dit
+  laquelle est la DualSense.
+- À la fermeture du jeu, la manette reprend sa lumière habituelle. Si le jeu est tué ou
+  plante, elle garde la dernière couleur jusqu'à ce qu'on la débranche.
+- Rien avec `pads=0` ou sans SDL.
 
 ### Régénérer les touches et les guides
 

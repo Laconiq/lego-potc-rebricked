@@ -3,11 +3,11 @@
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_LIGHT, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
 static const char *const kMode[] = {"Classique", "Anniversary"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
-static const char *const kController[] = {"Xbox", "DualSense", "Auto"};
+static const char *const kController[] = {"Xbox", "DualSense", "Auto"}, *const kLamp[] = {"D'origine", "Couleur du joueur"};
 static const char *const kWin[] = {"Plein écran", "Fenêtre"}, *const kFormat[] = {"Libre", "16/9", "21/9", "32/9"}, *const kCine[] = {"Image large", "Bandes noires"}, *const kJoin[] = {"Au début du niveau", "Toujours"};
 static OptRow g_opts[O_COUNT] = {
     {"start", "Version", 1, 0, 1, 1, kMode},
@@ -35,6 +35,7 @@ static OptRow g_opts[O_COUNT] = {
     {"backups", "Copies de la sauvegarde", 10, 0, 50, 5, nullptr, true},  // lu aussi par backup.h, au chargement
     {"join", "Invitation du joueur 2", 0, 0, 1, 1, kJoin},
     {"hudsize", "Taille du HUD", 80, 60, 120, 10, nullptr},  // 100 : taille du jeu d'origine
+    {"lightbar", "Lumière de la DualSense", 1, 0, 1, 1, kLamp},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -57,8 +58,9 @@ static void Set(Dev *d, int i, int v) {
     if (i == O_FORMAT) WindowFormat();
     if (i == O_HUDSIZE) g_hudSize = v / 100.f;
 }
+static void Lights();
 static void Frame(Dev *d, bool focus) {
-    Pads::Update(focus);
+    Lights(); Pads::Update(focus);
     if (Opt(O_CONTROLLER) == 2 && Ui::dualSense != Pads::sony) { Ui::SetController(Pads::sony); FxToggled(d); }
     for (int i = 0; i < O_COUNT; i++) if (int w = want[i].exchange(0)) Set(d, i, w - 1);
 }
@@ -85,12 +87,13 @@ enum { G_BLOOM = 100, G_DOF, G_BLUR, RESET };  // reglages du jeu d'origine, gar
 static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const char *const kGameName[] = {"Halos lumineux", "Flou de profondeur", "Flou de mouvement"};
 struct Page { const char *name; int row[5]; int n = 5; };
 static const Page kPages[] = {
-    {"Général", {O_MODE, O_SCALE, O_UIHD, O_CONTROLLER, RESET}},
+    {"Général", {O_MODE, O_SCALE, O_UIHD, RESET}, 4},
     {"Écran", {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
     {"Ombres et lumière", {O_SHADOWRES, O_SHADOWSOFT, O_AO, G_BLOOM, RESET}},
     {"Eau", {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
     {"Couleurs", {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {"Finesse", {O_AA, O_SHARP, O_ANISO, G_DOF, G_BLUR}},
+    {"Manette", {O_CONTROLLER, O_LIGHT, RESET}, 3},
     {"Confort", {O_HUDSIZE, O_JOIN, O_LOGOS, O_BACKUPS, RESET}},
 };
 static const int kPageN = sizeof kPages / sizeof *kPages; static int page;
@@ -140,6 +143,37 @@ static void __cdecl Input(BYTE *menu) {
 }
 
 static bool Same(DWORD a, const char *sig, size_t n) { BYTE b[16]; SIZE_T got; return ReadProcessMemory(GetCurrentProcess(), (void *)a, b, n, &got) && got == n && !memcmp(b, sig, n); }
+// Couleur de la DualSense : celle de l'anneau du joueur, rouge au dernier coeur. Calcul des coeurs repris du dessin du jeu (0x7cd020) :
+// +0xe25 points de vie au maximum, +0xe26 restants ; un coeur en vaut deux dans certains modes, sauf aux commandes (+0x6ec).
+static bool LastHeart(int player) {
+    static const bool known = Same(0x7cd143, "\x8a\x87\x25\x0e\x00\x00", 6) && Same(0x7cd16f, "\x0f\xbe\x8f\x26\x0e\x00\x00", 7) && Same(0x7cd1fd, "\x83\x3d\x58\xd2\xf6\x00\x02", 7);
+    auto who = known ? ((BYTE **)0xf772f0)[player] : nullptr;
+    if (!who || !(*(DWORD *)(who + 0x50) & 0x400)) return false;  // pas dirige par un joueur
+    int most = who[0xe25], left = (signed char)who[0xe26];
+    if (I(0xf6d258) == 2 || (I(0xf77548) && !*(void **)(who + 0x6ec))) most = (most + 1) / 2, left = (left + 1) / 2;
+    return most > 1 && left <= 1;
+}
+// Le premier qui appuie devient le joueur 1, avec n'importe quelle manette : le jeu garde en 0xc93a10 le numero de celle de chaque joueur, ou -1.
+static void Lights() {
+    static const unsigned ring[] = {0x0000ff, 0x00ff00};
+    static const bool known = Same(0x4723ed, "\x66\x89\x3c\x75\x10\x3a\xc9\x00", 8);
+    Pads::light = Opt(O_LIGHT) != 0;
+    auto port = (const short *)0xc93a10;
+    for (int i = 0; i < 4; i++) {
+        bool held = known && (port[0] == i || port[1] == i);
+        int player = held ? port[0] != i : known && port[0] >= 0 ? 1 : i > 0;  // pas encore en jeu : la place qu'elle prendrait
+        Pads::tint[i] = (held || !known) && LastHeart(player) ? 0xff0000 : ring[player];
+    }
+}
+static void WINAPI H_Exit(UINT code) { Pads::End(); ExitProcess(code); }
+static void HookExit() {  // fermeture normale du jeu, quel que soit le chemin
+    auto base = (BYTE *)GetModuleHandleA(nullptr); auto nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    void *real = (void *)GetProcAddress(GetModuleHandleA("kernel32.dll"), "ExitProcess");
+    for (auto imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + nt->OptionalHeader.DataDirectory[1].VirtualAddress); imp->Name; imp++)
+        for (auto t = (void **)(base + imp->FirstThunk); *t; t++)
+            if (*t == real) { DWORD o; if (VirtualProtect(t, sizeof *t, PAGE_READWRITE, &o)) { *t = (void *)H_Exit; VirtualProtect(t, sizeof *t, o, &o); } return; }
+}
+
 static void HookPage() {
     // Table des pages de pause : { numero, ouverture, dessin, touches... }
     if (!Same(0xdff23c, "\xe9\x03\x00\x00\xb0\x99\x5a\x00\x70\x9c\x5b\x00\xc0\x99\x5a\x00", 16) || !Same(0x5b4520, "\x8a\x44\x24\x0c\x83\xec\x14", 7) ||

@@ -87,3 +87,5 @@ Code présent, mais pas encore validé. Une entrée monte dans « Non publié »
 - **Touches et guides de commandes** — pictogrammes Xbox et DualSense en HD et guides sur le fond d’origine.
   Les deux guides suivent la langue du jeu, avec 16 variantes régionales et l’anglais par défaut.
   Le choix des icônes est automatique ou manuel dans les réglages.
+- **Barre lumineuse de la DualSense** — bleue pour le joueur 1, verte pour le joueur 2, comme les anneaux des portraits,
+  et rouge quand il ne reste qu'un cœur. La manette reprend sa lumière habituelle en quittant le jeu. Réglable.

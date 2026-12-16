@@ -21,6 +21,10 @@ static DWORD WINAPI nativeCaps(DWORD i, DWORD, XINPUT_CAPABILITIES *c) {
     c->Flags = 1234;
     return 0;
 }
+static const unsigned kFreeLight = 1u << 24;
+static unsigned lit; static int freed; // dernière couleur reçue par la DualSense virtuelle, nombre de lumières rendues
+static bool SDLCALL onLed(void *, Uint8 r, Uint8 g, Uint8 b) { lit = r << 16 | g << 8 | b; return true; }
+static bool SDLCALL onEffect(void *, const void *data, int size) { freed += size == 47 && ((const BYTE *)data)[1] == 8; lit = kFreeLight; return true; }
 static SDL_JoystickID add(bool ps) {
     SDL_VirtualJoystickDesc d;
     SDL_INIT_INTERFACE(&d);
@@ -30,6 +34,7 @@ static SDL_JoystickID add(bool ps) {
     d.name = ps ? "DualSense test" : "Standard test";
     d.vendor_id = ps ? 0x054c : 0x1234;
     d.product_id = ps ? 0x0ce6 : 0x5678;
+    if (ps) { d.SetLED = onLed; d.SendEffect = onEffect; }
     auto id = SDL_AttachVirtualJoystick(&d);
     assert(id);
     return id;
@@ -38,6 +43,9 @@ static void scan() { Pads::scanned = false; Pads::Update(true); }
 int main() {
     using namespace Pads;
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    // Les vraies manettes branchées sont ignorées.
+    for (auto h : {SDL_HINT_JOYSTICK_HIDAPI, SDL_HINT_JOYSTICK_RAWINPUT, SDL_HINT_JOYSTICK_WGI, SDL_HINT_JOYSTICK_DIRECTINPUT, SDL_HINT_XINPUT_ENABLED, SDL_HINT_JOYSTICK_GAMEINPUT})
+        SDL_SetHintWithPriority(h, "0", SDL_HINT_OVERRIDE);
     Init({nativeState,nativeCaps}, 2, "SDL3.dll");
     assert(ready);
     modern = {};
@@ -48,6 +56,10 @@ int main() {
     assert(j);
     scan();
     assert(slots[0].id == a && sony);
+    assert(lit == 0x0000ff);                                  // joueur 1
+    tint[0] = 0xff0000; Update(true); assert(lit == 0xff0000); // dernier coeur
+    light = false; Update(true); assert(freed == 1);
+    light = true; tint[0] = 0x0000ff; scan(); assert(lit == 0x0000ff);
     assert(!Caps(0, 1, &c) && c.Type == XINPUT_DEVTYPE_GAMEPAD);
     const WORD bits[] = {4096,8192,16384,32768,32,0,16,64,128,256,512,1,2,4,8};
     for (int i = 0; i < 15; i++) {
@@ -82,6 +94,13 @@ int main() {
     assert(!Caps(0,0,&c) && c.Flags==1234);
     original = {}; modern = {nativeState,nativeCaps}; scan();
     assert(!State(0,&s) && s.dwPacketNumber==1234);
+    // XInput voit déjà la DualSense : SDL ne l'ouvre que pour la lumière.
+    auto dual = add(true); lit = 0; scan();
+    assert(lamps[0].id == dual && lit == 0x0000ff && !slots[0].pad);
+    assert(!State(0,&s) && s.dwPacketNumber==1234 && State(1,&s)==ERROR_DEVICE_NOT_CONNECTED);
+    light = false; freed = 0; scan(); assert(freed == 1 && !lamps[0].pad); light = true;
+    auto other = add(true); lit = 0; scan(); assert(!lit && !lamps[0].pad);  // deux DualSense, une place : doute
+    assert(SDL_DetachVirtualJoystick(other) && SDL_DetachVirtualJoystick(dual)); scan();
     xbox = false; scan();
     assert(!State(0,&s) && !sony && slots[0].id==b);
     assert(SDL_DetachVirtualJoystick(b));
@@ -93,9 +112,16 @@ int main() {
     auto real = add(true);
     scan();
     assert(!State(0,&s) && sony && s.dwPacketNumber!=1234);
+    freed = 0; assert(lamps[0].pad && lit == 0x0000ff);
     assert(SDL_DetachVirtualJoystick(real));
     scan();
     assert(!State(0,&s) && s.dwPacketNumber==1234);
+    auto p1 = add(true); scan(); assert(lit == 0x0000ff);
+    auto p2 = add(true); scan(); assert(lit == 0x00ff00 && lamps[0].id == p1 && lamps[1].id == p2);  // joueur 2 en vert
+    assert(SDL_DetachVirtualJoystick(p2)); scan(); assert(!lamps[1].pad);
+    freed = 0; End();
+    assert(freed == 1 && !slots[0].pad && !lamps[0].pad);
+    Update(true); assert(!slots[0].pad);
     SDL_Quit();
-    puts("OK SDL3 x86: boutons, axes, focus, coop, deconnexion, XInput, profils");
+    puts("OK SDL3 x86: boutons, axes, focus, coop, deconnexion, XInput, profils, lumiere");
 }
