@@ -29,7 +29,7 @@ float4 main(float2 uv : TEXCOORD0, float2 vpos : VPOS) : COLOR
 		float vv = dot(v, v), vn = dot(v, n);
 		sum += saturate(1.0 - vv / (kRadius * kRadius)) * max(0, vn - 0.0012 * z) / sqrt(vv + 1e-4);
 	}
-	float ao = saturate(1.0 - sum * 2.2 / kN);
+	float ao = saturate(1.0 - sum * 2.2 * oA.y / kN);
 
 	// Petit lancer de rayon vers le soleil, pour les details trop fins pour la carte d'ombre.
 	float3 L = -normalize(gLight.xyz);
@@ -42,5 +42,6 @@ float4 main(float2 uv : TEXCOORD0, float2 vpos : VPOS) : COLOR
 		if (dz > 0.0005 + 0.0005 * z && dz < 0.02) contact = 0;
 	}
 	contact = lerp(contact, 1, saturate((z - 2.0) / 2.0));
+	contact = lerp(1, contact, saturate(oA.y));
 	return float4(ao, contact, z, 1);
 }

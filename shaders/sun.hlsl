@@ -17,7 +17,7 @@ float4 gCol  : register(c181);
 float4 gPar  : register(c182);
 float4 gFall : register(c183);
 
-static const float2 kSize = float2(4096, 16384);
+#define kSize (oA.w * float2(1, 4))
 static const int kPcf = 16, kBlock = 6;
 
 float2 Vogel(int i, float n, float phi) { float s, c; sincos(i * 2.39996 + phi, s, c); return float2(c, s) * sqrt((i + 0.5) / n); }
@@ -31,7 +31,7 @@ float Shadow(float3 p, float3 n, float ndl, float noise)
 	float4 m = (rd.xxxx >= gMinR) * (rd.xxxx < gMaxR);
 	if (dot(m, 1) < 0.5) return 1;
 	float uvs = dot(m, gUvS), zs = dot(m, gZS), zo = dot(m, gZO), tile = dot(m, float4(0, 0.25, 0.5, 0.75));
-	float texel = 2.0 / (4096.0 * uvs);						// taille d'un texel, en unites du monde
+	float texel = 2.0 / (oA.w * uvs);						// taille d'un texel, en unites du monde
 	float zUnit = length(float3(gLightMtx[0].z, gLightMtx[1].z, gLightMtx[2].z)) * zs;
 
 	float3 q = mul(float4(p + n * (texel * 1.5 + 0.0008) * (1.5 - ndl), 1), gLightMtx).xyz;
@@ -50,7 +50,7 @@ float Shadow(float3 p, float3 n, float ndl, float noise)
 	}
 	float dist = cnt > 0 ? max(0, z - sum / cnt) / zUnit : 0;
 	// Penombre volontairement courte : les feuillages et claires-voies lointains doivent rester lisibles.
-	float r = clamp(dist * 0.0012, texel * 1.25, max(texel * 1.25, 0.0035));
+	float r = clamp(dist * 0.0012 * oA.x, texel * 1.25 * max(oA.x, 0.6), max(texel * 1.25, 0.0035 * oA.x));
 
 	float lit = 0, bias = r * zUnit * 0.6 * sqrt(saturate(1 - ndl * ndl)) / max(ndl, 0.25);
 	[unroll] for (int j = 0; j < kPcf; j++)
@@ -105,7 +105,7 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	float gloss = saturate(nt.b * 1.2) * (1 - rough * 0.6) + isChar * 0.35;
 	float fr = 0.04 + 0.96 * pow(1 - saturate(dot(n, V)), 5);
 	float3 env = lerp(float3(0.10, 0.09, 0.08), float3(0.62, 0.74, 0.88), smoothstep(-0.25, 0.55, dot(R, upv)));
-	c += env * fr * gloss * ao.r * dot(gCol.rgb, 0.3333) * gPar.z * lerp(0.45, 1, sh);
+	c += oA.z * env * fr * gloss * ao.r * dot(gCol.rgb, 0.3333) * gPar.z * lerp(0.45, 1, sh);
 
 	float fade = 1 - saturate((z - gFall.x) * gFall.y);
 	return float4(c * fade, 1);

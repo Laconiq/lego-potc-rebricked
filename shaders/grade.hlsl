@@ -1,4 +1,5 @@
 // Etalonnage : hautes lumieres recuperees, ombres lisibles, couleurs riches mais jamais criardes.
+float4 oC : register(c210);	// reglages : saturation, contraste, luminosite
 sampler2D sScene : register(s0);
 float4 main(float2 uv : TEXCOORD0) : COLOR
 {
@@ -16,5 +17,7 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
 	g += 0.030 * (1 - g) * (1 - g) * saturate(g * 10);
 	float lum = dot(g, float3(0.299, 0.587, 0.114));
 	g *= lerp(float3(0.985, 0.998, 1.015), 1.0, smoothstep(0.10, 0.45, lum));	// ombres a peine plus froides
+	g = lerp(dot(g, float3(0.299, 0.587, 0.114)), g, oC.x);
+	g = saturate((g - 0.42) * oC.y + 0.42) * oC.z;
 	return float4(g, dot(g, float3(0.299, 0.587, 0.114)));
 }

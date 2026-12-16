@@ -24,6 +24,11 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **Éclairage du soleil refait** : reflets plus réalistes, lumière du ciel par le haut et rebond chaud par le bas.
 - **Plastique LEGO verni** : les personnages reflètent le ciel comme de vraies figurines.
 
+### Eau
+
+- **Eau refaite, la même partout où elle est reconnue** : reflets du décor et des personnages, transparence selon la
+  profondeur, jeux de lumière sur le fond, écume au rivage et autour de ce qui perce la surface, scintillement du soleil.
+
 ### Interface
 
 - **Interface HD** : portraits, cœurs, pièces, boussole, menus, boutons et polices en définition 4 fois supérieure.
@@ -31,6 +36,8 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 
 ### Confort
 
+- **Réglages dans le menu du jeu** : Pause, Options, « Paramètres Effets ». Ombres, eau, couleurs, netteté et interface
+  se règlent séparément, avec effet immédiat. Résolution interne et définition des ombres s'appliquent au lancement suivant.
 - **Aucun fichier du jeu modifié** : pour désinstaller, supprimer `d3d9.dll` et le dossier `remaster/`.
 
 ### Bugs du jeu d'origine corrigés
@@ -41,7 +48,4 @@ Aucun pour l'instant.
 
 Code présent, mais pas encore validé. Une entrée monte dans « Non publié » une fois terminée et vérifiée en jeu.
 
-- **Eau refaite** : reflets du décor, transparence selon la profondeur, jeux de lumière sur le fond, écume au rivage et
-  autour des objets, scintillement du soleil.
-- **Menu de réglages en jeu** (F10, ou les deux sticks enfoncés) : chaque effet réglable séparément, au clavier ou à la
-  manette, avec sauvegarde. La résolution interne et la définition des ombres s'appliquent au lancement suivant.
+Rien pour l'instant.

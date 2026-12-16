@@ -3,7 +3,10 @@
 static const GUID kTwin = {0x6c65676f, 0x7274, 0x4d31, {1, 2, 3, 4, 5, 6, 7, 8}};
 static const D3DFORMAT kINTZ = (D3DFORMAT)MAKEFOURCC('I', 'N', 'T', 'Z'), kNULL = (D3DFORMAT)MAKEFOURCC('N', 'U', 'L', 'L');
 static const unsigned long long kSun = 0xadcb50f37115df66ull;
-static const int kShadowScale = 4;
+static int kShadowScale = 4;                     // 1, 2 ou 4 (reglage "Definition des ombres")
+static void OptConstants(Dev *);
+static bool WaterOn();
+static bool AnisoOn();
 static bool g_inner, g_noTwin;
 static int g_scale = 150;                        // resolution interne, en % (150 : 2560x1440 -> 3840x2160)
 static UINT g_bbw, g_bbh;
@@ -112,7 +115,7 @@ static const RECT *ScRect(const RECT *r, IDirect3DSurface9 *twin, RECT &q) {
 static HRESULT(STDMETHODCALLTYPE *o_SetSS)(Dev *, DWORD, D3DSAMPLERSTATETYPE, DWORD);
 static DWORD g_min[16], g_mip[16];
 static void Aniso(Dev *d, DWORD i) {
-    bool on = g_enabled && g_min[i] == D3DTEXF_LINEAR && g_mip[i] >= D3DTEXF_POINT;
+    bool on = g_enabled && AnisoOn() && g_min[i] == D3DTEXF_LINEAR && g_mip[i] >= D3DTEXF_POINT;
     if (on) o_SetSS(d, i, D3DSAMP_MAXANISOTROPY, 16);
     if (g_min[i]) o_SetSS(d, i, D3DSAMP_MINFILTER, on ? D3DTEXF_ANISOTROPIC : g_min[i]);
 }
@@ -145,7 +148,7 @@ static IUnknown *Fx(Dev *d, const char *name, const char *profile) {
 static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3_0") { return (IDirect3DPixelShader9 *)Fx(d, n, prof); }
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
-static Target g_rt[4];
+static Target g_rt[6];
 static IDirect3DStateBlock9 *g_sb;
 static void FxRelease(bool shaders) {
     for (auto &r : g_rt) { if (r.s) r.s->Release(); if (r.t) r.t->Release(); r = {}; }
@@ -177,7 +180,9 @@ static void Quad(Dev *d, UINT w, UINT h) {
 }
 
 // Passe du soleil : occlusion ambiante et ombres de contact, puis notre eclairage.
+static float g_sunDir[4], g_sunCol[4];
 static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
+    d->GetPixelShaderConstantF(180, g_sunDir, 1); d->GetPixelShaderConstantF(181, g_sunCol, 1);
     auto ao = PS(d, "ao"), blur = PS(d, "blur"), app = PS(d, "ao_apply"), sun = PS(d, "sun");
     if (!ao || !blur || !app || !sun) return false;
     g_inner = true;
@@ -189,7 +194,7 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     Target A = RT(d, 0, w, h, D3DFMT_A16B16G16R16F), B = RT(d, 1, w, h, D3DFMT_A16B16G16R16F);
     Save(d);
     float c[4][4] = {{1.0f / w, 1.0f / h, (float)w, (float)h}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (float)(g_frame % 64)}, {cam[0][0], cam[0][3], cam[3][0], 0}};
-    d->SetPixelShaderConstantF(216, c[0], 4);
+    d->SetPixelShaderConstantF(216, c[0], 4); OptConstants(d);
     IDirect3DBaseTexture9 *depth = nullptr; d->GetTexture(0, &depth);
     PassState(d);
     IDirect3DSurface9 *ds = nullptr; d->GetDepthStencilSurface(&ds); o_SetDS(d, nullptr);
@@ -203,13 +208,65 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     Quad(d, W, H);
     o_SetDS(d, ds);
     D3DVIEWPORT9 vp; g_sb->Apply(); d->GetViewport(&vp);
-    d->SetPixelShaderConstantF(216, c[0], 4);
+    d->SetPixelShaderConstantF(216, c[0], 4); OptConstants(d);
     Samp(d, 9, A.t, D3DTEXF_LINEAR);
     o_SetPS(d, sun); (o_DP ? o_DP : nullptr)(d, t, s, n);
     g_sb->Apply();
     if (depth) depth->Release(); if (ds) ds->Release(); rt->Release();
     g_inner = false;
     return true;
+}
+// Eau : le shader du jeu est reconnu par ses textures, puis remplace par water.hlsl (memes entrees).
+static std::unordered_map<unsigned long long, int> g_water;  // empreinte -> variante (nom du fichier dans kWaterFx)
+static const char *const kWaterFx[] = {"", "water", "water_env", "water_layers", "water_layers_env"};
+static bool g_waterReady;
+static bool Has(const char *p, size_t n, const char *w) { size_t k = strlen(w); for (size_t i = 0; i + k <= n; i++) if (!memcmp(p + i, w, k)) return true; return false; }
+static void WaterDetect(const DWORD *code, unsigned long long h) {
+    auto p = (const char *)code; size_t n = CodeSize(code);
+    if (!Has(p, n, "backBuffer_sampler")) return;
+    int base = Has(p, n, "vtfNormal_sampler") ? 1 : Has(p, n, "surface2_sampler") && Has(p, n, "layer1_sampler") ? 3 : 0;
+    if (base) { g_water[h] = base + !Has(p, n, "sceneEnvmap_samplerCube"); Log("eau %s variante %d", Hex(h).c_str(), g_water[h]); }
+}
+template <class F> static bool WaterPass(Dev *d, F draw) {
+    if (!g_enabled || !WaterOn() || g_inner || g_water.empty() || !g_cur) return false;
+    auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
+    auto k = g_water.find(h->second); if (k == g_water.end()) return false;
+    auto ps = PS(d, kWaterFx[k->second]), lin = PS(d, "lindepth");
+    if (!ps || !lin) return false;
+    IDirect3DSurface9 *rt = nullptr, *ds = nullptr; IDirect3DTexture9 *dt = nullptr;
+    d->GetRenderTarget(0, &rt); d->GetDepthStencilSurface(&ds);
+    if (ds) ds->GetContainer(__uuidof(IDirect3DTexture9), (void **)&dt);
+    D3DSURFACE_DESC q{}; if (rt) rt->GetDesc(&q);
+    bool ok = rt && dt && q.Format == D3DFMT_A16B16G16R16F && q.Width == Up(g_bbw);
+    if (ok) {
+        g_inner = true;
+        UINT w = q.Width, hh = q.Height;
+        float cam[4][4], view[4][4]; d->GetVertexShaderConstantF(9, cam[0], 4); d->GetVertexShaderConstantF(4, view[0], 4);
+        float c[8][4] = {{1.0f / w, 1.0f / hh, (float)w, (float)hh}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (GetTickCount() % 3600000) / 1000.0f},
+                         {cam[0][0], cam[0][3], cam[3][0], 0}, {view[0][0], view[0][1], view[0][2], view[3][0]}, {view[2][0], view[2][1], view[2][2], view[3][1]},
+                         {g_sunDir[0], g_sunDir[1], g_sunDir[2], view[3][2]}, {g_sunCol[0], g_sunCol[1], g_sunCol[2], 0}};
+        Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
+        if (!g_waterReady) {  // une fois par image : copie de la scene et de la profondeur
+            g_waterReady = true;
+            o_SR(d, rt, nullptr, S.s, nullptr, D3DTEXF_NONE);
+            Save(d); PassState(d);
+            d->SetPixelShaderConstantF(216, c[0], 8);
+            o_SetDS(d, nullptr); o_SetRT(d, 0, Z.s); Samp(d, 0, dt, D3DTEXF_POINT); o_SetPS(d, lin); Quad(d, w, hh);
+            o_SetRT(d, 0, rt); o_SetDS(d, ds); g_sb->Apply();
+        }
+        const D3DSAMPLERSTATETYPE ss[] = {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER, D3DSAMP_ADDRESSU, D3DSAMP_ADDRESSV, D3DSAMP_SRGBTEXTURE};
+        DWORD old[2][6]; float oc[16][4]; d->GetPixelShaderConstantF(208, oc[0], 16);
+        IDirect3DBaseTexture9 *ot[2] = {};
+        for (int i = 0; i < 2; i++) { d->GetTexture(12 + i, &ot[i]); for (int j = 0; j < 6; j++) d->GetSamplerState(12 + i, ss[j], &old[i][j]); }
+        Samp(d, 12, S.t, D3DTEXF_LINEAR); Samp(d, 13, Z.t, D3DTEXF_POINT);
+        d->SetPixelShaderConstantF(216, c[0], 8); OptConstants(d);
+        o_SetPS(d, ps); draw(); o_SetPS(d, Pick(g_cur));
+        d->SetPixelShaderConstantF(208, oc[0], 16);
+        for (int i = 0; i < 2; i++) { o_SetTex(d, 12 + i, ot[i]); if (ot[i]) ot[i]->Release(); for (int j = 0; j < 6; j++) d->SetSamplerState(12 + i, ss[j], old[i][j]); }
+        g_inner = false;
+    }
+    if (dt) dt->Release(); if (ds) ds->Release(); if (rt) rt->Release();
+    return ok;
 }
 // Image finale, juste avant l'interface : etalonnage filmique puis anticrenelage.
 static bool PostPass(Dev *d) {
@@ -222,7 +279,7 @@ static bool PostPass(Dev *d) {
     Target L = RT(d, 2, w, h, D3DFMT_A16B16G16R16F);
     Save(d);
     IDirect3DBaseTexture9 *scene = nullptr; d->GetTexture(0, &scene);
-    float c[4] = {1.0f / w, 1.0f / h, (float)w, (float)h}; d->SetPixelShaderConstantF(216, c, 1);
+    float c[4] = {1.0f / w, 1.0f / h, (float)w, (float)h}; d->SetPixelShaderConstantF(216, c, 1); OptConstants(d);
     IDirect3DSurface9 *ds = nullptr; d->GetDepthStencilSurface(&ds); o_SetDS(d, nullptr);
     PassState(d);
     o_SetRT(d, 0, L.s); Samp(d, 0, scene, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
@@ -256,5 +313,5 @@ static void FxToggled(Dev *d) {
 }
 static void FxHooks(Dev *d) {
     Hook(d, 23, H_CreateTex, o_CreateTex); Hook(d, 65, H_SetTex, o_SetTex); Hook(d, 37, H_SetRT, o_SetRT); Hook(d, 39, H_SetDS, o_SetDS);
-    Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 48, H_GetVP, o_GetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 34, H_SR, o_SR); Hook(d, 69, H_SetSS, o_SetSS);
+    Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 48, H_GetVP, o_GetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 34, H_SR, o_SR); Hook(d, 69, H_SetSS, o_SetSS);
 }

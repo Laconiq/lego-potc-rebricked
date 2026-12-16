@@ -12,6 +12,9 @@ static DWORD WINAPI H_PadCaps(DWORD i, DWORD, XINPUT_CAPABILITIES *c) {
     if (i) return ERROR_DEVICE_NOT_CONNECTED;
     memset(c, 0, sizeof *c); c->Type = 1; c->SubType = 1; memset(&c->Gamepad, 0xff, sizeof c->Gamepad); return 0;
 }
+
+static unsigned long long g_skip;
+static bool Skip() { return g_skip && g_cur && g_hash[g_cur] == g_skip; }
 static void HookPad() {
     static bool done; if (done) return; done = true;
     auto base = (BYTE *)GetModuleHandleA(nullptr);
@@ -27,7 +30,6 @@ static void HookPad() {
                 VirtualProtect(t, 4, o, &o); Log("manette virtuelle active");
             }
 }
-
 static FILE *g_tr; static bool g_wantTrace; static int g_draw;
 static std::string TexStr(IDirect3DBaseTexture9 *b) {
     if (!b) return "-";
@@ -69,8 +71,8 @@ static HRESULT(STDMETHODCALLTYPE *o_DIP)(Dev *, D3DPRIMITIVETYPE, INT, UINT, UIN
 static HRESULT(STDMETHODCALLTYPE *o_DPUP)(Dev *, D3DPRIMITIVETYPE, UINT, const void *, UINT);
 static HRESULT(STDMETHODCALLTYPE *o_SR)(Dev *, IDirect3DSurface9 *, const RECT *, IDirect3DSurface9 *, const RECT *, D3DTEXTUREFILTERTYPE);
 static HRESULT(STDMETHODCALLTYPE *o_Clear)(Dev *, DWORD, const D3DRECT *, DWORD, D3DCOLOR, float, DWORD);
-static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (FxDraw(d, t, s, n)) return S_OK; return o_DP(d, t, s, n); }
-static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); return o_DIP(d, t, b, m, v, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (Skip()) return S_OK; if (FxDraw(d, t, s, n)) return S_OK; return o_DP(d, t, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return o_DIP(d, t, b, m, v, s, n); }
 static HRESULT STDMETHODCALLTYPE H_DPUP(Dev *d, D3DPRIMITIVETYPE t, UINT n, const void *v, UINT s) { TraceDraw(d, "DPUP", n); return o_DPUP(d, t, n, v, s); }
 static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *ar, IDirect3DSurface9 *b, const RECT *br, D3DTEXTUREFILTERTYPE f) {
     if (g_tr) {
@@ -91,6 +93,7 @@ static HRESULT STDMETHODCALLTYPE H_Clear(Dev *d, DWORD n, const D3DRECT *r, DWOR
 static void DevCommand(const std::string &s) {
     unsigned b; int lx, ly, rx, ry, n;
     if (s == "trace") g_wantTrace = true;
+    else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache : %s", Hex(g_skip).c_str()); }  // ne dessine plus ce shader (0 : tout)
     else if (s == "reload") { FxRelease(true); Log("shaders recharges"); }
     else if (sscanf(s.c_str(), "pad %x %d %d %d %d %d", &b, &lx, &ly, &rx, &ry, &n) == 6) {
         g_pad = {}; g_pad.wButtons = (WORD)b; g_pad.sThumbLX = (SHORT)lx; g_pad.sThumbLY = (SHORT)ly; g_pad.sThumbRX = (SHORT)rx; g_pad.sThumbRY = (SHORT)ry;

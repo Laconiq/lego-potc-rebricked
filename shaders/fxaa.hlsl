@@ -1,5 +1,6 @@
 // Anticrenelage par recherche d'aretes (principe FXAA), leger renforcement de nettete, tramage.
 float4 gPix : register(c216);
+float4 oD : register(c211);
 sampler2D sLdr : register(s0);
 float Y(float2 uv) { return tex2Dlod(sLdr, float4(uv, 0, 0)).a; }
 float4 main(float2 uv : TEXCOORD0, float2 vpos : VPOS) : COLOR
@@ -9,7 +10,7 @@ float4 main(float2 uv : TEXCOORD0, float2 vpos : VPOS) : COLOR
 	float m = c.a, n = Y(uv - float2(0, p.y)), s = Y(uv + float2(0, p.y)), w = Y(uv - float2(p.x, 0)), e = Y(uv + float2(p.x, 0));
 	float hi = max(m, max(max(n, s), max(w, e))), lo = min(m, min(min(n, s), min(w, e))), rng = hi - lo;
 	float3 col = c.rgb;
-	if (rng > max(0.03, hi * 0.09))
+	if (oD.x > 0.5 && rng > max(0.03, hi * 0.09))
 	{
 		float nw = Y(uv - p), se = Y(uv + p), ne = Y(uv + float2(p.x, -p.y)), sw = Y(uv + float2(-p.x, p.y));
 		float eh = abs(nw + sw - 2 * w) + 2 * abs(n + s - 2 * m) + abs(ne + se - 2 * e);

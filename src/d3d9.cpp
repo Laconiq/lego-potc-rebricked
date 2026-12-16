@@ -137,7 +137,10 @@ static HRESULT(STDMETHODCALLTYPE *o_SetPS)(Dev *, IDirect3DPixelShader9 *);
 static bool FxDraw(Dev *, D3DPRIMITIVETYPE, UINT, UINT);
 static IDirect3DSurface9 *TwinSurf(IDirect3DSurface9 *);
 static void FxRelease(bool);
+template <class F> static bool WaterPass(Dev *, F);
+static void WaterDetect(const DWORD *, unsigned long long);
 static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
+static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
 #include "dev.h"
 #include "fx.h"
 #include "profile.h"
@@ -154,6 +157,7 @@ static HRESULT STDMETHODCALLTYPE H_CreatePS(Dev *d, const DWORD *code, IDirect3D
     if (g_dump) WriteAll(g_root + "dump\\" + Hex(h) + ".pso", code, CodeSize(code));
     std::lock_guard<std::recursive_mutex> l(g_mx);
     g_hash[*out] = h;
+    WaterDetect(code, h);
     if (auto own = PS(d, ("ps_" + Hex(h)).c_str(), "ps_2_0")) { own->AddRef(); auto o2 = g_ps.find(*out); if (o2 != g_ps.end()) o2->second->Release(); g_ps[*out] = own; return hr; }
     auto old = g_ps.find(*out);  // adresse reutilisee par un nouveau shader
     if (old != g_ps.end()) { old->second->Release(); g_ps.erase(old); }
@@ -188,10 +192,14 @@ static void InstallDevice(Dev *d) {
     Hook(d, 107, H_SetPS, o_SetPS);
     FxHooks(d);
 }
-static void Toggle(Dev *d, bool on) { g_enabled = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
+static void Toggle(Dev *, bool);
+#include "menu.h"
+static bool WaterOn() { return Opt(O_WATER) != 0; }
+static bool AnisoOn() { return Opt(O_ANISO) != 0; }
+static void Toggle(Dev *d, bool on) { g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
 
 // Avant / apres a trois images d'ecart : copies en memoire d'abord, PNG ensuite, pour ne pas faire avancer le jeu.
-static std::string g_pair; static int g_pairT;
+static std::string g_shot, g_pair; static int g_pairT;
 static void PairFrame(Dev *d) {
     static IDirect3DSurface9 *keep[2]; static bool was;
     if (g_pair.empty()) return;
@@ -217,6 +225,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     bool k = pid == GetCurrentProcessId() && (GetAsyncKeyState(g_key) & 0x8000);
     if (k && !down) Toggle(d, !g_enabled);
     down = k;
+    Menu::Frame(d);
     if (++g_frame % 30 == 0) {  // pilotage de dev : remaster\cmd.txt contient on | off | shot <nom>
         Blob c; std::string p = g_root + "cmd.txt";
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {
@@ -227,8 +236,9 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
             else if (s == "ui on" || s == "ui off") {
                 Ui::enabled = s == "ui on"; FxToggled(d); Log("UI active=%d", Ui::enabled);
             }
-            else if (s.rfind("shot ", 0) == 0) Shot(d, s.substr(5));
+            else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
             else if (s.rfind("pair ", 0) == 0) { g_pair = s.substr(5); g_pairT = 0; }
+            else if (Menu::Command(s)) {}
             else DevCommand(s);
         }
     }
@@ -240,9 +250,10 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
         Log("UI tests=%u illisibles=%u chargees=%u substitutions=%u", Ui::checked, Ui::failed, Ui::loaded, Ui::swaps);
         Ui::swaps = 0;
     }
-    g_posted = false;
+    g_posted = false; g_waterReady = false;
     InstallDevice(d);
     DevFrame(d);
+    if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
     PairFrame(d);
     return o_Present(d, a, b, w, r);
 }
@@ -301,8 +312,8 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         Log(g_profile.empty() ? "sauvegardes : celles du joueur" : "sauvegardes separees : %s", g_profile.c_str());
         Ui::Init(ini);
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
-        g_enabled = GetPrivateProfileIntA("remaster", "start", 1, ini.c_str());
-        g_scale = min(200, max(100, (int)GetPrivateProfileIntA("remaster", "scale", 150, ini.c_str())));
+        Menu::Load(ini); g_enabled = Opt(O_MODE) != 0; Ui::enabled = Opt(O_UIHD) != 0; kShadowScale = 1 << Opt(O_SHADOWRES);
+        g_scale = Opt(O_SCALE);
         g_dump = GetPrivateProfileIntA("dev", "dump", 0, ini.c_str());
         g_devpad = GetPrivateProfileIntA("dev", "pad", 0, ini.c_str());
         g_winW = GetPrivateProfileIntA("dev", "window", 0, ini.c_str());
@@ -312,8 +323,8 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str());
     }
     HookCompile();
-    if (g_devpad) HookPad();
     HookRead();
+    static bool menu; if (!menu) { menu = true; if (g_devpad) HookPad(); Menu::HookPage(); }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
     if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
     return o;
