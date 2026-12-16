@@ -18,6 +18,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
   the open sea.
 - **Optional HD texture pack**: minifigures, scenery, skies and clouds, vegetation that sways in the breeze, sails, ship
   timbers and the whole interface.
+- **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
+  original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
 - **A lighter HUD**: smaller and closer to the edges, with adjustable size and opacity, and it can hide itself while playing.
 - **Comfort**: skip any cutscene, even the first time; skip the startup logos; a copy of the save at each launch;
