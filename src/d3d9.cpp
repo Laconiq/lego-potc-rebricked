@@ -140,6 +140,7 @@ static IDirect3DSurface9 *TwinSurf(IDirect3DSurface9 *);
 static void FxRelease(bool);
 template <class F> static bool WaterPass(Dev *, F);
 static void WaterDetect(const DWORD *, unsigned long long);
+struct WaterSeen; static WaterSeen *WaterCount(Dev *, UINT); static void WaterReport();
 static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
 static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // reglages, definis apres menu.h

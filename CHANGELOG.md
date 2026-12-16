@@ -37,8 +37,10 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 
 ### Eau
 
-- **Eau refaite, la même partout où elle est reconnue** : reflets du décor et des personnages, transparence selon la
-  profondeur, jeux de lumière sur le fond, écume au rivage et autour de ce qui perce la surface, scintillement du soleil.
+- **Eau refaite dans tous les chapitres** : reflets du décor et des personnages, transparence selon la profondeur, jeux de
+  lumière sur le fond, écume au rivage et autour de ce qui perce la surface, scintillement du soleil.
+- **Pleine mer refaite** autour des navires : vagues plus détaillées, écume sur les crêtes, chemin de lumière du soleil ou de la lune.
+- **L'eau suit l'ambiance du lieu** : turquoise sous le soleil, sombre la nuit, dans les grottes et dans les marais.
 
 ### Interface
 

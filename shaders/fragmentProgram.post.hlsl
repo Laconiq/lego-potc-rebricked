@@ -2,7 +2,12 @@
 FragmentOutput fragmentProgram(PackedInterpolants packedInput)
 {
 	FragmentOutput o = original_fragmentProgram(packedInput);
-	o.color[0] = float4(clamp(o.color[0].rgb, 0.0, 8.0), saturate(o.color[0].a));
+	#if (NORMAL_RT != -1)
+		const float top = 8.0;
+	#else
+		const float top = 1.25;	// transparents : l'original coupait a 1 avant le melange, sinon les halos des bougies brulent
+	#endif
+	o.color[0] = float4(clamp(o.color[0].rgb, 0.0, top), saturate(o.color[0].a));
 	#if (NORMAL_RT != -1)
 		o.color[NORMAL_RT] = saturate(o.color[NORMAL_RT]);
 	#endif

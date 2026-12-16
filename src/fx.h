@@ -130,11 +130,14 @@ static HRESULT STDMETHODCALLTYPE H_SetSS(Dev *d, DWORD i, D3DSAMPLERSTATETYPE t,
 
 // ---------------------------------------------------------------- nos shaders (rechargeables a chaud)
 static std::unordered_map<std::string, IUnknown *> g_fx;
+static std::unordered_map<std::string, std::string> g_fxSrc;  // shaders generes : nom -> source (inclut un fichier de shaders\)
 static IUnknown *Fx(Dev *d, const char *name, const char *profile) {
     auto it = g_fx.find(name);
     if (it != g_fx.end()) return it->second;
     Blob src; IUnknown *r = nullptr;
-    if (ReadAll(g_root + "shaders\\" + name + ".hlsl", src)) {
+    auto gen = g_fxSrc.find(name);
+    if (gen != g_fxSrc.end()) src.assign(gen->second.begin(), gen->second.end());
+    if (!src.empty() || ReadAll(g_root + "shaders\\" + name + ".hlsl", src)) {
         Include inc; inc.base = nullptr; ID3DXBuffer *b = nullptr, *e = nullptr;
         HRESULT hr = o_Compile(src.data(), (UINT)src.size(), nullptr, &inc, "main", profile, 0, &b, &e, nullptr);
         if (SUCCEEDED(hr) && b) {
@@ -217,28 +220,98 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     g_inner = false;
     return true;
 }
-// Eau : le shader du jeu est reconnu par ses textures, puis remplace par water.hlsl (memes entrees).
-static std::unordered_map<unsigned long long, int> g_water;  // empreinte -> variante (nom du fichier dans kWaterFx)
-static const char *const kWaterFx[] = {"", "water", "water_env", "water_layers", "water_layers_env"};
+// Eau : le shader du jeu est reconnu par ses textures, puis remplace par water_core.hlsl, ou sea_core.hlsl en pleine mer (memes entrees).
+static std::unordered_map<unsigned long long, std::string> g_water;  // empreinte -> nom de notre shader, genere pour elle
+struct SeaTex { int a, b; };
+static std::unordered_map<unsigned long long, SeaTex> g_sea;  // pleine mer : numeros de ses deux textures de vagues (b < 0 : sans condition)
 static bool g_waterReady;
+// Recensement : tout shader qui ressemble a de l'eau, remplace ou non. "eau" dans cmd.txt l'ecrit au journal et le remet a zero.
+struct WaterSeen { unsigned draws, tris, done; DWORD blend; const char *why; };
+static std::unordered_map<unsigned long long, WaterSeen> g_waterSeen;
+static WaterSeen *WaterCount(Dev *d, UINT n) {
+    if (g_waterSeen.empty() || g_inner || !g_cur) return nullptr;
+    auto h = g_hash.find(g_cur); if (h == g_hash.end()) return nullptr;
+    auto s = g_waterSeen.find(h->second); if (s == g_waterSeen.end()) return nullptr;
+    s->second.draws++; s->second.tris += n; d->GetRenderState(D3DRS_ALPHABLENDENABLE, &s->second.blend);
+    return &s->second;
+}
+static void WaterReport() {
+    for (auto &s : g_waterSeen) if (s.second.draws) {
+        Log("eau vue %s dessins=%u tris=%u remplaces=%u melange=%u %s", Hex(s.first).c_str(), s.second.draws, s.second.tris, s.second.done, (unsigned)s.second.blend, s.second.why ? s.second.why : "");
+        s.second = {};
+    }
+    Log("eau lumiere %.2f %.2f %.2f direction %.2f %.2f %.2f", g_sunCol[0], g_sunCol[1], g_sunCol[2], g_sunDir[0], g_sunDir[1], g_sunDir[2]);
+    Log("eau fin");
+}
 static bool Has(const char *p, size_t n, const char *w) { size_t k = strlen(w); for (size_t i = 0; i + k <= n; i++) if (!memcmp(p + i, w, k)) return true; return false; }
+// Registres (table des constantes) et entrees (dcl) d'un shader du jeu, sous forme de #define.
+static std::string WaterLayout(const DWORD *code, size_t n) {
+    std::string s; size_t words = n / 4;
+    for (size_t i = 1; i < words;) {
+        DWORD t = code[i], op = t & 0xffff;
+        if (op == 0xfffe) {
+            size_t len = (t >> 16) & 0x7fff;
+            if (len > 8 && i + 1 + len <= words && code[i + 1] == MAKEFOURCC('C', 'T', 'A', 'B')) {
+                auto base = (const BYTE *)&code[i + 2]; size_t size = (len - 1) * 4; auto head = (const DWORD *)base;
+                for (DWORD k = 0; k < head[3] && head[4] + (k + 1) * 20 <= size; k++) {
+                    auto c = base + head[4] + k * 20; DWORD nm = *(const DWORD *)c; WORD set = *(const WORD *)(c + 4), reg = *(const WORD *)(c + 6);
+                    if (nm < size && (set == 2 || set == 3)) s += "#define R_" + std::string((const char *)base + nm) + (set == 3 ? " s" : " c") + std::to_string(reg) + "\n";
+                }
+            }
+            i += 1 + len; continue;
+        }
+        if (op == 0xffff) break;
+        if (op == 31 && i + 2 < words && ((code[i + 2] >> 28) & 7) == 1) {  // dcl d'une entree
+            DWORD use = code[i + 1] & 31; auto ix = std::to_string((code[i + 1] >> 16) & 15);
+            if (use == D3DDECLUSAGE_TEXCOORD) s += "#define IN_TEXCOORD" + ix + "\n"; else if (use == D3DDECLUSAGE_COLOR) s += "#define IN_COLOR" + ix + "\n";
+        }
+        i += 1 + ((t >> 24) & 15);
+    }
+    return s;
+}
 static void WaterDetect(const DWORD *code, unsigned long long h) {
     auto p = (const char *)code; size_t n = CodeSize(code);
+    if (!Has(p, n, "backBuffer_sampler") && !Has(p, n, "lightmap0") && !Has(p, n, "sceneEnvmap") && Has(p, n, "envmap_samplerCube") && Has(p, n, "fs_fresnel_params") && Has(p, n, "fs_specular_specular")) {
+        std::string s = WaterLayout(code, n); auto reg = [&](const char *w) { auto i = s.find(std::string("R_") + w + " s"); return i == std::string::npos ? -1 : atoi(s.c_str() + i + strlen(w) + 4); };
+        bool two = reg("surface2_sampler") >= 0 && reg("layer1_sampler") >= 0, vtf = reg("vtfNormal_sampler") >= 0 && reg("layer0_sampler") < 0;
+        if (reg("surface_sampler") >= 0 && (two || vtf) && Has(p, n, "fs_layer0_diffuse") && s.find("IN_COLOR0") != std::string::npos) {
+            auto name = "sea@" + Hex(h); g_fxSrc[name] = s + "#include \"sea_core.hlsl\"\n";
+            g_water[h] = name; g_sea[h] = {reg("surface_sampler"), two ? reg("surface2_sampler") : -1}; g_waterSeen[h] = {};
+        }
+        return;
+    }
+    if (Has(p, n, "backBuffer_sampler") || Has(p, n, "vtfNormal_sampler")) g_waterSeen[h] = {};
     if (!Has(p, n, "backBuffer_sampler")) return;
-    int base = Has(p, n, "vtfNormal_sampler") ? 1 : Has(p, n, "surface2_sampler") && Has(p, n, "layer1_sampler") ? 3 : 0;
-    if (base) { g_water[h] = base + !Has(p, n, "sceneEnvmap_samplerCube"); Log("eau %s variante %d", Hex(h).c_str(), g_water[h]); }
+    if (!Has(p, n, "vtfNormal_sampler") && !(Has(p, n, "surface2_sampler") && Has(p, n, "layer1_sampler"))) return;
+    std::string s = WaterLayout(code, n);
+    for (auto need : {"R_fs_specular_params ", "R_fs_surface_params ", "R_fs_refraction_color ", "R_fs_envRotation0 ", "R_fs_exposure ", "R_surface_sampler "})
+        if (s.find(need) == std::string::npos) { Log("eau %s non remplacee : pas de %s", Hex(h).c_str(), need); return; }
+    auto name = "water@" + Hex(h);
+    g_fxSrc[name] = s + "#include \"water_core.hlsl\"\n"; g_water[h] = name; Log("eau %s reconnue", Hex(h).c_str());
 }
 template <class F> static bool WaterPass(Dev *d, F draw) {
     if (!g_enabled || !WaterOn() || g_inner || g_water.empty() || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
     auto k = g_water.find(h->second); if (k == g_water.end()) return false;
-    auto ps = PS(d, kWaterFx[k->second]), lin = PS(d, "lindepth");
+    auto sea = g_sea.find(h->second);
+    // Les rochers mouilles partagent ce shader : seule la mer fait glisser deux fois la meme texture de vagues.
+    if (sea != g_sea.end() && sea->second.b >= 0 && g_bound[sea->second.a] != g_bound[sea->second.b]) return false;
+    auto ps = PS(d, k->second.c_str()), lin = PS(d, "lindepth");
     if (!ps || !lin) return false;
     IDirect3DSurface9 *rt = nullptr, *ds = nullptr; IDirect3DTexture9 *dt = nullptr;
     d->GetRenderTarget(0, &rt); d->GetDepthStencilSurface(&ds);
     if (ds) ds->GetContainer(__uuidof(IDirect3DTexture9), (void **)&dt);
     D3DSURFACE_DESC q{}; if (rt) rt->GetDesc(&q);
     bool ok = rt && dt && q.Format == D3DFMT_A16B16G16R16F && q.Width == Up(g_bbw);
+    if (auto s = g_waterSeen.find(h->second); s != g_waterSeen.end()) {
+        if (ok) s->second.done++;
+        else {
+            auto why = !dt ? "profondeur illisible" : q.Format != D3DFMT_A16B16G16R16F ? "cible non HDR" : "cible d'une autre taille";
+            static std::unordered_map<unsigned long long, const char *> told;
+            if (told[h->second] != why) { told[h->second] = why; Log("eau %s gardee d'origine : %s (%ux%u)", Hex(h->second).c_str(), why, q.Width, q.Height); }
+            s->second.why = why;
+        }
+    }
     if (ok) {
         g_inner = true;
         UINT w = q.Width, hh = q.Height;
@@ -246,6 +319,7 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         float c[8][4] = {{1.0f / w, 1.0f / hh, (float)w, (float)hh}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (GetTickCount() % 3600000) / 1000.0f},
                          {cam[0][0], cam[0][3], cam[3][0], 0}, {view[0][0], view[0][1], view[0][2], view[3][0]}, {view[2][0], view[2][1], view[2][2], view[3][1]},
                          {g_sunDir[0], g_sunDir[1], g_sunDir[2], view[3][2]}, {g_sunCol[0], g_sunCol[1], g_sunCol[2], 0}};
+        if (sea == g_sea.end()) {
         Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
         if (!g_waterReady) {  // une fois par image : copie de la scene et de la profondeur
             g_waterReady = true;
@@ -258,12 +332,18 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         const D3DSAMPLERSTATETYPE ss[] = {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER, D3DSAMP_ADDRESSU, D3DSAMP_ADDRESSV, D3DSAMP_SRGBTEXTURE};
         DWORD old[2][6]; float oc[16][4]; d->GetPixelShaderConstantF(208, oc[0], 16);
         IDirect3DBaseTexture9 *ot[2] = {};
-        for (int i = 0; i < 2; i++) { d->GetTexture(12 + i, &ot[i]); for (int j = 0; j < 6; j++) d->GetSamplerState(12 + i, ss[j], &old[i][j]); }
-        Samp(d, 12, S.t, D3DTEXF_LINEAR); Samp(d, 13, Z.t, D3DTEXF_POINT);
+        for (int i = 0; i < 2; i++) { d->GetTexture(14 + i, &ot[i]); for (int j = 0; j < 6; j++) d->GetSamplerState(14 + i, ss[j], &old[i][j]); }
+        Samp(d, 14, S.t, D3DTEXF_LINEAR); Samp(d, 15, Z.t, D3DTEXF_POINT);
         d->SetPixelShaderConstantF(216, c[0], 8); OptConstants(d);
         o_SetPS(d, ps); draw(); o_SetPS(d, Pick(g_cur));
         d->SetPixelShaderConstantF(208, oc[0], 16);
-        for (int i = 0; i < 2; i++) { o_SetTex(d, 12 + i, ot[i]); if (ot[i]) ot[i]->Release(); for (int j = 0; j < 6; j++) d->SetSamplerState(12 + i, ss[j], old[i][j]); }
+        for (int i = 0; i < 2; i++) { o_SetTex(d, 14 + i, ot[i]); if (ot[i]) ot[i]->Release(); for (int j = 0; j < 6; j++) d->SetSamplerState(14 + i, ss[j], old[i][j]); }
+        } else {  // surface opaque : ni copie de la scene ni profondeur
+            float oc[16][4]; d->GetPixelShaderConstantF(208, oc[0], 16);
+            d->SetPixelShaderConstantF(216, c[0], 8); OptConstants(d);
+            o_SetPS(d, ps); draw(); o_SetPS(d, Pick(g_cur));
+            d->SetPixelShaderConstantF(208, oc[0], 16);
+        }
         g_inner = false;
     }
     if (dt) dt->Release(); if (ds) ds->Release(); if (rt) rt->Release();

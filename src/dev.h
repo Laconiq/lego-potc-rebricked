@@ -61,7 +61,7 @@ template <class F> static bool HudDraw(Dev *, UINT, UINT, F);
 static void WantSize(HWND);
 static void HudClear(DWORD); static void HudComposed(Dev *);
 static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) { TraceDraw(d, "DP", n); if (Skip()) return S_OK; if (FxDraw(d, t, s, n)) { HudComposed(d); return S_OK; } if (HudDraw(d, s, n, [&] { o_DP(d, t, s, n); })) return S_OK; return o_DP(d, t, s, n); }
-static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; if (HudDraw(d, b + m, n, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return o_DIP(d, t, b, m, v, s, n); }
+static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) { TraceDraw(d, "DIP", n); WaterCount(d, n); if (Skip()) return S_OK; if (WaterPass(d, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; if (HudDraw(d, b + m, n, [&] { o_DIP(d, t, b, m, v, s, n); })) return S_OK; return o_DIP(d, t, b, m, v, s, n); }
 static HRESULT STDMETHODCALLTYPE H_DPUP(Dev *d, D3DPRIMITIVETYPE t, UINT n, const void *v, UINT s) { TraceDraw(d, "DPUP", n); return o_DPUP(d, t, n, v, s); }
 static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *ar, IDirect3DSurface9 *b, const RECT *br, D3DTEXTUREFILTERTYPE f) {
     if (g_tr) {
@@ -85,6 +85,7 @@ static void DevCommand(const std::string &s) {
         SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); WantSize(g_wnd); return; }
     unsigned b; int lx, ly, rx, ry, n;
     if (s == "trace") g_wantTrace = true;
+    else if (s == "eau") WaterReport();
     else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache : %s", Hex(g_skip).c_str()); }  // ne dessine plus ce shader (0 : tout)
     else if (s == "reload") { FxRelease(true); Log("shaders recharges"); }
     else if (s == "pad2 off") g_pad2on = false;
