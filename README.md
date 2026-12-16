@@ -344,6 +344,10 @@ Quand le joueur est en partie, `dev.sh` et `tour.sh` refusent d'agir (code 3) au
   Bilan du 16/12/2026 : on garde Direct3D 9 (plus lent ou égal avec DXVK à 150 %, environ 200 Mo d'adresses en plus) ; chiffres dans le ticket #53.
 - `bench <nom> <secondes>` dans `remaster/cmd.txt` mesure images par seconde, saccades, temps de la carte graphique et mémoire.
   Le résultat est dans `remaster.log`, chaque image dans `remaster/bench_<nom>.csv`. Fermer les autres jeux avant de mesurer.
+- Mémoire : l'exe est en 32 bits et dispose de 2 Go d'adresses. Sa protection Steam refuse un exe modifié : l'option
+  « grandes adresses » (4 Go) le fait quitter au lancement (ticket #50). `remaster.log` note, toutes les 600 images, les
+  adresses prises et le plus grand trou libre. Quand ce trou ne suffit plus, le jeu plante (`0xc0000005` dans l'exe).
+  `tools/dev.sh start reserve=600` occupe 600 Mo dès le lancement pour reproduire ce manque.
 
 ### Sauvegardes séparées
 

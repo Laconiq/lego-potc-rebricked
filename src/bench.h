@@ -63,11 +63,10 @@ static void Report() {
     std::sort(cpu.begin(), cpu.end()); std::sort(gpu.begin(), gpu.end());
     float med = Pct(cpu, .5); int slow = 0; for (float x : cpu) slow += x > 2 * med && x > 25;
     PROCESS_MEMORY_COUNTERS_EX m{}; m.cb = sizeof m; GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS *)&m, sizeof m);
-    MEMORYSTATUSEX g{}; g.dwLength = sizeof g; GlobalMemoryStatusEx(&g);
-    SIZE_T hole = 0; MEMORY_BASIC_INFORMATION b; for (BYTE *p = nullptr; VirtualQuery(p, &b, sizeof b); p = (BYTE *)b.BaseAddress + b.RegionSize) if (b.State == MEM_FREE) hole = max(hole, b.RegionSize);
+    auto a = Mem::Read();
     Log("bench %s images=%u ips=%.1f mediane=%.2fms p99=%.2fms p99.9=%.2fms max=%.1fms saccades=%d present=%.2fms carte=%.2fms carte_p99=%.2fms prive=%uMo adresses=%uMo trou=%uMo",
         name.c_str(), (unsigned)cpu.size(), 1000 * cpu.size() / sum, med, Pct(cpu, .99), Pct(cpu, .999), cpu.empty() ? 0 : cpu.back(), slow, inPresent / cpu.size(),
-        Pct(gpu, .5), Pct(gpu, .99), (unsigned)(m.PrivateUsage >> 20), (unsigned)((g.ullTotalVirtual - g.ullAvailVirtual) >> 20), (unsigned)(hole >> 20));
+        Pct(gpu, .5), Pct(gpu, .99), (unsigned)(m.PrivateUsage >> 20), a.used, a.hole);
     if (FILE *o = fopen((g_root + "bench_" + name + ".csv").c_str(), "w")) { for (float x : raw) fprintf(o, "%.3f\n", x); fclose(o); }
     name.clear(); Free();
 }

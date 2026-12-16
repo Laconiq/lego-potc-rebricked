@@ -146,6 +146,7 @@ static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
 static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // reglages, definis apres menu.h
 #include "version.h"
+#include "memory.h"
 #include "bench.h"
 #include "dev.h"
 #include "fx.h"
@@ -289,7 +290,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
         }
     }
     static DWORD t0 = GetTickCount();
-    if (g_frame % 600 == 0) { DWORD t = GetTickCount(); Log("%.1f images/s", 600000.0 / max(1ul, t - t0)); t0 = t; }
+    if (g_frame % 600 == 0) { DWORD t = GetTickCount(); auto m = Mem::Read(); Log("%.1f images/s adresses=%uMo trou=%uMo", 600000.0 / max(1ul, t - t0), m.used, m.hole); t0 = t; }
     if (g_frame % 600 == 0) Log("frame %u compiles=%u echecs=%u shaders=%u swaps=%u", g_frame, g_nCompile, g_nFail, (unsigned)g_ps.size(), g_nSwap);
     g_nSwap = g_frame % 600 == 0 ? 0 : g_nSwap;
     if (g_frame % 600 == 0 && !Ui::files.empty()) {
@@ -369,6 +370,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         Log(g_profile.empty() ? "sauvegardes : celles du joueur" : "sauvegardes separees : %s", g_profile.c_str());
         Log("%s", kVersion);
         Log("%s", Backup::report.c_str());
+        Mem::Report();
         Ui::Init(ini);
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
         Menu::Load(ini); g_enabled = Opt(O_MODE) != 0; Ui::enabled = Opt(O_UIHD) != 0; kShadowScale = 1 << Opt(O_SHADOWRES);
@@ -395,4 +397,4 @@ extern "C" int WINAPI Proxy_PerfEnd() { return 0; }
 extern "C" DWORD WINAPI Proxy_PerfStatus() { return 0; }
 extern "C" void WINAPI Proxy_PerfOptions(DWORD) {}
 extern "C" void WINAPI Proxy_PerfMarker(D3DCOLOR, LPCWSTR) {}
-BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); Input::Init(); Backup::Run(); } return TRUE; }
+BOOL WINAPI DllMain(HINSTANCE h, DWORD r, void *) { if (r == 1) { DisableThreadLibraryCalls(h); ProfileInit(); Mem::Reserve(IniPath().c_str()); Input::Init(); Backup::Run(); } return TRUE; }
