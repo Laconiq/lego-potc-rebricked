@@ -55,6 +55,16 @@ static BOOL WINAPI H_Delete(const char *p) { return Real(p) ? FALSE : o_Delete(p
 static BOOL(WINAPI *o_Move)(const char *, const char *);
 static BOOL WINAPI H_Move(const char *a, const char *b) { return Real(a) || Real(b) ? FALSE : o_Move(a, b); }
 
+static LSTATUS(WINAPI *o_RegQuery)(HKEY, const char *, DWORD *, DWORD *, BYTE *, DWORD *);
+static LSTATUS WINAPI H_RegQuery(HKEY k, const char *name, DWORD *r, DWORD *type, BYTE *data, DWORD *size) {
+    if (!name || _stricmp(name, "LanguageVal")) return o_RegQuery(k, name, r, type, data, size);
+    if (type) *type = REG_DWORD;
+    LSTATUS e = data && size && *size < sizeof(DWORD) ? ERROR_MORE_DATA : ERROR_SUCCESS;
+    if (!e && data) memcpy(data, &Guides::devLanguage, sizeof(DWORD));
+    if (size) *size = sizeof(DWORD);
+    return e;
+}
+
 // Settings read and written by the mod. tools/dev.sh gives its own file through REMASTER_INI: the player's remaster.ini
 // stays in normal mode, and a test never changes its settings.
 static bool DevIni() { return GetEnvironmentVariableA("REMASTER_INI", nullptr, 0) > 1; }
@@ -96,4 +106,6 @@ static void ProfileInit() {  // from DllMain: the game reads pcconfig.txt before
     for (auto f : {"\\pcconfig.txt", "\\Mappings.dat"}) CopyFileA((g_realSaves + f).c_str(), (game + f).c_str(), TRUE);  // first settings: the player's
     if (!HookImport("SHGetFolderPathA", H_Folder, o_Folder) || !HookImport("CreateMutexA", H_Mutex, o_Mutex) || !HookImport("CreateFileA", H_Create, o_Create) ||
         !HookImport("DeleteFileA", H_Delete, o_Delete) || !HookImport("MoveFileA", H_Move, o_Move)) return Refuse("game function not found");
+    Guides::devLanguage = GetPrivateProfileIntA("dev", "language", 0, ini.c_str());
+    if (Guides::devLanguage && !HookImport("RegQueryValueExA", H_RegQuery, o_RegQuery)) Guides::devLanguage = 0;
 }

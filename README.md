@@ -348,7 +348,8 @@ The game launched normally reads `remaster/remaster.ini`, the player's settings:
 Steam-installed game. Launched by `tools/dev.sh start`, it reads `remaster/dev.ini` instead (variable `REMASTER_INI`): a
 test therefore changes neither the game mode, nor the settings, nor the player's save.
 
-`[dev]` section: `windowed`, `window` (width), `level` (e.g. `Hub_A`), `pad` (virtual controller), `dump`. It is set at
+`[dev]` section: `windowed`, `window` (width), `level` (e.g. `Hub_A`), `pad` (virtual controller), `dump`, `language`
+(a `LanguageVal`, e.g. `1049` for Russian: the game and the mod start in that language, the registry untouched). It is set at
 launch, `tools/dev.sh start level=Hub_B window=1280`, or with `tools/dev.sh set pad=1`. Values are kept from one launch to
 the next; deleting `dev.ini` resets them.
 
@@ -358,6 +359,8 @@ When the player is in a game, `dev.sh` and `tour.sh` refuse to act (exit code 3)
 - With `pad=1`, `pad <buttons> <lx> <ly> <rx> <ry> <frames>` in `remaster/cmd.txt` drives the virtual controller.
   `pad2 <buttons> <frames>` plugs in a second one, for player 2, and `pad2 off` unplugs it. Hold a button 25 frames: a
   shorter press can be lost.
+- `tools\test_texts.bat`: every text of the mod menu (`src/texts.h`) in every language, each glyph already drawn by the
+  game's font for that language, and the `LanguageVal` mapping of `tools/guides.json`.
 - `tools/ab.sh <name>`: original and remaster three frames apart. `tools/tour.sh <level>...`: the same over several levels.
 
 ### Vulkan rendering (experiment) and measurements

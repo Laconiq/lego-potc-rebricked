@@ -7,7 +7,9 @@
 #pragma comment(lib, "advapi32.lib")
 
 namespace Guides {
+static DWORD devLanguage;  // [dev] language=<LanguageVal>: the game and the mod in that language, the registry untouched
 static DWORD GameLanguage() {
+    if (devLanguage) return devLanguage;
     DWORD id = 0, size = sizeof id;
     LSTATUS result = RegGetValueA(HKEY_LOCAL_MACHINE,
         "SOFTWARE\\Disney Interactive Studios\\LEGOPirates", "LanguageVal",

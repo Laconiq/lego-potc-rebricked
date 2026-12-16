@@ -25,6 +25,12 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Skip any cutscene, even the first time**: press a button during a cutscene, then confirm with the one shown on
   screen. The original game only allowed this for cutscenes already seen. Without a press, cutscenes play in full.
 
+### Interface
+
+- **Settings in every language of the game**: the categories, settings and values of the effects settings page follow
+  the game's language among its 13 languages and their regional variants, instead of only English or French. A language
+  the game does not translate gets English.
+
 ## 0.9.0 (2026-12-16)
 
 ### Image
