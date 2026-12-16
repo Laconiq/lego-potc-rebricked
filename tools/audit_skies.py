@@ -1,4 +1,4 @@
-"""Recense les ciels des niveaux PC et vérifie leur couverture par le pack HD."""
+"""Lists the skies of the PC levels and checks their coverage by the HD pack."""
 import csv
 import json
 from pathlib import Path
@@ -8,28 +8,28 @@ import struct
 import ui_hd as ui
 
 
-# Les noms internes englobent aussi les éléments placés devant le ciel.
+# The internal names also cover elements placed in front of the sky.
 EXCEPTIONS = {
-    'Panorama déjà en 4096 × 1024': {'jb_cadizsky_01_diff'},
-    'Étoiles ponctuelles, conserver leur intensité': {
+    'Panorama already 4096 × 1024': {'jb_cadizsky_01_diff'},
+    'Point stars, keep their intensity': {
         'sn_startile_blue_diff', 'sn_startile_blue_hdr_diff', 'sn_startile_diff',
         'sn_startile_diff512', 'cl_startile', 'sn_rwstartile_blue_diff', 'lw_starsonhorizon_diff',
     },
-    'Astre ou halo, conserver le profil lumineux': {
+    'Celestial body or halo, keep the light profile': {
         'lw_moon', 'jb_moon', 'si_qar_moon', 'cl_skydome_03_moon', 'dh_sunset',
         'rjw_ponce_sun', 'ew_rjw_ponce_sky',
     },
-    'Masque, dégradé ou teinte de mélange, conserver les valeurs': {
+    'Mask, gradient or blend tint, keep the values': {
         'lw_baseskygradient_diff', 'rjw_pele_skyblend', 'rjw_bookends_skymask', 'ak_skymask',
         'si_qar_fogfade', 'si_lockc_fogfade', 'lw_darkgreen', 'lw_black64_spec',
         'rwstarfade_diff', 'rjw_ponce_skyband',
     },
-    'Décor terrestre ou sous-marin': {
+    'Land or underwater scenery': {
         'lw_farcliffrock2_norm', 'lw_farcliffrock2_diff', 'lw_bigunderwaterfake',
         'si_slake_underclouds', 'jb_cadizmountainbackdrap', 'buildings_01', 'buildings_02', 'cadizboats',
     },
-    'Particule, faisceau ou vignette': {'cloud_basic1', 'si_beam_horiz', 'vignetteclouds'},
-    'Illustration de flash-back sur papier': {'clouds'},
+    'Particle, beam or vignette': {'cloud_basic1', 'si_beam_horiz', 'vignetteclouds'},
+    'Flashback illustration on paper': {'clouds'},
 }
 
 
@@ -47,18 +47,18 @@ def scan(path):
         h, w = struct.unpack_from('<II', data, start + 12)
         fmt = data[start+84:start+88].decode('ascii')
         if fmt not in ('DXT1', 'DXT5'):
-            raise ValueError(f'{path} / {texture} au format {fmt}')
+            raise ValueError(f'{path} / {texture} has format {fmt}')
         yield texture, w, h, fmt, ui.dds_digest(data, start, w, h, fmt)
 
 
 def audit(entries, output):
     pack = {(e['w'], e['h'], e['format'], e['sha256']): e for e in entries if not e['empty']}
-    expected = {e['file'] for e in pack.values() if e['group'] == 'Ciels'}
+    expected = {e['file'] for e in pack.values() if e['group'] == 'Skies'}
     found, scenes, missing = set(), set(), set()
     count = 0
     with output.open('w', encoding='utf-8-sig', newline='') as stream:
         writer = csv.writer(stream, delimiter=';')
-        writer.writerow(['Scène', 'Texture', 'Largeur', 'Hauteur', 'Format', 'SHA-256', 'PNG ou motif'])
+        writer.writerow(['Scene', 'Texture', 'Width', 'Height', 'Format', 'SHA-256', 'PNG or pattern'])
         for path in sorted(ui.dat.A):
             if not path.startswith('levels/') or not path.endswith(('_nxg.gsc', '_lr.gsc')):
                 continue
@@ -66,12 +66,12 @@ def audit(entries, output):
                 entry = pack.get((w, h, fmt, sha))
                 if entry:
                     status = entry['file']
-                    if path.endswith('_nxg.gsc') and entry['group'] == 'Ciels':
+                    if path.endswith('_nxg.gsc') and entry['group'] == 'Skies':
                         found.add(status)
                         scenes.add(path)
                         count += 1
                 elif path.endswith('_lr.gsc'):
-                    status = 'Variante LR distincte, hors du lot NXG testé sur PC'
+                    status = 'Distinct LR variant, outside the NXG batch tested on PC'
                 else:
                     stem = Path(texture).stem.lower()
                     status = next((why for why, names in EXCEPTIONS.items() if stem in names), '')
@@ -79,9 +79,9 @@ def audit(entries, output):
                         missing.add(texture)
                 writer.writerow([path, texture, w, h, fmt, sha, status])
     if not expected or expected != found or missing:
-        raise ValueError(f'Ciels absents : {sorted(expected-found)}. À classer : {sorted(missing)}')
-    print(f'{len(found)} textures HD, {count} occurrences dans {len(scenes)} scènes NXG')
+        raise ValueError(f'Skies missing: {sorted(expected-found)}. To classify: {sorted(missing)}')
+    print(f'{len(found)} HD textures, {count} occurrences in {len(scenes)} NXG scenes')
 
 
 if __name__ == '__main__':
-    audit(json.loads((ui.OUT / 'manifest.json').read_text(encoding='utf-8')), ui.OUT / 'ciels.csv')
+    audit(json.loads((ui.OUT / 'manifest.json').read_text(encoding='utf-8')), ui.OUT / 'skies.csv')

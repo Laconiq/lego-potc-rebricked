@@ -80,7 +80,7 @@ last released version.
   `tools/dev.sh start` launches the exe directly with `SteamAppId=311770`, and several copies can run together.
 - **Always muted**: Bastien must not hear every test. `tools/dev.sh start` mutes the game, and only the game. For an
   isolated copy, go through `tools/play_muted.ps1 <exe>` (with `SteamAppId=311770`), never the bare exe.
-  `tools/dev.sh start son` only if the test is about sound, or if Bastien asks to hear it.
+  `tools/dev.sh start sound` only if the test is about sound, or if Bastien asks to hear it.
 - A session that needs its own game works in a worktree and an isolated copy, with a renamed exe, so that
   `tools/dev.sh stop` only closes its own.
 - A player setting is a row of the `g_opts` table (`src/menu.h`): it is displayed, read and saved.
@@ -88,8 +88,8 @@ last released version.
 ## Good to know
 
 - **A test must never be able to fill the disk** (290 GB written by mistake on 2026-12-16). Every Python test script
-  starts with `import garde; garde.limite()`; any other test command that writes files, even a throwaway one, runs through
-  `python tools/garde.py <command>`. Beyond 2 GB written, 10 GB lost on the disk or 10 minutes, everything is stopped.
+  starts with `import guard; guard.limit()`; any other test command that writes files, even a throwaway one, runs through
+  `python tools/guard.py <command>`. Beyond 2 GB written, 10 GB lost on the disk or 10 minutes, everything is stopped.
   Raise a limit only if the test needs it. Fake huge file: `fsutil file seteof` on a sparse file, never `truncate()`,
   which really writes the zeros.
 - Several sessions often work in this folder at the same time. Reread a file right before changing it, commit only your
@@ -98,10 +98,10 @@ last released version.
 - `extracted/`, `captures/`, `backup/` and `build/` contain game content or derive from it: never commit them.
 - **The installed game stays normally playable by Bastien.** Never put a `[dev]` section in Bastien's `remaster.ini`: run tests
   through `tools/dev.sh start [key=value...]`, which uses `remaster/dev.ini`. If the tool answers that the player is in a
-  game ("le joueur est en partie"), wait or use an isolated copy of the game, do not close Bastien's game.
+  game ("the player is in a game", exit code 3), wait or use an isolated copy of the game, do not close Bastien's game.
 - **The player's save (100% completion) is untouchable.** It lives in
   `%APPDATA%/DisneyInteractiveStudios/LEGOPirates/SavedGames`, shared by every copy of the game without a `[dev]` option.
   With a `[dev]` option, the game uses `remaster/profile/` and `tools/saves.sh` stores and restores named states
-  (`README.md`). Before saving during a test, check that `remaster.log` starts with `sauvegardes separees`: an older DLL
+  (`README.md`). Before saving during a test, check that `remaster.log` starts with `separate saves`: an older DLL
   still writes to the real save. Backup copies never to be modified: `backup/saves/2026-12-16_100pourcent/` and
   `Documents/Sauvegardes LEGO Pirates/`.

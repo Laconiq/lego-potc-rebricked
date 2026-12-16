@@ -1,4 +1,4 @@
-"""Inventorie les DDS des scènes d'interface, y compris les matériaux non traités."""
+"""Inventories the DDS files of the interface scenes, including untreated materials."""
 import csv
 import re
 import struct
@@ -36,11 +36,11 @@ if __name__ == '__main__':
     import json
     entries = json.loads((OUT / 'manifest.json').read_text(encoding='utf-8'))
     files = {(e['source'], e['offset']): e['file'] for e in entries if not e['empty']}
-    target = OUT / 'inventaire-gsc.csv'
+    target = OUT / 'gsc-inventory.csv'
     with target.open('w', encoding='utf-8-sig', newline='') as stream:
         writer = csv.writer(stream, delimiter=';')
-        writer.writerow(['Archive', 'Position DDS', 'Texture', 'Largeur', 'Hauteur',
-                         'Format', 'Chemin interne', 'PNG HD généré'])
+        writer.writerow(['Archive', 'DDS offset', 'Texture', 'Width', 'Height',
+                         'Format', 'Internal path', 'Generated HD PNG'])
         for row in inventory():
             writer.writerow([*row, files.get(row[:2], '')])
     print(target)

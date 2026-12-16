@@ -1,4 +1,4 @@
-// Test sans jeu des associations entre pieces partagees.
+// Game-free test of the pairings between shared parts.
 #include "../src/costume_match.h"
 #include <cassert>
 #include <cstdio>
@@ -16,12 +16,12 @@ int main() {
     Pose will = {}, pintel = {};
     pintel.m[12] = .25f;
     cast.torso(will, 0);
-    cast.torso(will, 0); // deux primitives pour la meme impression
+    cast.torso(will, 0); // two primitives for the same print
     cast.torso(pintel, 1);
     assert(cast.actors.size() == 2);
     assert(cast.leg(will)->torso == 0 && cast.leg(pintel)->torso == 1);
 
-    // Les hanches attendent les jambes de la bonne couleur.
+    // The hips wait for the legs of the right color.
     float pos[4] = {0, .11f, 0, 1};
     assert(cast.waist(pos) == -1);
     cast.leg(will)->style = set.match(cast.leg(will)->torso, "brown");

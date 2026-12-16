@@ -1,8 +1,8 @@
-// Particules face a la camera. Les trainees et les sprites 2D utilisent
-// d'autres sommets. En cas de doute, garder le dessin du jeu.
+// Camera-facing particles. Trails and 2D sprites use
+// other vertices. When in doubt, keep the game's own drawing.
 #pragma once
-// La passe des particules peut suivre plusieurs autres eclairages. Conserver
-// les cascades et la projection du soleil pour cette vue uniquement.
+// The particle pass can follow several other lighting passes. Keep
+// the cascades and the sun projection for this view only.
 static struct SmokeSun {
     IDirect3DBaseTexture9 *shadow = nullptr, *depth = nullptr;
     float data[12][4]{};
@@ -35,7 +35,7 @@ static struct SmokeSun {
     }
 } g_smokeSun;
 
-// Identifier une fois la planche d'origine, avec ou sans pack HD.
+// Identify the original sheet once, with or without the HD pack.
 static int ParticleSheet(Dev *d) {
     static const GUID key = {0xef78b660, 0x502e, 0x4fe9, {0xa8, 0x0d, 0x4b, 0x29, 0x41, 0x14, 0x03, 0x20}};
     IDirect3DBaseTexture9 *base = Ui::bound[0];
@@ -91,8 +91,8 @@ static bool ParticlePass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     auto pixel = PS(d, "particles");
     bool drawn = false;
     if (vertex && pixel) {
-        // INTZ accepte la lecture pendant le test de profondeur sans ecriture.
-        // Restaurer uniquement les etats touches, y compris pour le dessin suivant.
+        // INTZ allows reading during the depth test without writing.
+        // Restore only the states touched, including for the next draw.
         g_inner = true;
         bool lit = g_smokeSun.shadow && g_smokeSun.depth == depth;
         IDirect3DBaseTexture9 *old[2]{};
@@ -113,8 +113,8 @@ static bool ParticlePass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
                 SUCCEEDED(d->SetPixelShaderConstantF(204, g_smokeSun.data[0], 12))) c[5] = 1;
             d->SetPixelShaderConstantF(216, c, 2);
             drawn = SUCCEEDED(o_DP(d, t, s, n));
-            // Seulement les lots additifs de la premiere planche. La fumee
-            // est deja dessinee et les petites gerbes gardent leur densite.
+            // Only the additive batches of the first sheet. The smoke
+            // is already drawn and the small sprays keep their density.
             if (drawn && sheet == 1 && t == D3DPT_TRIANGLELIST && n > 16) {
                 DWORD dest = 0;
                 d->GetRenderState(D3DRS_DESTBLEND, &dest);

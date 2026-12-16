@@ -19,7 +19,7 @@ ubershaders at startup with `D3DXCompileShader`: the DLL intercepts the call, co
 
 - The game computes everything with a single aspect ratio. The camera gets the image's real ratio; the interface gets at
   most 16:9, then is re-centered when drawn. The game's functions are patched in memory, after their code is checked.
-- Settings: the "Écran" category of the menu, i.e. `window`, `format` and `cinematics` in `[remaster]`. `size` there keeps the
+- Settings: the "Screen" category of the menu, i.e. `window`, `format` and `cinematics` in `[remaster]`. `size` there keeps the
   last window size.
 - If the window is shorter than 720 lines, the image is rendered at 720 lines, then scaled down.
 - In development, `size <width> <height>` in `remaster/cmd.txt` changes the window size.
@@ -52,12 +52,12 @@ without reading their content back on the CPU or changing the emitters.
 `remaster.ini` and restart. In development, send `ui off` or `ui on` to `remaster/cmd.txt` to turn the pack on or off
 without changing the shaders.
 
-1. Generate the PNGs as described below. To include scenery, also run `python -B tools/decors.py` from the root.
+1. Generate the PNGs as described below. To include scenery, also run `python -B tools/scenery.py` from the root.
 2. Run `tools\test_ui.bat` from the root. The script builds the proxy, prepares `build/ui/` and runs the Direct3D 9 test
    in `build/ui-test/`. It checks every texture, the toggles, a device reset, a missing PNG and an unknown hash. To prepare
    the pack alone, use `python -B tools/ui_pack.py`, optionally with the same `--model` as for generation.
 3. With the game closed, copy `build/d3d9.dll` next to `LEGOPirates.exe` and the content of `build/ui/` into `remaster/ui/`
-   with its `index.txt` file and, for scenery, `decors.txt` and the `decor-*.dds` files.
+   with its `index.txt` file and, for scenery, `scenery.txt` and the `scenery-*.dds` files.
 
 The proxy compares the size, the DXT format and the SHA-256 of the texture's first mip level on first display. It only
 loads the matching PNG or DDS files. Identical textures share an entry and empty textures are skipped. Without a pack, or
@@ -72,9 +72,9 @@ player's machine.
 Each line of its `index.txt` holds three required fields and an optional fourth, separated by spaces.
 
 1. Unique outfit identifier.
-2. Trouser color in `figurines-leg_<color>.png`.
+2. Trouser color in `minifigs-leg_<color>.png`.
 3. SHA-256 hash of the first DXT1 level of the 8 × 8 hips swatch, without the DDS header.
-4. Torso name in `figurines-body_<name>.png`. By default, the DLL uses `<identifier>_front`.
+4. Torso name in `minifigs-body_<name>.png`. By default, the DLL uses `<identifier>_front`.
 
 The same torso can serve several outfits if the trouser color changes. The pack refuses duplicate identifiers or
 duplicate torso and color pairs.
@@ -90,7 +90,7 @@ the game.
 
 ### HD pack scenery
 
-`tools/decors.py` selects 76 surfaces with their normal maps. Scenes that use the same textures benefit automatically.
+`tools/scenery.py` selects 76 surfaces with their normal maps. Scenes that use the same textures benefit automatically.
 Woven patterns and transparent cut-outs stay original. Generation uses the same dependencies as the PNGs, with a DXT1 and
 DXT5 DDS encoder (tested with Pillow 12.1.1).
 
@@ -124,7 +124,7 @@ the main DDS level. Fully transparent entries are flagged `empty` and hidden in 
 | Skies and cloud layers | Scenes in `levels/` listed in `tools/skies.py` | ×4 up to 1024 × 512 included, ×2 above |
 | Flames | `levels/vfx/vfx_fire/vfx_fire_nxg.gsc` | 32 frames of 128 × 128 enlarged to 512 × 512 |
 | Smoke and water splashes | `stuff/particle_nxg.tex`, `stuff/particle_02_nxg.tex`, `stuff/particle_03_nxg.tex` | ×4 on 21 cells, color and opacity separate |
-| Minifigures | `chars/minifigs/`, `chars/creatures/` and the duplicates listed in `tools/figurines.py` | 531 drawings at ×4 and 10 at ×2 |
+| Minifigures | `chars/minifigs/`, `chars/creatures/` and the duplicates listed in `tools/minifigs.py` | 531 drawings at ×4 and 10 at ×2 |
 
 Clothing, head and accessory prints are shared between playable variants and cutscenes. The 16 capes keep the original
 weave in every color. The pack keeps flat colors, normal and specular maps, as well as Jocard's beard, already
@@ -137,9 +137,9 @@ smoke wisps.
 
 By default, the pack uses the photo model `realesrgan-x4plus` for skies and particles and the anime model for the
 interface. Panoramas get a 32-pixel margin from the opposite edge on the left and right. Square images and the four
-sunset backgrounds keep independent edges. Open `extracted/ui/index.html#ciels` to compare the results.
+sunset backgrounds keep independent edges. Open `extracted/ui/index.html#skies` to compare the results.
 
-After generation, `python -B tools/audit_skies.py` rereads the level scenes and writes `extracted/ui/ciels.csv`. This
+After generation, `python -B tools/audit_skies.py` rereads the level scenes and writes `extracted/ui/skies.csv`. This
 optional check decompresses several gigabytes. It matches each candidate to a PNG by hash or gives the reason it was kept
 as is. Distinct LR variants stay original. PC captures confirmed the NXG textures. Reflection maps are excluded.
 
@@ -157,7 +157,7 @@ In `stuff/things_nxg.gsc`, the META table maps internal names to DDS in storage 
 each in silver, blue and purple. The selection excludes normal maps, scene masks and cubemaps. Legal and demo screens also
 stay unchanged.
 
-After generation, `python -B tools/ui_inventory.py` produces `extracted/ui/inventaire-gsc.csv` for the listed scenes other
+After generation, `python -B tools/ui_inventory.py` produces `extracted/ui/gsc-inventory.csv` for the listed scenes other
 than the compass. It gives the internal name, the DDS position, the dimensions, the format and the matching PNG when there
 is one. The gallery search field also accepts the internal names of `stuff/things_nxg.gsc`.
 
@@ -200,14 +200,14 @@ In `remaster/remaster.ini`, section `[remaster]`, the `pads` setting is read at 
 | `pads=2` | SDL for every player, useful to pair an Xbox and a DualSense in local co-op. Turn off Steam Input for this game if inputs double up. |
 | `pads=0` | Original inputs. |
 
-In the game's effects settings page, **Manette → Icônes de manette**, choose Auto (`dualsense=2`, the default), Xbox (`0`)
+In the effects settings page, **Controller → Controller icons**, choose Auto (`dualsense=2`, the default), Xbox (`0`)
 or DualSense (`1`). The choice is shared by both players. Auto follows the first controller detected. If Steam Input
 presents a DualSense as an Xbox controller, choose DualSense by hand. In automatic mode, the `[dev] pad=1` test controller
 only takes over when no controller is detected.
 
 ### DualSense light bar
 
-Blue for player 1, green for player 2, red on the last heart. Setting **Manette → Lumière de la DualSense** in the effects
+Blue for player 1, green for player 2, red on the last heart. Setting **Controller → DualSense light** in the effects
 settings page, or `lightbar=0`.
 
 - Whoever presses first becomes player 1, whatever their controller: the color follows the game's table (`Lights` in
@@ -232,7 +232,7 @@ button coordinates from the game's FT2 files, produces the ×4 PNGs and refreshe
 4096 × 4096 and previewed in 16:9. The illustrations and their generation prompts are in `assets/controls/`. The Wii keeps
 its upscale.
 
-Open `extracted/ui/index.html#commandes` to compare controllers and languages. `python -B tools/ui_pack.py` automatically
+Open `extracted/ui/index.html#controls` to compare controllers and languages. `python -B tools/ui_pack.py` automatically
 prepares both guides in the 16 variants of `stuff/text/text.csv` (13 languages, three of which have a second regional
 variant). The translations of this help screen are in `tools/guides.json`. The PC archives only ship the English images.
 For a single-language pack, add for example `--language fr` or `--language en` and use an empty output folder for
@@ -262,7 +262,7 @@ through the originals.
 
 At each launch, if the save has changed since the last copy, the mod copies it to
 `%APPDATA%\DisneyInteractiveStudios\LEGOPirates Backups\<date>_<time>\`. The last 10 copies are kept
-("Copies de la sauvegarde" in the menu, `backups` in `[remaster]`, 0 to turn off). They stay in place after uninstalling.
+("Save backups" in the menu, `backups` in `[remaster]`, 0 to turn off). They stay in place after uninstalling.
 A renamed folder, for example `before the boss`, is never deleted.
 
 To restore a copy:
@@ -289,7 +289,7 @@ the next; deleting `dev.ini` resets them.
 
 When the player is in a game, `dev.sh` and `tour.sh` refuse to act (exit code 3) instead of closing their game.
 
-- `tools/dev.sh`: build, start (game muted; `start son` to hear it), stop, `fx` (hot-reloads shaders), shot, log.
+- `tools/dev.sh`: build, start (game muted; `start sound` to hear it), stop, `fx` (hot-reloads shaders), shot, log.
 - With `pad=1`, `pad <buttons> <lx> <ly> <rx> <ry> <frames>` in `remaster/cmd.txt` drives the virtual controller.
   `pad2 <buttons> <frames>` plugs in a second one, for player 2, and `pad2 off` unplugs it. Hold a button 25 frames: a
   shorter press can be lost.
@@ -315,17 +315,17 @@ but `remaster/profile/`, in its own folder: saves, settings and shader cache. `p
 player's settings (`pcconfig.txt`, `Mappings.dat`) are copied there on first launch, not their save. Without a `[dev]`
 option, the game uses the normal save. The first line of `remaster/remaster.log` says which case applies.
 
-The game refuses to start, and `remaster.log` ends with `REFUS DE DEMARRER`, if the separation fails or if another copy of
+The game refuses to start, and `remaster.log` ends with `REFUSING TO START`, if the separation fails or if another copy of
 the game already uses that profile. Any write to the real folder is blocked as well.
 
 With the game closed (except for `list` and `save`), from Git Bash:
 
 ```bash
 tools/saves.sh list                # named saves, stored in backup/saves-dev/
-tools/saves.sh save fouille-rapide # stores the current state; -f replaces a save of the same name
-tools/saves.sh load fouille-rapide # puts it back; the replaced state is kept under the name _avant
-tools/saves.sh load neuve          # no save at all
+tools/saves.sh save quick-dig      # stores the current state; -f replaces a save of the same name
+tools/saves.sh load quick-dig      # puts it back; the replaced state is kept under the name _before
+tools/saves.sh load fresh          # no save at all
 ```
 
-`JEU=<game folder>` before the command targets an isolated copy instead of the Steam-installed game.
+`GAME=<game folder>` before the command targets an isolated copy instead of the Steam-installed game.
 `tools\test_saves.bat` checks the separation, the refusals and the automatic copy with a fake game and a fake `%APPDATA%`.

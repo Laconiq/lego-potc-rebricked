@@ -1,4 +1,4 @@
-# Illustration du ponton sans texte, référencée par LaunchBox (image 1349076).
+# Textless jetty illustration, referenced by LaunchBox (image 1349076).
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $build = New-Item -ItemType Directory -Force -Path (Join-Path $root 'build')
@@ -8,7 +8,7 @@ if (!(Test-Path -LiteralPath $source)) {
     Invoke-WebRequest -Uri $url -OutFile $source
 }
 if ((Get-FileHash -LiteralPath $source).Hash -ne '7A6CB664BC94390B0AA94EADA89D9B25477B2A591965E1212822D175B5C03D16') {
-    throw 'Image du ponton inattendue'
+    throw 'Unexpected jetty image'
 }
 $engine = Join-Path $build.FullName 'realesrgan/realesrgan-ncnn-vulkan.exe'
 $hd = Join-Path $build.FullName 'controls-background-x4.png'
@@ -16,12 +16,12 @@ if ((Test-Path -LiteralPath $engine) -and !(Test-Path -LiteralPath $hd)) {
     Push-Location (Split-Path $engine)
     try {
         & $engine -i $source -o $hd -n realesrgan-x4plus -s 4 -t 256 -f png
-        if ($LASTEXITCODE -ne 0) { throw "Échec de l'agrandissement local du fond" }
+        if ($LASTEXITCODE -ne 0) { throw "Local upscale of the background failed" }
     } finally { Pop-Location }
 }
 
-# Pictogrammes des boutons : Kenney Input Prompts 1.5a, CC0 (assets/controls/prompts.md).
-# Le site ne donne que des liens signés et éphémères : on en demande un, puis on vérifie l'archive.
+# Button icons: Kenney Input Prompts 1.5a, CC0 (assets/controls/prompts.md).
+# The site only gives signed, short-lived links: request one, then verify the archive.
 $prompts = Join-Path $build.FullName 'kenney-input-prompts'
 $archive = Join-Path $build.FullName 'kenney-input-prompts-1.5a.zip'
 if (!(Test-Path -LiteralPath $archive)) {
@@ -33,7 +33,7 @@ if (!(Test-Path -LiteralPath $archive)) {
 }
 if ((Get-FileHash -LiteralPath $archive).Hash -ne 'AC2FCF599080B0F3BA2D174C9474DB6DF1A0E96FF0662580E2DA79A122AB78A1') {
     Remove-Item -LiteralPath $archive
-    throw 'Archive Kenney Input Prompts inattendue : nouvelle version ? Vérifier sa licence avant de changer l''empreinte.'
+    throw 'Unexpected Kenney Input Prompts archive: new version? Check its license before changing the hash.'
 }
 if (!(Test-Path -LiteralPath (Join-Path $prompts 'License.txt'))) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -1,5 +1,5 @@
-// Une liste par passe et par image. On garde aussi les torses sans motif
-// pour ne pas attribuer leurs hanches a un voisin.
+// One list per pass and per frame. Torsos without a pattern are kept too,
+// so their hips are not assigned to a neighbor.
 #pragma once
 #include <cstring>
 #include <string>
@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace Costumes {
-// Un meme torse peut etre porte avec plusieurs pantalons.
+// The same torso can be worn with several pairs of pants.
 struct Wardrobe {
     std::unordered_map<std::string, int> fronts;
     std::vector<std::unordered_map<std::string, int>> colors;
@@ -51,8 +51,8 @@ struct Cast {
         return nullptr;
     }
     int waist(const float *position) const {
-        // La ceinture a sa propre matrice. Son pivot est a environ 0,11
-        // au-dessus de celui du torse. Renoncer en cas de superposition.
+        // The belt has its own matrix. Its pivot is about 0.11
+        // above the torso's. Give up if several actors overlap.
         const Actor *found = nullptr;
         for (const auto &a : actors) {
             const float *p = a.pose.m + 12;

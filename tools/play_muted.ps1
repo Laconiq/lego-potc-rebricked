@@ -1,6 +1,6 @@
-# Lance le jeu et coupe son son, lui seul, jusqu'a sa fermeture : play_muted.ps1 <exe> [arguments].
-# Windows retient le volume d'un exe d'un lancement a l'autre : les canaux sont donc remis a fond une fois le jeu ferme,
-# sinon il resterait muet quand le joueur le lance lui-meme. Son reglage dans le melangeur n'est pas touche.
+# Launches the game and mutes its sound, only its own, until it closes: play_muted.ps1 <exe> [arguments].
+# Windows remembers an exe's volume from one launch to the next: the channels are therefore set back to full once the game
+# is closed, otherwise it would stay muted when the player launches it. Its setting in the mixer is not touched.
 param([Parameter(Mandatory)][string]$Exe, [string]$Arguments = '')
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
@@ -28,7 +28,7 @@ public static class GameAudio {
         foreach (var v in seen.Values) try { v.GetChannelCount(out c); for (int k = 0; k < c; k++) { v.SetChannelVolume(k, 1, ref ctx); ok++; } } catch (COMException) {}
         return ok;
     }
-    // Nombre de canaux encore audibles pour ce processus avant l'appel ; -1 sans session audio.
+    // Number of channels still audible for this process before the call; -1 with no audio session.
     public static int Silence(int pid) {
         int found = -1, n, m, p, c; Guid iid = typeof(IAudioSessionManager2).GUID, ctx = Guid.Empty; IMMDeviceCollection devices;
         ((IMMDeviceEnumerator)new MMDeviceEnumerator()).EnumAudioEndpoints(0, 1, out devices); devices.GetCount(out n);
@@ -42,7 +42,7 @@ public static class GameAudio {
                 var v = (IChannelAudioVolume)s; v.GetChannelCount(out c); found = Math.Max(found, 0); string id; ((IAudioSessionControl2)s).GetInstance(out id); if (!seen.ContainsKey(id)) seen[id] = v;
                 for (int k = 0; k < c; k++) { float x; v.GetChannelVolume(k, out x); if (x > 0) { found++; v.SetChannelVolume(k, 0, ref ctx); } }
             } catch (COMException) {}
-        } catch (COMException) {}  // peripherique debranche ou session fermee entre-temps
+        } catch (COMException) {}  // device unplugged or session closed in the meantime
         return found;
     }
 }
@@ -50,10 +50,10 @@ public static class GameAudio {
 $start = @{ FilePath = $Exe; WorkingDirectory = (Split-Path $Exe); PassThru = $true }
 if ($Arguments) { $start.ArgumentList = $Arguments }
 $game = Start-Process @start
-# Toute la partie : le jeu peut rouvrir une session, par exemple quand on branche un casque.
+# For the whole game: it may reopen a session, for example when a headset is plugged in.
 while (-not $game.HasExited) {
     $n = [GameAudio]::Silence($game.Id)
-    if ($n -gt 0) { Write-Output "son coupe : $n canaux" }
+    if ($n -gt 0) { Write-Output "sound muted: $n channels" }
     Start-Sleep -Milliseconds $(if ($n -lt 0) { 50 } else { 250 })
 }
-Write-Output "son retabli : $([GameAudio]::Restore()) canaux"
+Write-Output "sound restored: $([GameAudio]::Restore()) channels"

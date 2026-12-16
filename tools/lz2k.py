@@ -1,4 +1,4 @@
-"""Décompression en mémoire des blocs LZ2K de GAME*.DAT."""
+"""In-memory decompression of the LZ2K blocks of GAME*.DAT."""
 import struct
 
 
@@ -10,11 +10,11 @@ class Bits:
     def take(self, n):
         self.pos += n
         if self.pos > len(self.data):
-            raise ValueError('Flux LZ2K tronqué')
+            raise ValueError('Truncated LZ2K stream')
         return int(self.data[self.pos-n:self.pos], 2) if n else 0
 
     def table(self, width, *, special=False, lengths=None):
-        """Table de Huffman canonique, avec ou sans codage des longueurs."""
+        """Canonical Huffman table, with or without length coding."""
         count = self.take(width)
         if not count:
             constant = self.take(width)
@@ -41,7 +41,7 @@ class Bits:
         code = 0
         longest = max(sizes)
         if longest > 16:
-            raise ValueError('Code LZ2K trop long')
+            raise ValueError('LZ2K code too long')
         for size in range(1, longest + 1):
             code <<= 1
             for symbol, length in enumerate(sizes):
@@ -49,7 +49,7 @@ class Bits:
                     codes[size, code] = symbol
                     code += 1
         if code != 1 << longest:
-            raise ValueError('Table LZ2K invalide')
+            raise ValueError('Invalid LZ2K table')
 
         def read():
             value = 0
@@ -57,7 +57,7 @@ class Bits:
                 value = (value << 1) | self.take(1)
                 if (size, value) in codes:
                     return codes[size, value]
-            raise ValueError('Symbole LZ2K invalide')
+            raise ValueError('Invalid LZ2K symbol')
         return read
 
 
@@ -67,7 +67,7 @@ def block(data, size):
     while len(out) < size:
         count = bits.take(16)
         if not count:
-            raise ValueError('Bloc LZ2K vide')
+            raise ValueError('Empty LZ2K block')
         symbol = bits.table(9, lengths=bits.table(5, special=True))
         offset = bits.table(4)
         for _ in range(count):
@@ -80,7 +80,7 @@ def block(data, size):
                 for _ in range(value - 253):
                     out.append(out[-distance] if distance <= len(out) else 0)
             if len(out) > size:
-                raise ValueError('Débordement de bloc LZ2K')
+                raise ValueError('LZ2K block overflow')
     return out
 
 
@@ -91,10 +91,10 @@ def decompress(data, expected):
         tag, size, packed = struct.unpack_from('<4sII', data, pos)
         pos += 12
         if tag != b'LZ2K' or pos + packed > len(data) or size > expected - len(result):
-            raise ValueError('En-tête LZ2K invalide')
+            raise ValueError('Invalid LZ2K header')
         chunk = data[pos:pos+packed]
         result.extend(chunk if packed == size else block(chunk, size))
         pos += packed
     if len(result) != expected:
-        raise ValueError('Taille décompressée incorrecte')
+        raise ValueError('Wrong decompressed size')
     return bytes(result)

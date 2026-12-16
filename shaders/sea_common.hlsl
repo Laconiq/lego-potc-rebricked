@@ -1,15 +1,15 @@
-// Commun a l'eau transparente (water_core) et a la pleine mer (sea_core).
-float4 gAxX : register(c220);	// axe X du monde en espace camera ; w = translation x
-float4 gAxZ : register(c221);	// axe Z ; w = translation y
-float4 gSun : register(c222);	// direction du soleil ; w = translation z
+// Shared by the transparent water (water_core) and the open sea (sea_core).
+float4 gAxX : register(c220);	// world X axis in camera space; w = x translation
+float4 gAxZ : register(c221);	// Z axis; w = y translation
+float4 gSun : register(c222);	// sun direction; w = z translation
 float4 gSunC : register(c223);
 
 float3 World(float3 p) { p -= float3(gAxX.w, gAxZ.w, gSun.w); return float3(dot(p, gAxX.xyz), dot(p, gUp.xyz), dot(p, gAxZ.xyz)); }
 
-// 1 en plein soleil, 0 la nuit. Une lune peut etre aussi forte qu'un soleil, mais elle est bien plus bleue.
+// 1 in full sun, 0 at night. A moon can be as strong as a sun, but it is much bluer.
 float Day() { return smoothstep(0.35, 0.90, gSunC.r) * smoothstep(0.76, 0.92, gSunC.r / max(gSunC.b, 0.01)); }
 
-// Dentelle d'ecume : parois entre des cellules, en unites du monde, donc identique dans tous les niveaux.
+// Foam lace: walls between cells, in world units, so identical in every level.
 float Cells(float2 p, float t)
 {
 	float2 i = floor(p), f = p - i; float m = 1;

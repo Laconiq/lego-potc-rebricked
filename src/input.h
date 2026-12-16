@@ -1,5 +1,5 @@
-// Clavier et souris : le jeu les prend par DirectInput en mode exclusif, touche Windows coupee. Win + Maj + S, la touche Windows
-// et le curseur hors de la fenetre ne repondaient plus. On les demande en mode partage : le jeu les lit toujours quand il a le focus.
+// Keyboard and mouse: the game takes them through DirectInput in exclusive mode, Windows key disabled. Win + Shift + S, the Windows key
+// and the cursor outside the window stopped responding. They are requested in shared mode: the game still reads them whenever it has focus.
 #pragma once
 
 namespace Input {
@@ -25,7 +25,7 @@ static HRESULT WINAPI H_Create(HINSTANCE h, DWORD v, REFIID r, void **out, IUnkn
     if (SUCCEEDED(hr) && out && *out) Hook(*out, 3, H_CreateDevice, o_CreateDevice);  // IDirectInput8::CreateDevice
     return hr;
 }
-static void Init() {  // depuis DllMain, avant que le jeu ne cree DirectInput : table d'imports de l'exe
+static void Init() {  // from DllMain, before the game creates DirectInput: the exe's import table
     auto a = (void *)GetProcAddress(GetModuleHandleA("dinput8.dll"), "DirectInput8Create");
     if (!a) return;
     auto base = (BYTE *)GetModuleHandleA(nullptr);

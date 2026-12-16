@@ -1,5 +1,5 @@
-// Pleine mer (Pearl, Kraken, Maelstrom, Queen Anne) : surface opaque dessinee avant l'eclairage, dans trois cibles.
-// Vagues a quatre echelles, ciel et astre refletes, ecume sur les cretes. Registres : "#define R_..." poses par le mod.
+// Open sea (Pearl, Kraken, Maelstrom, Queen Anne): opaque surface drawn before lighting, into three targets.
+// Waves at four scales, reflected sky and sun/moon, foam on the crests. Registers: "#define R_..." set by the mod.
 #include "common.hlsl"
 #include "sea_common.hlsl"
 #define MAT(v, r) float4 v : register(r);
@@ -59,7 +59,7 @@ Out main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 
 	float2 swell = Wave(v4.yx * 0.21 + time * float2(0.004, -0.003)), swell2 = Wave(v4.xy * 0.063 - time * float2(0.0015, 0.002));
 	float2 w = (a + b) * 0.65 + (fine * 0.35 * (1 - far_) + swell * 0.70 + swell2 * 0.45) * mSurf.x;
 	float3 N = normalize(N0 + T * w.x + B * w.y);
-	float3 Nr = normalize(N0 + (T * w.x + B * w.y) * lerp(0.8, 0.45, far_));	// plus calme au loin : pas de fourmillement
+	float3 Nr = normalize(N0 + (T * w.x + B * w.y) * lerp(0.8, 0.45, far_));	// calmer in the distance: no crawling
 
 	float4 base = mLay0;
 #ifdef R_layer0_sampler
@@ -76,14 +76,14 @@ Out main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 
 	float f1 = 1 - saturate(dot(Nr, V)), F = lerp(pow(f1, max(mFres.z, 1)), 1, mFres.x);
 	float3 c = body * (1 - 0.5 * F * oB.x) + sky * F * lerp(1, 1.25, oB.x);
 
-	// Chemin de lumiere du soleil ou de la lune
+	// Light path of the sun or the moon
 	float3 L = -normalize(gSun.xyz), H = normalize(L + V); float nh = saturate(dot(N, H));
 	c += gSunC.rgb * (pow(nh, 240) * 1.5 + pow(nh, 36) * 0.22) * saturate(dot(N0, L) * 4) * (0.10 + F) * oB.x;
-	// Lumiere qui traverse les cretes
+	// Light passing through the crests
 	float crest = saturate(dot(w, w) * 1.4 / max(mSurf.x * mSurf.x, 0.01));
 	c += body * gSunC.rgb * crest * 0.35;
 
-	// Ecume en dentelle sur les plus hautes vagues
+	// Lace foam on the highest waves
 	float2 wp = World(P).xz + w * 0.05;
 	float lace = Cells(wp * 2.3, time * 0.5) * 0.8 + Cells(wp * 6.1 + 7, time * 0.8) * 0.45;
 	float foam = smoothstep(0.05, 0.35, lace - 0.55) * smoothstep(0.55, 1.0, crest) * saturate(1.3 - P.z * 0.02) * oB.z;
@@ -99,7 +99,7 @@ Out main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 
 #endif
 	c = max(c, 0) * trans;
 	o.c = float4((c + fog) * mExpo.y, saturate(base.a * v0.w * 1.01) - (v2.w >= 0.999 ? 0.005 : 0));
-	o.n = float4(sign(N.xy) * sqrt(1 - 0.9999 * abs(N.xy)) * 0.5 + 0.5, 0, mSpecP.x * 0.0078125);	// z : reflet du soleil deja fait ici
+	o.n = float4(sign(N.xy) * sqrt(1 - 0.9999 * abs(N.xy)) * 0.5 + 0.5, 0, mSpecP.x * 0.0078125);	// z: sun reflection already done here
 	o.a = float4(c, mFlags.x * 0.250980407 + 0.501960814);
 	return o;
 }

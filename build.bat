@@ -2,7 +2,7 @@
 cd /d "%~dp0"
 call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvarsall.bat" x86 >nul
 if not exist build mkdir build
-rem Numero de build : nombre de commits, ou 0 sans git. "build.bat release" : version publiee, affichee sans lui.
+rem Build number: commit count, or 0 without git. "build.bat release": published version, displayed without it.
 set BUILD=0
 for /f %%n in ('git rev-list --count HEAD 2^>nul') do set BUILD=%%n
 set DEFS=/DBUILD=%BUILD%

@@ -1,4 +1,4 @@
-// La position du jeu est deja projetee par les quatre lignes de c0..c3.
+// The game position is already projected by the four rows of c0..c3.
 row_major float4x4 projection : register(c0);
 struct Particle {
     float4 position : POSITION;

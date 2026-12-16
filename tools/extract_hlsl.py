@@ -1,4 +1,4 @@
-"""Extrait les sources HLSL en clair de LEGOPirates.exe (reste en local, jamais commité)."""
+"""Extracts the plain-text HLSL sources from LEGOPirates.exe (stays local, never committed)."""
 import re, sys, pathlib
 exe, out = sys.argv[1], pathlib.Path(sys.argv[2])
 d = open(exe, 'rb').read()

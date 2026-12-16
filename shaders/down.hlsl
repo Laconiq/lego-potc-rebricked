@@ -1,9 +1,9 @@
-// Reduction 4K -> ecran : moyenne de 9 lectures ponderees, leger renfort de nettete borne, tramage anti-bandes.
+// Downsample 4K -> screen: average of 9 weighted taps, slight clamped sharpening boost, anti-banding dithering.
 float4 gOut : register(c217);
 float4 oC : register(c210);
 sampler2D sImg : register(s0);
 float3 S(float2 uv) { return tex2Dlod(sImg, float4(uv, 0, 0)).rgb; }
-float4 main(float2 vpos : VPOS) : COLOR	// position tiree du pixel : marche avec n'importe quel maillage du jeu
+float4 main(float2 vpos : VPOS) : COLOR	// position taken from the pixel: works with any mesh in the game
 {
 	float2 p = gOut.xy, uv = (vpos + 0.5) * p;
 	float3 c = 0.25 * (S(uv + p * float2(-0.25, -0.25)) + S(uv + p * float2(0.25, -0.25)) + S(uv + p * float2(-0.25, 0.25)) + S(uv + p * float2(0.25, 0.25)));

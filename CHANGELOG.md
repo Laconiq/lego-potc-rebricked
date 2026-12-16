@@ -38,11 +38,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Ambient occlusion**: crevices and corners darken, objects sit better in the scenery.
 - **Contact shadows** for the small details the game's shadows miss.
 - **Reworked sunlight**: more realistic reflections, skylight from above and warm bounce light from below.
-- **Sun rays**: light filters between trees and rigging. Its intensity is set in the "Lumière" (lighting) category.
+- **Sun rays**: light filters between trees and rigging. Its intensity is set in the Lighting category.
 - **Glossy LEGO plastic**: characters reflect the sky like real minifigures.
 - **Reworked bloom**: flames, glowing objects and sun reflections radiate a wide, soft halo, in proportion to their
   brightness, in every level, including those that had none. Only what goes beyond white glows: no haze over the image.
-  The game's "Halos lumineux" (bloom) setting turns it on or off.
+  The game's Bloom setting turns it on or off.
 
 ### Fire, smoke and splashes
 
@@ -76,8 +76,9 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Comfort
 
-- **Settings in the game's menu**: Pause, Options, effects settings. Shadows, water, colors, sharpness and interface are
-  adjusted separately, with immediate effect. Internal resolution and shadow definition apply at the next launch.
+- **Settings in the game's menu**: Pause, Options, effects settings, in English or in French to match the game's
+  language. Shadows, water, colors, sharpness and interface are adjusted separately, with immediate effect.
+  Internal resolution and shadow definition apply at the next launch.
 - **Startup logos**: a key or button skips the logo screen. It can also be turned off entirely (effects settings, Comfort
   category).
 - **The game no longer locks Windows**: the Windows key, Win + Shift + S for a screenshot and other shortcuts work in the

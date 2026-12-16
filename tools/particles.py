@@ -1,11 +1,11 @@
-"""Découpe les effets des planches communes avant de les agrandir séparément."""
+"""Cuts the effects out of the shared sheets before upscaling them separately."""
 import cv2
 import numpy as np
 from PIL import Image
 
 
-# Dimensions de la planche, puis cases (x, y, côté) en pixels d'origine.
-# Les autres cases contiennent entre autres des cœurs, des débris et des étoiles.
+# Sheet dimensions, then tiles (x, y, side) in original pixels.
+# The other tiles hold hearts, debris and stars, among others.
 SHEETS = {
     'stuff/particle_nxg.tex': (256, [
         (0, 0, 64), (0, 64, 64), (128, 192, 64), (192, 192, 64),
@@ -22,14 +22,14 @@ SHEETS = {
 def tiles(entry):
     size, boxes = SHEETS[entry['source']]
     if (entry['w'], entry['h'], entry['format']) != (size, size, 'DXT5'):
-        raise ValueError(f"Planche de particules inconnue : {entry['file']}")
+        raise ValueError(f"Unknown particle sheet: {entry['file']}")
     for x, y, side in boxes:
         yield f"{x}-{y}-{entry['file']}", x, y, side
 
 
 def prepare(entry, rgba, inputs):
-    # La plupart des gouttes sont dessinées uniquement dans l'alpha. Isoler
-    # aussi la couleur pour éviter que le réseau ne prolonge une case voisine.
+    # Most droplets are drawn in the alpha only. Isolate the color too, so the
+    # network does not extend a neighboring tile.
     for file, x, y, side in tiles(entry):
         tile = rgba[y:y+side, x:x+side]
         Image.fromarray(tile[:, :, :3]).save(inputs / file)
@@ -37,13 +37,13 @@ def prepare(entry, rgba, inputs):
 
 
 def opacity(base, mask):
-    """Affiner les contours sans amincir la brume ni effacer les fines gouttes."""
+    """Refine the outlines without thinning the mist or erasing fine droplets."""
     base = base.astype(np.float32)
     delta = np.asarray(mask.convert('L')) - base
     limit = np.minimum(32, base * 0.4)
     delta = np.clip(delta, -limit, limit)
-    # Compenser les pertes par les gains dans la même case. Sans cet équilibre
-    # le réseau peut retirer près de la moitié de l'opacité d'un nuage de gouttes.
+    # Offset the losses with the gains within the same tile. Without this balance
+    # the network can remove almost half the opacity of a droplet cloud.
     gain = np.maximum(delta, 0)
     loss = np.maximum(-delta, 0)
     total_gain, total_loss = gain.sum(), loss.sum()
@@ -54,7 +54,7 @@ def opacity(base, mask):
 
 
 def smoke_color(original, inferred):
-    """Garder la lumière des volutes et atténuer les stries inventées par le réseau."""
+    """Keep the light of the wisps and tone down the streaks invented by the network."""
     base = cv2.resize(original, None, fx=4, fy=4, interpolation=cv2.INTER_CUBIC)
     soft = cv2.GaussianBlur(inferred, (0, 0), 1.6)
     delta = soft.astype(np.int16) - base
@@ -62,7 +62,7 @@ def smoke_color(original, inferred):
 
 
 def finish(entry, src, results, dest):
-    # Reproduire le filtrage bilinéaire des cases non traitées, canal par canal.
+    # Reproduce the bilinear filtering of the untreated tiles, channel by channel.
     source = np.asarray(src)
     sheet = cv2.resize(source, None, fx=4, fy=4, interpolation=cv2.INTER_LINEAR)
     for file, x, y, side in tiles(entry):
@@ -71,7 +71,7 @@ def finish(entry, src, results, dest):
         tile = sheet[y:y+side, x:x+side]
         with Image.open(results / file) as rgb, Image.open(results / ('mask-' + file)) as mask:
             if rgb.size != (side, side) or mask.size != rgb.size or not mask.getbbox():
-                raise ValueError(f'Particule invalide : {file}')
+                raise ValueError(f'Invalid particle: {file}')
             visible = tile[:, :, 3] > 0
             color = np.asarray(rgb.convert('RGB'))
             if entry['source'] == 'stuff/particle_02_nxg.tex':

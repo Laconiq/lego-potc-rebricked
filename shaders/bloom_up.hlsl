@@ -1,5 +1,5 @@
-// Halo : agrandissement en tente 3x3 du niveau inferieur, ajoute (melange additif) au niveau courant.
-float4 gSrc : register(c221);	// 1/l, 1/h de la source ; z = poids de ce niveau
+// Bloom: 3x3 tent upsample of the lower level, added (additive blend) to the current level.
+float4 gSrc : register(c221);	// 1/w, 1/h of the source; z = weight of this level
 sampler2D sSrc : register(s0);
 float3 S(float2 uv) { return tex2Dlod(sSrc, float4(uv, 0, 0)).rgb; }
 float4 main(float2 uv : TEXCOORD0) : COLOR

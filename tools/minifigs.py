@@ -1,4 +1,4 @@
-"""Dessins communs des figurines et impressions embarquées dans les modèles."""
+"""Shared minifig artwork and prints embedded in the models."""
 from pathlib import PurePosixPath
 
 
@@ -6,12 +6,12 @@ ROOT = 'chars/minifigs/super_characters/'
 
 
 def keep_original(path):
-    # Le réseau transforme le tissage fin des seize capes en rayures.
+    # The network turns the fine weave of the sixteen capes into stripes.
     return path.startswith(ROOT + 'cape/')
 
 
-# Quelques doublures ont un tirage différent de celui de la figurine jouable.
-# Les autres réemploient automatiquement les dessins de même empreinte.
+# A few stand-ins have a print different from the playable minifig.
+# The others automatically reuse the images with the same digest.
 EXTRAS = {
     'commonobjects/cut_hatjocard_nxg.gsc': {'hat_jocarddiff64_c4x4'},
     'commonobjects/cut_maccus_nxg.gsc': {'head_maccus_front'},
@@ -24,8 +24,8 @@ EXTRAS = {
     },
 }
 
-# Ni normales, ni masques du relief, ni reflets. Certaines cartes de normales
-# ne portent pas le suffixe « norm », d'où la sélection par nom de dessin.
+# No normal maps, relief masks or reflections. Some normal maps do not carry
+# the "norm" suffix, hence the selection by image name.
 DETAILS = {
     'decal_skullcrossbones_256', 'hat_barbossanavy_512', 'hat_blackbeard_512',
     'hat_davyjones_512', 'hat_elizabethpirateking_512', 'hat_elizabethrobes_512',
@@ -48,7 +48,7 @@ def print_name(path, texture):
     if path in EXTRAS:
         return 'scene-' + stem if stem in EXTRAS[path] else None
     if '/faces/' in path:
-        # Déjà en 2048 × 2048, au-delà des dimensions admises par le pack.
+        # Already 2048 × 2048, beyond the dimensions the pack accepts.
         if stem == 'jocardbeard_alpha_512':
             return None
     elif stem not in DETAILS:
@@ -58,18 +58,18 @@ def print_name(path, texture):
 
 
 def validate(entries):
-    """Relevé de la version PC, avec déduplication des pièces communes."""
-    prints = [e for e in entries if e['group'] == 'Figurines' and not e['empty']]
+    """Survey of the PC version, with shared parts deduplicated."""
+    prints = [e for e in entries if e['group'] == 'Minifigs' and not e['empty']]
     embedded = {}
     for e in prints:
         if 'texture' in e:
             stem = PurePosixPath(e['texture']).stem.lower()
             embedded.setdefault(e['source'], set()).add(stem)
     if any(embedded.get(path) != expected for path, expected in EXTRAS.items()):
-        raise ValueError('Impressions des doublures de cinématiques incomplètes')
+        raise ValueError('Cutscene stand-in prints incomplete')
     if not DETAILS.issubset(set().union(*embedded.values())):
-        raise ValueError('Accessoires des figurines incomplets')
+        raise ValueError('Minifig accessories incomplete')
     if any(keep_original(e['source']) for e in prints):
-        raise ValueError('Le tissu des capes doit rester celui du jeu')
+        raise ValueError('Cape fabric must stay the game original')
     if len({e['sha256'] for e in prints}) != 541:
-        raise ValueError('Inventaire des figurines différent des 541 dessins attendus')
+        raise ValueError('Minifig inventory differs from the 541 expected images')

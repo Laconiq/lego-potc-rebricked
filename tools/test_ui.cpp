@@ -1,11 +1,11 @@
-// Test avec le vrai pilote D3D9. Executer via tools/test_ui.py.
+// Test with the real D3D9 driver. Run through tools/test_ui.py.
 #include <windows.h>
 #include <d3d9.h>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
 #include "../src/guides.h"
-#define CHECK(x) do { if (!(x)) { fprintf(stderr, "Ligne %d: %s\n", __LINE__, #x); exit(1); } } while (0)
+#define CHECK(x) do { if (!(x)) { fprintf(stderr, "Line %d: %s\n", __LINE__, #x); exit(1); } } while (0)
 using Dev = IDirect3DDevice9;
 using Tex = IDirect3DTexture9;
 struct Header { UINT w, h; D3DFORMAT fmt; UINT size, controller, scale, dds; };
@@ -52,7 +52,7 @@ static std::vector<DWORD> pixels(Dev *device, IDirect3DBaseTexture9 *tex, UINT w
     if (restore) CHECK(SUCCEEDED(device->SetTexture(0, restore)));
     return out;
 }
-// Comparer les pixels effectivement liés et non les adresses des textures.
+// Compare the pixels actually bound, not the texture addresses.
 static unsigned signature(Dev *device, Tex *src) {
     IDirect3DBaseTexture9 *tex = nullptr;
     CHECK(SUCCEEDED(device->GetTexture(0, &tex)) && tex);
@@ -70,7 +70,7 @@ static unsigned signature(Dev *device, Tex *src) {
 static void checkBound(Dev *device, Tex *src, Header q, bool hd) {
     IDirect3DBaseTexture9 *tex = nullptr;
     CHECK(SUCCEEDED(device->GetTexture(0, &tex)) && tex);
-    if ((tex != src) != hd) fprintf(stderr, "Attendu HD=%d, texture=%p, source=%p\n", hd, tex, src);
+    if ((tex != src) != hd) fprintf(stderr, "Expected HD=%d, texture=%p, source=%p\n", hd, tex, src);
     CHECK((tex != src) == hd);
     D3DSURFACE_DESC desc;
     CHECK(SUCCEEDED(static_cast<Tex *>(tex)->GetLevelDesc(0, &desc)));
@@ -114,13 +114,13 @@ static Tex *make(Dev *d, Header q, const BYTE *data) {
 }
 static void checkGuides() {
     const std::string dir = "remaster\\ui\\";
-    const char *xbox = "commandes-controller_360_english.png";
-    const char *ps = "commandes-controller_ps3_english.png";
+    const char *xbox = "controls-controller_360_english.png";
+    const char *ps = "controls-controller_ps3_english.png";
     CHECK(Guides::Lookup(dir, 0).empty());
-    CHECK(Guides::Lookup(dir, 2057).empty()); // anglais par défaut
+    CHECK(Guides::Lookup(dir, 2057).empty()); // English by default
     CHECK(Guides::File(dir, "absent", xbox).empty());
     if (Guides::Lookup(dir, 1036).empty()) {
-        CHECK(GetFileAttributesA((dir+"dual-commandes-buttons_onlive.png").c_str()) == INVALID_FILE_ATTRIBUTES);
+        CHECK(GetFileAttributesA((dir+"dual-controls-buttons_onlive.png").c_str()) == INVALID_FILE_ATTRIBUTES);
         return;
     }
     struct Locale { DWORD id; const char *tag; };
@@ -132,9 +132,9 @@ static void checkGuides() {
         CHECK(code == item.tag);
         CHECK(Guides::File(dir, code, xbox) == "guide-xbox-"+code+".png");
         CHECK(Guides::File(dir, code, ps) == "guide-dual-"+code+".png");
-        CHECK(Guides::File(dir, code, "commandes-buttons_360.png").empty());
+        CHECK(Guides::File(dir, code, "controls-buttons_360.png").empty());
     }
-    printf("Guides Xbox et DualSense : 16 variantes et repli anglais OK, LanguageVal=%lu\n", Guides::GameLanguage());
+    printf("Xbox and DualSense guides: 16 variants and English fallback OK, LanguageVal=%lu\n", Guides::GameLanguage());
 }
 
 int main(int argc, char **argv) {
@@ -179,13 +179,13 @@ int main(int argc, char **argv) {
             command(d, "ui on"); checkBound(d, t, q, true);
             CHECK(SUCCEEDED(d->SetTexture(0, nullptr)));
             CHECK(SUCCEEDED(d->Reset(&pp)));
-            puts("Reset ok, verification de la texture geree");
+            puts("Reset ok, checking the managed texture");
             CHECK(SUCCEEDED(d->SetTexture(0, t)));
             checkBound(d, t, q, true);
             command(d, "off"); checkBound(d, t, q, false);
             command(d, "on"); checkBound(d, t, q, true);
             CHECK(MoveFileA("remaster\\ui", "remaster\\absent"));
-            puts("Test sans fichier HD");
+            puts("Test without HD file");
             auto missing = make(d, q, bytes.data());
             CHECK(MoveFileA("remaster\\absent", "remaster\\ui"));
             checkBound(d, missing, q, false);
@@ -201,7 +201,7 @@ int main(int argc, char **argv) {
     }
     fclose(cases);
     CHECK(total == atoi(argv[1]) && total > 0);
-    printf("Xbox / DualSense / Xbox : %d textures verifiees\n", controllers);
+    printf("Xbox / DualSense / Xbox: %d textures verified\n", controllers);
     d->Release(); api->Release(); DestroyWindow(wnd);
-    printf("OK: %d textures, bascules, Reset, fichier absent et empreinte inconnue\n", total);
+    printf("OK: %d textures, toggles, Reset, missing file and unknown digest\n", total);
 }

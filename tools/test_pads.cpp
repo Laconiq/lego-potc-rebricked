@@ -1,4 +1,4 @@
-// Exécuter après tools/setup_pads.ps1. Aucun pilote virtuel installé.
+// Run after tools/setup_pads.ps1. No virtual driver installed.
 #include <windows.h>
 #include <string>
 #include <cstdio>
@@ -22,7 +22,7 @@ static DWORD WINAPI nativeCaps(DWORD i, DWORD, XINPUT_CAPABILITIES *c) {
     return 0;
 }
 static const unsigned kFreeLight = 1u << 24;
-static unsigned lit; static int freed; // dernière couleur reçue par la DualSense virtuelle, nombre de lumières rendues
+static unsigned lit; static int freed; // last color received by the virtual DualSense, number of lights given back
 static bool SDLCALL onLed(void *, Uint8 r, Uint8 g, Uint8 b) { lit = r << 16 | g << 8 | b; return true; }
 static bool SDLCALL onEffect(void *, const void *data, int size) { freed += size == 47 && ((const BYTE *)data)[1] == 8; lit = kFreeLight; return true; }
 static SDL_JoystickID add(bool ps) {
@@ -43,7 +43,7 @@ static void scan() { Pads::scanned = false; Pads::Update(true); }
 int main() {
     using namespace Pads;
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    // Les vraies manettes branchées sont ignorées.
+    // Real connected pads are ignored.
     for (auto h : {SDL_HINT_JOYSTICK_HIDAPI, SDL_HINT_JOYSTICK_RAWINPUT, SDL_HINT_JOYSTICK_WGI, SDL_HINT_JOYSTICK_DIRECTINPUT, SDL_HINT_XINPUT_ENABLED, SDL_HINT_JOYSTICK_GAMEINPUT})
         SDL_SetHintWithPriority(h, "0", SDL_HINT_OVERRIDE);
     Init({nativeState,nativeCaps}, 2, "SDL3.dll");
@@ -56,8 +56,8 @@ int main() {
     assert(j);
     scan();
     assert(slots[0].id == a && sony);
-    assert(lit == 0x0000ff);                                  // joueur 1
-    tint[0] = 0xff0000; Update(true); assert(lit == 0xff0000); // dernier coeur
+    assert(lit == 0x0000ff);                                  // player 1
+    tint[0] = 0xff0000; Update(true); assert(lit == 0xff0000); // last heart
     light = false; Update(true); assert(freed == 1);
     light = true; tint[0] = 0x0000ff; scan(); assert(lit == 0x0000ff);
     assert(!Caps(0, 1, &c) && c.Type == XINPUT_DEVTYPE_GAMEPAD);
@@ -94,12 +94,12 @@ int main() {
     assert(!Caps(0,0,&c) && c.Flags==1234);
     original = {}; modern = {nativeState,nativeCaps}; scan();
     assert(!State(0,&s) && s.dwPacketNumber==1234);
-    // XInput voit déjà la DualSense : SDL ne l'ouvre que pour la lumière.
+    // XInput already sees the DualSense: SDL only opens it for the light.
     auto dual = add(true); lit = 0; scan();
-    assert(lamps[0].id == dual && lit == 0x0000ff && !slots[0].pad && sony);  // icônes PlayStation aussi
+    assert(lamps[0].id == dual && lit == 0x0000ff && !slots[0].pad && sony);  // PlayStation icons too
     assert(!State(0,&s) && s.dwPacketNumber==1234 && State(1,&s)==ERROR_DEVICE_NOT_CONNECTED);
     light = false; freed = 0; scan(); assert(freed == 1 && !lamps[0].pad && sony); light = true;
-    auto other = add(true); lit = 0; scan(); assert(!lit && !lamps[0].pad && !sony);  // deux DualSense, une place : doute
+    auto other = add(true); lit = 0; scan(); assert(!lit && !lamps[0].pad && !sony);  // two DualSense, one slot: doubt
     assert(SDL_DetachVirtualJoystick(other) && SDL_DetachVirtualJoystick(dual)); scan();
     xbox = false; scan();
     assert(!State(0,&s) && !sony && slots[0].id==b);
@@ -117,11 +117,11 @@ int main() {
     scan();
     assert(!State(0,&s) && s.dwPacketNumber==1234);
     auto p1 = add(true); scan(); assert(lit == 0x0000ff);
-    auto p2 = add(true); scan(); assert(lit == 0x00ff00 && lamps[0].id == p1 && lamps[1].id == p2);  // joueur 2 en vert
+    auto p2 = add(true); scan(); assert(lit == 0x00ff00 && lamps[0].id == p1 && lamps[1].id == p2);  // player 2 in green
     assert(SDL_DetachVirtualJoystick(p2)); scan(); assert(!lamps[1].pad);
     freed = 0; End();
     assert(freed == 1 && !slots[0].pad && !lamps[0].pad);
     Update(true); assert(!slots[0].pad);
     SDL_Quit();
-    puts("OK SDL3 x86: boutons, axes, focus, coop, deconnexion, XInput, profils, lumiere");
+    puts("OK SDL3 x86: buttons, axes, focus, co-op, disconnection, XInput, profiles, light");
 }

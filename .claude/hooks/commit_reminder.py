@@ -1,4 +1,4 @@
-"""Hook PostToolUse : après un `git commit`, rappelle de tenir le patch note et les tickets. Ne bloque jamais."""
+"""PostToolUse hook: after a `git commit`, reminds to keep the patch note and the tickets up to date. Never blocks."""
 import json
 import re
 import subprocess
@@ -13,8 +13,8 @@ out = subprocess.run(["git", "show", "--name-only", "--format=", "HEAD"], cwd=da
 files = out.split("\n")
 text = []
 if any(f.startswith(("src/", "shaders/")) for f in files) and "CHANGELOG.md" not in files:
-    text.append("Le dernier commit touche src/ ou shaders/ sans CHANGELOG.md. Si le joueur voit une différence avec le jeu "
-                "d'origine, mets le patch note à jour maintenant (règles dans AGENTS.md).")
-text.append("Tickets : ferme ceux que ce commit termine, et ouvre une issue pour chaque chose remarquée et laissée pour plus "
-            "tard (bug vu en passant, niveau non testé, valeur à régler). Rien à ajouter : continue.")
+    text.append("The last commit touches src/ or shaders/ without CHANGELOG.md. If the player sees a difference from the "
+                "original game, update the patch note now (rules in AGENTS.md).")
+text.append("Tickets: close those this commit finishes, and open an issue for each thing noticed and left for later "
+            "(bug seen in passing, untested level, value to tune). Nothing to add: carry on.")
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": " ".join(text)}}))

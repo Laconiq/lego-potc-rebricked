@@ -1,4 +1,4 @@
-"""Prépare le complément de décors DXT du pack HD à partir des archives PC."""
+"""Prepares the DXT scenery supplement of the HD pack from the PC archives."""
 import argparse
 import io
 from pathlib import Path, PurePosixPath
@@ -16,8 +16,8 @@ from lz2k import decompress
 from ui_hd import ENGINE, ROOT, dds_digest, texture_names
 
 
-# Une seule source par paire. Le jeu partage les mêmes blocs entre les scènes.
-# Sélection explicite pour ne pas inclure les tissus, textes et découpes alpha.
+# One source per pair. The game shares the same blocks between scenes.
+# Explicit selection so that fabrics, text and alpha cutouts are left out.
 SURFACES = {
     '1-1portroyal_a': (
         ('de_door', 'de_door_norm'),
@@ -140,18 +140,18 @@ def materials(scene, pairs):
         if key not in wanted:
             continue
         h, w, _, _, levels = struct.unpack_from('<5I', data, off+12)
-        # Deux bordures homonymes dans la forge. Seule la grande est retenue.
+        # Two same-named ledges in the forge. Only the large one is kept.
         if scene == '1-1portroyal_a' and key in ('de_ledge', 'de_ledge_norm') and w == 256:
             continue
         fmt = b'DXT5' if key == 'ga_wood_01_norm' else b'DXT1'
         if (key in textures or data[off+84:off+88] != fmt or max(w, h) > 1024
                 or min(w, h) < 128 or levels != max(w, h).bit_length()):
-            raise ValueError(f'Texture inattendue dans {scene} pour {key}')
+            raise ValueError(f'Unexpected texture in {scene} for {key}')
         stride = 16 if fmt == b'DXT5' else 8
         size = 128 + stride * sum(max(1, (w >> j)//4) * max(1, (h >> j)//4) for j in range(levels))
         raw = data[off:off+size]
         if len(raw) != size:
-            raise ValueError(f'DDS tronqué pour {key}')
+            raise ValueError(f'DDS truncated for {key}')
         textures[key] = raw
     for color, normal in pairs:
         yield (color, textures[color]), (normal, textures[normal])
@@ -161,29 +161,29 @@ def decode(raw):
     image = Image.open(io.BytesIO(raw))
     packed = raw[84:88] == b'DXT5'
     if not packed and image.getextrema()[3] != (255, 255):
-        raise ValueError('Surface non opaque')
+        raise ValueError('Surface is not opaque')
     return np.pad(np.array(image if packed else image.convert('RGB')),
                   ((16, 16), (16, 16), (0, 0)), mode='wrap')
 
 
 def encode(raw, padded, result=None):
-    """Ajouter un seul niveau au-dessus des blocs originaux, conservés bit pour bit."""
+    """Add a single level above the original blocks, kept bit for bit."""
     h, w, _, _, levels = struct.unpack_from('<5I', raw, 12)
     fmt = raw[84:88].decode('ascii')
-    # Pour le bois en DXT5, interpoler les quatre canaux indépendamment.
-    # L'alpha contient une partie du relief.
+    # For DXT5 wood, interpolate the four channels independently.
+    # The alpha holds part of the relief.
     up = cv2.resize(padded.astype(np.float32), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
     if result is not None:
-        # Limiter l'apport du modèle aux détails fins, sans changer la teinte.
+        # Limit the model contribution to fine details, without changing the hue.
         with Image.open(result) as image:
             high = np.array(image.convert('RGB'))
         if high.shape[:2] != (4*padded.shape[0], 4*padded.shape[1]):
-            raise ValueError(f'Dimensions incorrectes pour {result.name}')
+            raise ValueError(f'Wrong dimensions for {result.name}')
         delta = cv2.resize(high, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA) - up
         up += .74 * np.clip(delta - cv2.GaussianBlur(delta, (0, 0), 3), -32, 32)
     elif fmt == 'DXT1':
-        # Le modèle photo ne touche pas aux normales. Conserver les zones
-        # de faible amplitude et ramener les vecteurs proches de l'unité à 1.
+        # The photo model leaves normal maps alone. Keep the low-amplitude
+        # areas and bring vectors close to unit length back to 1.
         vectors = up - 127.5
         length = np.linalg.norm(vectors, axis=2, keepdims=True)
         up = 127.5 + vectors * np.where(length > 95, 127.5 / np.maximum(length, 1), 1)
@@ -192,14 +192,14 @@ def encode(raw, padded, result=None):
     Image.fromarray(top).save(stream, format='DDS', pixel_format=fmt)
     blocks = stream.getvalue()[128:]
     if len(blocks) != (4 if fmt == 'DXT5' else 2)*w*h:
-        raise ValueError('Taille de niveau DXT incorrecte')
+        raise ValueError('Wrong DXT level size')
     header = bytearray(raw[:128])
     struct.pack_into('<5I', header, 12, 2*h, 2*w, len(blocks), 0, levels+1)
     return header + blocks + raw[128:]
 
 
 def upscale(inputs, outputs, gpu):
-    with (ROOT / 'build/decors.log').open('a') as log:
+    with (ROOT / 'build/scenery.log').open('a') as log:
         subprocess.run([ENGINE, '-i', inputs, '-o', outputs, '-n', 'realesrgan-x4plus',
                         '-s', '4', '-g', str(gpu), '-t', '256', '-f', 'png'],
                        cwd=ENGINE.parent, stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -223,14 +223,14 @@ def build(dest, gpu):
                     h, w = struct.unpack_from('<II', raw, 12)
                     fmt = raw[84:88].decode('ascii')
                     sha = dds_digest(raw, 0, w, h, fmt)
-                    file = f'decor-{name}-{sha[:8]}.dds'
+                    file = f'scenery-{name}-{sha[:8]}.dds'
                     result = outputs / (name + '.png') if i == 0 else None
                     (dest / file).write_bytes(encode(raw, decode(raw), result))
                     index[sha] = f'{w} {h} {fmt} {sha} {file}\n'
-    tmp = dest / 'decors.tmp'
+    tmp = dest / 'scenery.tmp'
     tmp.write_text(''.join(sorted(index.values())), encoding='ascii')
-    tmp.replace(dest / 'decors.txt')
-    print(f'{len(index)} textures de décor dans {dest}')
+    tmp.replace(dest / 'scenery.txt')
+    print(f'{len(index)} scenery textures in {dest}')
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
-// Impressions supplementaires du pack HD. Une couleur de pantalon n'est
-// jamais remplacee globalement : seule la primitive courante change.
+// Extra prints from the HD pack. A pants color is
+// never replaced globally: only the current primitive changes.
 #pragma once
 #include "costume_match.h"
 
@@ -29,7 +29,7 @@ struct Style {
             release();
             missing = true;
         }
-        Log("Costume %s %s", name.c_str(), missing ? "indisponible" : "charge");
+        Log("Costume %s %s", name.c_str(), missing ? "unavailable" : "loaded");
         return !missing;
     }
 };
@@ -50,18 +50,18 @@ static void Init() {
                             body, color, sha, stem, &extra);
         if ((fields != 3 && fields != 4) || strlen(sha) != 64) continue;
         std::string front = fields == 4 ? stem : std::string(body) + "_front";
-        if (!wardrobe.add("figurines-body_" + front + ".png",
-                          std::string("figurines-leg_") + color + ".png", (int)styles.size())) continue;
+        if (!wardrobe.add("minifigs-body_" + front + ".png",
+                          std::string("minifigs-leg_") + color + ".png", (int)styles.size())) continue;
         styles.push_back({body, sha});
         hips.insert(sha);
     }
     fclose(f);
-    Log("Costumes HD : %u tenues", (unsigned)styles.size());
+    Log("Costumes HD: %u outfits", (unsigned)styles.size());
 }
 static void Identify(Texture *t, const std::string &name) {
     if (styles.empty()) return;
-    if (name.find("figurines-leg_") == 0) parts[t] = {Piece::Leg, -1, name};
-    if (name.find("figurines-body_") == 0) {
+    if (name.find("minifigs-leg_") == 0) parts[t] = {Piece::Leg, -1, name};
+    if (name.find("minifigs-body_") == 0) {
         int id = wardrobe.torso(name);
         if (id >= 0 || name.find("_front.png") != std::string::npos)
             parts[t] = {Piece::Torso, id, {}};
@@ -77,7 +77,7 @@ static void EndFrame(bool reset = false) {
 static Texture *Select(Dev *d, DWORD stage, UINT n, const Part &part) {
     Cast &cast = passes[stage == 5];
     if (part.piece == Piece::Hip) {
-        // Les aplats 8x8 servent aussi aux mains, aux bras et aux cheveux.
+        // The 8x8 flat textures are also used for hands, arms and hair.
         if (n != 136 && n != 100) return nullptr;
         float pos[4];
         if (FAILED(d->GetVertexShaderConstantF(51, pos, 1))) return nullptr;
@@ -107,8 +107,8 @@ static HRESULT DrawFigure(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UIN
     auto shader = g_hash.find(g_cur);
     if (shader == g_hash.end()) return draw();
     DWORD stage;
-    if (shader->second == 0x6e97599c92b2090eull) stage = 5;      // pre-passe
-    else if (shader->second == 0x3a251c60fd75ea3aull) stage = 0; // couleur
+    if (shader->second == 0x6e97599c92b2090eull) stage = 5;      // pre-pass
+    else if (shader->second == 0x3a251c60fd75ea3aull) stage = 0; // color
     else return draw();
     auto part = parts.find(g_bound[stage]);
     if (part == parts.end()) return draw();

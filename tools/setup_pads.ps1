@@ -1,4 +1,4 @@
-# SDK officiel pour le test x86. Seuls la DLL et son fichier de licence sont distribués.
+# Official SDK for the x86 test. Only the DLL and its license file are distributed.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $version = '3.4.22'
@@ -9,9 +9,9 @@ $zip = Join-Path $build "SDL3-devel-$version-VC.zip"
 if (!(Test-Path -LiteralPath $zip)) {
     Invoke-WebRequest "https://github.com/libsdl-org/SDL/releases/download/release-$version/SDL3-devel-$version-VC.zip" -OutFile $zip
 }
-if ((Get-FileHash -LiteralPath $zip).Hash -ne $hash) { throw "SHA256 incorrect pour $zip" }
+if ((Get-FileHash -LiteralPath $zip).Hash -ne $hash) { throw "Wrong SHA256 for $zip" }
 Expand-Archive -LiteralPath $zip -DestinationPath $build -Force
 $src = Join-Path $build "SDL3-$version"
 Copy-Item -LiteralPath "$src/lib/x86/SDL3.dll" -Destination $build
 Copy-Item -LiteralPath "$src/LICENSE.txt" -Destination "$build/SDL3-LICENSE.txt"
-Write-Output "SDL3 $version x86 dans $build"
+Write-Output "SDL3 $version x86 in $build"

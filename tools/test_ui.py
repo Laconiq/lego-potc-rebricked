@@ -1,4 +1,4 @@
-"""Teste la DLL 32 bits dans un dossier isolé, sans lancer le jeu."""
+"""Tests the 32-bit DLL in an isolated folder, without launching the game."""
 import hashlib
 from functools import lru_cache
 import json
@@ -6,8 +6,8 @@ import shutil
 import struct
 import subprocess
 
-import garde
-garde.limite()
+import guard
+guard.limit()
 import dat
 from lz2k import decompress
 from ui_pack import ROOT, SOURCE
@@ -35,21 +35,21 @@ def fixtures():
             size = int(w)*int(h) // (2 if fmt == 'DXT1' else 1)
             blocks = data[start:start+size]
             assert hashlib.sha256(blocks).hexdigest() == sha
-            switches = file in ('commandes-buttons_360.png', 'commandes-buttons_pc.png',
-                                'commandes-buttons_onlive.png', 'commandes-controller_360_english.png')
-            has_profiles = (ROOT / 'build/ui/dual-commandes-buttons_onlive.png').exists()
+            switches = file in ('controls-buttons_360.png', 'controls-buttons_pc.png',
+                                'controls-buttons_onlive.png', 'controls-controller_360_english.png')
+            has_profiles = (ROOT / 'build/ui/dual-controls-buttons_onlive.png').exists()
             out.write(struct.pack('<II4sIIII', int(w), int(h), fmt.encode(), size,
                                   int(switches and has_profiles), entry.get('scale', 4), 0))
             out.write(blocks)
         total = len(lines)
-        terrain = ROOT / 'build/ui/decors.txt'
-        if terrain.exists():
-            # Le niveau 1 du DDS est la texture PC originale. Vérifier son
-            # empreinte puis la soumettre au pilote comme le ferait le jeu.
-            for line in terrain.read_text().splitlines():
+        scenery = ROOT / 'build/ui/scenery.txt'
+        if scenery.exists():
+            # Level 1 of the DDS is the original PC texture. Check its
+            # digest, then submit it to the driver as the game would.
+            for line in scenery.read_text().splitlines():
                 w, h, fmt, sha, file = line.split()
                 w, h = int(w), int(h)
-                data = (terrain.parent / file).read_bytes()
+                data = (scenery.parent / file).read_bytes()
                 assert fmt in ('DXT1', 'DXT5') and data[84:88] == fmt.encode()
                 assert struct.unpack_from('<II', data, 12) == (2*h, 2*w)
                 size = w*h // (2 if fmt == 'DXT1' else 1)

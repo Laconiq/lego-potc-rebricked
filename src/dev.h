@@ -1,10 +1,10 @@
-// Outils de developpement : trace d'une image et manette virtuelle. Inactifs sans commande ni [dev] pad=1.
+// Development tools: single-frame trace and virtual gamepad. Inactive without a command or [dev] pad=1.
 #pragma once
 #include <algorithm>
 #include <xinput.h>
 static bool g_devpad;
 static XINPUT_GAMEPAD g_pad; static int g_padFrames; static DWORD g_padPacket = 1;
-static bool g_pad2on; static XINPUT_GAMEPAD g_pad2; static int g_pad2Frames;  // seconde manette : "pad2 <boutons> <images>", "pad2 off"
+static bool g_pad2on; static XINPUT_GAMEPAD g_pad2; static int g_pad2Frames;  // second gamepad: "pad2 <buttons> <frames>", "pad2 off"
 static DWORD WINAPI H_PadState(DWORD i, XINPUT_STATE *s) {
     if (i > 1 || (i && !g_pad2on)) return ERROR_DEVICE_NOT_CONNECTED;
     memset(s, 0, sizeof *s); s->dwPacketNumber = g_padPacket; s->Gamepad = i ? g_pad2 : g_pad; return 0;
@@ -73,7 +73,7 @@ static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *
         fprintf(g_tr, "#%d COPY %p:%ux%u/%u -> %p:%ux%u/%u\n", g_draw++, x, p.Width, p.Height, (unsigned)p.Format, y, q.Width, q.Height, (unsigned)q.Format);
     }
     auto x = TwinSurf(a), y = TwinSurf(b); RECT ra, rb;
-    if (y && FromBack(d, a)) { o_SR(d, a, ar, b, br, f); NoteCopy(b); }  // ecran partage : la premiere vue, recollee a cote de la seconde
+    if (y && FromBack(d, a)) { o_SR(d, a, ar, b, br, f); NoteCopy(b); }  // split screen: the first view, pasted next to the second
     HRESULT hr = o_SR(d, x ? x : a, ScRect(ar, x, ra), y ? y : b, ScRect(br, y, rb), f);
     if (x) x->Release(); if (y) y->Release();
     return hr;
@@ -89,10 +89,10 @@ static void DevCommand(const std::string &s) {
     unsigned b; int lx, ly, rx, ry, n;
     char nm[64]; float sec;
     if (s == "trace") g_wantTrace = true;
-    else if (s == "eau") WaterReport();
+    else if (s == "water") WaterReport();
     else if (sscanf(s.c_str(), "bench %63s %f", nm, &sec) == 2) Bench::Start(nm, sec);
-    else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache : %s", Hex(g_skip).c_str()); }  // ne dessine plus ce shader (0 : tout)
-    else if (s == "reload") { FxRelease(true); Log("shaders recharges"); }
+    else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache: %s", Hex(g_skip).c_str()); }  // stop drawing this shader (0: all)
+    else if (s == "reload") { FxRelease(true); Log("shaders reloaded"); }
     else if (s == "pad2 off") g_pad2on = false;
     else if (sscanf(s.c_str(), "pad2 %x %d", &b, &n) == 2) { g_pad2on = true; g_pad2 = {}; g_pad2.wButtons = (WORD)b; g_pad2Frames = n; g_padPacket++; }
     else if (sscanf(s.c_str(), "pad %x %d %d %d %d %d", &b, &lx, &ly, &rx, &ry, &n) == 6) {
@@ -100,10 +100,10 @@ static void DevCommand(const std::string &s) {
         g_padFrames = n; g_padPacket++;
     }
 }
-static void DevFrame(Dev *d) {  // appele juste avant Present
+static void DevFrame(Dev *d) {  // called right before Present
     if (g_padFrames && !--g_padFrames) { g_pad = {}; g_padPacket++; }
     if (g_pad2Frames && !--g_pad2Frames) { g_pad2 = {}; g_padPacket++; }
-    if (g_tr) { fclose(g_tr); g_tr = nullptr; Log("trace: %d evenements", g_draw); }
+    if (g_tr) { fclose(g_tr); g_tr = nullptr; Log("trace: %d events", g_draw); }
     if (g_wantTrace) {
         g_wantTrace = false; g_draw = 0;
         Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 83, H_DPUP, o_DPUP); Hook(d, 34, H_SR, o_SR); Hook(d, 43, H_Clear, o_Clear);
@@ -111,35 +111,35 @@ static void DevFrame(Dev *d) {  // appele juste avant Present
     }
 }
 
-// --- acces direct a un niveau : deplace la ligne "start_level" dans levels.txt au moment de sa lecture (meme taille, rien sur disque)
+// --- direct access to a level: moves the "start_level" line in levels.txt when it is read (same size, nothing on disk)
 static std::string g_level;
-static Blob g_levels; static const long long kLevelsAt = 28160;  // levels.txt, meme position dans GAME0..4.DAT
+static Blob g_levels; static const long long kLevelsAt = 28160;  // levels.txt, same position in GAME0..4.DAT
 static BOOL(WINAPI *o_ReadFile)(HANDLE, void *, DWORD, DWORD *, OVERLAPPED *);
 static char *Find(char *b, char *e, const std::string &s) { for (; b + s.size() <= e; b++) if (*b == s[0] && !memcmp(b, s.data(), s.size())) return b; return nullptr; }
 static void PatchLevels(char *b, char *e) {
     char *to = Find(b, e, "file \"" + g_level + "\"");
     if (!to) return;
     char *from = Find(b, e, "\nstart_level");
-    if (!from) { Log("niveau %s vu, mais pas start_level", g_level.c_str()); return; }
+    if (!from) { Log("level %s seen, but no start_level", g_level.c_str()); return; }
     while (to < e && *to != '\n') to++;
     if (to >= e) return;
     int n = from[12] == '\r' ? 13 : 12;  // "\nstart_level[\r]"
     std::string line(from, n);
     if (to < from) { memmove(to + n, to, from - to); memcpy(to, line.data(), n); }
     else { memmove(from, from + n, to - from - n); memcpy(to - n, line.data(), n); }
-    Log("depart direct sur %s", g_level.c_str());
+    Log("direct start on %s", g_level.c_str());
 }
 static BOOL WINAPI H_ReadFile(HANDLE h, void *b, DWORD n, DWORD *got, OVERLAPPED *o) {
     BOOL r = o_ReadFile(h, b, n, got, o);
     if (r && b && n >= 4 && n % 4 == 0) {
-        // Empreinte de LEVELS\\LEVELSTXT.PAK dans l'index de GAME4.DAT : +1 garde la table triee et rend le paquet introuvable,
-        // le jeu lit alors levels.txt, non compresse.
+        // Hash of LEVELS\\LEVELSTXT.PAK in the GAME4.DAT index: +1 keeps the table sorted and makes the package unfindable,
+        // so the game reads levels.txt, uncompressed.
         static const DWORD pak = 0x739f894d;
         DWORD len = got ? *got : n;
         if (len < 20000)
-            if (char *c = Find((char *)b, (char *)b + len, std::string((const char *)&pak, 4))) { c[0]++; Log("levelstxt.pak masque"); }
+            if (char *c = Find((char *)b, (char *)b + len, std::string((const char *)&pak, 4))) { c[0]++; Log("levelstxt.pak hidden"); }
     }
-    if (r && b && n >= 16 && !g_levels.empty()) {  // lecture par blocs de 4 Ko : on recouvre avec la version modifiee
+    if (r && b && n >= 16 && !g_levels.empty()) {  // read in 4 KB blocks: overwrite with the modified version
         LARGE_INTEGER z{}, pos{}, size{}; SetFilePointerEx(h, z, &pos, FILE_CURRENT);
         long long end = pos.QuadPart, a = end - (got ? *got : n), lo = max(a, kLevelsAt), hi = min(end, kLevelsAt + (long long)g_levels.size());
         if (lo < hi && GetFileSizeEx(h, &size) && size.QuadPart > 600000000) memcpy((char *)b + (lo - a), &g_levels[(size_t)(lo - kLevelsAt)], (size_t)(hi - lo));
@@ -150,7 +150,7 @@ static void HookRead() {
     if (g_level.empty() || o_ReadFile) return;
     g_levels.resize(56183);
     FILE *f = fopen((g_root + "..\\GAME0.DAT").c_str(), "rb");
-    if (!f || fseek(f, (long)kLevelsAt, SEEK_SET) || fread(g_levels.data(), 1, g_levels.size(), f) != g_levels.size() || memcmp(g_levels.data(), "validate", 8)) { Log("levels.txt introuvable"); g_levels.clear(); }
+    if (!f || fseek(f, (long)kLevelsAt, SEEK_SET) || fread(g_levels.data(), 1, g_levels.size(), f) != g_levels.size() || memcmp(g_levels.data(), "validate", 8)) { Log("levels.txt not found"); g_levels.clear(); }
     if (f) fclose(f);
     if (g_levels.empty()) return;
     PatchLevels(g_levels.data(), g_levels.data() + g_levels.size());
@@ -160,26 +160,26 @@ static void HookRead() {
     auto imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + nt->OptionalHeader.DataDirectory[1].VirtualAddress);
     for (; imp->Name; imp++)
         for (auto t = (void **)(base + imp->FirstThunk); *t; t++)
-            if (*t == a) { DWORD p; VirtualProtect(t, 4, PAGE_READWRITE, &p); o_ReadFile = (decltype(o_ReadFile))a; *t = (void *)H_ReadFile; VirtualProtect(t, 4, p, &p); Log("ReadFile intercepte"); return; }
+            if (*t == a) { DWORD p; VirtualProtect(t, 4, PAGE_READWRITE, &p); o_ReadFile = (decltype(o_ReadFile))a; *t = (void *)H_ReadFile; VirtualProtect(t, 4, p, &p); Log("ReadFile intercepted"); return; }
 }
 
-// --- petite fenetre en arriere-plan, sans prendre le focus ; le jeu garde sa resolution de rendu
+// --- small background window, without taking focus; the game keeps its render resolution
 static int g_winW; static UINT g_ratioW = 16, g_ratioH = 9; static WNDPROC o_Wnd; static HWND g_prevFg;
-static bool g_applying, g_moving; static SIZE g_seen;  // derniere taille interieure vue
+static bool g_applying, g_moving; static SIZE g_seen;  // last client size seen
 static void Resized(HWND w) {
     RECT c; if (!GetClientRect(w, &c) || !c.right || (c.right == g_seen.cx && c.bottom == g_seen.cy)) return;
     g_seen = {c.right, c.bottom}; WantSize(w);
 }
 static LRESULT CALLBACK H_Wnd(HWND w, UINT m, WPARAM a, LPARAM b) {
-    // Le jeu ne voit ni la perte de focus (il continue de tourner) ni WM_SIZE : c'est nous qui changeons sa resolution, une fois la taille choisie.
-    // Tout changement compte : bord tire a la souris (a la fin du geste), Windows + fleche, ou outil comme FancyZones, qui place la fenetre apres coup.
+    // The game sees neither the loss of focus (it keeps running) nor WM_SIZE: we are the ones who change its resolution, once the size is chosen.
+    // Every change counts: edge dragged with the mouse (at the end of the gesture), Windows + arrow, or a tool like FancyZones, which places the window afterwards.
     if (m == WM_ENTERSIZEMOVE) g_moving = true;
     if (m == WM_EXITSIZEMOVE) { g_moving = false; Resized(w); }
     if (m == WM_SIZE) { if (a != SIZE_MINIMIZED && !g_moving && !g_applying) Resized(w); return 0; }
     if (m == WM_WINDOWPOSCHANGING && g_applying) { ((WINDOWPOS *)b)->flags |= SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE; return 0; }
     if (g_winW && (m == WM_KILLFOCUS || (m == WM_ACTIVATEAPP && !a) || (m == WM_ACTIVATE && !LOWORD(a)))) return 0;
     if (m == WM_GETMINMAXINFO || m == WM_NCHITTEST || m == WM_WINDOWPOSCHANGING || (m == WM_SYSCOMMAND && (a & 0xfff0) != SC_CLOSE)) return DefWindowProcA(w, m, a, b);
-    if (m == WM_SIZING) {  // proportions libres entre 4/3 et 32/9, ou celles du reglage
+    if (m == WM_SIZING) {  // free proportions between 4/3 and 32/9, or the setting's
         RECT *r = (RECT *)b, f = {0, 0, 0, 0}; AdjustWindowRect(&f, GetWindowLongA(w, GWL_STYLE), FALSE);
         int dx = f.right - f.left, dy = f.bottom - f.top, W = r->right - r->left - dx, H = max(200l, r->bottom - r->top - dy);
         float k = FormatRatio(), lo = k ? k : 4 / 3.f, hi = k ? k : 32 / 9.f;
@@ -196,21 +196,21 @@ static void SmallWindow(HWND w) {
     SetWindowLongA(w, GWL_STYLE, WS_OVERLAPPEDWINDOW | WS_VISIBLE);
     SetWindowLongA(w, GWL_EXSTYLE, 0);
     char v[24]; UINT sw = 0, sh = 0; GetPrivateProfileStringA("remaster", "size", "", v, 24, IniPath().c_str());
-    bool saved = sscanf(v, "%ux%u", &sw, &sh) == 2 && sw >= 320 && sh >= 200;  // derniere taille choisie
+    bool saved = sscanf(v, "%ux%u", &sw, &sh) == 2 && sw >= 320 && sh >= 200;  // last size chosen
     if (!saved) sw = g_winW ? g_ratioW : 1600, sh = g_winW ? g_ratioH : 900;
     RECT wa, r = {0, 0, (LONG)sw, (LONG)sh}; SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0);
     if (g_winW) r.right = g_winW, r.bottom = g_winW * sh / sw;
     else { float k = min(1.f, min((wa.right - wa.left) * .98f / sw, (wa.bottom - wa.top) * .94f / sh)); r.right = (LONG)(sw * k); r.bottom = (LONG)(sh * k); }
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     int W = r.right - r.left, H = r.bottom - r.top;
-    g_moving = true;  // placement initial : l'image garde sa taille
+    g_moving = true;  // initial placement: the image keeps its size
     if (g_winW) SetWindowPos(w, HWND_BOTTOM, wa.right - W, wa.bottom - H, W, H, SWP_NOACTIVATE | SWP_FRAMECHANGED);
     else SetWindowPos(w, HWND_TOP, (wa.left + wa.right - W) / 2, (wa.top + wa.bottom - H) / 2, W, H, SWP_FRAMECHANGED);
     g_moving = false; GetClientRect(w, &r); g_seen = {r.right, r.bottom};
     if (saved || !g_winW) WantSize(w);
     if (g_winW && g_prevFg && g_prevFg != w) SetForegroundWindow(g_prevFg);
 }
-static void WindowFormat() {  // reglage "Format de la fenetre" : meme hauteur, nouvelle largeur, sans sortir de l'ecran
+static void WindowFormat() {  // "Window format" setting: same height, new width, without leaving the screen
     float k = FormatRatio(); RECT c, o, wa; if (!k || !g_windowed || !g_wnd || IsZoomed(g_wnd) || !GetClientRect(g_wnd, &c) || !GetWindowRect(g_wnd, &o)) return;
     SystemParametersInfoA(SPI_GETWORKAREA, 0, &wa, 0);
     int dx = o.right - o.left - c.right, dy = o.bottom - o.top - c.bottom, H = c.bottom, W = (int)(H * k + .5f);

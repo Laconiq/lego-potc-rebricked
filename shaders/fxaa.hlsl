@@ -1,4 +1,4 @@
-// Anticrenelage par recherche d'aretes (principe FXAA), leger renforcement de nettete, tramage.
+// Edge-search anti-aliasing (FXAA principle), slight sharpening boost, dithering.
 float4 gPix : register(c216);
 float4 oD : register(c211);
 sampler2D sLdr : register(s0);

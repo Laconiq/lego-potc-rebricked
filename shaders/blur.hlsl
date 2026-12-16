@@ -1,4 +1,4 @@
-// Flou separable qui respecte les aretes (profondeur dans B).
+// Separable blur that respects edges (depth in B).
 #include "common.hlsl"
 sampler2D sAo : register(s1);
 float4 gDir : register(c220);

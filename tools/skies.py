@@ -1,9 +1,9 @@
-"""Panoramas et couches de nuages du pack HD. Une source par empreinte DDS."""
+"""Panoramas and cloud layers of the HD pack. One source per DDS digest."""
 from pathlib import Path
 
-# Le même nom de texture peut désigner des images ou des définitions différentes.
-# Choisir le couple scène / nom interne. La DLL retrouve les autres occurrences
-# par empreinte, y compris les panoramas dont le nom change entre deux niveaux.
+# The same texture name can refer to different images or definitions.
+# Pick the scene / internal name pair. The DLL finds the other occurrences
+# by digest, including panoramas whose name changes between two levels.
 SOURCES = {
     '1-1portroyal_a': {'de_clearbluesky', 'lw_bigbasesky_test2'},
     '1-1portroyal_b': {'lw_bigsky2greener_diff'},
@@ -72,19 +72,19 @@ def scenes(paths):
         if scene not in SOURCES:
             continue
         if scene in seen:
-            raise ValueError(f'Scène ambiguë pour les ciels : {scene}')
+            raise ValueError(f'Ambiguous scene for the skies: {scene}')
         seen.add(scene)
         result[path] = scene, SOURCES[scene]
     if missing := SOURCES.keys() - seen:
-        raise ValueError(f'Scènes des ciels absentes : {sorted(missing)}')
+        raise ValueError(f'Sky scenes missing: {sorted(missing)}')
     return result
 
 
 def configure(entry, stem):
-    # Limiter à 4096 de large et 2048 de haut pour le processus 32 bits.
+    # Limit to 4096 wide and 2048 high for the 32-bit process.
     if entry['w'] > 1024 or entry['h'] > 512:
         entry['scale'] = 2
-    # Les images carrées sont des calques, les quatre phases du coucher de
-    # soleil sont des fonds cadrés. Leurs extrémités ne sont pas contiguës.
+    # Square images are layers, and the four sunset phases are framed
+    # backgrounds. Their ends are not contiguous.
     if entry['w'] > entry['h'] and not stem.startswith('lw_cutscenesunsetlayers_'):
         entry['wrap_x'] = 32

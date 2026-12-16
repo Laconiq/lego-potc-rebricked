@@ -1,7 +1,7 @@
 sampler2D atlas : register(s0);
 sampler2D depth : register(s13);
-float4 camera : register(c216); // taille du pixel, plan proche, 1 - proche / loin
-float4 particle : register(c217); // planche, soleil disponible
+float4 camera : register(c216); // pixel size, near plane, 1 - near / far
+float4 particle : register(c217); // sheet, sun available
 sampler2D shadows : register(s12);
 row_major float4x4 lightMatrix : register(c204);
 float4 minRadius : register(c208);
@@ -10,12 +10,12 @@ float4 uvScale : register(c210);
 float4 zScale : register(c211);
 float4 zOffset : register(c212);
 float4 projection : register(c213);
-float4 shadowParams : register(c214); // force, debut et pente du fondu, taille du texel
-float4 sunlight : register(c215);    // couleur directe, decalage de la camera
+float4 shadowParams : register(c214); // strength, start and slope of the fade, texel size
+float4 sunlight : register(c215);    // direct color, camera offset
 
 float3 smokeLight(float2 screen, float distance)
 {
-    // Projeter la volute elle-meme dans les cascades de sun.hlsl.
+    // Project the wisp itself into the cascades of sun.hlsl.
     float2 xy = ((screen - 0.5) * float2(2, -2) * projection.xy + projection.zw) * distance;
     float3 p = mul(float4(xy + float2(sunlight.w, 0), distance, 1), lightMatrix).xyz;
     float r = max(p.x*p.x, p.y*p.y);
@@ -24,11 +24,11 @@ float3 smokeLight(float2 screen, float distance)
     float tile = dot(m, float4(0, 0.25, 0.5, 0.75));
     float2 uv = p.xy * scale * float2(0.5, -0.125) + float2(0.5, tile + 0.125);
     float z = p.z * dot(m, zScale) + dot(m, zOffset);
-    // Echantillonner une petite epaisseur de fumee pour adoucir les ombres.
+    // Sample a small thickness of smoke to soften the shadows.
     float width = max(0.00001, length(float3(lightMatrix[0].z, lightMatrix[1].z, lightMatrix[2].z)) * dot(m, zScale) * 0.06);
     float radius = max(shadowParams.w, scale * 0.014);
     float shade = 0;
-    // Disque de Vogel fixe pour ne pas faire scintiller les volutes.
+    // Fixed Vogel disk so the wisps do not flicker.
     const int samples = 12;
     [unroll] for (int i = 0; i < samples; ++i) {
         float2 dir;
@@ -52,8 +52,8 @@ float4 main(centroid float2 uv : TEXCOORD0, float particleZ : TEXCOORD1,
     float2 screen = (pixel + 0.5) * camera.xy;
     float z = tex2D(depth, screen).r;
     float sceneZ = camera.z / (1.0 - z * camera.w);
-    // Cases de fumee des planches communes (tools/particles.py). Les icones
-    // et debris partagent le meme dessin. Le feu garde un fondu plus court.
+    // Smoke cells of the shared sheets (tools/particles.py). The icons
+    // and debris share the same drawing. Fire keeps a shorter fade.
     bool smoke = sheet == 1 ? ((uv.x < 0.25 && uv.y < 0.5) || (uv.x >= 0.5 && uv.y >= 0.75))
                             : (uv.y >= 0.5 && uv.y < 0.625);
     bool fire = sheet == 2 && uv.y < 0.5;

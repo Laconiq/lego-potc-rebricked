@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# tour.sh <niveau>... : lance chaque niveau, recense ses eaux et capture original / remaster.
-# Sans argument : toutes les scenes jouables. Resultat dans captures/tour.txt et captures/t_<niveau>_ab.jpg
+# tour.sh <level>...: launches each level, lists its waters and captures original / remaster.
+# Without arguments: all playable scenes. Result in captures/tour.txt and captures/t_<level>_ab.jpg
 D="$(cd "$(dirname "$0")" && pwd)"; C=$D/../captures; G="$(ls -d /s/SteamLibrary/steamapps/common/LEGO*Pirates*)"; L="$G/remaster/remaster.log"
 ALL="Hub_A Hub_B Hub_C Hub_D Hub_Sunrise Hub_Sunset
 1-1PortRoyal_A 1-1PortRoyal_B 1-1PortRoyal_C 1-2Tortuga_A 1-2Tortuga_B 1-2Tortuga_C 1-3PearlvInter_A 1-3PearlvInter_B 1-3PearlvInter_C 1-3PearlvInter_D
@@ -14,7 +14,7 @@ ALL="Hub_A Hub_B Hub_C Hub_D Hub_Sunrise Hub_Sunset
 for l in ${@:-$ALL}; do
  bash $D/dev.sh stop || exit; sleep 2; : > "$L"; bash $D/dev.sh start level=$l || exit
  n=0; for i in $(seq 45); do sleep 2; s=$(grep -oE "swaps=[0-9]+" "$L" | tail -1 | cut -d= -f2); [ "${s:-0}" -gt 12000 ] && n=$((n+1)); [ $n -ge 3 ] && break; done; sleep ${WAIT:-6}
- bash $D/dev.sh cmd eau; sleep 3; bash $D/dev.sh cmd eau; for i in $(seq 20); do [ $(grep -c "eau fin" "$L") -ge 2 ] && break; sleep .5; done
- { echo "== $l $((i)) $(grep images "$L" | tail -1) charge=$n"; awk '/eau fin/{k++} k==1&&/eau (vue|lumiere)/' "$L"; grep -E "gardee|ERREUR|ECHEC|hr=8" "$L" | sort | uniq -c | head -8; } | tee -a $C/tour.txt
+ bash $D/dev.sh cmd water; sleep 3; bash $D/dev.sh cmd water; for i in $(seq 20); do [ $(grep -c "water end" "$L") -ge 2 ] && break; sleep .5; done
+ { echo "== $l $((i)) $(grep frames/s "$L" | tail -1) load=$n"; awk '/water end/{k++} k==1&&/water (seen|light)/' "$L"; grep -E "kept original|ERROR|FAILED|hr=8" "$L" | sort | uniq -c | head -8; } | tee -a $C/tour.txt
  bash $D/ab.sh "t_$l"
 done

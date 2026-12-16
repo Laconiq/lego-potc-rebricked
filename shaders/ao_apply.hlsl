@@ -1,4 +1,4 @@
-// Multiplie la lumiere ambiante deja posee dans l'image.
+// Multiplies the ambient light already laid down in the image.
 sampler2D sAo : register(s1);
 float4 main(float2 uv : TEXCOORD0) : COLOR
 {

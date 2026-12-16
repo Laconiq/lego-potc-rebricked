@@ -17,7 +17,7 @@
 - **Always settle it: mod or original game?** F9 in original mode, then without the DLL if doubt remains. Present in both
   cases: label `original-game`. Not tested yet: say so in the issue rather than guess.
 - Note the level (internal name from `[dev] level`, e.g. `Hub_A`), the place, the screen resolution, the mod settings and
-  the `ERREUR` or `ECHEC` lines of `remaster/remaster.log`.
+  the `ERROR` or `FAILED` lines of `remaster/remaster.log`.
 - A quick note ("note this bug") is created without questions: the unknowns go under **Assumptions**.
 
 ## Acceptance criteria

@@ -1,5 +1,5 @@
-// Proxy d3d9.dll pour LEGO Pirates of the Caribbean (PC, 32 bits).
-// Compile chaque shader deux fois (original / remaster) et bascule avec F9 (F2 = joueur 2 dans le jeu).
+// d3d9.dll proxy for LEGO Pirates of the Caribbean (PC, 32-bit).
+// Compiles each shader twice (original / remaster) and switches with F9 (F2 = player 2 in the game).
 #include <windows.h>
 #include <d3d9.h>
 #include <cstdarg>
@@ -25,7 +25,7 @@ using CompileFn = HRESULT(WINAPI *)(const char *, UINT, const D3DXMACRO *, ID3DX
 using SaveSurfaceFn = HRESULT(WINAPI *)(const char *, int, IDirect3DSurface9 *, const PALETTEENTRY *, const RECT *);
 using Blob = std::vector<char>;
 
-static std::string g_root;  // <jeu>\remaster\ 
+static std::string g_root;  // <game>\remaster\ 
 static std::string IniPath();  // profile.h
 static FILE *g_log;
 static std::recursive_mutex g_mx;
@@ -33,10 +33,10 @@ static bool g_enabled = true, g_dump, g_windowed;
 static HWND g_wnd;
 static int g_key = VK_F9;
 static CompileFn o_Compile;
-static std::unordered_map<unsigned long long, Blob> g_mods;                       // hash bytecode d'origine -> bytecode remaster
-static std::unordered_map<IDirect3DPixelShader9 *, IDirect3DPixelShader9 *> g_ps;  // shader d'origine -> shader remaster
+static std::unordered_map<unsigned long long, Blob> g_mods;                       // original bytecode hash -> remaster bytecode
+static std::unordered_map<IDirect3DPixelShader9 *, IDirect3DPixelShader9 *> g_ps;  // original shader -> remaster shader
 static IDirect3DPixelShader9 *g_cur;
-static std::unordered_map<void *, unsigned long long> g_hash;                      // shader -> hash de son bytecode
+static std::unordered_map<void *, unsigned long long> g_hash;                      // shader -> hash of its bytecode
 static unsigned g_nCompile, g_nFail, g_nSwap, g_frame;
 
 static void Log(const char *f, ...) {
@@ -62,7 +62,7 @@ static unsigned long long Hash(const void *d, size_t n) {
     return h;
 }
 static std::string Hex(unsigned long long h) { char b[20]; sprintf(b, "%016llx", h); return b; }
-static size_t CodeSize(const DWORD *p) {  // longueur d'un bytecode D3D9, jusqu'au jeton END
+static size_t CodeSize(const DWORD *p) {  // length of a D3D9 bytecode, up to the END token
     size_t i = 1;
     while (p[i] != 0x0000FFFF) {
         if ((p[i] & 0xFFFF) == 0xFFFE) i += 1 + ((p[i] >> 16) & 0x7FFF);
@@ -104,7 +104,7 @@ static HRESULT WINAPI H_Compile(const char *src, UINT len, const D3DXMACRO *def,
     }
     Blob post;
     if (!ReadAll(g_root + "shaders\\" + entry + ".post.hlsl", post)) return hr;
-    // L'original est renomme, puis enveloppe par notre point d'entree du meme nom.
+    // The original is renamed, then wrapped by our entry point of the same name.
     std::string e(entry), s = "#define " + e + " original_" + e + "\n";
     s.append(src, strnlen(src, len));
     s += "\n#undef " + e + "\n"; s.append(post.data(), post.size()); s += "\n";
@@ -119,7 +119,7 @@ static HRESULT WINAPI H_Compile(const char *src, UINT len, const D3DXMACRO *def,
         g_mods[h] = std::move(b);
     } else {
         g_nFail++;
-        Log("ECHEC %s %s %s: %s", Hex(h).c_str(), entry, profile, me ? (const char *)me->GetBufferPointer() : "?");
+        Log("FAILED %s %s %s: %s", Hex(h).c_str(), entry, profile, me ? (const char *)me->GetBufferPointer() : "?");
     }
     if (mo) mo->Release();
     if (me) me->Release();
@@ -144,7 +144,7 @@ static void WaterDetect(const DWORD *, unsigned long long);
 struct WaterSeen; static WaterSeen *WaterCount(Dev *, UINT); static void WaterReport();
 static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
-static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // reglages, definis apres menu.h
+static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // settings, defined after menu.h
 #include "version.h"
 #include "memory.h"
 #include "bench.h"
@@ -169,7 +169,7 @@ static HRESULT STDMETHODCALLTYPE H_CreatePS(Dev *d, const DWORD *code, IDirect3D
     g_hash[*out] = h;
     WaterDetect(code, h);
     if (auto own = PS(d, ("ps_" + Hex(h)).c_str(), "ps_2_0")) { own->AddRef(); auto o2 = g_ps.find(*out); if (o2 != g_ps.end()) o2->second->Release(); g_ps[*out] = own; return hr; }
-    auto old = g_ps.find(*out);  // adresse reutilisee par un nouveau shader
+    auto old = g_ps.find(*out);  // address reused by a new shader
     if (old != g_ps.end()) { old->second->Release(); g_ps.erase(old); }
     auto it = g_mods.find(h);
     Blob b;
@@ -211,14 +211,14 @@ static bool CineBars() { return Opt(O_CINE) != 0; }
 #include "title.h"
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
-static bool BloomOn() { return Menu::Game(Menu::G_BLOOM) != 0; }  // "Halos lumineux", reglage du jeu
+static bool BloomOn() { return Menu::Game(Menu::G_BLOOM) != 0; }  // "Bloom", game setting
 static void Toggle(Dev *d, bool on) { g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
 
-// Avant / apres : le mode affiche est pris tout de suite, son exposition est deja la sienne. L'autre mode ne l'est qu'une fois
-// que le jeu a fini d'adapter son exposition : on attend que la luminosite moyenne de l'image ne bouge plus. Copies en memoire
-// d'abord, PNG ensuite, pour ne pas faire avancer le jeu.
+// Before / after: the displayed mode is taken right away, its exposure is already its own. The other mode only is once
+// the game has finished adapting its exposure: we wait until the average brightness of the image stops moving. Copies in memory
+// first, PNG afterwards, so the game does not advance.
 static std::string g_shot, g_pair; static int g_pairT;
-static float BackLuma(Dev *d) {  // luminosite moyenne de l'image affichee, 0..255, ou -1 si illisible
+static float BackLuma(Dev *d) {  // average brightness of the displayed image, 0..255, or -1 if unreadable
     static IDirect3DSurface9 *sys; static D3DSURFACE_DESC sd;
     IDirect3DSurface9 *b = nullptr; D3DSURFACE_DESC q; if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &b))) return -1;
     b->GetDesc(&q);
@@ -241,11 +241,11 @@ static void PairFrame(Dev *d) {
     auto grab = [&](int i) {
         IDirect3DSurface9 *b = nullptr; D3DSURFACE_DESC q; if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &b))) return;
         b->GetDesc(&q); d->CreateOffscreenPlainSurface(q.Width, q.Height, q.Format, D3DPOOL_SYSTEMMEM, &keep[i], nullptr);
-        HRESULT hr = keep[i] ? d->GetRenderTargetData(b, keep[i]) : E_FAIL; b->Release(); Log("paire %d hr=%08lx remaster=%d", i, hr, g_enabled);
+        HRESULT hr = keep[i] ? d->GetRenderTargetData(b, keep[i]) : E_FAIL; b->Release(); Log("pair %d hr=%08lx remaster=%d", i, hr, g_enabled);
     };
     DWORD now = GetTickCount();
     if (t == 0) { was = g_enabled; grab(was); Toggle(d, !was); t0 = now; next = now + 500; seen.clear(); return; }
-    // Stable : quatre mesures a une demi-seconde d'intervalle tiennent dans 1 % (environ 6 s a 200 images/s dans le port).
+    // Stable: four measurements half a second apart fit within 1 % (about 6 s at 200 frames/s in the port).
     bool stable = false, late = now - t0 >= 20000;
     if (now >= next && !late) {
         next = now + 500; float m = BackLuma(d); seen.push_back(m);
@@ -257,11 +257,11 @@ static void PairFrame(Dev *d) {
     }
     if (stable || late) {
         std::string curve; for (float v : seen) curve += " " + std::to_string(int(v + 0.5f));
-        Log("paire exposition %s apres %lu ms (%d images), luminosite :%s", stable ? "stable" : "non stabilisee", now - t0, t, curve.c_str());
+        Log("pair exposure %s after %lu ms (%d frames), brightness:%s", stable ? "stable" : "not stabilized", now - t0, t, curve.c_str());
         grab(!was); Toggle(d, was);
         auto save = (SaveSurfaceFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXSaveSurfaceToFileA");
         for (int i = 0; i < 2; i++) if (keep[i]) { if (save) save((g_root + "shots\\" + g_pair + (i ? "_1.png" : "_0.png")).c_str(), 3, keep[i], nullptr, nullptr); keep[i]->Release(); keep[i] = nullptr; }
-        Log("paire %s ok", g_pair.c_str()); g_pair.clear();
+        Log("pair %s ok", g_pair.c_str()); g_pair.clear();
     }
 }
 
@@ -273,7 +273,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     down = k;
     Menu::Frame(d, pid == GetCurrentProcessId());
     Startup::Frame();
-    if (++g_frame % 30 == 0) {  // pilotage de dev : remaster\cmd.txt contient on | off | shot <nom>
+    if (++g_frame % 30 == 0) {  // dev control: remaster\cmd.txt contains on | off | shot <name>
         Blob c; std::string p = g_root + "cmd.txt";
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {
             DeleteFileA(p.c_str());
@@ -291,12 +291,12 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
         }
     }
     static DWORD t0 = GetTickCount();
-    if (g_frame % 600 == 0) { DWORD t = GetTickCount(); auto m = Mem::Read(); Log("%.1f images/s adresses=%uMo trou=%uMo", 600000.0 / max(1ul, t - t0), m.used, m.hole); t0 = t; }
-    if (g_frame % 600 == 0) Log("frame %u compiles=%u echecs=%u shaders=%u swaps=%u", g_frame, g_nCompile, g_nFail, (unsigned)g_ps.size(), g_nSwap);
+    if (g_frame % 600 == 0) { DWORD t = GetTickCount(); auto m = Mem::Read(); Log("%.1f frames/s addresses=%uMB hole=%uMB", 600000.0 / max(1ul, t - t0), m.used, m.hole); t0 = t; }
+    if (g_frame % 600 == 0) Log("frame %u compiles=%u failures=%u shaders=%u swaps=%u", g_frame, g_nCompile, g_nFail, (unsigned)g_ps.size(), g_nSwap);
     g_nSwap = g_frame % 600 == 0 ? 0 : g_nSwap;
     if (g_frame % 300 == 0) Ui::Sweep();
     if (g_frame % 600 == 0 && !Ui::files.empty()) {
-        Log("UI tests=%u illisibles=%u chargees=%u substitutions=%u", Ui::checked, Ui::failed, Ui::loaded, Ui::swaps);
+        Log("UI tests=%u unreadable=%u loaded=%u swaps=%u", Ui::checked, Ui::failed, Ui::loaded, Ui::swaps);
         Ui::swaps = 0;
     }
     Costumes::EndFrame();
@@ -342,7 +342,7 @@ static HRESULT STDMETHODCALLTYPE H_CreateDevice(IDirect3D9 *o, UINT a, D3DDEVTYP
     return hr;
 }
 
-static void HookCompile() {  // table d'imports de l'exe
+static void HookCompile() {  // import table of the exe
     if (o_Compile) return;
     auto base = (BYTE *)GetModuleHandleA(nullptr);
     auto nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
@@ -354,10 +354,10 @@ static void HookCompile() {  // table d'imports de l'exe
                 DWORD o; VirtualProtect(t, 4, PAGE_READWRITE, &o);
                 o_Compile = (CompileFn)*t; *t = (void *)H_Compile;
                 VirtualProtect(t, 4, o, &o);
-                Log("D3DXCompileShader intercepte");
+                Log("D3DXCompileShader intercepted");
                 return;
             }
-    Log("D3DXCompileShader INTROUVABLE dans les imports");
+    Log("D3DXCompileShader NOT FOUND in the imports");
 }
 
 extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
@@ -366,10 +366,10 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         char p[MAX_PATH]; GetModuleFileNameA(nullptr, p, MAX_PATH);
         g_root = p; g_root = g_root.substr(0, g_root.rfind('\\') + 1) + "remaster\\";
         for (auto s : {"", "cache", "dump", "shots", "shaders"}) CreateDirectoryA((g_root + s).c_str(), nullptr);
-        DeleteFileA((g_root + "remaster.log").c_str()); g_log = fopen((g_root + "remaster.log").c_str(), "a");  // ajout : voir Refuse
+        DeleteFileA((g_root + "remaster.log").c_str()); g_log = fopen((g_root + "remaster.log").c_str(), "a");  // append: see Refuse
         auto ini = IniPath();
-        if (DevIni()) Log("reglages de developpement : %s", ini.c_str());
-        Log(g_profile.empty() ? "sauvegardes : celles du joueur" : "sauvegardes separees : %s", g_profile.c_str());
+        if (DevIni()) Log("development settings: %s", ini.c_str());
+        Log(g_profile.empty() ? "saves: the player's own" : "separate saves: %s", g_profile.c_str());
         Log("%s", kVersion);
         Log("%s", Backup::report.c_str());
         Mem::Report();
@@ -384,7 +384,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         char lv[128]; GetPrivateProfileStringA("dev", "level", "", lv, 128, ini.c_str()); g_level = lv;
         g_windowed = GetPrivateProfileIntA("dev", "windowed", 0, ini.c_str()) || Opt(O_WINDOW);
         if (GetPrivateProfileIntA("dev", "vulkan", 0, ini.c_str())) real = LoadVulkan();
-        if (!real) { GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str()); Log("rendu : Direct3D 9 de Windows"); }
+        if (!real) { GetSystemDirectoryA(p, MAX_PATH); real = LoadLibraryA((std::string(p) + "\\d3d9.dll").c_str()); Log("renderer: Windows Direct3D 9"); }
     }
     HookCompile();
     WideInit();

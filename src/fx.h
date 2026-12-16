@@ -1,22 +1,22 @@
-// Rendu remaster : textures jumelles (HDR 16 bits, ombres 4K) et passes supplementaires.
+// Remaster rendering: twin textures (16-bit HDR, 4K shadows) and extra passes.
 #pragma once
 static const GUID kTwin = {0x6c65676f, 0x7274, 0x4d31, {1, 2, 3, 4, 5, 6, 7, 8}};
 static const D3DFORMAT kINTZ = (D3DFORMAT)MAKEFOURCC('I', 'N', 'T', 'Z'), kNULL = (D3DFORMAT)MAKEFOURCC('N', 'U', 'L', 'L');
 static const unsigned long long kSun = 0xadcb50f37115df66ull;
-static int kShadowScale = 4;                     // 1, 2 ou 4 (reglage "Definition des ombres")
+static int kShadowScale = 4;                     // 1, 2 or 4 ("Shadow definition" setting)
 static void OptConstants(Dev *);
 static float SunRays();
 static bool WaterOn();
 static bool AnisoOn();
 static bool BloomOn();
 static bool g_inner, g_noTwin;
-static int g_scale = 150;                        // resolution interne, en % (150 : 2560x1440 -> 3840x2160)
+static int g_scale = 150;                        // internal resolution, in % (150: 2560x1440 -> 3840x2160)
 static UINT g_bbw, g_bbh;
-static bool g_onBack = true;                     // le jeu dessine dans l'image finale
-static float g_vs = 1;                           // echelle du viewport pour la cible courante
-static std::set<void *> g_twins;                 // filtre rapide, confirme par GetPrivateData
+static bool g_onBack = true;                     // the game is drawing into the final image
+static float g_vs = 1;                           // viewport scale for the current target
+static std::set<void *> g_twins;                 // quick filter, confirmed by GetPrivateData
 static IDirect3DBaseTexture9 *g_bound[16];
-static void *g_copy;                             // copie de l'image finale faite par le jeu pendant cette image : deja etalonnee, lue telle quelle
+static void *g_copy;                             // copy of the final image made by the game during this frame: already graded, read as is
 
 static HRESULT(STDMETHODCALLTYPE *o_CreateTex)(Dev *, UINT, UINT, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DTexture9 **, HANDLE *);
 static HRESULT(STDMETHODCALLTYPE *o_SetTex)(Dev *, DWORD, IDirect3DBaseTexture9 *);
@@ -44,11 +44,11 @@ static HRESULT STDMETHODCALLTYPE H_CreateTex(Dev *d, UINT w, UINT h, UINT l, DWO
     else return hr;
     IDirect3DTexture9 *t = nullptr;
     HRESULT h2 = o_CreateTex(d, W, H, l, u, F, p, &t, nullptr);
-    Log("jumelle %ux%u fmt %u -> %ux%u fmt %u hr=%08lx", w, h, f, W, H, F, h2);
+    Log("twin %ux%u fmt %u -> %ux%u fmt %u hr=%08lx", w, h, f, W, H, F, h2);
     if (SUCCEEDED(h2) && t) { (*out)->SetPrivateData(kTwin, t, sizeof(IUnknown *), D3DSPD_IUNKNOWN); t->Release(); g_twins.insert(*out); }
     return hr;
 }
-// Renvoie la jumelle (reference empruntee) ou nullptr.
+// Returns the twin (borrowed reference) or nullptr.
 static IDirect3DTexture9 *Twin(IDirect3DBaseTexture9 *t) {
     if (!t || !g_enabled || t == g_copy || !g_twins.count(t)) return nullptr;
     IUnknown *u = nullptr; DWORD n = sizeof u;
@@ -56,10 +56,10 @@ static IDirect3DTexture9 *Twin(IDirect3DBaseTexture9 *t) {
     u->Release();
     return static_cast<IDirect3DTexture9 *>(u);
 }
-static IDirect3DSurface9 *TwinSurf(IDirect3DSurface9 *s) {  // reference a liberer
+static IDirect3DSurface9 *TwinSurf(IDirect3DSurface9 *s) {  // reference to release
     IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *r = nullptr;
     if (!s || !g_enabled || FAILED(s->GetContainer(__uuidof(IDirect3DTexture9), (void **)&t)) || !t) return nullptr;
-    if (auto w = Twin(t)) {  // meme niveau de mip que la surface demandee
+    if (auto w = Twin(t)) {  // same mip level as the requested surface
         DWORD lv = 0, n = t->GetLevelCount();
         for (DWORD i = 0; i < n && n > 1; i++) { IDirect3DSurface9 *q = nullptr; t->GetSurfaceLevel(i, &q); if (q) q->Release(); if (q == s) { lv = i; break; } }
         w->GetSurfaceLevel(lv, &r);
@@ -102,7 +102,7 @@ static HRESULT STDMETHODCALLTYPE H_SetVP(Dev *d, const D3DVIEWPORT9 *v) {
     D3DVIEWPORT9 q = *v; q.X = Sc(v->X, g_vs); q.Y = Sc(v->Y, g_vs); q.Width = Sc(v->X + v->Width, g_vs) - q.X; q.Height = Sc(v->Y + v->Height, g_vs) - q.Y;
     return o_SetVP(d, &q);
 }
-static HRESULT STDMETHODCALLTYPE H_GetVP(Dev *d, D3DVIEWPORT9 *v) {  // le jeu doit relire ce qu'il a ecrit
+static HRESULT STDMETHODCALLTYPE H_GetVP(Dev *d, D3DVIEWPORT9 *v) {  // the game must read back what it wrote
     HRESULT hr = o_GetVP(d, v);
     if (!g_inner && g_vs != 1 && v && SUCCEEDED(hr)) { float k = 1 / g_vs; v->X = Sc(v->X, k); v->Y = Sc(v->Y, k); v->Width = Sc(v->Width, k); v->Height = Sc(v->Height, k); }
     return hr;
@@ -117,7 +117,7 @@ static const RECT *ScRect(const RECT *r, IDirect3DSurface9 *twin, RECT &q) {
     q = {Sc(r->left, k), Sc(r->top, k), Sc(r->right, k), Sc(r->bottom, k)}; return &q;
 }
 
-// Filtrage anisotrope 16x pour tout ce que le jeu filtre en lineaire avec mipmaps.
+// 16x anisotropic filtering for everything the game filters linearly with mipmaps.
 static HRESULT(STDMETHODCALLTYPE *o_SetSS)(Dev *, DWORD, D3DSAMPLERSTATETYPE, DWORD);
 static DWORD g_min[16], g_mip[16];
 static void Aniso(Dev *d, DWORD i) {
@@ -133,9 +133,9 @@ static HRESULT STDMETHODCALLTYPE H_SetSS(Dev *d, DWORD i, D3DSAMPLERSTATETYPE t,
     return S_OK;
 }
 
-// ---------------------------------------------------------------- nos shaders (rechargeables a chaud)
+// ---------------------------------------------------------------- our shaders (hot-reloadable)
 static std::unordered_map<std::string, IUnknown *> g_fx;
-static std::unordered_map<std::string, std::string> g_fxSrc;  // shaders generes : nom -> source (inclut un fichier de shaders\)
+static std::unordered_map<std::string, std::string> g_fxSrc;  // generated shaders: name -> source (includes a shaders\ file)
 static IUnknown *Fx(Dev *d, const char *name, const char *profile) {
     auto it = g_fx.find(name);
     if (it != g_fx.end()) return it->second;
@@ -148,8 +148,8 @@ static IUnknown *Fx(Dev *d, const char *name, const char *profile) {
         if (SUCCEEDED(hr) && b) {
             if (profile[0] == 'v') d->CreateVertexShader((const DWORD *)b->GetBufferPointer(), (IDirect3DVertexShader9 **)&r);
             else o_CreatePS(d, (const DWORD *)b->GetBufferPointer(), (IDirect3DPixelShader9 **)&r);
-            Log("shader %s ok (%lu octets)", name, b->GetBufferSize());
-        } else Log("shader %s ERREUR: %s", name, e ? (const char *)e->GetBufferPointer() : "?");
+            Log("shader %s ok (%lu bytes)", name, b->GetBufferSize());
+        } else Log("shader %s ERROR: %s", name, e ? (const char *)e->GetBufferPointer() : "?");
         if (b) b->Release(); if (e) e->Release();
     }
     return g_fx[name] = r;
@@ -158,7 +158,7 @@ static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3
 #include "particles.h"
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
-static Target g_rt[6 + 6];                       // 6..11 : niveaux du halo
+static Target g_rt[6 + 6];                       // 6..11: bloom levels
 static IDirect3DStateBlock9 *g_sb;
 static void FxRelease(bool shaders) {
     g_smokeSun.Clear();
@@ -190,7 +190,7 @@ static void Quad(Dev *d, UINT w, UINT h) {
     (o_DPUP ? o_DPUP(d, D3DPT_TRIANGLELIST, 1, v, 24) : d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, 1, v, 24));
 }
 
-// Passe du soleil : occlusion ambiante et ombres de contact, puis notre eclairage.
+// Sun pass: ambient occlusion and contact shadows, then our lighting.
 static float g_sunDir[4], g_sunCol[4];
 static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     g_smokeSun.Capture(d);
@@ -199,10 +199,10 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     if (!ao || !blur || !app || !sun) return false;
     g_inner = true;
     IDirect3DSurface9 *rt = nullptr; d->GetRenderTarget(0, &rt);
-    D3DSURFACE_DESC q; rt->GetDesc(&q); UINT W = q.Width, H = q.Height, w = W * 100 / g_scale, h = H * 100 / g_scale;  // occlusion a la resolution de l'ecran
+    D3DSURFACE_DESC q; rt->GetDesc(&q); UINT W = q.Width, H = q.Height, w = W * 100 / g_scale, h = H * 100 / g_scale;  // occlusion at screen resolution
     float cam[4][4]; d->GetVertexShaderConstantF(9, cam[0], 4);
     float view[4][4]; d->GetVertexShaderConstantF(4, view[0], 4);
-    static bool once; if (!once) { once = true; Log("proj c9=(%g,%g,%g,%g) c10=(%g,%g,%g,%g) c12=(%g) haut=(%g,%g,%g)", cam[0][0], cam[0][1], cam[0][2], cam[0][3], cam[1][0], cam[1][1], cam[1][2], cam[1][3], cam[3][0], view[1][0], view[1][1], view[1][2]); }
+    static bool once; if (!once) { once = true; Log("proj c9=(%g,%g,%g,%g) c10=(%g,%g,%g,%g) c12=(%g) up=(%g,%g,%g)", cam[0][0], cam[0][1], cam[0][2], cam[0][3], cam[1][0], cam[1][1], cam[1][2], cam[1][3], cam[3][0], view[1][0], view[1][1], view[1][2]); }
     Target A = RT(d, 0, w, h, D3DFMT_A16B16G16R16F), B = RT(d, 1, w, h, D3DFMT_A16B16G16R16F);
     Save(d);
     float c[4][4] = {{1.0f / w, 1.0f / h, (float)w, (float)h}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (float)(g_frame % 64)}, {cam[0][0], cam[0][3], cam[3][0], 0}};
@@ -211,8 +211,8 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     PassState(d);
     IDirect3DSurface9 *ds = nullptr; d->GetDepthStencilSurface(&ds); o_SetDS(d, nullptr);
     Samp(d, 0, depth, D3DTEXF_POINT);
-    // B est libre jusqu'au flou. Marcher a demi-resolution dans son coin haut gauche,
-    // puis ranger les rayons dans l'alpha de A pour partager le filtre bilateral.
+    // B is free until the blur. March at half resolution in its top left corner,
+    // then store the rays in A's alpha to share the bilateral filter.
     float rays[4] = {};
     float power = SunRays();
     if (power > 0 && B.s && g_smokeSun.shadow && g_smokeSun.data[10][0] > 0 &&
@@ -248,12 +248,12 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     g_inner = false;
     return true;
 }
-// Eau : le shader du jeu est reconnu par ses textures, puis remplace par water_core.hlsl, ou sea_core.hlsl en pleine mer (memes entrees).
-static std::unordered_map<unsigned long long, std::string> g_water;  // empreinte -> nom de notre shader, genere pour elle
+// Water: the game's shader is recognized by its textures, then replaced by water_core.hlsl, or sea_core.hlsl on open sea (same inputs).
+static std::unordered_map<unsigned long long, std::string> g_water;  // fingerprint -> name of our shader, generated for it
 struct SeaTex { int a, b; };
-static std::unordered_map<unsigned long long, SeaTex> g_sea;  // pleine mer : numeros de ses deux textures de vagues (b < 0 : sans condition)
+static std::unordered_map<unsigned long long, SeaTex> g_sea;  // open sea: indices of its two wave textures (b < 0: unconditional)
 static bool g_waterReady;
-// Recensement : tout shader qui ressemble a de l'eau, remplace ou non. "eau" dans cmd.txt l'ecrit au journal et le remet a zero.
+// Census: every shader that looks like water, replaced or not. "water" in cmd.txt writes it to the log and resets it.
 struct WaterSeen { unsigned draws, tris, done; DWORD blend; const char *why; };
 static std::unordered_map<unsigned long long, WaterSeen> g_waterSeen;
 static WaterSeen *WaterCount(Dev *d, UINT n) {
@@ -265,14 +265,14 @@ static WaterSeen *WaterCount(Dev *d, UINT n) {
 }
 static void WaterReport() {
     for (auto &s : g_waterSeen) if (s.second.draws) {
-        Log("eau vue %s dessins=%u tris=%u remplaces=%u melange=%u %s", Hex(s.first).c_str(), s.second.draws, s.second.tris, s.second.done, (unsigned)s.second.blend, s.second.why ? s.second.why : "");
+        Log("water seen %s draws=%u tris=%u replaced=%u blend=%u %s", Hex(s.first).c_str(), s.second.draws, s.second.tris, s.second.done, (unsigned)s.second.blend, s.second.why ? s.second.why : "");
         s.second = {};
     }
-    Log("eau lumiere %.2f %.2f %.2f direction %.2f %.2f %.2f", g_sunCol[0], g_sunCol[1], g_sunCol[2], g_sunDir[0], g_sunDir[1], g_sunDir[2]);
-    Log("eau fin");
+    Log("water light %.2f %.2f %.2f direction %.2f %.2f %.2f", g_sunCol[0], g_sunCol[1], g_sunCol[2], g_sunDir[0], g_sunDir[1], g_sunDir[2]);
+    Log("water end");
 }
 static bool Has(const char *p, size_t n, const char *w) { size_t k = strlen(w); for (size_t i = 0; i + k <= n; i++) if (!memcmp(p + i, w, k)) return true; return false; }
-// Registres (table des constantes) et entrees (dcl) d'un shader du jeu, sous forme de #define.
+// Registers (constant table) and inputs (dcl) of a game shader, as #defines.
 static std::string WaterLayout(const DWORD *code, size_t n) {
     std::string s; size_t words = n / 4;
     for (size_t i = 1; i < words;) {
@@ -289,7 +289,7 @@ static std::string WaterLayout(const DWORD *code, size_t n) {
             i += 1 + len; continue;
         }
         if (op == 0xffff) break;
-        if (op == 31 && i + 2 < words && ((code[i + 2] >> 28) & 7) == 1) {  // dcl d'une entree
+        if (op == 31 && i + 2 < words && ((code[i + 2] >> 28) & 7) == 1) {  // dcl of an input
             DWORD use = code[i + 1] & 31; auto ix = std::to_string((code[i + 1] >> 16) & 15);
             if (use == D3DDECLUSAGE_TEXCOORD) s += "#define IN_TEXCOORD" + ix + "\n"; else if (use == D3DDECLUSAGE_COLOR) s += "#define IN_COLOR" + ix + "\n";
         }
@@ -313,16 +313,16 @@ static void WaterDetect(const DWORD *code, unsigned long long h) {
     if (!Has(p, n, "vtfNormal_sampler") && !(Has(p, n, "surface2_sampler") && Has(p, n, "layer1_sampler"))) return;
     std::string s = WaterLayout(code, n);
     for (auto need : {"R_fs_specular_params ", "R_fs_surface_params ", "R_fs_refraction_color ", "R_fs_envRotation0 ", "R_fs_exposure ", "R_surface_sampler "})
-        if (s.find(need) == std::string::npos) { Log("eau %s non remplacee : pas de %s", Hex(h).c_str(), need); return; }
+        if (s.find(need) == std::string::npos) { Log("water %s not replaced: no %s", Hex(h).c_str(), need); return; }
     auto name = "water@" + Hex(h);
-    g_fxSrc[name] = s + "#include \"water_core.hlsl\"\n"; g_water[h] = name; Log("eau %s reconnue", Hex(h).c_str());
+    g_fxSrc[name] = s + "#include \"water_core.hlsl\"\n"; g_water[h] = name; Log("water %s recognized", Hex(h).c_str());
 }
 template <class F> static bool WaterPass(Dev *d, F draw) {
     if (!g_enabled || !WaterOn() || g_inner || g_water.empty() || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
     auto k = g_water.find(h->second); if (k == g_water.end()) return false;
     auto sea = g_sea.find(h->second);
-    // Les rochers mouilles partagent ce shader : seule la mer fait glisser deux fois la meme texture de vagues.
+    // Wet rocks share this shader: only the sea slides the same wave texture twice.
     if (sea != g_sea.end() && sea->second.b >= 0 && g_bound[sea->second.a] != g_bound[sea->second.b]) return false;
     auto ps = PS(d, k->second.c_str()), lin = PS(d, "lindepth");
     if (!ps || !lin) return false;
@@ -334,9 +334,9 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
     if (auto s = g_waterSeen.find(h->second); s != g_waterSeen.end()) {
         if (ok) s->second.done++;
         else {
-            auto why = !dt ? "profondeur illisible" : q.Format != D3DFMT_A16B16G16R16F ? "cible non HDR" : "cible d'une autre taille";
+            auto why = !dt ? "unreadable depth" : q.Format != D3DFMT_A16B16G16R16F ? "non-HDR target" : "target of another size";
             static std::unordered_map<unsigned long long, const char *> told;
-            if (told[h->second] != why) { told[h->second] = why; Log("eau %s gardee d'origine : %s (%ux%u)", Hex(h->second).c_str(), why, q.Width, q.Height); }
+            if (told[h->second] != why) { told[h->second] = why; Log("water %s kept original: %s (%ux%u)", Hex(h->second).c_str(), why, q.Width, q.Height); }
             s->second.why = why;
         }
     }
@@ -349,7 +349,7 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
                          {g_sunDir[0], g_sunDir[1], g_sunDir[2], view[3][2]}, {g_sunCol[0], g_sunCol[1], g_sunCol[2], 0}};
         if (sea == g_sea.end()) {
         Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
-        if (!g_waterReady) {  // une fois par image : copie de la scene et de la profondeur
+        if (!g_waterReady) {  // once per frame: copy of the scene and the depth
             g_waterReady = true;
             o_SR(d, rt, nullptr, S.s, nullptr, D3DTEXF_NONE);
             Save(d); PassState(d);
@@ -366,7 +366,7 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         o_SetPS(d, ps); draw(); o_SetPS(d, Pick(g_cur));
         d->SetPixelShaderConstantF(208, oc[0], 16);
         for (int i = 0; i < 2; i++) { o_SetTex(d, 14 + i, ot[i]); if (ot[i]) ot[i]->Release(); for (int j = 0; j < 6; j++) d->SetSamplerState(14 + i, ss[j], old[i][j]); }
-        } else {  // surface opaque : ni copie de la scene ni profondeur
+        } else {  // opaque surface: neither scene copy nor depth
             float oc[16][4]; d->GetPixelShaderConstantF(208, oc[0], 16);
             d->SetPixelShaderConstantF(216, c[0], 8); OptConstants(d);
             o_SetPS(d, ps); draw(); o_SetPS(d, Pick(g_cur));
@@ -377,14 +377,14 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
     if (dt) dt->Release(); if (ds) ds->Release(); if (rt) rt->Release();
     return ok;
 }
-// Halo lumineux. Le jeu fait le sien en 256 x 256, avant les flammes et les particules, et beaucoup de niveaux le coupent ; en
-// remaster son extraction rend du noir (ps_c096e9990c669669.hlsl) et le notre part de l'image finale en HDR : pyramide de 6
-// reductions de moitie, puis remontee. Seul ce qui depasse le blanc rayonne : il tourne dans tous les niveaux, tant que le
-// reglage "Halos lumineux" du jeu est a Oui, avec la teinte que le niveau donne au sien s'il en a un.
+// Bloom. The game does its own at 256 x 256, before the flames and particles, and many levels turn it off; in
+// remaster its extraction renders black (ps_c096e9990c669669.hlsl) and ours starts from the final HDR image: a pyramid of 6
+// half-size reductions, then back up. Only what exceeds white glows: it runs in every level, as long as the game's
+// "Bloom" setting is On, with the tint the level gives its own if it has one.
 static const unsigned long long kBloomCut = 0xc096e9990c669669ull;
 static const int kBloomLevels = 6;
-static unsigned g_bloomFrame = ~0u;                 // derniere image ou le jeu a extrait son halo
-static float g_bloomTint[4] = {1, 1, 1, 1};         // teinte que le niveau donne a son halo
+static unsigned g_bloomFrame = ~0u;                 // last frame where the game extracted its bloom
+static float g_bloomTint[4] = {1, 1, 1, 1};         // tint the level gives its bloom
 static IDirect3DTexture9 *BloomPass(Dev *d, IDirect3DBaseTexture9 *scene, UINT w, UINT h) {
     if (!BloomOn()) return nullptr;
     static const float white[4] = {1, 1, 1, 1};
@@ -412,7 +412,7 @@ static IDirect3DTexture9 *BloomPass(Dev *d, IDirect3DBaseTexture9 *scene, UINT w
     d->SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
     return L[0].t;
 }
-// Image finale, juste avant l'interface : halo, etalonnage filmique puis anticrenelage. En ecran partage, une fois par vue, dans sa zone.
+// Final image, just before the interface: bloom, filmic grading then antialiasing. In split screen, once per view, in its area.
 static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     auto grade = PS(d, "grade"), aa = PS(d, "fxaa"), dn = PS(d, "down");
     if (!grade || !aa || !dn) return false;
@@ -433,7 +433,7 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     float o[4] = {1.0f / bw, 1.0f / bh, (float)bw, (float)bh}; d->SetPixelShaderConstantF(217, o, 1);
     o_SetRT(d, 0, rt);
     if (n <= 2) { Samp(d, 0, T.t, D3DTEXF_LINEAR); o_SetPS(d, dn); Quad(d, bw, bh); o_SetDS(d, ds); }
-    else {  // maillage du jeu : la moitie d'ecran de cette vue
+    else {  // game mesh: the half screen of this view
         o_SetDS(d, ds); g_sb->Apply();
         d->SetPixelShaderConstantF(217, o, 1); OptConstants(d); Samp(d, 0, T.t, D3DTEXF_LINEAR); o_SetPS(d, dn); o_DP(d, t, s, n);
     }
@@ -442,13 +442,13 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     g_inner = false;
     return true;
 }
-// Exposition automatique : le jeu compte, par une requete d'occlusion, les pixels lumineux d'un carre de 256 x 256 au centre de
-// l'image. Le carre grandit avec la resolution interne : sans correction, l'image s'assombrit quand elle monte. L'etalonnage du
-// mod est regle a 150 % : on ramene donc toujours le compte a cette echelle.
+// Auto exposure: the game counts, with an occlusion query, the bright pixels of a 256 x 256 square at the center of the
+// image. The square grows with the internal resolution: without correction, the image darkens as it rises. The mod's
+// grading is tuned at 150 %: so the count is always brought back to that scale.
 static const unsigned long long kMeter = 0xdf774eb6986346f0ull;
 static const float kMeterScale = 1.5f;
-static IDirect3DQuery9 *g_query;                                  // requete en cours
-static std::unordered_map<IDirect3DQuery9 *, float> g_meter;      // requetes d'exposition -> facteur du compte
+static IDirect3DQuery9 *g_query;                                  // query in progress
+static std::unordered_map<IDirect3DQuery9 *, float> g_meter;      // exposure queries -> count factor
 static HRESULT(STDMETHODCALLTYPE *o_CreateQuery)(Dev *, D3DQUERYTYPE, IDirect3DQuery9 **);
 static HRESULT(STDMETHODCALLTYPE *o_Issue)(IDirect3DQuery9 *, DWORD);
 static HRESULT(STDMETHODCALLTYPE *o_GetData)(IDirect3DQuery9 *, void *, DWORD, DWORD);
@@ -471,14 +471,14 @@ static HRESULT STDMETHODCALLTYPE H_CreateQuery(Dev *d, D3DQUERYTYPE t, IDirect3D
 }
 
 static bool g_posted;
-static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // vrai si le dessin du jeu est remplace
+static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // true if the game's draw is replaced
     if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
     if (h->second == 0x203e4808fb4e70dfull && !g_onBack) return ParticlePass(d, t, s, n);
     if (h->second == kSun) return SunPass(d, t, s, n);
     if (h->second == kBloomCut) { g_bloomFrame = g_frame; d->GetPixelShaderConstantF(30, g_bloomTint, 1); return false; }
     if (h->second == kMeter) { if (g_query) g_meter[g_query] = kMeterScale * kMeterScale / (g_vs * g_vs); return false; }
-    // Composition d'une vue : un grand triangle, ou en ecran partage un maillage par joueur, avec le meme shader.
+    // Composition of a view: one big triangle, or in split screen one mesh per player, with the same shader.
     static IDirect3DPixelShader9 *composer;
     if (n > 2 && !g_onBack) return false;
     if ((g_posted && (n <= 2 || g_cur != composer)) || !Twin(g_bound[0])) return false;
@@ -488,7 +488,7 @@ static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // vrai si le 
     if (!last || q.Width != p.Width) return false;
     if (!PostPass(d, t, s, n)) return false;
     g_posted = true; composer = g_cur;
-    g_waterReady = false; g_smokeSun.Clear();  // la vue suivante a sa propre scene
+    g_waterReady = false; g_smokeSun.Clear();  // the next view has its own scene
     return true;
 }
 static void FxToggled(Dev *d) {

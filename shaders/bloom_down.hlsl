@@ -1,18 +1,18 @@
-// Halo : reduction de moitie a 13 lectures. Premiere reduction : passage en lineaire, seuil doux, moyenne ponderee par
-// la luminosite (un reflet d'un pixel ne scintille pas d'une image a l'autre).
-float4 gSrc : register(c221);	// 1/l, 1/h de la source ; z = premiere reduction
-static const float kSeuil = 2.0;	// en lumiere lineaire : seul ce qui depasse le blanc rayonne
-static const float kPlafond = 2.0;	// energie maximale d'un pixel dans le halo
-float4 gTint : register(c222);	// teinte du halo voulue par le niveau
+// Bloom: half-size downsample with 13 taps. First downsample: conversion to linear, soft threshold, average weighted by
+// brightness (a one-pixel highlight does not flicker from frame to frame).
+float4 gSrc : register(c221);	// 1/w, 1/h of the source; z = first downsample
+static const float kThreshold = 2.0;	// in linear light: only what exceeds white glows
+static const float kCeiling = 2.0;	// maximum energy of a pixel in the bloom
+float4 gTint : register(c222);	// bloom tint wanted by the level
 sampler2D sSrc : register(s0);
 float3 S(float2 uv) { return tex2Dlod(sSrc, float4(uv, 0, 0)).rgb; }
 float3 Pre(float3 c)
 {
 	float3 l = pow(clamp(c, 0, 8), 2.2);
-	float m = max(l.r, max(l.g, l.b)), k = kSeuil * 0.5;
-	float s = clamp(m - kSeuil + k, 0, 2 * k); s = s * s / (4 * k + 1e-4);	// genou : la transition ne se voit pas
-	float e = max(s, m - kSeuil);
-	return l / max(m, 1e-4) * (e / (1 + e / kPlafond)) * clamp(gTint.rgb, 0, 1.5);	// au-dela, compresse : un objet tres clair ne devient pas un soleil
+	float m = max(l.r, max(l.g, l.b)), k = kThreshold * 0.5;
+	float s = clamp(m - kThreshold + k, 0, 2 * k); s = s * s / (4 * k + 1e-4);	// knee: the transition is not visible
+	float e = max(s, m - kThreshold);
+	return l / max(m, 1e-4) * (e / (1 + e / kCeiling)) * clamp(gTint.rgb, 0, 1.5);	// beyond that, compressed: a very bright object does not become a sun
 }
 float W(float3 c) { return 1 / (1 + max(c.r, max(c.g, c.b))); }
 float4 main(float2 uv : TEXCOORD0) : COLOR

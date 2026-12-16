@@ -1,5 +1,5 @@
-// Une braise plus fine suit chaque eclat chaud des grosses gerbes.
-// Les quatre coins du fragment ont des UV distincts de ceux des torches.
+// A finer ember follows each hot spark of the big sprays.
+// The four corners of the fragment have UVs distinct from those of the torches.
 row_major float4x4 projection : register(c0);
 struct Ember {
     float4 position : POSITION;
@@ -12,8 +12,8 @@ Ember main(float4 p : POSITION, float2 uv : TEXCOORD0, float4 tint : COLOR0)
     float2 corner = (uv - float2(0.0078125, 0.7868652)) / float2(0.0966797, 0.1975098);
     float2 side = step(0.5, corner);
     bool fragment = all(abs(corner - side) < 0.002);
-    // Variation continue dans l'espace du jeu, sans bruit lie a l'image
-    // ni a l'ordre des particules. La braise se detache en refroidissant.
+    // Continuous variation in game space, with no noise tied to the frame
+    // or to the particle order. The ember detaches as it cools.
     float angle = dot(p.xyz, float3(4.3, 0.7, -3.1));
     float2 drift;
     sincos(angle, drift.y, drift.x);

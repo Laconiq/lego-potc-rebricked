@@ -1,8 +1,8 @@
-// Nom et version du mod. VERSION se change ici, a la main, a chaque sortie ; BUILD (nombre de commits) vient de build.bat.
+// Name and version of the mod. VERSION is changed here, by hand, at each release; BUILD (number of commits) comes from build.bat.
 #pragma once
 #define VERSION "0.9.0"
 #ifndef BUILD
-#define BUILD 0  // compile sans git
+#define BUILD 0  // built without git
 #endif
 #define TEXT_OF(x) #x
 #define TEXT_OF2(x) TEXT_OF(x)

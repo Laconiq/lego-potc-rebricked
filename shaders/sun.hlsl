@@ -1,8 +1,8 @@
-// Soleil : ombres en cascade 4096 avec penombre, reflets GGX et lumiere de remplissage du ciel.
+// Sun: 4096 cascaded shadows with penumbra, GGX reflections and sky fill light.
 #include "common.hlsl"
 sampler2D sDepth  : register(s0);
 sampler2D sNormal : register(s2);
-sampler2D sShadow : register(s4);	// Fetch4 : 4 texels par lecture
+sampler2D sShadow : register(s4);	// Fetch4 : 4 texels per fetch
 sampler2D sAlbedo : register(s6);
 sampler2D sAo     : register(s9);
 float4 gShadow      : register(c150);
@@ -26,12 +26,12 @@ float Shadow(float3 p, float3 n, float ndl, float noise)
 {
 	float3 q0 = mul(float4(p, 1), gLightMtx).xyz;
 	float rr = max(q0.x * q0.x, q0.y * q0.y);
-	// Bord de cascade adouci par tramage.
+	// Cascade edge softened by dithering.
 	float rd = rr * (1.0 + 0.12 * noise);
 	float4 m = (rd.xxxx >= gMinR) * (rd.xxxx < gMaxR);
 	if (dot(m, 1) < 0.5) return 1;
 	float uvs = dot(m, gUvS), zs = dot(m, gZS), zo = dot(m, gZO), tile = dot(m, float4(0, 0.25, 0.5, 0.75));
-	float texel = 2.0 / (oA.w * uvs);						// taille d'un texel, en unites du monde
+	float texel = 2.0 / (oA.w * uvs);						// size of a texel, in world units
 	float zUnit = length(float3(gLightMtx[0].z, gLightMtx[1].z, gLightMtx[2].z)) * zs;
 
 	float3 q = mul(float4(p + n * (texel * 1.5 + 0.0008) * (1.5 - ndl), 1), gLightMtx).xyz;
@@ -40,7 +40,7 @@ float Shadow(float3 p, float3 n, float ndl, float noise)
 	float2 toUv = uvs * float2(0.5, 0.125);
 	float phi = noise * 6.2831853;
 
-	// Distance moyenne de ce qui fait de l'ombre.
+	// Average distance of whatever casts the shadow.
 	float search = max(0.006, texel * 2.0), sum = 0, cnt = 0;
 	[unroll] for (int i = 0; i < kBlock; i++)
 	{
@@ -49,7 +49,7 @@ float Shadow(float3 p, float3 n, float ndl, float noise)
 		sum += dot(s, b); cnt += dot(b, 1);
 	}
 	float dist = cnt > 0 ? max(0, z - sum / cnt) / zUnit : 0;
-	// Penombre volontairement courte : les feuillages et claires-voies lointains doivent rester lisibles.
+	// Deliberately short penumbra: distant foliage and lattices must stay readable.
 	float r = clamp(dist * 0.0012 * oA.x, texel * 1.25 * max(oA.x, 0.6), max(texel * 1.25, 0.0035 * oA.x));
 
 	float lit = 0, bias = r * zUnit * 0.6 * sqrt(saturate(1 - ndl * ndl)) / max(ndl, 0.25);
@@ -85,7 +85,7 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	if (al.a > 0.5 && ndl > 0)
 		sh = lerp(1, Shadow(p, n, ndl, Ign(vpos)) * ao.g, gShadow.x * (1 - saturate((z - gShadow.y) * gShadow.z)));
 
-	// GGX, rugosite deduite de l'exposant d'origine
+	// GGX, roughness derived from the original exponent
 	float power = nt.a * 128.0, rough = clamp(pow(2.0 / (power + 2.0), 0.25), 0.22, 1.0), a2 = rough * rough * rough * rough;
 	float dn = ndh * ndh * (a2 - 1) + 1, D = a2 / (3.14159 * dn * dn), k = (rough + 1) * (rough + 1) / 8;
 	float G = 1.0 / ((ndl * (1 - k) + k) * (ndv * (1 - k) + k) * 4.0);
@@ -95,11 +95,11 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	float3 sun = gCol.rgb * float3(1.05, 0.985, 0.90);
 	float3 c = al.rgb * (sun * (gPar.z * ndl * sh * 1.06 + gPar.y)) + sun * spec * ndl * sh;
 
-	// Remplissage : ciel par le haut, rebond chaud par le bas.
+	// Fill: sky from above, warm bounce from below.
 	float up = dot(n, normalize(gUp.xyz)) * 0.5 + 0.5;
 	c += al.rgb * lerp(float3(0.034, 0.029, 0.023), float3(0.045, 0.060, 0.078), up) * ao.r * gPar.z * dot(gCol.rgb, 0.3333);
 
-	// Reflet du ciel (rasant) et vernis du plastique LEGO, marque par l'alpha de l'albedo.
+	// Sky reflection (grazing) and LEGO plastic gloss, marked by the albedo alpha.
 	float3 R = reflect(-V, n), upv = normalize(gUp.xyz);
 	float isChar = step(0.2, frac(al.a * 255.0 / 128.0) - 0.0) * step(0.45, frac(al.a * 255.0 / 128.0));
 	float gloss = saturate(nt.b * 1.2) * (1 - rough * 0.6) + isChar * 0.35;

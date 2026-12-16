@@ -1,5 +1,5 @@
-// Pack HD. Les textures DXT du jeu restent intactes et proprietaires de
-// leur version HD. On ne lit les blocs qu'au premier SetTexture apres creation.
+// HD pack. The game's DXT textures stay intact and remain the owners of
+// their HD version. Blocks are only read at the first SetTexture after creation.
 #pragma once
 #include <wincrypt.h>
 #include "guides.h"
@@ -26,9 +26,9 @@ static void SetController(bool dual) {
     dualSense = dual;
     for (auto &entry : candidates)
         if (entry.second == Controller) entry.second = Pending;
-    Log("UI manette %s", dual ? "DualSense" : "Xbox");
+    Log("UI gamepad %s", dual ? "DualSense" : "Xbox");
 }
-static Texture *bound[16]; // conserver l'original tant que sa version HD est liee
+static Texture *bound[16]; // keep the original while its HD version is bound
 // HD textures live in video memory only (D3DPOOL_DEFAULT): the pack takes nothing from the game's 2 GB (#76).
 // We keep a reference on each, with the game texture that carries it: if ours is the only one left, that texture
 // was destroyed. Before a device Reset all of them must be released; they reload when next drawn.
@@ -62,10 +62,10 @@ static unsigned ReadIndex(const char *path) {
 static void Init(const std::string &ini) {
     if (!GetPrivateProfileIntA("remaster", "ui", 1, ini.c_str())) return;
     load = (LoadFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXCreateTextureFromFileExA");
-    if (!load) { Log("UI HD indisponible"); return; }
+    if (!load) { Log("UI HD unavailable"); return; }
     unsigned count = ReadIndex("index.txt");
-    count += ReadIndex("decors.txt");
-    if (!count) { Log("UI HD indisponible"); return; }
+    count += ReadIndex("scenery.txt");
+    if (!count) { Log("UI HD unavailable"); return; }
     Costumes::Init();
     Log("UI HD index=%u", count);
     DWORD language = Guides::GameLanguage();
@@ -74,7 +74,7 @@ static void Init(const std::string &ini) {
 }
 static void Created(Texture *t, UINT w, UINT h, D3DFORMAT fmt, DWORD usage, D3DPOOL pool) {
     if (files.empty()) return;
-    candidates.erase(t); // adresse reutilisee
+    candidates.erase(t); // address reused
     Costumes::parts.erase(t);
     bool solid = !Costumes::styles.empty() && w == 8 && h == 8 && fmt == D3DFMT_DXT1;
     if (!usage && pool != D3DPOOL_SYSTEMMEM && pool != D3DPOOL_SCRATCH && (solid || files.count(Shape(w, h, fmt))))
@@ -87,7 +87,7 @@ static bool Fingerprint(IDirect3DTexture9 *src, const D3DSURFACE_DESC &q, char (
     D3DLOCKED_RECT r{};
     HRESULT hr = src->LockRect(0, &r, nullptr, D3DLOCK_READONLY);
     if (FAILED(hr)) {
-        if (++failed <= 3) Log("UI lecture %ux%u pool=%d hr=%08lx", q.Width, q.Height, q.Pool, hr);
+        if (++failed <= 3) Log("UI read %ux%u pool=%d hr=%08lx", q.Width, q.Height, q.Pool, hr);
         return false;
     }
     if (r.Pitch >= (int)row)
@@ -113,11 +113,11 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     auto match = group->second.find(sha);
     if (match == group->second.end()) return false;
     const auto &file = match->second;
-    // Les UV de la planche PC sont ceux de la 360, pas ceux de la PS3.
+    // The PC sheet's UVs are the 360's, not the PS3's.
     std::string alt;
-    if (file == "commandes-buttons_360.png" || file == "commandes-buttons_pc.png" ||
-        file == "commandes-buttons_onlive.png") alt = "dual-" + file;
-    if (file == "commandes-controller_360_english.png") alt = "commandes-controller_ps3_english.png";
+    if (file == "controls-buttons_360.png" || file == "controls-buttons_pc.png" ||
+        file == "controls-buttons_onlive.png") alt = "dual-" + file;
+    if (file == "controls-controller_360_english.png") alt = "controls-controller_ps3_english.png";
     state = alt.empty() ? Shared : Controller;
     const char *name = file.c_str();
     if (dualSense && !alt.empty() && GetFileAttributesA((g_root + "ui\\" + alt).c_str()) != INVALID_FILE_ATTRIBUTES)
@@ -128,8 +128,8 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
         if (!translated.empty()) name = translated.c_str();
     }
     IDirect3DTexture9 *hd = nullptr;
-    // Garder les blocs DXT et tous les niveaux fournis pour les decors.
-    // Pour les PNG, generer les mipmaps avec le filtre boite.
+    // Keep the DXT blocks and all provided levels for scenery.
+    // For PNGs, generate the mipmaps with the box filter.
     const bool dds = file.size() > 4 && file.compare(file.size()-4, 4, ".dds") == 0;
     const UINT fromFile = UINT(-3);
     hr = load(d, (g_root + "ui\\" + name).c_str(), fromFile, fromFile, dds ? fromFile : 0, 0,
@@ -155,7 +155,7 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
 static HRESULT Bind(Dev *d, DWORD stage, Texture *t) {
     auto it = candidates.find(t);
     if (t && enabled && g_enabled && it != candidates.end() && it->second == Pending) {
-        // D3DX peut appeler CreateTexture et invalider les iterateurs.
+        // D3DX can call CreateTexture and invalidate the iterators.
         State state = Shared;
         if (Attach(d, static_cast<IDirect3DTexture9 *>(t), state)) candidates[t] = state;
         else if (d->TestCooperativeLevel() == D3D_OK) candidates.erase(t);  // device lost: try again later

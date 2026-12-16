@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pack de textures HD · LEGO Pirates des Caraïbes</title>
+<title>HD texture pack · LEGO Pirates of the Caribbean</title>
 <style>
 *{box-sizing:border-box}
 body{margin:auto;max-width:1390px;padding:24px;color:#f5f2e7;background:#10171d;font:15px/1.45 system-ui,sans-serif}
@@ -28,23 +28,23 @@ section{grid-template-columns:repeat(2,minmax(0,1fr))}
 footer{margin-top:12px;overflow-wrap:anywhere} [hidden]{display:none}
 @media(max-width:680px){body{padding:12px}section{gap:6px}.image{height:42vw}article .row{padding:8px;font-size:13px}nav{margin-top:14px}}
 </style>
-<header><h1>LEGO Pirates des Caraïbes <strong> / Pack HD</strong></h1><p id="model"></p></header>
+<header><h1>LEGO Pirates of the Caribbean <strong> / HD Pack</strong></h1><p id="model"></p></header>
 <nav>
- <select id="group" aria-label="Catégorie"><option value="">Toutes les catégories</option></select>
- <input id="query" type="search" placeholder="Rechercher une texture…" aria-label="Rechercher une texture">
- <select hidden id="pad" aria-label="Manette PC"><option value="xbox">Xbox One / Series</option><option value="dual">DualSense</option></select>
- <select hidden id="lang" aria-label="Langue du guide"></select>
- <select id="bg" aria-label="Fond"><option value="">Fond sombre</option><option value="light">Fond clair</option><option value="grid">Damier</option></select>
- <button id="prev" aria-label="Précédente">←</button><button id="next" aria-label="Suivante">→</button>
+ <select id="group" aria-label="Category"><option value="">All categories</option></select>
+ <input id="query" type="search" placeholder="Search for a texture…" aria-label="Search for a texture">
+ <select hidden id="pad" aria-label="PC controller"><option value="xbox">Xbox One / Series</option><option value="dual">DualSense</option></select>
+ <select hidden id="lang" aria-label="Guide language"></select>
+ <select id="bg" aria-label="Background"><option value="">Dark background</option><option value="light">Light background</option><option value="grid">Checkerboard</option></select>
+ <button id="prev" aria-label="Previous">←</button><button id="next" aria-label="Next">→</button>
 </nav>
 <div class="row"><h2 id="title"></h2><p id="count"></p></div>
 <main>
  <section>
-  <article><div class="row">Original <small id="before"></small></div><div class="image"><img id="low" alt="Texture originale"></div></article>
-  <article><div class="row"><strong id="label">HD ×4</strong> <a id="open" target="_blank" rel="noopener"></a></div><div class="image"><img id="high" alt="Texture HD"></div></article>
+  <article><div class="row">Original <small id="before"></small></div><div class="image"><img id="low" alt="Original texture"></div></article>
+  <article><div class="row"><strong id="label">HD ×4</strong> <a id="open" target="_blank" rel="noopener"></a></div><div class="image"><img id="high" alt="HD texture"></div></article>
  </section>
  <div id="strip"></div>
- <footer><span id="path"></span><span>Utiliser ← et → pour parcourir le lot</span></footer>
+ <footer><span id="path"></span><span>Use ← and → to browse the batch</span></footer>
 </main>
 <script>
 const all = __ENTRIES__;
@@ -64,7 +64,7 @@ function show(i){
   button.setAttribute('aria-current','true');
   strip.scrollLeft = button.offsetLeft-strip.offsetLeft-strip.clientWidth/2+button.offsetWidth/2;
   el('title').textContent = e.group+' / '+e.name.replaceAll('_',' ');
-  el('count').textContent = (index+1)+' sur '+items.length;
+  el('count').textContent = (index+1)+' of '+items.length;
   el('before').textContent = e.w+' × '+e.h+' · '+e.format;
   const scale = e.scale || 4;
   el('open').textContent = e.w*scale+' × '+e.h*scale+' ↗';
@@ -73,7 +73,7 @@ function show(i){
   const guide = e.name.startsWith('controller_');
   const ps = e.name.includes('ps3');
   const profile = ps ? 'dual' : el('pad').value;
-  const key = __CONTROLS__ && e.group==='Commandes' && ({
+  const key = __CONTROLS__ && e.group==='Controls' && ({
     buttons_360:'360',buttons_pc:'360',buttons_onlive:'onlive',buttons_ps3:'ps3',
     controller_360_english:el('lang').value,controller_ps3_english:el('lang').value
   })[e.name];
@@ -81,7 +81,7 @@ function show(i){
   el('pad').hidden = !key || ps;
   el('lang').hidden = !key || !guide;
   if(key && guide){
-    el('title').textContent='Commandes / Guide de la manette · '+el('lang').selectedOptions[0].text;
+    el('title').textContent='Controls / Controller guide · '+el('lang').selectedOptions[0].text;
     el('before').textContent=(ps?'PS3':'Xbox 360')+' · EN · '+el('before').textContent;
   }
   el('label').textContent = key ? (profile==='dual'?'DualSense':'Xbox One / Series')+(guide?' · 16:9':' · HD ×4') : 'HD ×'+scale;
@@ -102,7 +102,7 @@ function filter(){
     return b;
   }));
   document.querySelector('main').hidden = !items.length;
-  el('title').textContent = 'Aucune texture trouvée';
+  el('title').textContent = 'No texture found';
   el('count').textContent = '';
   show(Math.max(0,items.findIndex(e=>e.file===selected)));
 }
@@ -118,9 +118,9 @@ document.onkeydown = e=>{
     show(index+(e.key==='ArrowLeft'?-1:1));
   }
 };
-if(location.hash==='#commandes') el('group').value='Commandes';
-if(location.hash==='#ciels') el('group').value='Ciels';
+if(location.hash==='#controls') el('group').value='Controls';
+if(location.hash==='#skies') el('group').value='Skies';
 filter();
-if(location.hash==='#commandes') show(items.findIndex(e=>e.name==='controller_360_english'));
+if(location.hash==='#controls') show(items.findIndex(e=>e.name==='controller_360_english'));
 </script>
 </html>

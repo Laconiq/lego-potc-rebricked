@@ -1,4 +1,4 @@
-"""Lecture seule des archives GAME*.DAT : dat.py ls <regex> | cat <chemin> | grep <regex> [regex chemin]"""
+"""Read-only access to the GAME*.DAT archives: dat.py ls <regex> | cat <path> | grep <regex> [path regex]"""
 import sys, struct, re, pathlib
 G = next(pathlib.Path('S:/SteamLibrary/steamapps/common').glob('LEGO*Pirates*'))
 A = {}

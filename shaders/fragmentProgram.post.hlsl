@@ -1,11 +1,11 @@
-// En HDR plus rien n'est borne par le format : on borne ici ce que l'original supposait entre 0 et 1.
+// In HDR nothing is bounded by the format anymore: here we clamp what the original assumed to be between 0 and 1.
 FragmentOutput fragmentProgram(PackedInterpolants packedInput)
 {
 	FragmentOutput o = original_fragmentProgram(packedInput);
 	#if (NORMAL_RT != -1)
 		const float top = 8.0;
 	#else
-		const float top = 1.25;	// transparents : l'original coupait a 1 avant le melange, sinon les halos des bougies brulent
+		const float top = 1.25;	// transparents: the original clipped at 1 before blending, otherwise candle halos burn out
 	#endif
 	o.color[0] = float4(clamp(o.color[0].rgb, 0.0, top), saturate(o.color[0].a));
 	#if (NORMAL_RT != -1)

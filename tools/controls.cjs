@@ -1,4 +1,4 @@
-// Rendu indépendant de la résolution dans un Canvas hors écran.
+// Resolution-independent rendering in an offscreen Canvas.
 const fs = require('node:fs');
 const { chromium } = require(process.env.PW_CORE || require.resolve('playwright-core',{paths:['build',__dirname]}));
 const out = 'extracted/ui/controls/';
@@ -28,8 +28,8 @@ async function render({spec, dual, art, text}) {
         ctx.fillText(s,x,y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,max);
     }
     const dark = '#11141a', white = '#faffff';
-    // Pictogrammes Kenney Input Prompts (CC0) : les lettres et symboles sont évidés dans le SVG.
-    // On remplit ces trous en sombre et on ajoute un liseré, pour rester lisible sur tout décor.
+    // Kenney Input Prompts icons (CC0): the letters and symbols are hollowed out in the SVG.
+    // Fill those holes with dark and add an outline, to stay legible on any background.
     const names = dual ?
         ['playstation_button_color_cross','playstation_button_color_circle','playstation_button_color_square',
          'playstation_button_color_triangle','playstation_trigger_l1','playstation_trigger_r1',
@@ -43,14 +43,14 @@ async function render({spec, dual, art, text}) {
     function prepare(name) {
         if (prepared[name]) return prepared[name];
         const im = window.icons[name];
-        if (!im) throw Error('Pictogramme manquant : '+name);
+        if (!im) throw Error('Missing icon: '+name);
         const S = 512, edge = Math.round(S*.035), T = S+2*edge;
         const t = document.createElement('canvas');
         t.width = t.height = S;
         const c = t.getContext('2d', {willReadFrequently:true});
         c.drawImage(im,0,0,S,S);
         const d = c.getImageData(0,0,S,S), a = d.data;
-        // Pixels transparents reliés au bord : l'extérieur. Les autres sont des trous à boucher.
+        // Transparent pixels connected to the border: the outside. The others are holes to fill.
         const outside = new Uint8Array(S*S), stack = [];
         for (let i=0;i<S;i++) stack.push(i,(S-1)*S+i,i*S,i*S+S-1);
         while (stack.length) {
@@ -73,7 +73,7 @@ async function render({spec, dual, art, text}) {
             const px = p%S, py = (p/S)|0;
             if (px<x0) x0=px; if (px>x1) x1=px; if (py<y0) y0=py; if (py>y1) y1=py;
         }
-        if (x1<0) throw Error('Pictogramme vide : '+name);
+        if (x1<0) throw Error('Empty icon: '+name);
         c.putImageData(d,0,0);
         const sil = document.createElement('canvas');
         sil.width = sil.height = S;
@@ -92,7 +92,7 @@ async function render({spec, dual, art, text}) {
         oc.drawImage(t,edge,edge);
         return prepared[name] = {image:o, x:x0, y:y0, w:x1-x0+1+2*edge, h:y1-y0+1+2*edge};
     }
-    // Pictogramme centré dans la boîte, proportions conservées.
+    // Icon centered in the box, proportions kept.
     function icon(name,x,y,w,h,fill=.96) {
         const p = prepare(name);
         const k = Math.min(w*fill/p.w, h*fill/p.h);
@@ -106,7 +106,7 @@ async function render({spec, dual, art, text}) {
             ctx.save();
             ctx.clip(box(x,y,w,h));
             if (j<14) glyph(j,x,y,w,h);
-            // Cases techniques des planches PC et PS3.
+            // Technical cells of the PC and PS3 sheets.
             else if (j===14 && spec.width===256)
                 paint(box(x,y+(w===20?15:11),w,w===20?12:19),white);
             else if (j===15) word('PlayStation',x+w/2,y+h/2,19.5,white,600,'Segoe UI','center',w-1);
@@ -119,8 +119,8 @@ async function render({spec, dual, art, text}) {
     const image = new Image();
     image.src = art;
     await image.decode();
-    // Calage sur le fond du DDS des commandes (788 points concordants).
-    // Le jeu étire la texture carrée sur toute la largeur de l'écran.
+    // Alignment on the background of the controls DDS (788 matching points).
+    // The game stretches the square texture across the full screen width.
     const bg = window.quay, scale = bg.naturalWidth/1920;
     ctx.imageSmoothingQuality='high';
     ctx.drawImage(bg,59*scale,353.4*scale,966*scale,557.4*scale,0,0,W,H);
@@ -130,7 +130,7 @@ async function render({spec, dual, art, text}) {
         ctx.save();
         ctx.font='bold '+size+'px Arial';
         if (!s || ctx.measureText(s).width > max * 1.36)
-            throw Error('Libellé à raccourcir : '+s);
+            throw Error('Label to shorten: '+s);
         ctx.textAlign=align;
         ctx.textBaseline='middle';
         ctx.lineWidth=Math.max(5,size*.175);
@@ -156,7 +156,7 @@ async function render({spec, dual, art, text}) {
         if (i<2) icon(sticks[i],left,y-40,79,79);
         if (i===2) glyph(13,left,y-34,80,68);
         if (i===3) {
-            // Épaules puis gâchettes, sans chevauchement ni répétition en texte.
+            // Bumpers then triggers, without overlap or repetition in text.
             for(let j=0;j<4;j++) {
                 const cx=left+39+(j%2?36:-36), cy=y+(j<2?-24:24);
                 glyph(4+j,cx-32,cy-22,64,44);
@@ -181,16 +181,16 @@ async function render({spec, dual, art, text}) {
         const page=await browser.newPage();
         const hd='build/controls-background-x4.png', original='build/controls-background.jpg';
         const file=fs.existsSync(hd)?hd:original;
-        if(!fs.existsSync(file)) throw Error('Exécuter tools/setup_controls.ps1 pour récupérer le fond.');
+        if(!fs.existsSync(file)) throw Error('Run tools/setup_controls.ps1 to fetch the background.');
         await page.evaluate(async src=>{
             window.quay=new Image();
             window.quay.src=src;
             await window.quay.decode();
-            if(window.quay.width/window.quay.height!==16/9) throw Error('Format du fond incorrect');
+            if(window.quay.width/window.quay.height!==16/9) throw Error('Wrong background aspect ratio');
         },'data:image/'+(file===hd?'png':'jpeg')+';base64,'+fs.readFileSync(file,'base64'));
         const icons={};
         const kenney='build/kenney-input-prompts/';
-        if(!fs.existsSync(kenney+'License.txt')) throw Error('Exécuter tools/setup_controls.ps1 pour récupérer les pictogrammes.');
+        if(!fs.existsSync(kenney+'License.txt')) throw Error('Run tools/setup_controls.ps1 to fetch the icons.');
         for(const file of fs.readdirSync(kenney)) if(file.endsWith('.svg'))
             icons[file.slice(0,-4)]='data:image/svg+xml;base64,'+fs.readFileSync(kenney+file,'base64');
         await page.evaluate(async icons=>{

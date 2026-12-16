@@ -1,3 +1,3 @@
-// Extraction du halo du jeu : rend du noir en remaster. Le halo du mod part de l'image finale en HDR (BloomPass, src/fx.h),
-// apres les flammes et les particules que celui du jeu ignorait ; ce passage sert seulement a savoir que le jeu en veut un.
+// The game's bloom extraction: outputs black in the remaster. The mod's bloom starts from the final HDR image (BloomPass, src/fx.h),
+// after the flames and particles that the game's bloom ignored; this pass only serves to know that the game wants one.
 float4 main(float2 a : TEXCOORD0) : COLOR { return float4(0, 0, 0, 1); }

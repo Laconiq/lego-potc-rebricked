@@ -1,5 +1,5 @@
-// Les deux images de commandes portent toujours le suffixe "english".
-// LanguageVal est le DWORD choisi par installScript.vdf pour le jeu PC 32 bits.
+// The two controller images always carry the "english" suffix.
+// LanguageVal is the DWORD chosen by installScript.vdf for the 32-bit PC game.
 #pragma once
 #include <windows.h>
 #include <cstdio>
@@ -31,8 +31,8 @@ static std::string Lookup(const std::string &dir, DWORD language) {
 }
 static std::string File(const std::string &dir, const std::string &code, const char *base) {
     if (code.empty()) return {};
-    bool ps = !strcmp(base, "commandes-controller_ps3_english.png");
-    if (!ps && strcmp(base, "commandes-controller_360_english.png")) return {};
+    bool ps = !strcmp(base, "controls-controller_ps3_english.png");
+    if (!ps && strcmp(base, "controls-controller_360_english.png")) return {};
     const std::string file = (ps ? "guide-dual-" : "guide-xbox-") + code + ".png";
     return GetFileAttributesA((dir + file).c_str()) == INVALID_FILE_ATTRIBUTES ? std::string() : file;
 }
