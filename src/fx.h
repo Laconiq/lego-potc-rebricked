@@ -150,11 +150,13 @@ static IUnknown *Fx(Dev *d, const char *name, const char *profile) {
     return g_fx[name] = r;
 }
 static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3_0") { return (IDirect3DPixelShader9 *)Fx(d, n, prof); }
+#include "particles.h"
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
 static Target g_rt[6];
 static IDirect3DStateBlock9 *g_sb;
 static void FxRelease(bool shaders) {
+    g_smokeSun.Clear();
     for (auto &r : g_rt) { if (r.s) r.s->Release(); if (r.t) r.t->Release(); r = {}; }
     if (g_sb) { g_sb->Release(); g_sb = nullptr; }
     if (!shaders) g_bbw = g_bbh = 0;
@@ -186,6 +188,7 @@ static void Quad(Dev *d, UINT w, UINT h) {
 // Passe du soleil : occlusion ambiante et ombres de contact, puis notre eclairage.
 static float g_sunDir[4], g_sunCol[4];
 static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
+    g_smokeSun.Capture(d);
     d->GetPixelShaderConstantF(180, g_sunDir, 1); d->GetPixelShaderConstantF(181, g_sunCol, 1);
     auto ao = PS(d, "ao"), blur = PS(d, "blur"), app = PS(d, "ao_apply"), sun = PS(d, "sun");
     if (!ao || !blur || !app || !sun) return false;
@@ -372,7 +375,6 @@ static bool PostPass(Dev *d) {
     g_inner = false;
     return true;
 }
-#include "particles.h"
 static bool g_posted;
 static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // vrai si le dessin du jeu est remplace
     if (!g_enabled || g_inner || !g_cur) return false;

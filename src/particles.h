@@ -1,6 +1,40 @@
 // Particules face a la camera. Les trainees et les sprites 2D utilisent
 // d'autres sommets. En cas de doute, garder le dessin du jeu.
 #pragma once
+// La passe des particules peut suivre plusieurs autres eclairages. Conserver
+// les cascades et la projection du soleil pour cette vue uniquement.
+static struct SmokeSun {
+    IDirect3DBaseTexture9 *shadow = nullptr, *depth = nullptr;
+    float data[12][4]{};
+    void Clear() {
+        if (shadow) shadow->Release();
+        if (depth) depth->Release();
+        shadow = depth = nullptr;
+    }
+    void Capture(Dev *d) {
+        Clear();
+        d->GetTexture(4, &shadow);
+        d->GetTexture(0, &depth);
+        D3DSURFACE_DESC q{};
+        float light[2][4]{};
+        if (!shadow || !depth || shadow->GetType() != D3DRTYPE_TEXTURE ||
+            FAILED(static_cast<IDirect3DTexture9 *>(shadow)->GetLevelDesc(0, &q)) ||
+            q.Format != kINTZ || q.Width != 1024u * kShadowScale || q.Height != 4 * q.Width ||
+            FAILED(d->GetPixelShaderConstantF(153, data[0], 9)) ||
+            FAILED(d->GetVertexShaderConstantF(10, data[9], 1)) ||
+            FAILED(d->GetPixelShaderConstantF(150, data[10], 1)) ||
+            FAILED(d->GetPixelShaderConstantF(181, light[0], 2))) {
+            Clear();
+            return;
+        }
+        data[10][3] = 1.f / q.Width;
+        for (int i = 0; i < 3; ++i) data[11][i] = light[0][i] * light[1][2];
+        float offset[4]{};
+        d->GetVertexShaderConstantF(12, offset, 1);
+        data[11][3] = offset[0];
+    }
+} g_smokeSun;
+
 // Identifier une fois la planche d'origine, avec ou sans pack HD.
 static int ParticleSheet(Dev *d) {
     static const GUID key = {0xef78b660, 0x502e, 0x4fe9, {0xa8, 0x0d, 0x4b, 0x29, 0x41, 0x14, 0x03, 0x20}};
@@ -60,22 +94,32 @@ static bool ParticlePass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
         // INTZ accepte la lecture pendant le test de profondeur sans ecriture.
         // Restaurer uniquement les etats touches, y compris pour le dessin suivant.
         g_inner = true;
-        IDirect3DBaseTexture9 *old = nullptr;
-        d->GetTexture(13, &old);
+        bool lit = g_smokeSun.shadow && g_smokeSun.depth == depth;
+        IDirect3DBaseTexture9 *old[2]{};
         const D3DSAMPLERSTATETYPE ss[] = {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER, D3DSAMP_SRGBTEXTURE};
-        DWORD prev[4]{};
-        for (int i = 0; i < 4; ++i) d->GetSamplerState(13, ss[i], &prev[i]);
-        float c[] = {1.f/q.Width, 1.f/q.Height, camera[0], camera[3], (float)sheet, 0, 0, 0}, saved[8]{};
-        d->GetPixelShaderConstantF(216, saved, 2);
+        DWORD prev[2][4]{};
+        const int slots = lit ? 2 : 1;
+        for (int j = 0; j < slots; ++j) {
+            d->GetTexture(13 - j, &old[j]);
+            for (int i = 0; i < 4; ++i) d->GetSamplerState(13 - j, ss[i], &prev[j][i]);
+        }
+        float c[] = {1.f/q.Width, 1.f/q.Height, camera[0], camera[3], (float)sheet, 0, 0, 0}, saved[14][4]{};
+        const UINT first = lit ? 204 : 216, count = 218 - first;
+        d->GetPixelShaderConstantF(first, saved[0], count);
         if (SUCCEEDED(o_SetTex(d, 13, depth)) && SUCCEEDED(d->SetVertexShader(vertex)) && SUCCEEDED(o_SetPS(d, pixel))) {
-            for (int i = 0; i < 4; ++i) o_SetSS(d, 13, ss[i], i < 2 ? D3DTEXF_POINT : 0);
+            for (int j = 0; j < slots; ++j)
+                for (int i = 0; i < 4; ++i) o_SetSS(d, 13 - j, ss[i], i < 2 ? D3DTEXF_POINT : 0);
+            if (lit && SUCCEEDED(o_SetTex(d, 12, g_smokeSun.shadow)) &&
+                SUCCEEDED(d->SetPixelShaderConstantF(204, g_smokeSun.data[0], 12))) c[5] = 1;
             d->SetPixelShaderConstantF(216, c, 2);
             drawn = SUCCEEDED(o_DP(d, t, s, n));
         }
-        d->SetPixelShaderConstantF(216, saved, 2);
-        for (int i = 0; i < 4; ++i) o_SetSS(d, 13, ss[i], prev[i]);
-        o_SetTex(d, 13, old);
-        if (old) old->Release();
+        d->SetPixelShaderConstantF(first, saved[0], count);
+        for (int j = 0; j < slots; ++j) {
+            for (int i = 0; i < 4; ++i) o_SetSS(d, 13 - j, ss[i], prev[j][i]);
+            o_SetTex(d, 13 - j, old[j]);
+            if (old[j]) old[j]->Release();
+        }
         d->SetVertexShader(vs);
         o_SetPS(d, Pick(g_cur));
         g_inner = false;

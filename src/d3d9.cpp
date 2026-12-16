@@ -261,6 +261,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
         Log("UI tests=%u illisibles=%u chargees=%u substitutions=%u", Ui::checked, Ui::failed, Ui::loaded, Ui::swaps);
         Ui::swaps = 0;
     }
+    g_smokeSun.Clear();
     g_posted = false; g_waterReady = false;
     InstallDevice(d);
     DevFrame(d);
