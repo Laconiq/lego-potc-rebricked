@@ -77,6 +77,9 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 - **L'invitation du joueur 2 se fait discrète** : en solo, « Appuyer sur F2 » et le portrait grisé s'effacent après 8 secondes
   au lieu de rester toute la partie. Ils reviennent en pause, quand on branche une manette ou quand le joueur 2 s'en va.
   On peut toujours rejoindre à tout moment. Un réglage les garde affichés en permanence.
+- **Barre lumineuse de la DualSense** : bleue pour le joueur 1, verte pour le joueur 2, comme les anneaux des portraits,
+  et rouge quand il ne reste qu'un cœur, en USB comme en Bluetooth. La manette reprend sa lumière habituelle en quittant
+  le jeu. Un réglage la laisse à sa couleur d'origine (« Paramètres Effets », catégorie Manette).
 - **Aucun fichier du jeu modifié** : pour désinstaller, supprimer `d3d9.dll` et le dossier `remaster/`.
 
 ### Bugs du jeu d'origine corrigés
@@ -92,5 +95,3 @@ Code présent, mais pas encore validé. Une entrée monte dans « Non publié »
 - **Touches et guides de commandes** — pictogrammes Xbox et DualSense en HD et guides sur le fond d’origine.
   Les deux guides suivent la langue du jeu, avec 16 variantes régionales et l’anglais par défaut.
   Le choix des icônes est automatique ou manuel dans les réglages.
-- **Barre lumineuse de la DualSense** — bleue pour le joueur 1, verte pour le joueur 2, comme les anneaux des portraits,
-  et rouge quand il ne reste qu'un cœur. La manette reprend sa lumière habituelle en quittant le jeu. Réglable.

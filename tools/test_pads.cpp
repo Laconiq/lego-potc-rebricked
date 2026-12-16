@@ -96,10 +96,10 @@ int main() {
     assert(!State(0,&s) && s.dwPacketNumber==1234);
     // XInput voit déjà la DualSense : SDL ne l'ouvre que pour la lumière.
     auto dual = add(true); lit = 0; scan();
-    assert(lamps[0].id == dual && lit == 0x0000ff && !slots[0].pad);
+    assert(lamps[0].id == dual && lit == 0x0000ff && !slots[0].pad && sony);  // icônes PlayStation aussi
     assert(!State(0,&s) && s.dwPacketNumber==1234 && State(1,&s)==ERROR_DEVICE_NOT_CONNECTED);
-    light = false; freed = 0; scan(); assert(freed == 1 && !lamps[0].pad); light = true;
-    auto other = add(true); lit = 0; scan(); assert(!lit && !lamps[0].pad);  // deux DualSense, une place : doute
+    light = false; freed = 0; scan(); assert(freed == 1 && !lamps[0].pad && sony); light = true;
+    auto other = add(true); lit = 0; scan(); assert(!lit && !lamps[0].pad && !sony);  // deux DualSense, une place : doute
     assert(SDL_DetachVirtualJoystick(other) && SDL_DetachVirtualJoystick(dual)); scan();
     xbox = false; scan();
     assert(!State(0,&s) && !sony && slots[0].id==b);

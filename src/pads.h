@@ -80,7 +80,7 @@ static volatile long present; // manettes vues par le jeu, un bit par place
 static const unsigned kFree = 1u << 24, kUnset = ~0u;  // lumière rendue à la manette ; rien d'envoyé
 struct Lamp { unsigned id; void *pad; unsigned shown; DWORD at; };
 static Lamp lamps[4];
-static bool light = true;
+static bool light = true, hidden;  // hidden : toutes les manettes XInput sont des DualSense
 static unsigned tint[4] = {0x0000ff, 0x00ff00, kFree, kFree};  // couleur voulue par joueur, RRGGBB
 static SRWLOCK sdl = SRWLOCK_INIT;
 static bool ended;
@@ -164,14 +164,18 @@ static void ScanLamps() {
     auto ids = api.GetGamepads(&count);
     unsigned want[4] = {};
     if (!selected.state) for (int i = 0; i < 4; i++) { if (slots[i].pad && api.GetGamepadType(slots[i].pad) == 6) want[i] = slots[i].id; }
-    else if (light) {
-        // XInput ne dit pas quelle manette est la DualSense : on n'allume que s'il n'y a aucun doute, toutes l'étant.
+    else {
+        // XInput ne dit pas quelle manette est la DualSense (Steam Input la présente comme une Xbox) : icônes et lumière
+        // ne la reconnaissent que s'il n'y a aucun doute, toutes les manettes l'étant.
         int at[4];
         XINPUT_STATE s{};
         for (DWORD i = 0; i < 4; i++) if (!selected.state(i, &s)) at[seen++] = i;
         for (int j = 0; ids && j < count; j++) if (api.GetGamepadTypeForID(ids[j]) == 6 && n++ < seen) want[at[n - 1]] = ids[j];
-        if (n != seen) memset(want, 0, sizeof want);
+        if (n != seen || !light) memset(want, 0, sizeof want);
+        static int logged = -1;
+        if (logged != (seen << 8 | n)) { logged = seen << 8 | n; Log("manettes : %d par XInput, %d DualSense par SDL", seen, n); }
     }
+    hidden = selected.state && seen && n == seen;
     api.free(ids);
     for (int i = 0; i < 4; i++) if (lamps[i].id != want[i]) {
         Drop(lamps[i]);
@@ -206,11 +210,23 @@ static XINPUT_GAMEPAD Read(void *pad) {
     g.bLeftTrigger = BYTE(axis(4) >> 7); g.bRightTrigger = BYTE(axis(5) >> 7);
     return g;
 }
+// Journal : ce que voient XInput et SDL, à chaque changement. Sert à comprendre une manette ignorée.
+static void Seen() {
+    auto count = [](Backend b) { int n = 0; XINPUT_STATE s{}; for (DWORD i = 0; b.state && i < 4; i++) n += !b.state(i, &s); return n; };
+    std::string line = "manettes vues : XInput " + std::to_string(count(original)) + ", XInput 1.4 " + std::to_string(count(modern)) + ", SDL";
+    int n = 0;
+    auto ids = ready ? api.GetGamepads(&n) : nullptr;
+    for (int j = 0; ids && j < n; j++) line += " type" + std::to_string(api.GetGamepadTypeForID(ids[j]));
+    if (ready) api.free(ids);
+    if (!n) line += " aucune";
+    static std::string last;
+    if (line != last) { last = line; Log("%s", line.c_str()); }
+}
 static void Refresh(bool focus) {
     DWORD now = GetTickCount();
     bool scan = !scanned || (LONG)(now - nextScan) >= 0;
     if (ready && (!selected.state || scan)) api.UpdateGamepads();
-    if (scan) { Scan(); if (ready) ScanLamps(); scanned = true; nextScan = now + 500; }
+    if (scan) { Scan(); if (ready) ScanLamps(); Seen(); scanned = true; nextScan = now + 500; }
     for (int i = 0; i < 4; ++i) if (lamps[i].pad) Paint(lamps[i], light ? tint[i] : kFree);
     Snapshot snap{selected};
     sony = false;
@@ -224,6 +240,7 @@ static void Refresh(bool focus) {
         snap.connected[i] = true;
         snap.state[i] = s.sample;
     }
+    if (selected.state) sony = hidden;
     // [dev] pad=1 reste disponible pour les essais sans masquer une vraie manette.
     if (testPad.state && first && !selected.state) snap.native = testPad;
     AcquireSRWLockExclusive(&lock);
