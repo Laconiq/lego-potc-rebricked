@@ -60,6 +60,9 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   lets other windows come to the front instantly.
 - **Frame rate limit and counter** (new Frame rate category): a cap at 60, 120 or 144 frames per second, without
   changing the speed of the game, and a small counter in the top right corner.
+- **Settings show their effect at once**: in the pause menu, the image behind it is drawn again after each change, instead
+  of staying on the frozen picture taken when the game was paused. Settings that need a restart still say so.
+- **Real refresh rate in Video Settings**: in a window, the row shows the screen's rate instead of 0 Hz.
 
 ## 0.9.0 (2026-12-16)
 

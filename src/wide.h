@@ -191,6 +191,8 @@ static void WantSize(HWND w) {  // inner size of the window, 720 lines at least
 static int g_thaw;
 static void Frozen(int on) { *(int *)(*(DWORD *)0xf67a14 + 0xf90) = on; *(BYTE *)0xe59280 = (BYTE)on; }
 static bool IsFrozen() { DWORD o = *(DWORD *)0xf67a14; return o && *(int *)(o + 0xf90) && *(BYTE *)0xe59280; }
+// A setting changed in the pause menu: the scene is drawn again for a few frames, so the frozen copy shows it right away.
+static void Thaw() { if (IsFrozen()) { Frozen(0); g_thaw = max(g_thaw, 8); } else if (g_thaw) g_thaw = max(g_thaw, 8); }
 // The locks the game's function will take. During Present we already hold the render one: waiting for them would block
 // everything if a loading thread holds one and waits for the render.
 struct GameLocks {

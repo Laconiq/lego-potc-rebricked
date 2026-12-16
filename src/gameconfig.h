@@ -69,6 +69,20 @@ static void __cdecl VideoInput(BYTE *menu) {
     int o = cur; cur = o <= 2 ? (short)o : o >= 8 ? 4 : 3; prev = cur;
 }
 
+// The refresh rate row reads the selected display mode ({width, height, rate, format} at 0xf4652c, index 0xf46574):
+// windowed, the game's mode has no rate and the row said 0 Hz. It shows the screen's own rate instead.
+static PageFn o_VideoDraw;
+static void __cdecl VideoDraw(BYTE *menu) {
+    auto list = *(BYTE **)0xf4652c; int i = *(int *)0xf46574; DWORD *hz = list && i >= 0 ? (DWORD *)(list + i * 16 + 8) : nullptr, was = hz ? *hz : 1;
+    if (hz && !was) {
+        MONITORINFOEXA mi = {}; mi.cbSize = sizeof mi; DEVMODEA dm = {}; dm.dmSize = sizeof dm;
+        if (GetMonitorInfoA(MonitorFromWindow(g_wnd, MONITOR_DEFAULTTONEAREST), &mi) && EnumDisplaySettingsA(mi.szDevice, ENUM_CURRENT_SETTINGS, &dm))
+            *hz = dm.dmDisplayFrequency;
+    }
+    o_VideoDraw(menu);
+    if (hz) *hz = was;
+}
+
 static void Init() {  // from DllMain: the key table is plain data, the game has not read pcconfig.txt yet
     if (!Same(0xdb6550, "\xe0\x97\xba\x00", 4) || !Same(0xdb6628, "\x14\x96\xba\x00", 4)) { Log("game settings: unknown game version, left as they are"); return; }
     DWORD at[kForcedN] = {}; int found = 0;
@@ -108,8 +122,10 @@ static void Hook() {  // when Direct3D is created: the exe's code is readable
     if (!ok) { Log("game settings: video page not recognized, all its rows kept"); return; }
     for (DWORD a : lines) Patch(a, (DWORD)&NoLine);
     DWORD o; VirtualProtect((void *)0xdff22c, 4, PAGE_READWRITE, &o);
+    VirtualProtect((void *)0xdff228, 8, PAGE_READWRITE, &o);
+    o_VideoDraw = *(PageFn *)0xdff228; *(PageFn *)0xdff228 = &VideoDraw;
     o_VideoInput = *(PageFn *)0xdff22c; *(PageFn *)0xdff22c = &VideoInput;
-    VirtualProtect((void *)0xdff22c, 4, o, &o);
+    VirtualProtect((void *)0xdff228, 8, o, &o);
     Log("game settings: %d forced, video page trimmed", kForcedN);
 }
 static bool Command(const std::string &s) {  // dev: game <name> <value>, to compare a forced value with another

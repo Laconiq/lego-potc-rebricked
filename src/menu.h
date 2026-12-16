@@ -52,7 +52,7 @@ static int Opt(OptId i) { return g_opts[i].value; }
 
 namespace Menu {
 static int atStart[O_COUNT]; static std::string ini;
-static std::atomic<int> want[O_COUNT];  // menu request + 1, applied at the next Present, on the render thread
+static std::atomic<int> want[O_COUNT]; static std::atomic<bool> gameChanged;  // a game setting (bloom, blurs) changed  // menu request + 1, applied at the next Present, on the render thread
 static void Load(const std::string &path) {
     ini = path; g_lang = LangOf(Guides::GameLanguage()); Log("menu language %d (LanguageVal %lu)", g_lang, Guides::GameLanguage());
     for (auto &o : g_opts) { o.def = o.value; o.value = min(o.hi, max(o.lo, (int)GetPrivateProfileIntA("remaster", o.key, o.value, path.c_str()))); }
@@ -76,12 +76,14 @@ static void Set(Dev *d, int i, int v) {
     if (i == O_FORMAT) WindowFormat();
     if (i == O_HUDSIZE) g_hudSize = v / 100.f;
     if (i == O_HUDEDGES) g_hudEdges = !!v;
+    if (!o.restart) Thaw();
 }
 static void Lights();
 static void Frame(Dev *d, bool focus) {
     Lights(); Pads::Update(focus);
     if (Opt(O_CONTROLLER) == 2 && Ui::dualSense != Pads::sony) { Ui::SetController(Pads::sony); FxToggled(d); }
     for (int i = 0; i < O_COUNT; i++) if (int w = want[i].exchange(0)) Set(d, i, w - 1);
+    if (gameChanged.exchange(false)) Thaw();
 }
 static void HookPads() {
     HMODULE x = LoadLibraryA("xinput1_3.dll");
@@ -152,7 +154,7 @@ static void Describe(int line, std::string &name, std::string &value) {
     value = o.names ? o.names[o.value]() : std::to_string(o.value) + (id == O_SCALE || id == O_HUDSIZE || id == O_HUDALPHA ? " %" : id == O_BACKUPS ? "" : "/10");
     if (o.restart && o.value != atStart[id]) value += tNextLaunch();
 }
-static void Reset(int id) { if (id < O_COUNT) want[id] = g_opts[id].def + 1; else if (id >= G_BLOOM && id < RESET) Game(id) = 1; }
+static void Reset(int id) { if (id < O_COUNT) want[id] = g_opts[id].def + 1; else if (id >= G_BLOOM && id < RESET) { Game(id) = 1; gameChanged = true; } }
 static void Change(int line, int dir) {
     if (!line) { page = (page + dir + kPageN) % kPageN; return; }
     int id = kPages[page].row[line - 1];
@@ -162,7 +164,7 @@ static void Change(int line, int dir) {
         for (int i = 0; i < 6; i++) want[kPresetOpt[i]] = kPreset[p][i] + 1;
         return;
     }
-    if (id >= G_BLOOM) { Game(id) = !Game(id); return; }
+    if (id >= G_BLOOM) { Game(id) = !Game(id); gameChanged = true; return; }
     auto &o = g_opts[id]; int v = o.value + dir * o.step;
     if (o.names) v = v > o.hi ? o.lo : v < o.lo ? o.hi : v;
     want[id] = min(o.hi, max(o.lo, v)) + 1;
