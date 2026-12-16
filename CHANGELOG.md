@@ -44,6 +44,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   configuration file is left as it was: uninstalling the mod brings the old settings back.
 - **Sharp textures at an angle** are always on, for a negligible cost, and internal resolution is set only in the Screen
   category.
+- **Every category of the effects settings shows all its lines**: switching to a longer category no longer hides its
+  last lines, "Back" first.
 
 ## 0.9.0 (2026-12-16)
 

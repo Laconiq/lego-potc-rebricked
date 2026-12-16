@@ -145,12 +145,15 @@ static std::string LineText(int line) { std::string n, v; Describe(line, n, v); 
 
 static void __cdecl Draw(void *menu) {
     auto add = (void(__cdecl *)(void *, const char *, int))0x5b4520; int alpha = *(BYTE *)0xf576d0;
+    // The game draws lines +0xe to +0x12 only, and sets +0x12 once, from the category open when the page opens (0x5a5c2f):
+    // a longer category chosen afterwards would lose its last lines, "Back" first.
+    *(short *)((BYTE *)menu + 0xe) = 0; *(short *)((BYTE *)menu + 0x12) = (short)(kPages[page].n + 1);
     for (int i = 0; i <= kPages[page].n; i++) add(menu, LineText(i).c_str(), alpha);
     add(menu, *(const char **)0xf67998, alpha);  // "Back", in the game's language
 }
 static void __cdecl Input(BYTE *menu) {
     short &cur = *(short *)(menu + 0xa); int last = kPages[page].n + 1;
-    if (cur > last) cur = (short)last;  // the game always counts 7 rows
+    if (cur > last) cur = (short)last;  // the cursor can still point past a shorter category
     int line = cur; bool left = I((DWORD)menu + 0x5c) != 0, right = I((DWORD)menu + 0x60) != 0, ok = I((DWORD)menu + 0x64) != 0, back = I((DWORD)menu + 0x68) != 0;
     if (back || (line == last && ok)) {
         int depth = I(0xdff1c8);
