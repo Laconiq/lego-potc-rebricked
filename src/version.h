@@ -1,6 +1,6 @@
 // Name and version of the mod. VERSION is changed here, by hand, at each release; BUILD (number of commits) comes from build.bat.
 #pragma once
-#define VERSION "0.9.0"
+#define VERSION "0.9.1"
 #ifndef BUILD
 #define BUILD 0  // built without git
 #endif

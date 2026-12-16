@@ -4,6 +4,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ## Unreleased
 
+## 0.9.1 (2026-12-17)
+
 ![HD vegetation in the jungle: original game on the left, Rebricked on the right](media/jungle.jpg)
 
 ![HD seabeds under clear water on Jack's Island: original game on the left, Rebricked on the right](media/jacks-island.jpg)
@@ -72,6 +74,13 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Settings show their effect at once**: in the pause menu, the image behind it is drawn again after each change, instead
   of staying on the frozen picture taken when the game was paused. Settings that need a restart still say so.
 - **Real refresh rate in Video Settings**: in a window, the row shows the screen's rate instead of 0 Hz.
+
+### Known limitations
+
+- While the character selection or Jack's compass is open, the bottom hint goes back to its original size, and the first
+  frame can show the grid or the wheel slightly out of place.
+- The original game's random crashes are not fixed yet.
+- Original game: in the harbor, the Fast Dig Red Hat can become impossible to obtain (the bridge no longer rises).
 
 ## 0.9.0 (2026-12-16)
 
