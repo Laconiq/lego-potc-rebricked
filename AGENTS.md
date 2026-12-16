@@ -52,9 +52,22 @@ le met à jour avant d'être déclarée finie, dans le même commit que le code.
 « Limites connues » les bugs encore ouverts, et rouvrir une section « Non publié » vide au-dessus. Dès lors, le point de
 comparaison devient la dernière version publiée.
 
+## Lancer le jeu
+
+- **Jamais par Steam** (`steam://…`) : si une copie du jeu tourne déjà, Steam n'en lance pas d'autre et ne dit rien.
+  `tools/dev.sh start` lance l'exe en direct avec `SteamAppId=311770`, et plusieurs copies peuvent tourner ensemble.
+- Une session qui a besoin de son propre jeu travaille dans un worktree et une copie isolée, avec un exe renommé, pour
+  que `tools/dev.sh stop` ne ferme que le sien.
+- Un réglage du joueur est une ligne de la table `g_opts` (`src/menu.h`) : elle est affichée, lue et sauvegardée.
+
 ## À savoir
 
 - Plusieurs sessions travaillent souvent dans ce dossier en même temps. Relire un fichier juste avant de le modifier, ne
   committer que ses propres changements (`git commit -- <fichiers>`), ne jamais annuler ceux qu'on ne reconnaît pas, ne
   jamais changer la branche du dossier principal.
 - `extracted/`, `captures/`, `backup/` et `build/` contiennent du contenu du jeu ou en dérivent : ne jamais les committer.
+- **La sauvegarde du joueur (partie à 100 %) est intouchable.** Elle est dans
+  `%APPDATA%/DisneyInteractiveStudios/LEGOPirates/SavedGames`, partagée par toutes les copies du jeu. Tant que les
+  sauvegardes séparées (#8) n'existent pas : ne pas sauvegarder ni finir de niveau pendant un essai, et comparer son
+  SHA-256 avant et après. Copies de secours à ne jamais modifier : `backup/saves/2026-12-16_100pourcent/` et
+  `Documents/Sauvegardes LEGO Pirates/`.
