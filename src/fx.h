@@ -372,10 +372,13 @@ static bool PostPass(Dev *d) {
     g_inner = false;
     return true;
 }
+#include "particles.h"
 static bool g_posted;
 static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // vrai si le dessin du jeu est remplace
-    if (!g_enabled || g_inner || n > 2 || !g_cur) return false;
+    if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
+    if (h->second == 0x203e4808fb4e70dfull && !g_onBack) return ParticlePass(d, t, s, n);
+    if (n > 2) return false;
     if (h->second == kSun) return SunPass(d, t, s, n);
     if (g_posted || !Twin(g_bound[0])) return false;
     IDirect3DSurface9 *rt = nullptr, *bb = nullptr; d->GetRenderTarget(0, &rt); d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb);

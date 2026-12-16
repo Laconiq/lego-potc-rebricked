@@ -21,6 +21,16 @@ l'appel, compile une seconde version enveloppée par `shaders/<entrée>.post.hls
 - Si la fenêtre a moins de 720 lignes, l'image est calculée en 720 lignes, puis réduite.
 - En développement, `size <largeur> <hauteur>` dans `remaster/cmd.txt` change la taille de la fenêtre.
 
+## Fondu des particules
+
+Dans `1-3PearlvInter_A`, activer `SoftParticles` dans le profil d’essai n’a pas changé
+les shaders des particules. Le remaster traite directement la fumée et le feu des deux
+premières planches, indépendamment du pack HD. Il laisse les embruns et l’écume intacts.
+
+`src/particles.h` reconnaît les deux shaders du jeu et la planche d’origine. Le fondu utilise
+la profondeur de la scène en lecture seule et la distance des particules à la caméra.
+Sans texture de profondeur INTZ à la bonne taille, le jeu conserve son rendu.
+
 ## Pack de textures HD dans le jeu
 
 **F9** bascule aussi les textures du pack. Pour ne garder que les effets

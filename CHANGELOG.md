@@ -72,6 +72,7 @@ Code présent, mais pas encore validé. Une entrée monte dans « Non publié »
 
 - **Flammes en HD** — le pack de textures affine les contours des flammes animées sur le pont des navires.
 - **Fumée et éclaboussures** — le pack de textures détaille les volutes de fumée et les gouttes d’eau.
+- **Contact avec le décor** — la fumée et les flammes s’estompent progressivement au ras des surfaces.
 - **Manettes récentes** — le jeu peut lire les commandes d’une DualSense et des manettes Xbox One et Series,
   avec détection en cours de partie.
 - **Touches et guides de commandes** — pictogrammes Xbox et DualSense en HD et guides sur le fond d’origine.

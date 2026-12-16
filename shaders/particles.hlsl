@@ -1,0 +1,20 @@
+sampler2D atlas : register(s0);
+sampler2D depth : register(s13);
+float4 camera : register(c216); // taille du pixel, plan proche, 1 - proche / loin
+float sheet : register(c217);
+
+float4 main(centroid float2 uv : TEXCOORD0, float particleZ : TEXCOORD1,
+            float4 tint : COLOR0, float2 pixel : VPOS) : COLOR
+{
+    float4 color = 2.0 * tex2D(atlas, uv) * tint;
+    float z = tex2D(depth, (pixel + 0.5) * camera.xy).r;
+    float sceneZ = camera.z / (1.0 - z * camera.w);
+    // Cases de fumee des planches communes (tools/particles.py). Les icones
+    // et debris partagent le meme dessin. Le feu garde un fondu plus court.
+    bool smoke = sheet == 1 ? ((uv.x < 0.25 && uv.y < 0.5) || (uv.x >= 0.5 && uv.y >= 0.75))
+                            : (uv.y >= 0.5 && uv.y < 0.625);
+    bool fire = sheet == 2 && uv.y < 0.5;
+    if (smoke || fire)
+        color.a *= smoothstep(0.0, smoke ? 0.16 : 0.055, sceneZ - particleZ);
+    return color;
+}

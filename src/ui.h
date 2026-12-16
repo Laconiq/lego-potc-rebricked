@@ -56,12 +56,7 @@ static void Created(Texture *t, UINT w, UINT h, D3DFORMAT fmt, DWORD usage, D3DP
     if (!usage && pool != D3DPOOL_SYSTEMMEM && pool != D3DPOOL_SCRATCH && files.count(Shape(w, h, fmt)))
         candidates.emplace(t, Pending);
 }
-static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
-    D3DSURFACE_DESC q{};
-    if (FAILED(src->GetLevelDesc(0, &q))) return false;
-    auto group = files.find(Shape(q.Width, q.Height, q.Format));
-    if (group == files.end()) return false;
-    checked++;
+static bool Fingerprint(IDirect3DTexture9 *src, const D3DSURFACE_DESC &q, char (&sha)[65]) {
     const UINT row = ((q.Width + 3) / 4) * (q.Format == D3DFMT_DXT1 ? 8 : 16);
     const UINT rows = (q.Height + 3) / 4;
     Blob blocks(row * rows);
@@ -77,8 +72,18 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     if (r.Pitch < (int)row) return false;
     BYTE digest[32]; DWORD n = sizeof digest;
     if (!CryptHashCertificate(0, CALG_SHA_256, 0, (BYTE *)blocks.data(), row*rows, digest, &n) || n != 32) return false;
-    char sha[65];
     for (unsigned i = 0; i < n; i++) sprintf(sha + 2*i, "%02x", digest[i]);
+    return true;
+}
+static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
+    D3DSURFACE_DESC q{};
+    if (FAILED(src->GetLevelDesc(0, &q))) return false;
+    auto group = files.find(Shape(q.Width, q.Height, q.Format));
+    if (group == files.end()) return false;
+    checked++;
+    char sha[65];
+    if (!Fingerprint(src, q, sha)) return false;
+    HRESULT hr;
     auto match = group->second.find(sha);
     if (match == group->second.end()) return false;
     const auto &file = match->second;
