@@ -47,6 +47,8 @@ Tout ce que le remaster apporte par rapport au jeu PC d'origine. Règles de tenu
 
 - **Réglages dans le menu du jeu** : Pause, Options, « Paramètres Effets ». Ombres, eau, couleurs, netteté et interface
   se règlent séparément, avec effet immédiat. Résolution interne et définition des ombres s'appliquent au lancement suivant.
+- **Logos du lancement** : une touche ou un bouton passe l'écran des logos. Il peut aussi ne plus s'afficher du tout
+  (« Paramètres Effets », catégorie Confort).
 - **Aucun fichier du jeu modifié** : pour désinstaller, supprimer `d3d9.dll` et le dossier `remaster/`.
 
 ### Bugs du jeu d'origine corrigés

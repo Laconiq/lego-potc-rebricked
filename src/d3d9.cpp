@@ -199,6 +199,7 @@ static void Toggle(Dev *, bool);
 #include "menu.h"
 static float FormatRatio() { static const float k[] = {0, 16 / 9.f, 43 / 18.f, 32 / 9.f}; return k[Opt(O_FORMAT)]; }
 static bool CineBars() { return Opt(O_CINE) != 0; }
+#include "startup.h"
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
 static void Toggle(Dev *d, bool on) { g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
@@ -231,6 +232,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (k && !down) Toggle(d, !g_enabled);
     down = k;
     Menu::Frame(d, pid == GetCurrentProcessId());
+    Startup::Frame();
     if (++g_frame % 30 == 0) {  // pilotage de dev : remaster\cmd.txt contient on | off | shot <nom>
         Blob c; std::string p = g_root + "cmd.txt";
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {

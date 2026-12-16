@@ -3,7 +3,7 @@
 #pragma once
 #include "pads.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_COUNT };
 struct OptRow { const char *key, *label; int value, lo, hi, step; const char *const *names; bool restart; int def; };
 static const char *const kMode[] = {"Classique", "Anniversary"}, *const kRes[] = {"1024", "2048", "4096"}, *const kSoft[] = {"Très net", "Net", "Doux"},
                   *const kLvl[] = {"Non", "Léger", "Normal", "Fort"}, *const kWater[] = {"Originale", "Refaite"}, *const kYes[] = {"Non", "Oui"}, *const kUi[] = {"Origine", "HD"};
@@ -31,6 +31,7 @@ static OptRow g_opts[O_COUNT] = {
     {"window", "Affichage", 0, 0, 1, 1, kWin, true},
     {"format", "Format de la fenêtre", 0, 0, 3, 1, kFormat},
     {"cinematics", "Cinématiques", 0, 0, 1, 1, kCine},
+    {"logos", "Logos au lancement", 1, 0, 1, 1, kYes, true},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -78,7 +79,7 @@ static void HookPads() {
 // --- la page du jeu. Adresses de LEGOPirates.exe (Steam), verifiees par signature avant de toucher a quoi que ce soit.
 enum { G_BLOOM = 100, G_DOF, G_BLUR, RESET };  // reglages du jeu d'origine, gardes
 static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const char *const kGameName[] = {"Halos lumineux", "Flou de profondeur", "Flou de mouvement"};
-struct Page { const char *name; int row[5]; };
+struct Page { const char *name; int row[5]; int n = 5; };
 static const Page kPages[] = {
     {"Général", {O_MODE, O_SCALE, O_UIHD, O_CONTROLLER, RESET}},
     {"Écran", {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
@@ -86,6 +87,7 @@ static const Page kPages[] = {
     {"Eau", {O_WATER, O_REFL, O_CAUSTIC, O_FOAM, RESET}},
     {"Couleurs", {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {"Finesse", {O_AA, O_SHARP, O_ANISO, G_DOF, G_BLUR}},
+    {"Confort", {O_LOGOS, RESET}, 2},
 };
 static const int kPageN = sizeof kPages / sizeof *kPages; static int page;
 static int &I(DWORD a) { return *(int *)a; }
@@ -103,7 +105,7 @@ static void Reset(int id) { if (id < O_COUNT) want[id] = g_opts[id].def + 1; els
 static void Change(int line, int dir) {
     if (!line) { page = (page + dir + kPageN) % kPageN; return; }
     int id = kPages[page].row[line - 1];
-    if (id == RESET) { for (int p = page ? page : 0; p < (page ? page + 1 : kPageN); p++) for (int r : kPages[p].row) Reset(r); return; }
+    if (id == RESET) { for (int p = page ? page : 0; p < (page ? page + 1 : kPageN); p++) for (int r = 0; r < kPages[p].n; r++) Reset(kPages[p].row[r]); return; }
     if (id >= G_BLOOM) { Game(id) = !Game(id); return; }
     auto &o = g_opts[id]; int v = o.value + dir * o.step;
     if (o.names) v = v > o.hi ? o.lo : v < o.lo ? o.hi : v;
@@ -113,19 +115,21 @@ static std::string LineText(int line) { std::string n, v; Describe(line, n, v); 
 
 static void __cdecl Draw(void *menu) {
     auto add = (void(__cdecl *)(void *, const char *, int))0x5b4520; int alpha = *(BYTE *)0xf576d0;
-    for (int i = 0; i < 6; i++) add(menu, LineText(i).c_str(), alpha);
+    for (int i = 0; i <= kPages[page].n; i++) add(menu, LineText(i).c_str(), alpha);
     add(menu, *(const char **)0xf67998, alpha);  // "Retour", dans la langue du jeu
 }
 static void __cdecl Input(BYTE *menu) {
-    int line = *(short *)(menu + 0xa); bool left = I((DWORD)menu + 0x5c) != 0, right = I((DWORD)menu + 0x60) != 0, ok = I((DWORD)menu + 0x64) != 0, back = I((DWORD)menu + 0x68) != 0;
-    if (back || (line == 6 && ok)) {
+    short &cur = *(short *)(menu + 0xa); int last = kPages[page].n + 1;
+    if (cur > last) cur = (short)last;  // le jeu compte toujours 7 lignes
+    int line = cur; bool left = I((DWORD)menu + 0x5c) != 0, right = I((DWORD)menu + 0x60) != 0, ok = I((DWORD)menu + 0x64) != 0, back = I((DWORD)menu + 0x68) != 0;
+    if (back || (line == last && ok)) {
         int depth = I(0xdff1c8);
         ((void(__cdecl *)(int))0x5a9400)(0);  // applique et enregistre les reglages d'origine s'ils ont change
         I(0xdff1c4) = I(0xdff1dc);
         if (I(0xdff1c8) == depth) ((void(__cdecl *)(void *))0x5a5e40)(menu);
         return;
     }
-    if (line < 0 || line > 5) return;
+    if (line < 0 || line >= last) return;
     bool reset = line && kPages[page].row[line - 1] == RESET;
     if (!reset) *(BYTE *)0xf576ba = 1;  // aide "Regler" au lieu de "Selectionner"
     if (reset ? ok : left || right || ok) { Change(line, left ? -1 : 1); I(0xdff1c4) = I(0xdff1d8); }
