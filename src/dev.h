@@ -29,6 +29,7 @@ static std::string TexStr(IDirect3DBaseTexture9 *b) {
     } else sprintf(r, "%p:cube", (void *)b);
     return r;
 }
+static bool IsWater(unsigned long long);
 static void TraceDraw(Dev *d, const char *kind, UINT prims) {
     if (!g_tr) return;
     fprintf(g_tr, "#%d %s %u rt=", g_draw++, kind, prims);
@@ -49,9 +50,9 @@ static void TraceDraw(Dev *d, const char *kind, UINT prims) {
     if (ab) fprintf(g_tr, " blend=%lu,%lu", sb, db);
     fprintf(g_tr, " cw=%lx ps=%s tex=", cw, g_cur ? Hex(g_hash[g_cur]).c_str() : "0");
     for (int i = 0; i < 16; i++) { IDirect3DBaseTexture9 *t = nullptr; d->GetTexture(i, &t); if (t) { fprintf(g_tr, " s%d=%s", i, TexStr(t).c_str()); t->Release(); } }
-    if (prims <= 64) {
+    if (prims <= 64 || (g_cur && IsWater(g_hash[g_cur]))) {
         float c[220][4]; d->GetPixelShaderConstantF(0, c[0], 220);
-        for (int i = 0; i < 212; i++) if ((i < 12 || (i >= 150 && i < 190)) && (c[i][0] || c[i][1] || c[i][2] || c[i][3])) fprintf(g_tr, " c%d=(%g,%g,%g,%g)", i, c[i][0], c[i][1], c[i][2], c[i][3]);
+        for (int i = 0; i < 212; i++) if ((i < 50 || (i >= 150 && i < 190)) && (c[i][0] || c[i][1] || c[i][2] || c[i][3])) fprintf(g_tr, " c%d=(%g,%g,%g,%g)", i, c[i][0], c[i][1], c[i][2], c[i][3]);
     }
     fputc('\n', g_tr);
 }

@@ -38,11 +38,30 @@ sampler2D sSurf : register(R_surface_sampler);
 #ifdef R_vtfNormal_sampler
 	sampler2D sVtf : register(R_vtfNormal_sampler);
 	MAT(mVtf, R_fs_vtf_kNormal)
-#else
+#elif defined(R_surface2_sampler)
 	sampler2D sVtf : register(R_surface2_sampler);
 	MAT(mVtf, R_fs_surface_params2)
+#else
+	#define ONE_WAVE	// middle of a pond
 #endif
-#if defined(R_layer0_sampler) && defined(R_layer1_sampler) && defined(IN_COLOR0) && defined(IN_COLOR1)
+// The waves and the materials do not read the same pair of coordinates in every water (ZW_...: see WaterLayout).
+#ifdef ZW_surface_sampler
+	#define UV_WAVE v4.zw
+	#define UV_BASE v4.xy
+	#define UV_OVER v4.xy
+#else
+	#define UV_WAVE v4.xy
+	#define UV_BASE v4.xy
+	#define UV_OVER v4.zw
+#endif
+#if defined(POND)
+	sampler2D sLay0 : register(R_layer0_sampler);
+	MAT(mLay0, R_fs_layer0_diffuse)
+	#ifdef R_layer1_sampler
+		sampler2D sLay1 : register(R_layer1_sampler);
+		MAT(mLay1, R_fs_layer1_diffuse)
+	#endif
+#elif defined(R_layer0_sampler) && defined(R_layer1_sampler) && defined(IN_COLOR0) && defined(IN_COLOR1)
 	#define LAYERS		// sea with two material layers (Isla Cruces...)
 	sampler2D sLay0 : register(R_layer0_sampler);
 	sampler2D sLay1 : register(R_layer1_sampler);
@@ -85,8 +104,11 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 #ifdef IN_TEXCOORD5
 			float2 v5 : TEXCOORD5_centroid,
 #endif
-#ifdef LAYERS
-			float3 vCol : COLOR0, float vLay : COLOR1,
+#if defined(LAYERS) || (defined(POND) && defined(IN_COLOR0))
+			float3 vCol : COLOR0,
+#endif
+#if defined(LAYERS) || (defined(POND) && defined(IN_COLOR1))
+			float vLay : COLOR1,
 #endif
 			float2 vpos : VPOS) : COLOR
 {
@@ -101,10 +123,16 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float offshore = smoothstep(0.06, 1.65, depth);
 	float distant = smoothstep(4, 18, P.z);
 	float3 T = normalize(v2.xyz), B = normalize(v3.xyz), N0 = normalize(v1.xyz);
-	float2 a = (tex2D(sSurf, v4.xy).xy * 2 - 1) * mSurf.x, b = (tex2D(sVtf, v4.zw).xy * 2 - 1) * mVtf.x;
-	float2 d1 = tex2D(sSurf, v4.yx * 2.7 + time * float2(0.013, 0.021)).xy * 2 - 1, d2 = tex2D(sSurf, v4.xy * 5.3 - time * float2(0.027, 0.017)).xy * 2 - 1;
+	float2 uvw = UV_WAVE;
+	float2 a = (tex2D(sSurf, uvw).xy * 2 - 1) * mSurf.x;
+#ifdef ONE_WAVE
+	float2 b = 0;
+#else
+	float2 b = (tex2D(sVtf, UV_OVER).xy * 2 - 1) * mVtf.x;
+#endif
+	float2 d1 = tex2D(sSurf, uvw.yx * 2.7 + time * float2(0.013, 0.021)).xy * 2 - 1, d2 = tex2D(sSurf, uvw.xy * 5.3 - time * float2(0.027, 0.017)).xy * 2 - 1;
 	float2 w = (a + b) * 0.30 + (d1 * 0.13 + d2 * 0.06) * mSurf.x;
-	float2 d3 = tex2D(sSurf, v4.yx * 0.23 + time * float2(0.004, -0.003)).xy * 2 - 1, d4 = tex2D(sSurf, v4.xy * 0.071 - time * float2(0.0015, 0.002)).xy * 2 - 1;
+	float2 d3 = tex2D(sSurf, uvw.yx * 0.23 + time * float2(0.004, -0.003)).xy * 2 - 1, d4 = tex2D(sSurf, uvw.xy * 0.071 - time * float2(0.0015, 0.002)).xy * 2 - 1;
 	w *= lerp(0.48, 0.85, offshore) * (1 - 0.65 * distant);
 	w += (d3 * 0.50 + d4 * 0.36) * mSurf.x * (0.12 + 0.32 * offshore + 0.56 * distant);
 	// Fit the local seabed slope on a wider ring than the contact ripples.
@@ -225,6 +253,24 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float3 absorb = exp(-path * lerp(float3(1.15, 0.36, 0.30), float3(0.45, 0.135, 0.105), day));
 	deep *= min(1, 0.27 / max(dot(deep, 0.3333), 0.001));		// never milky, whatever the level's hue
 	float3 body = lerp(deep, floorC, absorb * (1 - mTint.a * 0.12 * saturate(path)));
+#ifdef POND
+	// Silt and floating leaves of the level, as opaque as in the game. They hide the bottom and dull the reflection.
+	float4 skin = tex2D(sLay0, UV_BASE) * mLay0;
+	float leaf = 0;
+	#ifdef R_layer1_sampler
+		float4 over = tex2D(sLay1, UV_OVER);
+		leaf = over.a * mLay1.a;
+		#ifdef IN_COLOR1
+			leaf *= vLay;
+		#endif
+		leaf = saturate(leaf);
+		skin = float4(lerp(skin.rgb, over.rgb, leaf), lerp(skin.a, 1, leaf));
+	#endif
+	#ifdef IN_COLOR0
+		skin.rgb *= vCol;
+	#endif
+	body = lerp(body, skin.rgb * mExpo.y, saturate(skin.a * v0.w));
+#endif
 	// Light scattered in the waves facing the sun
 	float3 L = -normalize(gSun.xyz);
 	body += deep * gSunC.rgb * pow(saturate(dot(V, -L) * 0.5 + 0.5), 3) * saturate(dot(N - N0, V) * 2 + 0.2) * 0.6;
@@ -276,6 +322,9 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 
 	float f1 = 1 - saturate(dot(Nr, V));
 	float F = max(0.035 + 0.965 * pow(f1, 4.5), lerp(pow(f1, max(mFres.z, 1)), 1, mFres.x) * 0.22);
+#ifdef POND
+	F *= 1 - 0.75 * leaf;
+#endif
 	float3 c = lerp(body, refl, min(F * 0.95 * oB.x, 0.80));
 
 	// Sun glitter
@@ -304,14 +353,14 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	}
 
 #ifdef LAYERS
-	float4 l1 = tex2D(sLay1, v4.zw), l0 = tex2D(sLay0, v4.xy) * mLay0; float la = saturate(l1.a * mLay1.a * vLay);
+	float4 l1 = tex2D(sLay1, UV_OVER), l0 = tex2D(sLay0, UV_BASE) * mLay0; float la = saturate(l1.a * mLay1.a * vLay);
 	c = lerp(c, lerp(l0.rgb, l1.rgb, la) * vCol * mExpo.y, saturate(lerp(l0.a, la, la)) * 0.10);
 #endif
 	c = c * trans + fog;
 	// A trough exposes a strip of damp sand before the next crest rolls in.
 	float edge = smoothstep(-0.006, 0.006, depth + rise);
 	c = lerp(Scene(uv), c, edge * max(saturate(len * 60) * v0.w, foam * saturate(near_ * 3) * 0.9));
-#ifdef LAYERS
+#if defined(LAYERS) || defined(POND)	// drawn with alpha blending
 	return float4(max(c, 0), 1);
 #else
 	return float4(max(c, 0), 0);

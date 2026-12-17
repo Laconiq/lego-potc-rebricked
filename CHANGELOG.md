@@ -35,6 +35,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   Shafts of light and moving reflections play across the seabed. Distant scenery fades into the blue while gold
   and silver studs keep their color.
 - The open sea around ships no longer turns black with blue and purple shapes after playing several levels in a row.
+- **Floating leaves** cover the pond in Upriver and the canals of Singapore again. The pond is a single dark water from
+  bank to bank, without a straight line between turquoise and brown.
 
 ## 0.9.1 (2026-12-17)
 

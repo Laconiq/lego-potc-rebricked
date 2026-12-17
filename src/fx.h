@@ -293,6 +293,7 @@ static bool g_waterReady;
 // Census: every shader that looks like water, replaced or not. "water" in cmd.txt writes it to the log and resets it.
 struct WaterSeen { unsigned draws, tris, done; DWORD blend; const char *why; };
 static std::unordered_map<unsigned long long, WaterSeen> g_waterSeen;
+static bool IsWater(unsigned long long h) { return g_waterSeen.count(h) != 0; }
 static WaterSeen *WaterCount(Dev *d, UINT n) {
     if (g_waterSeen.empty() || g_inner || !g_cur) return nullptr;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return nullptr;
@@ -309,9 +310,10 @@ static void WaterReport() {
     Log("water end");
 }
 static bool Has(const char *p, size_t n, const char *w) { size_t k = strlen(w); for (size_t i = 0; i + k <= n; i++) if (!memcmp(p + i, w, k)) return true; return false; }
-// Registers (constant table) and inputs (dcl) of a game shader, as #defines.
+// Registers (constant table) and inputs (dcl) of a game shader, as #defines. A texture read with the second pair of
+// coordinates of TEXCOORD4 also gets "#define ZW_<name>": from one water to another, the waves and the materials swap pairs.
 static std::string WaterLayout(const DWORD *code, size_t n) {
-    std::string s; size_t words = n / 4;
+    std::string s, names[16]; size_t words = n / 4; int coords = -1;
     for (size_t i = 1; i < words;) {
         DWORD t = code[i], op = t & 0xffff;
         if (op == 0xfffe) {
@@ -320,7 +322,10 @@ static std::string WaterLayout(const DWORD *code, size_t n) {
                 auto base = (const BYTE *)&code[i + 2]; size_t size = (len - 1) * 4; auto head = (const DWORD *)base;
                 for (DWORD k = 0; k < head[3] && head[4] + (k + 1) * 20 <= size; k++) {
                     auto c = base + head[4] + k * 20; DWORD nm = *(const DWORD *)c; WORD set = *(const WORD *)(c + 4), reg = *(const WORD *)(c + 6);
-                    if (nm < size && (set == 2 || set == 3)) s += "#define R_" + std::string((const char *)base + nm) + (set == 3 ? " s" : " c") + std::to_string(reg) + "\n";
+                    if (nm < size && (set == 2 || set == 3)) {
+                        s += "#define R_" + std::string((const char *)base + nm) + (set == 3 ? " s" : " c") + std::to_string(reg) + "\n";
+                        if (set == 3 && reg < 16) names[reg] = (const char *)base + nm;
+                    }
                 }
             }
             i += 1 + len; continue;
@@ -329,8 +334,14 @@ static std::string WaterLayout(const DWORD *code, size_t n) {
         if (op == 31 && i + 2 < words && ((code[i + 2] >> 28) & 7) == 1) {  // dcl of an input
             DWORD use = code[i + 1] & 31; auto ix = std::to_string((code[i + 1] >> 16) & 15);
             if (use == D3DDECLUSAGE_TEXCOORD) s += "#define IN_TEXCOORD" + ix + "\n"; else if (use == D3DDECLUSAGE_COLOR) s += "#define IN_COLOR" + ix + "\n";
+            if (use == D3DDECLUSAGE_TEXCOORD && ((code[i + 1] >> 16) & 15) == 4) coords = code[i + 2] & 0x7ff;
             DWORD mask = (code[i + 2] >> 16) & 15;  // components the vertex shader really sends
             if (use == D3DDECLUSAGE_TEXCOORD && !(mask & 12)) s += "#define IN_TEXCOORD" + ix + "_XY\n"; else if (use == D3DDECLUSAGE_COLOR && mask == 1) s += "#define IN_COLOR" + ix + "_X\n";
+        }
+        if (op == 66 && i + 3 < words) {  // texld dst, src, sampler
+            DWORD src = code[i + 2], smp = code[i + 3] & 0x7ff;
+            if (((src >> 28) & 7) == 1 && (int)(src & 0x7ff) == coords && ((src >> 16) & 15) == 14 && smp < 16 && !names[smp].empty())
+                s += "#define ZW_" + names[smp] + "\n";
         }
         i += 1 + ((t >> 24) & 15);
     }
@@ -355,8 +366,12 @@ static void WaterDetect(const DWORD *code, unsigned long long h) {
     }
     if (Has(p, n, "backBuffer_sampler") || Has(p, n, "vtfNormal_sampler")) g_waterSeen[h] = {};
     if (!Has(p, n, "backBuffer_sampler")) return;
-    if (!Has(p, n, "vtfNormal_sampler") && !(Has(p, n, "surface2_sampler") && Has(p, n, "layer1_sampler"))) return;
     std::string s = WaterLayout(code, n);
+    // Ponds and canals: leaves and silt lie on the surface, and the waves slide over them with their own coordinates. Their middle
+    // has a single layer: left to the game, it would show as a patch of another color.
+    bool pond = s.find("R_layer0_sampler ") != std::string::npos && s.find("ZW_surface_sampler\n") != std::string::npos && s.find("ZW_layer0_sampler\n") == std::string::npos;
+    if (pond) s += "#define POND\n";
+    if (!pond && !Has(p, n, "vtfNormal_sampler") && !(Has(p, n, "surface2_sampler") && Has(p, n, "layer1_sampler"))) return;
     for (auto need : {"R_fs_specular_params ", "R_fs_surface_params ", "R_fs_refraction_color ", "R_fs_envRotation0 ", "R_fs_exposure ", "R_surface_sampler "})
         if (s.find(need) == std::string::npos) { Log("water %s not replaced: no %s", Hex(h).c_str(), need); return; }
     auto name = "water@" + Hex(h);
