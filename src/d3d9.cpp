@@ -482,6 +482,9 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         g_winW = GetPrivateProfileIntA("dev", "window", 0, ini.c_str());
         g_prevFg = GetForegroundWindow();
         char lv[128]; GetPrivateProfileStringA("dev", "level", "", lv, 128, ini.c_str()); g_level = lv;
+#ifndef RELEASE
+        if (!g_profile.empty()) Studio::Init();
+#endif
         g_windowed = GetPrivateProfileIntA("dev", "windowed", 0, ini.c_str()) || Opt(O_WINDOW);
         g_borderless = Opt(O_WINDOW) == 2 && !g_winW;  // borderless window: the whole screen, without a frame
         if (GetPrivateProfileIntA("dev", "vulkan", 0, ini.c_str())) real = LoadVulkan();

@@ -158,6 +158,33 @@ static void DevFrame(Dev *d) {  // called right before Present
 
 // --- direct access to a level: moves the "start_level" line in levels.txt when it is read (same size, nothing on disk)
 static std::string g_level;
+#ifndef RELEASE
+// Jack's Island reads each of these uncompressed tables in a single request.
+// Match the complete original bytes, never a partial read.
+namespace Studio {
+static Blob crew, compass, sets;
+static void Init() {
+    char enabled[4];
+    if (g_level != "1-4JacksIsland_B" ||
+        GetEnvironmentVariableA("REBRICKED_STUDIO", enabled, sizeof enabled) != 1 || enabled[0] != '1') return;
+    if (!ReadAll(g_root + "studio-crew.txt", crew) || crew.size() != 1306 ||
+        !ReadAll(g_root + "studio-compass.txt", compass) || compass.size() != 1065 ||
+        !ReadAll(g_root + "studio-sets.txt", sets) || sets.size() != 216) {
+        crew.clear(); compass.clear(); sets.clear(); Log("studio: missing or invalid tables");
+    }
+}
+static void Replace(void *data, DWORD size) {
+    if (crew.empty()) return;
+    if (size == crew.size() && Hash(data, size) == 0x23a897dfc71d5999ULL) {
+        memcpy(data, crew.data(), size); Log("studio: crew loaded");
+    } else if (size == compass.size() && Hash(data, size) == 0x3ac69fa4750a91cfULL) {
+        memcpy(data, compass.data(), size); Log("studio: compass loaded");
+    } else if (size == sets.size() && Hash(data, size) == 0xcdb2a8c4f10b49c4ULL) {
+        memcpy(data, sets.data(), size); Log("studio: sets loaded");
+    }
+}
+}
+#endif
 static Blob g_levels; static const long long kLevelsAt = 28160;  // levels.txt, same position in GAME0..4.DAT
 static BOOL(WINAPI *o_ReadFile)(HANDLE, void *, DWORD, DWORD *, OVERLAPPED *);
 static char *Find(char *b, char *e, const std::string &s) { for (; b + s.size() <= e; b++) if (*b == s[0] && !memcmp(b, s.data(), s.size())) return b; return nullptr; }
@@ -176,6 +203,9 @@ static void PatchLevels(char *b, char *e) {
 }
 static BOOL WINAPI H_ReadFile(HANDLE h, void *b, DWORD n, DWORD *got, OVERLAPPED *o) {
     BOOL r = o_ReadFile(h, b, n, got, o);
+#ifndef RELEASE
+    if (r && b && got && !o) Studio::Replace(b, *got);
+#endif
     if (r && b && n >= 4 && n % 4 == 0) {
         // Hash of LEVELS\\LEVELSTXT.PAK in the GAME4.DAT index: +1 keeps the table sorted and makes the package unfindable,
         // so the game reads levels.txt, uncompressed.

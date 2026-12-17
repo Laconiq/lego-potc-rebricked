@@ -1,6 +1,7 @@
 """Place game actors in the Port Royal courtyard in a local development copy.
 
 python -B tools/showroom.py --list
+python -B tools/showroom.py --prop cannon --pair cannon
 python -B tools/showroom.py Pig LEGO_Chicken Goat Donkey RideBarrel LEGO_Parrot
 python -B tools/showroom.py Tarantula TarantulaBad --angle 20 --pair eyes
 """
@@ -29,6 +30,14 @@ LEVEL = "1-1PortRoyal_C"
 BASE = "levels/1-theblackpearl/1-1portroyal/1-1portroyal_c/"
 PRIVATE = {"GAME0.DAT"}  # Direct start bypasses levelstxt.pak in GAME4.
 DEFAULT = ["Pig", "LEGO_Chicken", "Goat", "Donkey", "RideBarrel", "LEGO_Parrot"]
+# Cast, yaw, horizontal spacing, depth and actions for close-ups.
+EQUIP = ("DontPutAwayItems", "GetDefaultItemOut")
+PROPS = {
+    "cannon": (["RideBarrel", "TurnCannon"], 115, 1.1, 14.67, ()),
+    "bottle": (["MrGibbs"], -66, .6, 13.94, ("DontPutAwayItems", "AddItem item=GlassBottle", "GetDefaultItemOut")),
+    "sword": (["JackSparrow_Captain"], -83, .6, 14.16, EQUIP),
+    "pistol": (["Pintell"], 90, .6, 13.95, EQUIP),
+}
 # game.py launches dev.sh. Prefer Git Bash over the Windows WSL launcher.
 git_bash = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Git/bin"
 if (git_bash / "bash.exe").is_file():
@@ -67,7 +76,7 @@ def package(path, changes):
     return data
 
 
-def scene(names, angle, spacing):
+def scene(names, angle, spacing, depth=14.67, actions=()):
     # Two rows of three fit between the steps and the broken masonry.
     # Preserve the original locator records and their references in the level.
     path = BASE + LEVEL.lower()
@@ -87,7 +96,7 @@ def scene(names, angle, spacing):
     create = []
     for i, name in enumerate(names):
         x = -6.77 + spacing * (i % columns - (columns - 1) / 2)
-        z = (14.67 if len(names) <= 2 else 14.32) + 1.38 * (i // columns)
+        z = (depth if len(names) <= 2 else 14.32) + 1.38 * (i // columns)
         loc = place(6 + i, x, z)
         create.append(f'CreateCreatures "groupsize=1" "locator={loc}" "type={name}" "script=Barrel"')
     yaw = math.radians(angle)
@@ -101,7 +110,7 @@ def scene(names, angle, spacing):
     # Use an existing script slot so that the compiled level still refers to
     # the same script IDs. The level switches to Idle to prevent respawning.
     script = state("Base", [*create, "SetState Idle"]) + state("Idle", [])
-    pose = state("Base", ["IgnoreAsTarget", "SetInvulnerable", f"Face locator={target} hold"])
+    pose = state("Base", ["IgnoreAsTarget", "SetInvulnerable", *actions, f"Face locator={target} hold"])
     # Keep one controllable camera target without party AI attacking the exhibits.
     party = state("InActive", ['if IAm "Lego_Dog" == 1', "Activate", "endif"]) + state("Base", [])
     changes = {"level.scp": script, "barrel.scp": pose, "party.scp": party}
@@ -230,10 +239,11 @@ def main():
     parser.add_argument("--list", action="store_true", help="List candidate actors from this game build")
     parser.add_argument("--stop", action="store_true")
     parser.add_argument(
-        "--angle", type=float, default=64, help="Degrees from facing the camera towards the left"
+        "--angle", type=float, help="Degrees from facing the camera towards the left"
     )
     parser.add_argument("--spacing", type=float, help="Horizontal spacing in game units")
-    parser.add_argument("--pair", help="Save two screenshots with animal prints off and on")
+    parser.add_argument("--prop", choices=PROPS, help="Show a prop with its carrier or the cannon and barrel")
+    parser.add_argument("--pair", help="Save two screenshots with the prints off and on")
     args = parser.parse_args()
     actors = catalog()
     if args.list:
@@ -249,15 +259,30 @@ def main():
         parser.error("Use a short file name for --pair")
     if len(args.actors) > 6 or any(a.lower() not in actors for a in args.actors):
         parser.error("Choose up to six names from --list")
-    if not math.isfinite(args.angle) or (args.spacing is not None and not 0.25 <= args.spacing <= 1.4):
+    if args.prop and args.actors:
+        parser.error("Choose either --prop or a list of actors")
+    if args.prop:
+        names, angle, spacing, depth, actions = PROPS[args.prop]
+    else:
+        names = [actors[a.lower()][0] for a in args.actors] or DEFAULT
+        angle, spacing, depth, actions = 64, 1.10 if len(names) <= 2 else 0.70, 14.67, ()
+    if args.angle is not None:
+        angle = args.angle
+    if args.spacing is not None:
+        spacing = args.spacing
+    if not math.isfinite(angle) or not 0.25 <= spacing <= 1.4:
         parser.error("Use a finite angle and spacing between 0.25 and 1.4")
-    names = [actors[a.lower()][0] for a in args.actors] or DEFAULT
     if args.pair and not (ROOT / "build/ui/animals/index.txt").is_file():
         parser.error("Build the animal prints with python -B tools/animals.py first")
-    files = scene(names, args.angle, args.spacing or (1.10 if len(names) <= 2 else 0.70))
+    files = scene(names, angle, spacing, depth, actions)
+    if args.prop:
+        for path in ("levels/1-theblackpearl/1-1portroyal/legosets.txt", BASE + "tech/legosets.txt"):
+            files[path] = dat.load(path) + b'level "Builder_PlayerItems3"\r\n'
     setup()
     prepare(files)
     print(game.start([f"level={LEVEL}", "stillcamera=1", "window=1440", "dump=0"]))
+    if "separate saves:" not in (game.REMASTER / "remaster.log").read_text(errors="replace")[:256]:
+        raise game.Refused("Missing isolated profile")
     game.ask("nohud")
     game.ask("tp -6.84 .84 15.10")
     time.sleep(1.7)

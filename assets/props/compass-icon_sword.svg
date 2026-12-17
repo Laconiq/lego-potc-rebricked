@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="r4gold" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#99612b"/>
+<stop offset="0.25" stop-color="#ffe6a3"/>
+<stop offset="0.5" stop-color="#e5ad5c"/>
+<stop offset="0.75" stop-color="#b97934"/>
+<stop offset="1" stop-color="#f2c578"/>
+</linearGradient>
+<linearGradient id="r4iron" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#5c5451"/>
+<stop offset="0.25" stop-color="#b6ad98"/>
+<stop offset="0.5" stop-color="#767771"/>
+<stop offset="0.75" stop-color="#4e4944"/>
+<stop offset="1" stop-color="#242329"/>
+</linearGradient>
+<linearGradient id="r4shade" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#0006"/>
+<stop offset="0.25" stop-color="#d6e0e433"/>
+<stop offset="0.5" stop-color="#0001"/>
+<stop offset="0.75" stop-color="#000a"/>
+<stop offset="1" stop-color="#42414288"/>
+</linearGradient>
+</defs>
+<image href="source.png" x="0" y="0" width="256" height="256"/>
+<defs>
+<clipPath id="r4metal">
+<path d="M121 22L155 72L166 74L181 86L191 100L204 114L240 121L257 123V0H121Z" fill="white" stroke="none" stroke-width="1"/>
+</clipPath>
+<mask id="r4edge" style="mask-type:alpha">
+<image href="source.png" x="0" y="0" width="256" height="256"/>
+</mask>
+<filter id="r4patina" color-interpolation-filters="sRGB">
+<feColorMatrix type="matrix" values="0.52 0.39 0 0 .11  .35 .36 0 0 .04  .12 .26 .02 0 .02  0 0 0 1 0"/>
+</filter>
+</defs>
+<g clip-path="url(#r4metal)">
+<g filter="url(#r4patina)">
+<image href="source.png" x="0" y="0" width="256" height="256"/>
+</g>
+</g>
+<g mask="url(#r4edge)">
+<path d="M177 59L202 35L218 53L194 78Z" fill="#644029" stroke="#2b1d1b" stroke-width="1.3"/>
+<path d="M180 57l16 16" fill="none" stroke="#422516" stroke-width="1.8"/>
+<path d="M185 52l16 16" fill="none" stroke="#422516" stroke-width="1.8"/>
+<path d="M190 47l16 16" fill="none" stroke="#422516" stroke-width="1.8"/>
+<path d="M195 42l16 16" fill="none" stroke="#422516" stroke-width="1.8"/>
+<path d="M198 37L219 58M177 58L194 76" fill="none" stroke="#f8ca77" stroke-width="3"/>
+</g>
+</svg>

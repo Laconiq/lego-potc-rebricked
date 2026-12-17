@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" preserveAspectRatio="none" viewBox="0 0 160 160" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="au">
+<stop stop-color="#b97833"/>
+<stop offset=".26" stop-color="#ffdb83"/>
+<stop offset=".6" stop-color="#da9c48"/>
+<stop offset="1" stop-color="#ffe2a1"/>
+</linearGradient>
+<linearGradient id="iron">
+<stop stop-color="#241f20"/>
+<stop offset=".24" stop-color="#585054"/>
+<stop offset=".6" stop-color="#393436"/>
+<stop offset="1" stop-color="#675f54"/>
+</linearGradient>
+</defs>
+<rect x="-1" y="-1" width="162" height="165" fill="#633823" stroke="none" stroke-width="1"/>
+<g transform="rotate(14.5 10 34)">
+<rect x="-5" y="7" width="111" height="44" fill="#4e4e4b" stroke="none" stroke-width="1"/>
+<rect x="-5" y="7" width="28" height="46" fill="#3b3e40" stroke="none" stroke-width="1"/>
+<rect x="26" y="9" width="2" height="47" fill="#292725" stroke="none" stroke-width="1"/>
+<path d="M-3 27H103" stroke="#737578" stroke-width="2" fill="none"/>
+<rect x="81" y="8" width="6" height="43" fill="#a08051" stroke="#352419" stroke-width="1.2"/>
+</g>
+<path fill="#585957" d="M92 54L101 19L141 16L151 65L125 69L104 64Z"/>
+<circle cx="116" cy="56" r="4.7" fill="#363735" stroke="#291915" stroke-width="1"/>
+<path d="M114 57L118 55" stroke="#bbb6aa" stroke-width="1.6" fill="none"/>
+<rect x="108" y="133" width="44" height="26" fill="#565552" stroke="none" stroke-width="1"/>
+<rect x="108" y="131" width="44" height="4" fill="#a88858" stroke="none" stroke-width="1"/>
+<path d="M111 74Q133 77 133 102M135 125Q140 113 138 97" stroke="#865338" stroke-width="1.6" fill="none"/>
+</svg>

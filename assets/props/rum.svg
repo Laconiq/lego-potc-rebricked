@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" preserveAspectRatio="none" viewBox="0 0 80 110" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="au">
+<stop stop-color="#b97833"/>
+<stop offset=".26" stop-color="#ffdb83"/>
+<stop offset=".6" stop-color="#da9c48"/>
+<stop offset="1" stop-color="#ffe2a1"/>
+</linearGradient>
+<linearGradient id="iron">
+<stop stop-color="#241f20"/>
+<stop offset=".24" stop-color="#585054"/>
+<stop offset=".6" stop-color="#393436"/>
+<stop offset="1" stop-color="#675f54"/>
+</linearGradient>
+</defs>
+<rect x="-1" y="15" width="82" height="73" fill="#efdaaa" stroke="none" stroke-width="1"/>
+<path d="M0 20H80M0 83H80" stroke="#57432e" stroke-width="2.1" fill="none"/>
+<path fill="#1e3341" d="M12 63Q41 67 69 61L58 74H23ZM37 32L16 58L37 58ZM45 35L65 56L45 57ZM40 26H54L49 30L54 33H40Z"/>
+<path d="M41 28V67" stroke="#1e3341" stroke-width="3" fill="none"/>
+</svg>

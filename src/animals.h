@@ -1,4 +1,4 @@
-// HD animal prints. Project the ink in bind pose, before the game's material
+// HD animal and prop prints. Project the ink in bind pose, before the game's material
 // and lighting operations. Both the original skinning and the normals stay intact.
 #pragma once
 #include <sstream>
@@ -13,7 +13,7 @@ struct Print {
     std::string name;
     IDirect3DTexture9 *ink = nullptr, *depth = nullptr;
     unsigned last = 0;
-    bool failed = false;
+    bool failed = false, prop = false;
     void Clear() {
         if (ink) ink->Release();
         if (depth) depth->Release();
@@ -38,7 +38,7 @@ struct Piece { Key hash; Print *art; float constants[8][4]; };
 static std::unordered_map<std::string, Print> prints;
 static std::unordered_map<Key, std::vector<Piece>> pieces;
 static std::unordered_map<VS *, VS *> vertex;
-static std::unordered_map<PS *, PS *> pixel;
+static std::unordered_map<PS *, PS *> pixel, propPixel;
 static Key Id(UINT b, UINT v, UINT n) { return (Key(b) << 32) | (v << 16) | n; }
 static void Init() {
     if (!Ui::load) return;
@@ -59,6 +59,8 @@ static void Init() {
         p.constants[6][2] = 1.f;
         p.art = &prints[name];
         p.art->name = name;
+        p.art->prop = name == "ridebarrel" || name == "turncannon" || name == "cutlass" ||
+                      name == "flintlock" || name == "rum";
         pieces[Id(b, v, n)].push_back(p);
         ++count;
     }
@@ -72,11 +74,13 @@ static void Reset() {
     for (auto &a : prints) { a.second.Clear(); a.second.failed = false; }
     for (auto &s : vertex) { s.first->Release(); if (s.second) s.second->Release(); }
     for (auto &s : pixel) { s.first->Release(); if (s.second) s.second->Release(); }
-    vertex.clear(); pixel.clear();
+    for (auto &s : propPixel) { s.first->Release(); if (s.second) s.second->Release(); }
+    vertex.clear(); pixel.clear(); propPixel.clear();
 }
 
 // Cache hits and misses on immutable streams, so level changes cannot leave
-// stale pointer keys. The first 16 bytes are half4, packed normal, BGRA.
+// stale pointer keys. Hash half4 position and BGRA, or XY and packed
+// normal for handheld props with float3 positions.
 static Piece *Match(IDirect3DVertexBuffer9 *src, UINT b, UINT v, UINT n, UINT stride, std::vector<Piece> &group) {
     GUID id = {b, WORD(v), WORD(n), {0xad,0x04,0x27,0xd1,0x9b,0x43,0xf2,BYTE(stride)}};
     UINT index = 0;
@@ -102,8 +106,12 @@ static Piece *Match(IDirect3DVertexBuffer9 *src, UINT b, UINT v, UINT n, UINT st
 
 // Splice a short SM3 fragment into the live program. Reject other passes
 // and any variant that already uses a register needed by the fragment.
-static bool Patch(std::vector<DWORD> &code, bool vs) {
+static bool Patch(std::vector<DWORD> &code, bool vs, bool prop) {
     if (code.size() < 4 || code[0] != (vs ? D3DVS_VERSION(3,0) : D3DPS_VERSION(3,0))) return false;
+    // The glass pass writes opacity separately. The blade takes its base
+    // and highlight from material constants instead of vertex color.
+    bool glass = prop && g_hash[g_cur] == 0x14e85f607f6ca818ULL;
+    bool steel = prop && g_hash[g_cur] == 0xa9571699c4804f5bULL;
     size_t at = 0;
     int color = -1;
     bool alpha = false, position = false, output = false;
@@ -120,7 +128,7 @@ static bool Patch(std::vector<DWORD> &code, bool vs) {
                 int reg = x & 2047, type = ((x >> 28) & 7) | ((x >> 8) & 24);
                 if (vs && type == D3DSPR_OUTPUT && reg == 10) return false;
                 if (!vs && ((type == D3DSPR_INPUT && reg == 9) || (type == D3DSPR_SAMPLER && reg >= 14) ||
-                    (type == D3DSPR_TEMP && reg >= 28) || (type == D3DSPR_CONST && reg >= 216))) return false;
+                    (type == D3DSPR_TEMP && reg >= (prop ? 27 : 28)) || (type == D3DSPR_CONST && reg >= 216))) return false;
                 if (op == D3DSIO_DCL) {
                     int usage = code[i+1] & 31, index = (code[i+1] >> 16) & 15;
                     if (usage == D3DDECLUSAGE_TEXCOORD && index == 7) return false;
@@ -128,29 +136,45 @@ static bool Patch(std::vector<DWORD> &code, bool vs) {
                     if (type == D3DSPR_INPUT && usage == D3DDECLUSAGE_COLOR && !index) { color = reg; alpha = (x & D3DSP_WRITEMASK_3) != 0; }
                 } else if (!vs) {
                     if (type == D3DSPR_COLOROUT && reg == 2) output = true;
-                    if (type == D3DSPR_INPUT && reg == color)
+                    if (steel && type == D3DSPR_CONST && reg == 8)
+                        x = (x & ~(D3DSP_REGTYPE_MASK | D3DSP_REGTYPE_MASK2 | D3DSP_REGNUM_MASK)) | 28;
+                    if (glass && type == D3DSPR_COLOROUT && !reg && (x & D3DSP_WRITEMASK_3))
+                        x = (x & ~(D3DSP_REGTYPE_MASK | D3DSP_REGTYPE_MASK2 | D3DSP_REGNUM_MASK)) | 27;
+                    if ((type == D3DSPR_INPUT && reg == color) || (steel && type == D3DSPR_CONST && reg == 4))
                         x = (x & ~(D3DSP_REGTYPE_MASK | D3DSP_REGTYPE_MASK2 | D3DSP_REGNUM_MASK)) | 30;
                 }
             }
         }
         i = end;
     }
-    if (!at || color < 0 || !(vs ? position : output)) return false;
+    if (!at || (vs && !position)) return false;
+    if (!vs && !steel && (color < 0 || (!output && !glass))) return false;
     std::string source = "vs_3_0\ndcl_texcoord7 o10\nmov o10, v0\n";
     if (!vs) {
         // c216..218: piece -> model. c219..221: model -> ink UV and
         // depth. Fold side views at the middle plane, then reject hidden faces.
-        std::string input = "v" + std::to_string(color);
+        std::string input = steel ? "c4" : "v" + std::to_string(color);
         source = "ps_3_0\ndcl_texcoord7 v9\ndcl_2d s14\ndcl_2d s15\n"
             "dp4 r28.x, v9, c216\ndp4 r28.y, v9, c217\ndp4 r28.z, v9, c218\n"
             "mov r28.w, c222.z\nmul r29.x, r28.x, c222.x\nmax r28.x, r28.x, r29.x\n"
-            "dp4 r29.x, r28, c219\ndp4 r29.y, r28, c220\ndp4 r29.z, r28, c221\n"
-            "texld r31, r29, s14\ntexld r28, r29, s15\n"
+            "dp4 r29.x, r28, c219\ndp4 r29.y, r28, c220\ndp4 r29.z, r28, c221\n";
+        // Negative c223.w wraps the barrel print around the staves. A positive
+        // value is the squared minimum radius for the outside of the cannon.
+        if (prop) source +=
+            "abs r27.z, r28.z\nadd r27.z, r27.z, -r28.x\n"
+            "mad r27.y, r27.z, c220.z, c220.w\nmov r27.x, r29.x\n"
+            "cmp r27.xy, c223.w, r29, r27\n"
+            "mul r27.z, r28.x, r28.x\nmad r27.z, r28.z, r28.z, r27.z\nadd r27.z, r27.z, -c223.w\n"
+            "texld r31, r27, s14\n";
+        else source += "texld r31, r29, s14\n";
+        source += "texld r28, r29, s15\n"
             "add r29.z, r29.z, -r28.x\nabs r29.z, r29.z\nadd r29.z, c222.y, -r29.z\n"
             "add r28.xy, c222.z, -r29\nmin r28.xy, r28, r29\n"
-            "min r28.x, r28.x, r28.y\nmin r29.z, r29.z, r28.x\n"
-            "cmp r31.w, r29.z, r31.w, c222.w\nmul r31.xyz, r31, c223\n"
+            "min r28.x, r28.x, r28.y\nmin r29.z, r29.z, r28.x\n";
+        if (prop) source += "min r29.z, r29.z, r27.z\n";
+        source += "cmp r31.w, r29.z, r31.w, c222.w\nmul r31.xyz, r31, c223\n"
             "lrp r30.xyz, r31.w, r31, " + input + "\n";
+        if (steel) source += "mov r30.w, c4.w\nadd r28.x, c222.z, -r31.w\nmul r28, r28.x, c8\n";
         if (alpha) source += "mov r30.w, " + input + ".w\n";
     }
     using Assemble = HRESULT(WINAPI *)(const char *, UINT, const D3DXMACRO *, ID3DXInclude *, DWORD, ID3DXBuffer **, ID3DXBuffer **);
@@ -165,9 +189,20 @@ static bool Patch(std::vector<DWORD> &code, bool vs) {
         code.insert(code.begin() + at, first + 1, first + part->GetBufferSize()/4 - 1);
     }
     if (part) part->Release();
+    if (ok && glass) {
+        const char *tail = "ps_3_0\nlrp oC0.w, r31.w, c222.z, r27.w\n";
+        part = nullptr;
+        if (FAILED(assemble(tail, (UINT)strlen(tail), nullptr, nullptr, 2, &part, nullptr)) || !part) {
+            if (part) part->Release();
+            return false;
+        }
+        auto data = (const DWORD *)part->GetBufferPointer();
+        code.insert(code.end() - 1, data + 1, data + part->GetBufferSize()/4 - 1);
+        part->Release();
+    }
     return ok;
 }
-template<class T> static T *Variant(Dev *d, T *original, std::unordered_map<T *, T *> &cache, bool vs) {
+template<class T> static T *Variant(Dev *d, T *original, std::unordered_map<T *, T *> &cache, bool vs, bool prop = false) {
     auto entry = cache.try_emplace(original, nullptr);
     T *&out = entry.first->second;
     if (entry.second) {
@@ -175,7 +210,7 @@ template<class T> static T *Variant(Dev *d, T *original, std::unordered_map<T *,
         UINT bytes = 0;
         original->GetFunction(nullptr, &bytes);
         std::vector<DWORD> code(bytes/4);
-        if (bytes && SUCCEEDED(original->GetFunction(code.data(), &bytes)) && Patch(code, vs)) {
+        if (bytes && SUCCEEDED(original->GetFunction(code.data(), &bytes)) && Patch(code, vs, prop)) {
             if (vs) d->CreateVertexShader(code.data(), (VS **)&out);
             else o_CreatePS(d, code.data(), (PS **)&out);
         }
@@ -222,7 +257,7 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
     PS *ps = nullptr;
     d->GetPixelShader(&ps);
     if (!ps) return false;
-    PS *ink = Variant(d, ps, pixel, false);
+    PS *ink = Variant(d, ps, art->prop ? propPixel : pixel, false, art->prop);
     VS *vs = nullptr;
     if (ink) d->GetVertexShader(&vs);
     VS *bind = vs ? Variant(d, vs, vertex, true) : nullptr;
@@ -240,6 +275,11 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
         // The game stores white as 127 and modulates it with the instance tint.
         d->GetVertexShaderConstantF(73, p->constants[7], 1);
         for (float &c : p->constants[7]) c *= 127.f/255.f;
+        if (art->prop) {
+            if (art->name == "rum" || art->name == "cutlass")
+                for (float &c : p->constants[7]) c = art->name == "rum" ? 1.65f : .58f;
+            p->constants[7][3] = art->name == "ridebarrel" ? -1.f : (art->name == "turncannon" ? .042f * .042f : 0.f);
+        }
         Samp(d, 14, art->ink, D3DTEXF_LINEAR);
         d->SetSamplerState(14, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
         Samp(d, 15, art->depth, D3DTEXF_POINT);

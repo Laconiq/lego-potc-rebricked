@@ -6,6 +6,10 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Image
 
+- The **HD pack** adds wood grain and hoops to the rideable barrel, brass rings and an anchor to the rotating cannon,
+  a ship label to Gibbs's bottle, a brass guard to Jack's cutlass and a steel barrel to Pintell's pistol.
+- The **compass** has finer markings and four icons that match the equipment. The **Dead Man's Chest** has sharper
+  ornamentation and a redrawn double keyhole.
 - **Detailed models at any distance**: characters, what they carry and some scenery objects keep their full model, with
   rounder hands, hats and hair. The original game switched to simpler models a few steps from the camera, even for your
   own character.

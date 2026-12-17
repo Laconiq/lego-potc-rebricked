@@ -56,8 +56,19 @@ def costumes(dest, textures):
     print(f'{len(names)} outfits in {target}')
 
 
+PRINTS = {
+    'compass-icon_ridebarrel.png', 'compass-icon_glassbottle.png', 'compass-icon_sword.png',
+    'compass-icon_pistolbrown.png', 'props-compass_base.png', 'props-compass_needle.png',
+    'props-chestdecal2b.png',
+}
+
+
 def build(model, dest, language='auto'):
     entries = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
+    if not PRINTS.issubset(entry['file'] for entry in entries):
+        raise ValueError('Refresh the batch with python -B tools/ui_hd.py --missing')
+    if any(not (SOURCE / model / 'prints' / file).is_file() for file in PRINTS):
+        raise ValueError(f'Prepare the prints with node tools/prop_art.cjs {model}')
     dest.mkdir(parents=True, exist_ok=True)
     controls = SOURCE / 'controls'
     base = 'en' if language == 'auto' else language
@@ -82,6 +93,8 @@ def build(model, dest, language='auto'):
         if key in index:
             continue
         path = controls / replacements[file] if file in replacements else SOURCE / model / file
+        if file in PRINTS:
+            path = SOURCE / model / 'prints' / file
         copy_texture(path, dest / file, w, h, entry.get('scale', 4))
         if file in replacements and replacements[file] in ('xbox-360.png', 'xbox-onlive.png'):
             alt = replacements[file].replace('xbox-', 'dual-')

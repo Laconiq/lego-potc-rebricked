@@ -1,5 +1,6 @@
-"""Prepare the animal prints in the HD pack from the PC models and original artwork."""
+"""Prepare animal and prop prints in the HD pack from the PC models and original artwork."""
 
+import argparse
 import math
 import re
 import shutil
@@ -73,7 +74,7 @@ def parts(name):
         yield i, ref, at, f, fl
 
 
-extras = ["turtle", "rideonsnail", "minikit_serpent", "minikit_krakken"]
+extras = ["turtle", "rideonsnail", "minikit_serpent", "minikit_krakken", "ridebarrel"]
 for k in extras:
     paths[k] = f"chars/vehicles/{k}/{k}_nxg.ghg"
 
@@ -284,7 +285,46 @@ def depth_buffer(triangles):
     return np.rint(depth * 255).astype("uint8")
 
 
-def build(dest):
+def props(folder, records, source):
+    # Draw signatures measured on PC, followed by the print bounds in local units
+    # (left, right, top, bottom). Only the barrel needs a separate visibility map.
+    for name, key, left, right, top, bottom in (
+        ("ridebarrel", "0 1392 1070 af8d15bdb9bece12", .055, .405, .16, -.16),
+        ("turncannon", "5490 963 836 b5adb3bcda6562e1", -.23, .27, .066, -.066),
+        ("cutlass", "10046 212 238 194c9c125a7c0a03", -.05, .05, .05, -.05),
+        ("flintlock", "17262 236 332 aa77953589774d63", -.13, .03, .13, -.03),
+        ("rum", "2095 145 196 7a7d5e052d3624ae", -.04, .04, .164, .054),
+    ):
+        path = source / (name + ".png")
+        with Image.open(path) as ink:
+            if ink.mode != "RGBA" or ink.size != (1024, 768):
+                raise ValueError(path)
+            ink.verify()
+        barrel = name == "ridebarrel"
+        model = np.eye(4)[:, [2, 0, 1, 3] if barrel else [0, 2, 1, 3]]
+        if name == "turncannon":
+            model[3, 0] = .1143  # center the bore
+        projection = np.zeros((4, 3))
+        projection[1, 0] = 1 / (right - left)
+        projection[3, 0] = -left * projection[1, 0]
+        projection[2, 1] = 1 / (bottom - top)
+        projection[3, 1] = -top * projection[2, 1]
+        projection[3, 2] = .5
+        if barrel:
+            projection[0, 2] = .45 / .155
+            v, f = next((v, f) for v, f, _, part in geometry(name) if part == key)
+            depth = depth_buffer(v[f] @ model @ projection)
+        else:
+            depth = np.full((32, 32), 128, dtype="uint8")
+        if key in records:
+            raise ValueError(f"Ambiguous prop part {key}")
+        params = np.r_[model[:, :3].T.ravel(), projection.T.ravel(), -1 if barrel else 1]
+        records[key] = name + " " + " ".join(f"{x:.9g}" for x in params)
+        Image.fromarray(depth).save(folder / (name + "-depth.png"))
+        shutil.copyfile(path, folder / path.name)
+
+
+def build(dest, model_name):
     folder = dest / "animals"
     folder.mkdir(exist_ok=True, parents=True)
     records = {}
@@ -321,6 +361,7 @@ def build(dest):
             records[key] = row
         Image.fromarray(z).save(folder / (name + "-depth.png"))
         shutil.copyfile(path, folder / path.name)
+    props(folder, records, ROOT / "extracted/ui" / model_name / "prints")
     (folder / "index.txt").write_text(
         "".join(f"{key} {row}\n" for key, row in sorted(records.items())), encoding="ascii"
     )
@@ -328,4 +369,6 @@ def build(dest):
 
 
 if __name__ == "__main__":
-    build(ROOT / "build/ui")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", default="realesrgan-x4plus-anime")
+    build(ROOT / "build/ui", parser.parse_args().model)

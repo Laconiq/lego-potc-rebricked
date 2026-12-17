@@ -62,7 +62,11 @@ PROGRESS = {
 SKIES = skies.scenes(dat.A)
 FIRE = 'levels/vfx/vfx_fire/vfx_fire_nxg.gsc'
 FLAMES = {f'flamea_anim_{i}' for i in range(32)}
-SCENES = LOADING | PROGRESS | SKIES | {FIRE: ('fire', FLAMES)}
+PROPS = {
+    'commonobjects/cut_compass_nxg.gsc': ('', {'compass_base', 'compass_needle'}),
+    'commonobjects/cut_daveychestsmall_nxg.gsc': ('', {'chestdecal1', 'chestdecal2a', 'chestdecal2b', 'chestdecal3'}),
+}
+SCENES = LOADING | PROGRESS | SKIES | PROPS | {FIRE: ('fire', FLAMES)}
 
 # This container also holds scene textures, masks and normal maps.
 HUD_NAMES = {
@@ -99,6 +103,8 @@ MINIFIGS = {p for p in dat.A if p.startswith(minifigs.ROOT)
 
 
 def category(path):
+    if path in PROPS:
+        return 'Props'
     if path in MINIFIGS or minifigs.is_model(path):
         return 'Minifigs'
     if path == FIRE or path in particles.SHEETS:
@@ -168,7 +174,7 @@ def extract():
                 stem = Path(names[index]).stem.lower()
                 if stem not in selected:
                     continue
-                name = scene + '-' + stem.replace(' ', '_')
+                name = (scene + '-' if scene else '') + stem.replace(' ', '_')
             elif names:
                 name = Path(names[index]).stem
                 stud = re.fullmatch(r'stud_pickup_(silver|blue|purple)_64\.(\d+)', name)

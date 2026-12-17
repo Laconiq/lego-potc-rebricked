@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" preserveAspectRatio="none" viewBox="0 0 350 320" stroke-linecap="round" stroke-linejoin="round">
+<defs>
+<linearGradient id="au">
+<stop stop-color="#b97833"/>
+<stop offset=".26" stop-color="#ffdb83"/>
+<stop offset=".6" stop-color="#da9c48"/>
+<stop offset="1" stop-color="#ffe2a1"/>
+</linearGradient>
+<linearGradient id="iron">
+<stop stop-color="#241f20"/>
+<stop offset=".24" stop-color="#585054"/>
+<stop offset=".6" stop-color="#393436"/>
+<stop offset="1" stop-color="#675f54"/>
+</linearGradient>
+</defs>
+<path d="M17 13h318" stroke="#421d0f" stroke-width="3" fill="none"/>
+<path d="M18 16h316" stroke="#b76435" stroke-width="1.8" fill="none"/>
+<path d="M35 24q24 -4 46 1t55 0t59 0t61 0t57 0" stroke="#bf733d" stroke-width="2.1" fill="none"/>
+<path d="M17 62h318" stroke="#421d0f" stroke-width="3" fill="none"/>
+<path d="M18 65h316" stroke="#b76435" stroke-width="1.8" fill="none"/>
+<path d="M48 73q24 4 46 1t55 0t59 0t61 0t57 0" stroke="#5c2a15" stroke-width="2.1" fill="none"/>
+<path d="M17 111h318" stroke="#421d0f" stroke-width="3" fill="none"/>
+<path d="M18 114h316" stroke="#b76435" stroke-width="1.8" fill="none"/>
+<path d="M61 122q24 -4 46 1t55 0t59 0t61 0t57 0" stroke="#5c2a15" stroke-width="2.1" fill="none"/>
+<path d="M17 160h318" stroke="#421d0f" stroke-width="3" fill="none"/>
+<path d="M18 163h316" stroke="#b76435" stroke-width="1.8" fill="none"/>
+<path d="M35 171q24 4 46 1t55 0t59 0t61 0t57 0" stroke="#bf733d" stroke-width="2.1" fill="none"/>
+<path d="M17 209h318" stroke="#421d0f" stroke-width="3" fill="none"/>
+<path d="M18 212h316" stroke="#b76435" stroke-width="1.8" fill="none"/>
+<path d="M48 220q24 -4 46 1t55 0t59 0t61 0t57 0" stroke="#5c2a15" stroke-width="2.1" fill="none"/>
+<path d="M17 258h318" stroke="#421d0f" stroke-width="3" fill="none"/>
+<path d="M18 261h316" stroke="#b76435" stroke-width="1.8" fill="none"/>
+<path d="M61 269q24 4 46 1t55 0t59 0t61 0t57 0" stroke="#5c2a15" stroke-width="2.1" fill="none"/>
+<g transform="translate(153 84)">
+<ellipse rx="23" ry="5" stroke="#542414" fill="#9d4c25" stroke-width="2"/>
+<ellipse rx="9" ry="2.6" fill="#4a2111"/>
+</g>
+<g transform="translate(208 182)">
+<ellipse rx="23" ry="5" stroke="#542414" fill="#9d4c25" stroke-width="2"/>
+<ellipse rx="9" ry="2.6" fill="#4a2111"/>
+</g>
+<rect x="38" y="0" width="7" height="320" fill="url(#iron)" stroke="#291915" stroke-width="3"/>
+<rect x="39" y="0" width="2" height="320" fill="#c7ab7b" stroke="none" stroke-width="1"/>
+<rect x="105" y="0" width="17" height="320" fill="url(#iron)" stroke="#291915" stroke-width="3"/>
+<rect x="106" y="0" width="2" height="320" fill="#c7ab7b" stroke="none" stroke-width="1"/>
+<circle cx="113.5" cy="35" r="5" fill="url(#au)" stroke="#291915" stroke-width="1"/>
+<circle cx="113.5" cy="133" r="5" fill="url(#au)" stroke="#291915" stroke-width="1"/>
+<circle cx="113.5" cy="231" r="5" fill="url(#au)" stroke="#291915" stroke-width="1"/>
+<rect x="242" y="0" width="17" height="320" fill="url(#iron)" stroke="#291915" stroke-width="3"/>
+<rect x="243" y="0" width="2" height="320" fill="#c7ab7b" stroke="none" stroke-width="1"/>
+<circle cx="250.5" cy="35" r="5" fill="url(#au)" stroke="#291915" stroke-width="1"/>
+<circle cx="250.5" cy="133" r="5" fill="url(#au)" stroke="#291915" stroke-width="1"/>
+<circle cx="250.5" cy="231" r="5" fill="url(#au)" stroke="#291915" stroke-width="1"/>
+<rect x="320" y="0" width="7" height="320" fill="url(#iron)" stroke="#291915" stroke-width="3"/>
+<rect x="321" y="0" width="2" height="320" fill="#c7ab7b" stroke="none" stroke-width="1"/>
+</svg>

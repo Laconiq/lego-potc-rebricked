@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # index.txt: distinct textures per file name prefix (tools/ui_hd.py, then tools/ui_pack.py).
 INDEX = {
     'compass': 130, 'controls': 6, 'fonts': 2, 'hud': 25, 'logos': 9, 'loading': 18, 'menus': 13,
-    'minifigs': 541, 'particles': 35, 'portraits': 211, 'progress': 17, 'skies': 61, 'studs': 96,
+    'minifigs': 541, 'particles': 35, 'portraits': 211, 'progress': 17, 'props': 6, 'skies': 61, 'studs': 96,
 }
 # Side indexes written by their own generators, in lines.
 SIDES = {'scenery.txt': 182, 'foliage.txt': 35, 'sails.txt': 22, 'costumes/index.txt': 83}
@@ -50,10 +50,13 @@ def check(ui):
             if twin.is_file():
                 listed.add(twin.name)
         parts = entries(ui / 'animals/index.txt', {30})
-        animals = {row[4] for row in parts}
-        if len(animals) != 32 or len({tuple(row[:4]) for row in parts}) != 745 or len(parts) != 745:
-            errors.append(f'animals/index.txt: expected 745 unique parts for 32 prints, got {len(parts)} for {len(animals)}')
-        listed.update(f'animals/{name}{suffix}.png' for name in animals for suffix in ('', '-depth'))
+        prints = {row[4] for row in parts}
+        props = {'ridebarrel', 'turncannon', 'cutlass', 'flintlock', 'rum'}
+        if sorted(row[4] for row in parts if row[4] in props) != sorted(props):
+            errors.append('animals/index.txt: expected one part per prop')
+        if len(prints - props) != 32 or len({tuple(row[:4]) for row in parts}) != 750 or len(parts) != 750:
+            errors.append(f'animals/index.txt: expected 750 unique parts for 37 prints, got {len(parts)} for {len(prints)}')
+        listed.update(f'animals/{name}{suffix}.png' for name in prints for suffix in ('', '-depth'))
         for side, want in SIDES.items():
             rows = entries(ui / side, {3, 4} if side.startswith('costumes/') else {5})
             if len(rows) != want:

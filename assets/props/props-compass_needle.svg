@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="r0gold" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#99612b"/>
+<stop offset="0.25" stop-color="#ffe6a3"/>
+<stop offset="0.5" stop-color="#e5ad5c"/>
+<stop offset="0.75" stop-color="#b97934"/>
+<stop offset="1" stop-color="#f2c578"/>
+</linearGradient>
+<linearGradient id="r0iron" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#5c5451"/>
+<stop offset="0.25" stop-color="#b6ad98"/>
+<stop offset="0.5" stop-color="#767771"/>
+<stop offset="0.75" stop-color="#4e4944"/>
+<stop offset="1" stop-color="#242329"/>
+</linearGradient>
+<linearGradient id="r0shade" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#0006"/>
+<stop offset="0.25" stop-color="#d6e0e433"/>
+<stop offset="0.5" stop-color="#0001"/>
+<stop offset="0.75" stop-color="#000a"/>
+<stop offset="1" stop-color="#42414288"/>
+</linearGradient>
+</defs>
+<g transform="translate(-82.05 -16.41) scale(1.6410256)">
+<g transform="rotate(0 128 128)">
+<path d="M128 13Q116 25 123 38C114 21 93 39 104 54Q110 60 118 58Q110 68 121 74V153Q128 170 135 153V74Q146 68 138 58Q146 60 152 54C163 39 142 21 133 38Q140 25 128 13Z" fill="#271c20" stroke="#221b1d" stroke-width="4"/>
+<path d="M128 15Q117 26 125 39L128 53L131 39Q139 26 128 15ZM124 50Q118 26 107 41Q103 51 115 51C106 44 117 39 124 50ZM132 50Q138 26 149 41Q153 51 141 51C150 44 139 39 132 50ZM126 56Q116 57 118 63Q121 69 126 60L128 69L130 60Q135 69 138 63Q140 57 130 56Z" fill="#ac3739" stroke="none" stroke-width="1"/>
+<path d="M121 54H135M128 78V151" fill="none" stroke="#dda758" stroke-width="5"/>
+</g>
+<g transform="rotate(0 128 128)">
+<path d="M128 81V116M128 140V157" fill="none" stroke="#f8cb72" stroke-width="2"/>
+<path d="M128 19L131 25 128 30 125 25Z" fill="#d04d37" stroke="none" stroke-width="1"/>
+<circle cx="128" cy="128" r="10" fill="url(#r0gold)" stroke="#2b1d1b" stroke-width="1"/>
+<circle cx="125.5" cy="124.5" r="2.3000000000000003" fill="#fff0af" stroke="none" stroke-width="1"/>
+<circle cx="128" cy="128" r="5" fill="#8e2924" stroke="#2b1d1b" stroke-width="1"/>
+<circle cx="126" cy="126" r="1.5" fill="#ffb88c" stroke="none" stroke-width="1"/>
+</g>
+</g>
+</svg>

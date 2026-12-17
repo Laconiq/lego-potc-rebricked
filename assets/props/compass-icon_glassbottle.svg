@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256" stroke-linejoin="round" stroke-linecap="round">
+<defs>
+<linearGradient id="r3gold" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#99612b"/>
+<stop offset="0.25" stop-color="#ffe6a3"/>
+<stop offset="0.5" stop-color="#e5ad5c"/>
+<stop offset="0.75" stop-color="#b97934"/>
+<stop offset="1" stop-color="#f2c578"/>
+</linearGradient>
+<linearGradient id="r3iron" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#5c5451"/>
+<stop offset="0.25" stop-color="#b6ad98"/>
+<stop offset="0.5" stop-color="#767771"/>
+<stop offset="0.75" stop-color="#4e4944"/>
+<stop offset="1" stop-color="#242329"/>
+</linearGradient>
+<linearGradient id="r3shade" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0" stop-color="#0006"/>
+<stop offset="0.25" stop-color="#d6e0e433"/>
+<stop offset="0.5" stop-color="#0001"/>
+<stop offset="0.75" stop-color="#000a"/>
+<stop offset="1" stop-color="#42414288"/>
+</linearGradient>
+</defs>
+<image href="source.png" x="0" y="0" width="256" height="256"/>
+<path d="M112 44Q128 38 144 44V56Q128 62 112 56Z" fill="#a67d47" stroke="#452f21" stroke-width="1"/>
+<path d="M112 51Q128 56 144 51" fill="none" stroke="#efc37a" stroke-width="1.6"/>
+<path d="M94 118Q128 103 162 118V176Q128 166 94 176Z" fill="#efdaaa" stroke="#61402b" stroke-width="1.8"/>
+<path d="M95 123Q129 109 161 123M95 171Q128 162 161 171" fill="none" stroke="#57432e" stroke-width="1.8"/>
+<path d="M102 151Q129 155 154 149L144 161H112ZM124 125L106 146H124ZM132 127L149 145H132ZM127 119H140L135 122L140 125H127Z" fill="#1e3341" stroke="none" stroke-width="1"/>
+<path d="M128 121V156" fill="none" stroke="#1e3341" stroke-width="2.4"/>
+</svg>
