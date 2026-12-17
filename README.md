@@ -24,6 +24,10 @@ wide screens. Left of the white line, the original game; right, the same moment 
 
 *The soldiers' uniforms now continue onto their legs, in Dutchman Escape.*
 
+![The dog of Port Royal now has a printed coat](media/animals.jpg)
+
+*The dog of Port Royal now has a printed coat.*
+
 ![The lantern of the forge warms the wall and the beam next to it](media/lantern.jpg)
 
 *The lantern of the forge warms the wall and the beam next to it.*
@@ -35,6 +39,10 @@ wide screens. Left of the white line, the original game; right, the same moment 
 ![Transparency by depth and light patterns on Isla Cruces](media/shore.jpg)
 
 *Transparency by depth and light patterns on Isla Cruces.*
+
+![Underwater in the harbor: the pier and its nets stay visible through the water](media/underwater.jpg)
+
+*Underwater in the harbor: the pier and its nets stay visible through the water.*
 
 ![Dark water and moonlight in Shipwreck Cove](media/night-water.jpg)
 
@@ -78,8 +86,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
   original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
 - **A lighter HUD**: smaller and closer to the edges, with adjustable size and opacity, and it can hide itself while playing.
-- **Comfort**: skip any cutscene, even the first time; skip the startup logos; a copy of the save at each launch;
-  DualSense light bar in the player's color.
+- **Comfort**: skip any cutscene, even the first time; skip the startup logos; a camera that can stay still; a copy of the
+  save at each launch; DualSense light bar in the player's color.
 - **Settings in the game's own menu**, in its 13 languages.
 - **No game file modified**: installer or zip, and uninstalling removes everything.
 

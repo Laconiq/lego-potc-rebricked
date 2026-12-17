@@ -44,8 +44,24 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 
 *The soldiers' uniforms now continue onto their legs, in Dutchman Escape.*
 
+![The dog of Port Royal now has a printed coat](../media/animals.jpg)
+
+*The dog of Port Royal now has a printed coat.*
+
 - **New printing on 83 outfits**: jackets, shirts and uniforms now continue onto the hips and legs, which used to be plain.
 - **541 drawings redone in HD**: jacket embroidery, faces, beards, belts and hat patterns, in game and in cutscenes.
+- **Hats and accessories**: crossed stitches on Jack's tricorn, a buckle on Barbossa's hat, brass trim and braid rings for
+  Blackbeard, shells for Davy Jones and cockades on soldiers' hats.
+- **Animals**: spots on pigs and goats, feathers on chickens and parrots, scales on crocodiles and bright eyes on both
+  tarantulas.
+
+### HD objects (HD texture pack)
+- **Pirate equipment**: wood grain and hoops on the rideable barrel, brass rings and an anchor on the rotating cannon, a ship
+  label on Gibbs's bottle, a brass guard on Jack's cutlass and a steel barrel on Pintell's pistol.
+- **47 more objects** with painted details: a compass rose on the flask and cabin tables, brass bands on the spyglass, blue
+  flowers on the tea set, a carved rosette on Teague's guitar and more.
+- **Jack's compass** has finer markings and four icons that match the equipment.
+- **The Dead Man's Chest** has sharper ornamentation and a redrawn double keyhole.
 
 ### HD scenery (HD texture pack)
 ![HD vegetation in the jungle near the Fountain of Youth](../media/vegetation.jpg)
@@ -60,6 +76,9 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **Skies**: 61 skies with finer clouds and gradients, in panoramas up to 4,096 pixels wide. Sunlit clouds have cooler
   undersides, storm clouds darker bases, and the horizon glows warmer at sunset.
 - **Vegetation**: 30 sharper textures for palm fronds, tropical leaves, shrubs and grass. A breeze bends their tips.
+- **Large jungle leaves**, at the Fountain of Youth and on Isla Cruces: sharper, and they sway in the breeze too.
+- **Plants part around characters**: grass and leaves bend away from anyone walking through them, then spring back. How far
+  they bend is adjustable.
 - **Seabeds**: fine grain and ripples in wet sand, sharper seaweed, pebbles and rocks through clear water.
 - **Sails**: woven threads, stitched panels and frayed edges, with their original markings and tears.
 - **Ship timbers**: finer grain on decks, hulls and masts, worn edges and faint salt marks.
@@ -80,8 +99,12 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **Contact shadows** for the small details the game's shadows miss.
 - **Ambient occlusion**: crevices and corners darken, objects sit better in the scenery.
 - **Reworked sunlight**: more realistic reflections, skylight from above and warm bounce light from below.
-- **Sun rays** between trees and rigging, with adjustable intensity.
+- **Sun and moon rays** between trees and through gaps in the rigging, with a warm glow over the sea at dawn and dusk.
+  Adjustable intensity.
 - **Lantern light** that flickers around each flame and warms nearby walls, floors and characters.
+- **Moving shadows by lantern light**: a minifigure passing in front of a flame casts a shadow that sways with it.
+- **Life in the air**: dust in the light of the Port Royal forge, pollen, insects and falling leaves in the jungle, fireflies
+  in the marsh, embers that fade to ash above the fires at Port Royal.
 - **Glossy LEGO plastic**: characters reflect the sky like real minifigures.
 - **Metal reflections**: shiny metal and spinning studs pick up the colors of their surroundings. Gold and silver studs keep
   their distinct colors at a distance.
@@ -93,6 +116,10 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 
 *Transparency by depth and light patterns on Isla Cruces.*
 
+![Underwater in the harbor: the pier and its nets stay visible through the water](../media/underwater.jpg)
+
+*Underwater in the harbor: the pier and its nets stay visible through the water.*
+
 ![Dark water and moonlight in Shipwreck Cove](../media/night-water.jpg)
 
 *Dark water and moonlight in Shipwreck Cove.*
@@ -103,7 +130,16 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 
 - **Water reworked in every chapter**: reflections of the scenery and characters, transparency by depth, light patterns on
   the bottom, foam on the shore and around whatever breaks the surface, sun glitter.
-- **Open sea** around ships: more detailed waves, foam on the crests, a path of sunlight or moonlight.
+- **Clear shallows**: fish and submerged studs are easy to spot as sunlight ripples across the seabed.
+- **Waves on the beach** roll in, break into foam and draw back to reveal wet sand.
+- **Underwater views**: when the camera dips below the surface, a ripple passes across the view and bubbles rise from the
+  swimmer. Shafts of light and moving reflections play across the seabed, and distant scenery fades into the blue. Studs keep
+  their color.
+- **Open sea** around ships: more detailed waves, foam on the crests, a path of sunlight or moonlight. The waves light up
+  toward the sun or the moon, and the sea keeps its look after several levels in a row.
+- **The sea of the port from the bell tower** ripples and catches the light of the sky out to the horizon, by day and by
+  moonlight.
+- **Floating leaves** on the pond in Upriver and the canals of Singapore. The pond is a single dark water from bank to bank.
 - **Water that matches each place**: turquoise in the sun, dark at night, in caves and in swamps.
 - **Wet surfaces** darken and shine just above the waterline and on rain-soaked decks.
 
@@ -124,8 +160,12 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 
 - **Higher internal resolution**: 150% of the screen by default, from 100 to 200%, then scaled down. At 2560x1440, the game
   is rendered in 4K.
+- **Detailed models at any distance**: characters, what they carry and some scenery objects keep their full model, with
+  rounder hands, hats and hair. The original game switches to simpler models a few steps from the camera, even for your own
+  character.
 - **HDR rendering**: highlights keep their detail and hue instead of blowing out to white.
-- **New color grading**: filmic contrast, more readable shadows, softened oversaturated colors.
+- **New color grading**: filmic contrast, more readable shadows, softened oversaturated colors. Moving
+  characters and scenery keep the same colors as the rest of the shot, including during cutscenes.
 - **Smoothed edges** and a slight sharpness boost.
 - **Cleaner gradients**: less color banding in skies and dark scenes.
 - **Sharp textures at an angle**: 16x anisotropic filtering, always on.
@@ -181,6 +221,8 @@ has its setting in the game's own menu (Pause, Options, effects settings).
   settings show the real refresh rate. Uninstalling brings the old settings back.
 
 ### Comfort and safety
+- **A camera that stays still, if you like**: the original camera floats at all times, like a handheld camera, and starts
+  looking around by itself after 10 seconds without playing. The Camera sway setting turns both off.
 - **No more 2-second freezes** when a controller, a USB key or a headset is plugged in or unplugged: a bug of the original
   game, fixed.
 - **The game no longer locks Windows**: the Windows key, Win + Shift + S and other shortcuts work in the middle of a game,
@@ -205,13 +247,14 @@ installing. The installer refuses to overwrite a `d3d9.dll` that is not its own.
 ### Good to know
 - Steam version of the game only.
 - Steam Deck and Linux are untested. Launch option: `WINEDLLOVERRIDES="d3d9=n,b" %command%`.
+- In split screen at the harbor, a diagonal split can leave streaks behind moving objects and black areas in both views.
 - The original game's random crashes are not fixed yet.
 - Saves are never modified, by the mod or by uninstalling it.
 
 ### Use of AI
 This mod is made with AI tools. Its code is written with AI assistants (Claude, ChatGPT), directed and tested in game by
-the author. The HD textures are the game's own, enlarged with Real-ESRGAN (realesrgan-x4plus and realesrgan-x4plus-anime
-models), then reworked by scripts.
+the author. Most HD textures are the game's own, enlarged with Real-ESRGAN (realesrgan-x4plus and realesrgan-x4plus-anime
+models), then reworked by scripts. The details painted on animals, hats and objects are new artwork made with AI tools.
 
 ### Credits
 Includes code adapted from [LEGO Games Freeze Fix](https://www.nexusmods.com/legopiratesofthecaribbean/mods/9) by pooka-v1 (MIT).

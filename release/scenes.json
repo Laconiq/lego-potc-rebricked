@@ -5,7 +5,7 @@
   {"name": "vegetation", "film": 9, "level": "4-5Fountain_B", "shows": "HD vegetation, with low mist in the jungle"},
   {"name": "scenery", "level": "1-1PortRoyal_C", "shows": "HD stone and sunlight in Port Royal"},
   {"name": "lantern", "film": 9, "level": "1-1PortRoyal_A", "shows": "Lantern light that warms the walls of the forge", "layout": "side", "crop": [0, 0, 0.5, 0.72]},
-  {"name": "mist", "level": "3-1Singapore_A", "shows": "Low mist and reworked water on the Singapore waterfront", "layout": "side"},
+  {"name": "mist", "level": "3-1Singapore_A", "shows": "Low mist and reworked water on the Singapore waterfront", "layout": "side", "crop": [0.36, 0, 1, 0.9]},
   {"name": "shore", "level": "2-4IslaCruces_A", "shows": "Transparency by depth, light patterns and foam on Isla Cruces", "layout": "side"},
   {"name": "night-water", "level": "3-4ShipwreckCove_A", "shows": "Dark water under the moonlight in Shipwreck Cove", "layout": "side"},
   {"name": "harbor", "film": 9, "level": "Hub_A", "shows": "New color grading in the harbor"},
@@ -13,5 +13,7 @@
   {"name": "printing-navy", "takes": 5, "level": "3-3DutchmanEscape_B", "steps": ["move back 0.15"], "shows": "New printing: the soldiers' uniforms continue onto their legs", "layout": "side", "crop": [0.4, 0.33, 0.68, 0.86]},
   {"name": "open-sea", "film": 9, "level": "2-5Kraken_A", "shows": "Open sea with a path of sunlight, under the deck of the Pearl", "layout": "side", "crop": [0.42, 0.05, 1, 0.95]},
   {"name": "bay", "film": 9, "level": "Hub_Sunrise", "shows": "Reworked sea and sky seen from the harbor tower", "layout": "side", "crop": [0.4, 0, 1, 0.75]},
+  {"name": "underwater", "takes": 3, "level": "Hub_A", "steps": ["tp -7.42 0.3 -7.05"], "hold": "b", "shows": "Underwater view in the harbor: ripples, light on the seabed, distance that fades into the blue", "layout": "side", "crop": [0.42, 0, 1, 0.86]},
+  {"name": "animals", "takes": 5, "level": "1-1PortRoyal_C", "steps": ["tp -6.84 0.84 15.10"], "shows": "Printed animals: the coat of the dog in Port Royal", "layout": "side", "crop": [0.38, 0.42, 0.66, 0.76]},
   {"name": "wide", "level": "1-4JacksIsland_A", "shows": "21:9 opens the view on the sides", "layout": "wide"}
 ]

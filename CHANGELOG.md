@@ -4,8 +4,18 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ## Unreleased
 
+## 0.10.0 (2026-12-17)
+
+![Underwater in the harbor: original game on the left, Rebricked on the right](media/underwater.jpg)
+
+![Printed animals in Port Royal: original game on the left, Rebricked on the right](media/animals.jpg)
+
 ### Image
 
+- **Hats and accessories** in the HD pack include crossed stitches on Jack's tricorn, a buckle on Barbossa's hat,
+  brass trim and braid rings for Blackbeard, shells for Davy Jones and cockades on soldiers' hats.
+- **Animal prints** in the HD pack add spots to pigs and goats, feathers to chickens and parrots, scales to
+  crocodiles and bright eyes to both tarantulas. The prints move with the pieces and keep the shine of the plastic.
 - The **HD pack** adds wood grain and hoops to the rideable barrel, brass rings and an anchor to the rotating cannon,
   a ship label to Gibbs's bottle, a brass guard to Jack's cutlass and a steel barrel to Pintell's pistol.
 - **47 more objects** in the HD pack gain painted details, including a compass rose on the flask and cabin tables,
@@ -51,6 +61,15 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   moonlight, instead of looking like a flat color.
 - **Floating leaves** cover the pond in Upriver and the canals of Singapore again. The pond is a single dark water from
   bank to bank, without a straight line between turquoise and brown.
+
+### Known limitations
+
+- In split screen at the harbor, a diagonal split can leave streaks behind moving objects and black areas in both views.
+- In the finale of the Maelstrom, the planks of the deck look too white under the storm light.
+- While the character selection or Jack's compass is open, the bottom hint goes back to its original size, and the first
+  frame can show the grid or the wheel slightly out of place.
+- The original game's random crashes are not fixed yet.
+- Original game: in the harbor, the Fast Dig Red Hat can become impossible to obtain (the bridge no longer rises).
 
 ## 0.9.1 (2026-12-17)
 
@@ -145,10 +164,6 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **HD skies**: the texture pack refines clouds and gradients on 61 sky images, with panoramas up to 4,096 pixels wide.
 - **HD minifigures**: the texture pack refines 541 drawings, from jacket embroidery to beards and hat patterns, in game and
   in cutscenes.
-- **Hats and accessories** in the HD pack include crossed stitches on Jack's tricorn, a buckle on Barbossa's hat,
-  brass trim and braid rings for Blackbeard, shells for Davy Jones and cockades on soldiers' hats.
-- **Animal prints** in the HD pack add spots to pigs and goats, feathers to chickens and parrots, scales to
-  crocodiles and bright eyes to both tarantulas. The prints move with the pieces and keep the shine of the plastic.
 - **Printed outfits**: on 83 outfits of the HD pack, jackets, shirts and uniforms now continue onto the hips and legs, which
   used to be plain.
 - **HD scenery**: the pack doubles the resolution of 76 surfaces and their relief. Up close, wood grain, stone joints and
