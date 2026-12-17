@@ -66,7 +66,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
 
 - **Sharper, richer image**: rendered at up to 200% of the screen resolution, in HDR, with filmic colors and smoothed edges.
 - **Detailed models at any distance**: characters no longer switch to simpler models away from the camera.
-- **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun rays, moving shadows in
+- **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun and moon rays, moving shadows in
   flickering lantern light and glossy LEGO plastic.
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
 - **Clear water** reveals fish and submerged studs. Waves break along the shore and sunlight glitters farther out.

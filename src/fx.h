@@ -160,7 +160,7 @@ static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3
 #include "particles.h"
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
-static Target g_rt[6 + 6];                       // 6..11: bloom levels
+static Target g_rt[15];                          // 6..11: bloom, 12..14: sky source and shafts
 static struct WetView {
     bool water, rain;
     float view[4][4];
@@ -251,7 +251,7 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     float power = SunRays();
     if (power > 0 && B.s && g_smokeSun.shadow && g_smokeSun.data[10][0] > 0 &&
         g_sunCol[0] > g_sunCol[2] * 0.72f) {
-        if (auto ps = PS(d, "sunrays")) {
+        if (auto ps = PS(d, g_sunDir[2] < 0 ? "sun_gaps" : "sunrays")) {
             UINT rw = (w + 1) / 2, rh = (h + 1) / 2;
             D3DVIEWPORT9 rayVP = {0, 0, rw, rh, 0, 1};
             if (SUCCEEDED(o_SetRT(d, 0, B.s)) && SUCCEEDED(o_SetVP(d, &rayVP))) {
@@ -572,6 +572,40 @@ static HRESULT STDMETHODCALLTYPE H_EndScene(Dev *d) {
     if (g_pendingDown) FinishView(d);
     return o_EndScene(d);
 }
+// The moon painted into the sky can be opposite the game's shadow light.
+// Locate the visible disk per view, before bloom or the interface.
+static IDirect3DTexture9 *SkyRays(Dev *d, IDirect3DBaseTexture9 *input, UINT bw, UINT bh) {
+    float power = SunRays();
+    if (power <= 0 || !input || input == g_rt[4].t) return nullptr;  // underwater has its own rays
+    // The sea-only sunrise and sunset shots lack the deferred sun pass.
+    bool horizon = !g_smokeSun.depth;
+    if (horizon) {
+        const char *level = Ambient::Level();
+        if (!level || (_stricmp(level, "Hub_Sunset") && _stricmp(level, "Hub_Sunrise"))) return nullptr;
+    } else if (g_sunDir[2] >= 0 && g_sunCol[0] >= g_sunCol[2] * 0.9f) return nullptr;
+
+    auto find = PS(d, "disc"), reduce = PS(d, "disc_center"), march = PS(d, "disc_rays");
+    if (!find || !reduce || !march) return nullptr;
+    UINT w = max(1u, bw / 2), h = max(1u, bh / 2);
+    auto mask = RT(d, 12, 16, 9, D3DFMT_A16B16G16R16F);
+    auto source = RT(d, 13, 1, 1, D3DFMT_A16B16G16R16F);
+    auto beams = RT(d, 14, w, h, D3DFMT_A16B16G16R16F);
+    if (!mask.s || !source.s || !beams.s || FAILED(o_SetRT(d, 0, mask.s))) return nullptr;
+    float cfg[] = {power, g_waterReady ? 1.f : 0.f, (float)bw / bh, horizon ? 1.f : 0.f};
+    d->SetPixelShaderConstantF(217, g_wet.camera[0], 3);
+    d->SetPixelShaderConstantF(220, cfg, 1);
+    d->SetPixelShaderConstantF(221, g_sunCol, 1);
+    Samp(d, 0, input, D3DTEXF_LINEAR);
+    Samp(d, 1, g_waterReady ? g_rt[5].t : g_smokeSun.depth, D3DTEXF_POINT);
+    o_SetPS(d, find); Quad(d, 16, 9);
+    if (FAILED(o_SetRT(d, 0, source.s))) return nullptr;
+    Samp(d, 2, mask.t, D3DTEXF_POINT); o_SetPS(d, reduce); Quad(d, 1, 1);
+    if (FAILED(o_SetRT(d, 0, beams.s))) { o_SetTex(d, 2, nullptr); return nullptr; }
+    Samp(d, 2, source.t, D3DTEXF_POINT); o_SetPS(d, march); Quad(d, w, h);
+    o_SetTex(d, 2, nullptr);
+    return beams.t;
+}
+
 // Final image, just before the interface: bloom, filmic grading then antialiasing. In split screen, once per view, in its area.
 static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     auto grade = PS(d, "grade"), aa = PS(d, "fxaa"), dn = PS(d, "down");
@@ -608,9 +642,12 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     }
     Ambient::Draw(d, input, T, w, h);
     Dive::Draw(d, input, w, h);
+    auto shafts = SkyRays(d, input, bw, bh);
     auto bloom = BloomPass(d, input, w, h);
-    float k[4] = {bloom ? 1.f : 0.f, 0, 0, 0}; d->SetPixelShaderConstantF(223, k, 1);
+    float k[4] = {bloom ? 1.f : 0.f, shafts ? 1.f : 0.f, 0, 0}; d->SetPixelShaderConstantF(223, k, 1);
+    Samp(d, 2, shafts, D3DTEXF_LINEAR);
     o_SetRT(d, 0, L.s); Samp(d, 0, input, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
+    o_SetTex(d, 2, nullptr);
     o_SetTex(d, 0, nullptr);
     o_SetRT(d, 0, T.s); Samp(d, 0, L.t, D3DTEXF_LINEAR); o_SetPS(d, aa); Quad(d, w, h);
     if (n <= 2) {

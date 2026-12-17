@@ -23,6 +23,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   fireflies glow in the marsh and embers fade to ash above the fires at Port Royal.
 - Lanterns cast light farther across walls. A minifigure passing in front of a flame casts a moving shadow
   that sways with the flame.
+- **Sun and moon rays** shine through gaps in the rigging. The sun casts a warm glow over the sea at dawn and dusk.
+  The Sun rays setting under Lighting controls both effects.
 
 ### Water
 
