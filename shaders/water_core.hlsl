@@ -77,6 +77,17 @@ sampler2D sZ : register(s15);
 float Z(float2 uv) { return tex2Dlod(sZ, float4(uv, 0, 0)).r; }
 float3 Scene(float2 uv) { return tex2Dlod(sScene, float4(uv, 0, 0)).rgb; }
 
+// Level sky, as the game decodes it.
+float3 Sky(float4 e)
+{
+#ifdef R_sceneEnvmap_samplerCube
+	return e.rgb * e.rgb * 4 * lerp(4 * e.a, 1, mBrdf.x);
+#else
+	return e.rgb * mEnvP.y;
+#endif
+}
+float3 EnvDir(float3 n, float3 v) { float3 r = reflect(-v, n); return mEnv0.xyz * r.x + mEnv1.xyz * r.y + mEnv2.xyz * r.z; }
+
 // Focus light along the curved boundaries between moving cells. Work in
 // seabed coordinates so the pattern stays put when the camera moves.
 float Caustic(float2 p, float t)
@@ -133,8 +144,13 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float2 d1 = tex2D(sSurf, uvw.yx * 2.7 + time * float2(0.013, 0.021)).xy * 2 - 1, d2 = tex2D(sSurf, uvw.xy * 5.3 - time * float2(0.027, 0.017)).xy * 2 - 1;
 	float2 w = (a + b) * 0.30 + (d1 * 0.13 + d2 * 0.06) * mSurf.x;
 	float2 d3 = tex2D(sSurf, uvw.yx * 0.23 + time * float2(0.004, -0.003)).xy * 2 - 1, d4 = tex2D(sSurf, uvw.xy * 0.071 - time * float2(0.0015, 0.002)).xy * 2 - 1;
+	float2 ripple = a + b;
 	w *= lerp(0.48, 0.85, offshore) * (1 - 0.65 * distant);
 	w += (d3 * 0.50 + d4 * 0.36) * mSurf.x * (0.12 + 0.32 * offshore + 0.56 * distant);
+#ifndef POND
+	// Read here, before the loops: the mipmaps keep the distant ripples from shimmering.
+	float4 skyWave = texCUBE(sEnv, EnvDir(normalize(N0 * 2 + T * ripple.x + B * ripple.y), V));
+#endif
 	// Fit the local seabed slope on a wider ring than the contact ripples.
 	// A beach has a continuous bottom. Floating strands have deep gaps
 	// between them, while a hull or a pier rises above the plane.
@@ -278,17 +294,11 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	// Reflection: scenery visible on screen, otherwise the level's sky
 	float3 R = reflect(-V, Nr);
 	if (dot(R, N0) < 0.02) R = normalize(R + N0 * (0.02 - dot(R, N0)));
-	float3 er = -(mEnv0.xyz * R.x + mEnv1.xyz * R.y + mEnv2.xyz * R.z);
-	float4 e = texCUBElod(sEnv, float4(er, 0));
 	float3 sp = mSpec.rgb * mSpecP.y * mExpo.y;
 #ifdef R_specular_sampler
 	sp *= tex2D(sSpec, v4.xy).rgb;
 #endif
-#ifdef R_sceneEnvmap_samplerCube
-	float3 env = e.rgb * e.rgb * 4 * lerp(4 * e.a, 1, mBrdf.x) * sp;
-#else
-	float3 env = e.rgb * mEnvP.y * sp;
-#endif
+	float3 env = Sky(texCUBElod(sEnv, float4(mEnv0.xyz * R.x + mEnv1.xyz * R.y + mEnv2.xyz * R.z, 0))) * sp;
 	env = max(env, lerp(float3(0.66, 0.78, 0.84), float3(0.30, 0.54, 0.74), saturate(dot(R, gUp.xyz) * 1.6)) * day * 0.72);
 	env *= 0.72 / (1 + 0.60 * dot(env, 0.3333));
 	// At night, the fallback sky must not be brighter than the scenery, otherwise reflections make patches there.
@@ -326,6 +336,16 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	F *= 1 - 0.75 * leaf;
 #endif
 	float3 c = lerp(body, refl, min(F * 0.95 * oB.x, 0.80));
+
+#ifndef POND
+	// From a height the reflection above fades out and the sea turns into a flat color. The game never lets go of the sky there:
+	// its ripples show by what they reflect of it. Give them back with the distance, and darken the water as much.
+	float facing = 1, open_ = smoothstep(8, 22, P.z);
+	#ifdef R_fs_fresnel_params
+		facing = lerp(pow(1 - saturate(dot(N0, V)), max(mFres.z, 1)), 1, mFres.x);
+	#endif
+	c = c * (1 - 0.35 * open_) + Sky(skyWave) * sp * facing * open_;
+#endif
 
 	// Sun glitter
 	float3 H = normalize(L + V); float nh = saturate(dot(N, H));
