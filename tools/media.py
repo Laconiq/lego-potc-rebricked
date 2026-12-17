@@ -14,6 +14,7 @@ A scene that fails is tried again once in a fresh game, then named; it does not 
 
 Fields of a scene: name, level, shows (what the image proves, a line of the patch notes), and optionally
   steps   commands of tools/game.py played once the level is ready: ["move forward 2", "press y"]
+  hold    buttons kept down from then on until the last capture: "b" to stay underwater
   hud     true: interface shown; hidden by default
   takes   number of captures, a few seconds apart, when characters are the subject: their pose changes all the time
   layout  "side": the same view twice, for a detail; "wide": Rebricked in 16:9 above 21:9; by default one view cut in two
@@ -96,12 +97,25 @@ def take(s):
     ready()
     for step in s.get("steps", []):
         game.main(step.split())
+    if s.get("hold"):
+        ready()  # a button pressed before the character lands, or floats, does nothing
+        game.hold(s["hold"])
     ready()
     game.ask("hud on" if s.get("hud") else "nohud")
     print(f"{s['name']}: camera", *(f"{v:.2f}" for v in camera()), flush=True)
     for n in range(1, s.get("takes", 1) + 1):
         pair(s, n)
+    if s.get("hold"):
+        game.hold("")
     choose(s, 1)
+
+
+def press_again(s):
+    """A dive held down ends by itself after 8 seconds: pressed again, it starts over."""
+    if s.get("hold"):
+        game.hold("")
+        time.sleep(0.1)  # a few frames, for the game to see the buttons up
+        game.hold(s["hold"])
 
 
 def pair(s, n):
@@ -110,8 +124,17 @@ def pair(s, n):
     for f in shots.glob(f"{name}_*.png"):
         f.unlink()
     resize(SIZE)  # a click or a window manager may have changed it since the last capture
+    press_again(s)
     game.ask(f"pair {name}")
-    game.until(lambda: f"pair {name} ok" in log.read_text(encoding="latin1")[start:], 60, "both captures")
+    pressed = time.monotonic()
+
+    def done():
+        nonlocal pressed
+        if s.get("hold") and time.monotonic() - pressed > 4:  # the exposure can take longer to settle than a dive lasts
+            press_again(s)
+            pressed = time.monotonic()
+        return f"pair {name} ok" in log.read_text(encoding="latin1")[start:]
+    game.until(done, 60, "both captures")
     if wide:
         game.ask("clock 0.01")  # nearly the same instant, in the other size
         try:

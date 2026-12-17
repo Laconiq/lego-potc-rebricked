@@ -173,6 +173,16 @@ def press(names, frames=25):
     pad(sum(BUTTONS[n] for n in names.split("+")), frames=frames)
 
 
+def hold(names, frames=30000):
+    """Keeps buttons down without waiting, e.g. to stay underwater during a capture. hold("") releases them."""
+    command = REMASTER / "cmd.txt"
+    until(lambda: not command.exists(), 10, "previous command read")
+    tmp = REMASTER / "c.tmp"
+    tmp.write_text(f"pad {sum(BUTTONS[n] for n in names.split('+')) if names else 0:x} 0 0 0 0 {frames if names else 1}", encoding="latin1")
+    tmp.replace(command)
+    until(lambda: not command.exists(), 10, "buttons held")
+
+
 def move(args):
     if args[0] in MOVES:
         (x, y), rest = MOVES[args[0]], args[1:]
