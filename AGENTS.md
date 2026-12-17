@@ -34,6 +34,9 @@ clone or worktree, then after any change to `.claude/agents/`, hooks or `.mcp.js
 
 - `dev`: the working branch. Commits go straight there, without a PR.
 - `main`: empty until the first release. It only moves on request, to publish.
+- **Linear history, rebase only**: never a merge commit on `dev` or `main`. To catch up: `git pull --rebase` (or
+  `git fetch origin && git rebase origin/dev`), never `git merge` without `--ff-only`. A pull request is merged with
+  "Rebase and merge". GitHub refuses a push that contains a merge commit.
 - Conventional Commits in English.
 
 ## Issues
