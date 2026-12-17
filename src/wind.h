@@ -95,6 +95,10 @@ static VS *Bend(Dev *device, const DWORD *code, size_t count, int uv) {
         "mul r10.x, " + input + ".x, c252.x\n"
         "mad r10.x, " + input + ".y, c252.y, r10.x\n"
         "add r10.x, r10.x, c252.z\n"
+        "add r11.xy, " + input + ", -c249\n"  // round leaves: squared distance to the stem
+        "mul r11.xy, r11, r11\n"
+        "add r11.x, r11.x, r11.y\n"
+        "mad r10.x, r11.x, c249.z, r10.x\n"
         "max r10.x, r10.x, c255.x\n"
         "min r10.x, r10.x, c255.y\n"
         "mul r10.x, r10.x, r10.x\n"
@@ -163,9 +167,11 @@ static HRESULT STDMETHODCALLTYPE Created(Dev *d, const DWORD *code, VS **out) {
         case 0x0ca2abffa9124820ull: uv = 1; stage = 0; break; // depth and shadows
         case 0x4868d660a259817full: uv = 2; stage = 0; break; // motion vectors
         case 0xf6dacb6c4c91295aull:
-        case 0xf8eb9727c50faf1cull: uv = 3; break;
+        case 0xf8eb9727c50faf1cull:
+        case 0x447b35cb28337313ull: uv = 3; break; // the last one blends two layers, like the next
         case 0xa2203c633434dfd2ull: // unfogged foliage, including the port shrubs
-        case 0xaad494eb069b9926ull: uv = 2; break;
+        case 0xaad494eb069b9926ull:
+        case 0x8f2311105e39d40cull: uv = 2; break;
         default: return hr;
     }
     if (g_dump) WriteAll(g_root + "dump\\" + Hex(hash) + ".vso", code, size);
@@ -190,9 +196,9 @@ template<class Draw> static HRESULT Apply(Dev *d, Draw draw) {
     // UV weight, spatial frequencies, wave phases and amplitude, polynomial constants.
     float params[16][4] = {
         {}, {}, {}, {}, {}, {}, {}, {},
-        {1 / reach, amount * reach, -press, .6f / reach}, {}, {}, {},  // sideways scale, amount, downward press, vertical scale
+        {1 / reach, amount * reach, -press, .6f / reach}, {.43f, .37f, edge == Ui::Center ? 4.f : 0.f}, {}, {},  // sideways scale, amount, downward press, vertical scale
         {edge == Ui::Left ? 1.f : edge == Ui::Right ? -1.f : 0.f,
-         edge == Ui::Bottom ? -1.f : 0.f, edge == Ui::Left ? 0.f : 1.f, 0},
+         edge == Ui::Bottom ? -1.f : edge == Ui::Top ? 1.f : 0.f, edge == Ui::Right || edge == Ui::Bottom ? 1.f : 0.f, 0},
         {.38f, 1.12f, .22f, -.57f},
         {phase, gust, .32f, power},
         {0, 1, 4, 2}

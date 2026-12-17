@@ -18,7 +18,7 @@ static bool enabled = true, hasFoliage, hasSails;
 namespace Ui {
 static unsigned checked, failed, loaded, swaps;
 static std::unordered_map<DWORD, std::unordered_map<std::string, std::string>> files;
-enum State { Pending, Shared, Controller, Sail, Left, Right, Bottom };
+enum State { Pending, Shared, Controller, Sail, Left, Right, Bottom, Top, Center };
 static State leaf[16];
 static bool sail5;
 static std::unordered_map<Texture *, State> candidates;
@@ -131,6 +131,8 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
     if (file.rfind("foliage-left-", 0) == 0) state = Left;
     if (file.rfind("foliage-right-", 0) == 0) state = Right;
     if (file.rfind("foliage-bottom-", 0) == 0) state = Bottom;
+    if (file.rfind("foliage-top-", 0) == 0) state = Top;
+    if (file.rfind("foliage-center-", 0) == 0) state = Center;
     const char *name = file.c_str();
     if (dualSense && !alt.empty() && GetFileAttributesA((g_root + "ui\\" + alt).c_str()) != INVALID_FILE_ATTRIBUTES)
         name = alt.c_str();

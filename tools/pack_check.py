@@ -17,7 +17,7 @@ INDEX = {
     'minifigs': 541, 'particles': 35, 'portraits': 211, 'progress': 17, 'skies': 61, 'studs': 96,
 }
 # Side indexes written by their own generators, in lines.
-SIDES = {'scenery.txt': 182, 'foliage.txt': 30, 'sails.txt': 22, 'costumes/index.txt': 83}
+SIDES = {'scenery.txt': 182, 'foliage.txt': 35, 'sails.txt': 22, 'costumes/index.txt': 83}
 
 
 def entries(path, columns):

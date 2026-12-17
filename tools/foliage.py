@@ -38,7 +38,9 @@ SOURCES = {
     '2-1pelegosto_b': {'bottom': ['sh_grass__01', 'sh_grass__03']},
     '2-2upriver_a': {'bottom': ['sn_grassclump_screendoor']},
     '2-4islacruces_a': {'left': ['lw_palmleafcruces512x256_diff', 'lw_jungleplant3_512x128_diff']},
-    '2-4islacruces_d': {'bottom': ['lw_churchgrassclumps_diff']},
+    '2-4islacruces_d': {'bottom': ['lw_churchgrassclumps_diff'], 'right': ['nd_newleaf1_diff'],
+                        'center': ['nd_tropicalleaf7_diff']},
+    '4-5fountain_b': {'right': ['nd_newleaf1_diff'], 'top': ['nd_tropicalleaf_diff'], 'center': ['nd_tropicalleaf7_diff']},
 }
 
 

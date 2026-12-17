@@ -11,6 +11,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   own character.
 - **Plants part around characters**, with the HD pack: grass and leaves bend away from anyone walking through them, then
   spring back. The new Wind and plants category sets how far they bend, and now holds the Wind setting too.
+- **Large jungle leaves** at the Fountain of Youth and on Isla Cruces are sharper in the HD pack. They sway in the breeze
+  and part around characters like the other plants.
 - Moving characters and scenery keep the same colors as the rest of the shot, including during cutscenes.
 
 ### Comfort

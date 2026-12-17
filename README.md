@@ -215,12 +215,13 @@ the game.
 ### HD foliage and wind
 
 Run `python -B tools/foliage.py` to add the foliage supplement to `build/ui/`. Ship `foliage.txt` and the
-`foliage-*.png` files together. The photo model refines 30 cutouts at 4× per side (2× for 1024-wide grass).
+`foliage-*.png` files together. The photo model refines 35 cutouts at 4× per side (2× for those 1024 pixels wide).
 Color is extended under transparent pixels before processing. The alpha mask is handled separately to keep the
 gaps between blades and leaflets.
 
 **Wind and plants → Wind (HD pack)** controls the extra motion (`wind=0..10`, default 5). Zero keeps the HD textures
-and the original animation. The pack identifies the fixed edge of each leaf or tuft by its filename. Only matching
+and the original animation. The pack identifies the fixed edge of each leaf or tuft by its filename (`center`
+for a round leaf held by its middle). Only matching
 textures and known vertex shaders get the extra bend. The shader uses the same world-space waves for color, depth
 and shadows. Without the supplement or with the HD pack disabled, the game keeps its own motion.
 
