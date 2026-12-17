@@ -33,16 +33,18 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     float travel = min(length(p),max(eye.y,0)/max(.001,dot(dir,gUp.xyz)));
     float2 world = eye.xz + float2(dot(p,axisX.xyz),dot(p,axisZ.xyz));
     bool cave = axisX.w == 1, marsh = axisX.w == 2;
-    float3 scatter = cave ? float3(.035,.186,.244) : marsh ? float3(.132,.221,.147) : float3(.042,.35,.438);
-    float haze = cave ? .29 : marsh ? .55 : .164;
-    // Preserve nearby faces and the color of bright collectibles in low light.
+    // The scene already includes the game's underwater fog. Add only a
+    // limited amount of scattering beyond the swimmer, preserving highlights
+    // even when a small stud is drawn over a much deeper background.
+    float3 scatter = cave ? float3(.085,.135,.215) : marsh ? float3(.132,.221,.147) : float3(.08,.30,.40);
+    float haze = cave ? .14 : marsh ? .55 : .085;
     float nearField = 1 - smoothstep(2.4,5.5,travel);
-    float bright = smoothstep(.16,.58,max(base.r,max(base.g,base.b)));
+    float bright = smoothstep(.12,.36,max(base.r,max(base.g,base.b)));
     float3 lit = base.rgb;
-    if (cave) lit *= 1 + nearField*(1-bright)*.88;
-    float path = (travel+.58*max(height,0)) * (1-nearField*(.24+.52*bright));
-    float3 tr = exp2(-haze*path*float3(2.3,1.05,.81));
-    float3 color = lerp(scatter,lit,tr);
+    if (cave) lit *= 1 + nearField*(1-bright)*.45;
+    float path = max(0, travel - 1.4);
+    float3 loss = 1 - exp2(-haze*path*float3(1.45,1.05,.88));
+    float3 color = lerp(lit,scatter,loss*(marsh ? .8 : .38)*(1-.88*bright));
     float light = cave ? .42 : marsh ? .29 : 1;
     float ca = Caustics(world + float2(.29,.13)*height,t);
     ca *= oB.y*light*smoothstep(.03,.25,height)*saturate((5.5-z)*.45)*exp2(-.52*abs(height));
@@ -65,7 +67,8 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
     float wave = dot(focus,float2(9.2,2.1)) + .62*sin(focus.y*4.8 + t*.61) + t*.32;
     float shaft = saturate(.48+.42*sin(wave)+.21*cos(wave*2.7-t*.85));
     shaft = shaft*shaft*exp2(-2*max(0,eye.y-up*1.65));
-    color += light*axisZ.w*(beams*.16+shaft*.74)*saturate(travel*.63)*float3(.145,.25,.23);
+    float3 rayTint = cave ? float3(.095,.145,.22) : float3(.145,.25,.23);
+    color += light*axisZ.w*(beams*.10+shaft*.52)*smoothstep(.6,3.2,travel)*rayTint;
     [loop] for (int b=0;b<trail.x;++b) {
         float4 bubble = bubbles[b];
         if (bubble.z > z) continue;

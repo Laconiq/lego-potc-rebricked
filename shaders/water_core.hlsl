@@ -58,17 +58,26 @@ sampler2D sZ : register(s15);
 float Z(float2 uv) { return tex2Dlod(sZ, float4(uv, 0, 0)).r; }
 float3 Scene(float2 uv) { return tex2Dlod(sScene, float4(uv, 0, 0)).rgb; }
 
+// Focus light along the curved boundaries between moving cells. Work in
+// seabed coordinates so the pattern stays put when the camera moves.
 float Caustic(float2 p, float t)
 {
-	float2 i = p; float c = 1;
-	[unroll] for (int n = 0; n < 4; n++)
+	p += 0.17 * sin(p.yx * 2.8 + float2(t, -t)) + 0.065 * sin(p * 4.3 - t);
+	float2 i = floor(p), f = frac(p);
+	float first = 4, second = 4;
+	[unroll] for (int y = -1; y <= 1; y++) [unroll] for (int x = -1; x <= 1; x++)
 	{
-		float k = t * (1.0 - 3.5 / (n + 1));
-		i = p + float2(cos(k - i.x) + sin(k + i.y), sin(k - i.y) + cos(k + i.x));
-		c += 1.0 / length(float2(p.x / (sin(i.x + k) / 0.005), p.y / (cos(i.y + k) / 0.005)));
+		float2 g = float2(x, y), cell = i + g;
+		float2 phase = frac(cell * float2(0.1031, 0.1137));
+		phase += dot(phase, phase.yx + 19.19);
+		phase = frac(phase * (phase.x + phase.y)) * 6.2831853;
+		float2 r = g + 0.5 + 0.34 * sin(phase + float2(t, -t * 0.82)) - f;
+		float d = dot(r, r);
+		second = min(second, max(first, d));
+		first = min(first, d);
 	}
-	c = 1.17 - pow(c / 4, 1.4);
-	return saturate(pow(abs(c), 8));
+	float gap = sqrt(second) - sqrt(first);
+	return (1 - smoothstep(0, 0.16, gap)) * smoothstep(0.06, 0.50, first);
 }
 
 float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 v2 : TEXCOORD2_centroid, float4 v3 : TEXCOORD3_centroid,
@@ -85,14 +94,54 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float2 uv = (vpos + 0.5) * gPix.xy;
 	float time = gUp.w, noise = Ign(vpos);
 
-	// Normal: the game's two layers, plus two finer ones; flattened in the distance against crawling.
+	// Use the undistorted depth for the shoreline. The swell builds up in
+	// open water, even when the camera is close to the surface.
+	float z0 = Z(uv), thick = max(0, z0 - P.z);
+	float depth = max(0, dot(P - EyePos(uv, z0), gUp.xyz));
+	float offshore = smoothstep(0.06, 1.65, depth);
+	float distant = smoothstep(4, 18, P.z);
 	float3 T = normalize(v2.xyz), B = normalize(v3.xyz), N0 = normalize(v1.xyz);
 	float2 a = (tex2D(sSurf, v4.xy).xy * 2 - 1) * mSurf.x, b = (tex2D(sVtf, v4.zw).xy * 2 - 1) * mVtf.x;
 	float2 d1 = tex2D(sSurf, v4.yx * 2.7 + time * float2(0.013, 0.021)).xy * 2 - 1, d2 = tex2D(sSurf, v4.xy * 5.3 - time * float2(0.027, 0.017)).xy * 2 - 1;
-	float2 w = a * 0.5 + b * 0.5 + (d1 * 0.30 + d2 * 0.16) * mSurf.x;
-	// Seen from afar, the small swell averages to zero: two wide waves take over.
+	float2 w = (a + b) * 0.30 + (d1 * 0.13 + d2 * 0.06) * mSurf.x;
 	float2 d3 = tex2D(sSurf, v4.yx * 0.23 + time * float2(0.004, -0.003)).xy * 2 - 1, d4 = tex2D(sSurf, v4.xy * 0.071 - time * float2(0.0015, 0.002)).xy * 2 - 1;
-	w += (d3 * 0.8 + d4 * 0.6) * mSurf.x * saturate(P.z * 0.05 - 0.15);
+	w *= lerp(0.48, 0.85, offshore) * (1 - 0.65 * distant);
+	w += (d3 * 0.50 + d4 * 0.36) * mSurf.x * (0.12 + 0.32 * offshore + 0.56 * distant);
+	// Fit the local seabed slope on a wider ring than the contact ripples.
+	// A beach has a continuous bottom. Floating strands have deep gaps
+	// between them, while a hull or a pier rises above the plane.
+	float2 slope = 0;
+	float bed = 0, bank = 0, solid = 0, continuity = 0;
+	[loop] for (int j = 0; j < 8; j++)
+	{
+		float sn, cs; sincos((j + noise) * 0.785398, sn, cs);
+		float3 probe = P + (gAxX.xyz * cs + gAxZ.xyz * sn) * 0.24;
+		float2 at = EyeUv(probe);
+		float h = dot(P - EyePos(at, Z(at)), gUp.xyz);
+		// Reject sudden depth jumps and scatter the samples around small objects.
+		float weight = 1 - smoothstep(0.10, 0.24, abs(h - depth));
+		float dh = (h - depth) * weight;
+		continuity += weight;
+		slope += float2(cs, sn) * dh;
+		bed += dh;
+		bank += 1 - smoothstep(0.10, 0.42, h);
+		solid += 1 - smoothstep(-0.14, -0.05, h);
+	}
+	float shoal = smoothstep(0.05, 0.20, length(slope)) * smoothstep(3.5, 6.5, continuity);
+	float2 seaward = slope / max(length(slope), 0.045);
+	float2 surface = World(P).xz;
+	// Phase increases with depth and time, so crests travel uphill. Shorter
+	// wavelengths in the shallows slow the front as it reaches the sand.
+	float coast = max(0, depth + bed * 0.075);
+	float drift = sin(dot(surface, float2(2.4, 1.7)) + 0.39 * time);
+	float phase = 17 * coast / (coast + 0.55) + time * 1.95 + 0.48 * drift;
+	float wave, crest;
+	sincos(phase, wave, crest);
+	float swell = shoal * (1 - smoothstep(0.30, 0.75, depth)) * (1 - distant);
+	float peak = smoothstep(0.48, 1, crest);
+	float rise = swell * (0.024 * crest + 0.014 * peak);
+	float3 tilt = (gAxX.xyz * seaward.x + gAxZ.xyz * seaward.y) * wave * (0.18 + 0.24 * peak) * swell;
+
 	// Objects piercing the surface: search all around for a scenery point resting on the water plane.
 	// In the distance (a docked ship seen from the pier), the collar widens to stay readable, up to four times.
 	float near_ = 0; float2 away = 0;
@@ -102,32 +151,38 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 		float sn, cs; sincos(o * 2.39996 + rot, sn, cs);
 		float rd = 0.14 * wide * sqrt((o + 0.5) / 14);
 		float3 q = P + (T * cs + B * sn) * rd;
-		float2 quv = EyeUv(q); float3 E = EyePos(quv, Z(quv)) - q;
-		float hh = saturate(1 - abs(E.z) / (0.075 * wide)) * saturate(1.15 - rd / (0.15 * wide));
+		float2 quv = EyeUv(q);
+		float hh = saturate(1 - abs(Z(quv) - q.z) / (0.075 * wide)) * saturate(1.15 - rd / (0.15 * wide));
 		near_ = max(near_, hh); away += float2(cs, sn) * hh;
 	}
-	near_ *= saturate(2 - P.z * 0.025);
-	float ring = sin(near_ * 26 + time * 5.5) * near_ * (1 - near_) * 4;
-	w += away / (length(away) + 0.3) * ring * 0.55;
-	float flat_ = 1 / (1 + P.z * 0.06);
-	float3 N = normalize(N0 + (T * w.x + B * w.y) * flat_);
-	float3 Nr = normalize(N0 + (T * w.x + B * w.y) * flat_ * 0.55);	// calmer, for readable reflections
+	float support = max(smoothstep(4, 7.5, bank), smoothstep(0.5, 2.5, solid));
+	near_ *= saturate(2 - P.z * 0.025) * lerp(0.15, 1, support);
+	float ring = sin(near_ * 12 + time * 3.5) * near_ * (1 - near_) * 4;
+	w += away / (length(away) + 0.3) * ring * 0.085;
+	float flat_ = rsqrt(1 + 4 * dot(w, w)) / (1 + P.z * 0.04);
+	float3 bend = (T * w.x + B * w.y) * flat_ + tilt;
+	float3 N = normalize(N0 + bend);
+	float3 Nr = normalize(N0 + bend * 0.67);	// calmer, for readable reflections
 
-	// What is seen through it: refraction proportional to the water thickness.
-	float z0 = Z(uv), thick = max(0, z0 - P.z);
-	float2 off = (N - N0).xy * float2(1, -1) * saturate(thick * 3) * 0.06 / max(P.z * 0.25, 0.6);
+	// Project the bend through the water column. Limit the displacement so
+	// submerged studs and fish keep their silhouettes.
+	float2 off = (N - N0).xy * float2(1, -1) / gInv.xy * min(0.014, 0.042 * thick / z0);
 	float2 ruv = saturate(uv + off); float z1 = Z(ruv);
-	if (z1 < P.z) { ruv = uv; z1 = z0; }
+	if (z1 < P.z || dot(P - EyePos(ruv, z1), gUp.xyz) < 0) { ruv = uv; z1 = z0; }
 	float3 Q = EyePos(ruv, min(z1, 400));
 	float len = max(0, length(Q) - length(P));
 	float3 floorC = Scene(ruv);
 	float sunL = dot(gSunC.rgb, 0.3333);
 
-	float depthV = max(0, dot(P - Q, gUp.xyz));
-	float3 wq = World(Q);
-	float ca = Caustic(fmod(abs(wq.xz) * 9.0, 6.2831853) - 250.0, time * 0.7 + 23.0);
-	ca *= oB.y * sunL * saturate(depthV * 18) * exp(-depthV * 0.7) * saturate(2.2 - P.z * 0.22);
-	floorC = floorC * (1 + ca * 1.8) + ca * gSunC.rgb * float3(0.16, 0.24, 0.22);
+	float depthV = max(0, dot(P - Q, gUp.xyz) + rise);
+	float day = Day();
+	float ca = oB.y * day * smoothstep(0.02, 0.22, depthV) * exp(-depthV * 0.58) * (1 - smoothstep(5, 13, P.z));
+	[branch] if (ca > 0.001)
+	{
+		float2 sunXZ = float2(dot(gSun.xyz, gAxX.xyz), dot(gSun.xyz, gAxZ.xyz));
+		ca *= Caustic((World(Q).xz - depthV * sunXZ * 0.75) * 5.3, time * 0.85);
+		floorC += ca * gSunC.rgb * (floorC * 0.60 + float3(0.015, 0.035, 0.04));
+	}
 
 #if defined(IN_TEXCOORD5) && defined(R_fs_fog_color2)
 	float trans = v5.x * v5.y;
@@ -137,7 +192,6 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 #endif
 	float3 deep = mTint.rgb * mExpo.y;
 	float dl = dot(deep, 0.3333);
-	float day = Day();
 	// Ambient light read from the image around the point: a swamp or a cave keeps dark water.
 	float3 ambC = floorC;
 	[unroll] for (int g = 0; g < 6; g++) { float sg, cg; sincos(g * 1.0472 + rot, sg, cg); ambC += min(Scene(saturate(uv + float2(cg, sg * 1.6) * 0.07)), 1); }
@@ -146,10 +200,12 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	deep = lerp(dl * ambC / max(amb, 0.001), deep, 0.45 + 0.55 * day);
 	deep = lerp(deep, dl * float3(0.35, 1.30, 1.35), 0.45 * day) * (1.15 + 0.75 * sunL) * lit;
 	deep = max(deep, float3(0.07, 0.33, 0.37) * day);		// turquoise, without betraying the level's hue
-	float3 absorb = exp(-lerp(len, depthV * 2.2, 0.6) * float3(1.15, 0.36, 0.30));
+	// The game already tints submerged scenery. Keep more of it in clear
+	// daylight, with stronger red absorption as the light path grows.
+	float path = lerp(max(0, len + rise / max(0.15, dot(V, gUp.xyz))), depthV * 2.2, 0.6);
+	float3 absorb = exp(-path * lerp(float3(1.15, 0.36, 0.30), float3(0.45, 0.135, 0.105), day));
 	deep *= min(1, 0.27 / max(dot(deep, 0.3333), 0.001));		// never milky, whatever the level's hue
-	float3 body = lerp(deep, floorC, absorb * (1 - mTint.a * 0.12));
-	body += ca * deep * 0.45;
+	float3 body = lerp(deep, floorC, absorb * (1 - mTint.a * 0.12 * saturate(path)));
 	// Light scattered in the waves facing the sun
 	float3 L = -normalize(gSun.xyz);
 	body += deep * gSunC.rgb * pow(saturate(dot(V, -L) * 0.5 + 0.5), 3) * saturate(dot(N - N0, V) * 2 + 0.2) * 0.6;
@@ -200,7 +256,7 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float3 refl = lerp(env, min(Scene(huv), 2.0), saturate(k));
 
 	float f1 = 1 - saturate(dot(Nr, V));
-	float F = max(0.04 + 0.96 * pow(f1, 4.0), lerp(pow(f1, max(mFres.z, 1)), 1, mFres.x) * 0.30);
+	float F = max(0.035 + 0.965 * pow(f1, 4.5), lerp(pow(f1, max(mFres.z, 1)), 1, mFres.x) * 0.22);
 	float3 c = lerp(body, refl, min(F * 0.95 * oB.x, 0.80));
 
 	// Sun glitter
@@ -208,27 +264,34 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float spec = pow(nh, 420) * 9.0 + pow(nh, 60) * 0.35;
 	c += gSunC.rgb * spec * saturate(dot(N0, L) * 4) * (0.15 + F);
 
-	// Foam at the shore and around objects: two ripples moving toward the edge
-	float2 wp = World(P).xz + (N - N0).xz * 0.02;
-	float nse = Cells(wp * 17, time * 0.7) * 0.85 + Cells(wp * 41 + 7, time * 1.1) * 0.45;
-	// In the distance, the fine lace crawls: a lace three times coarser takes over.
-	float far_ = saturate((wide - 1) * 0.5);	// 0 at 4 units, 1 from 12
-	[branch] if (far_ > 0) nse = lerp(nse, Cells(wp * 6 + 3, time * 0.5) * 0.85 + Cells(wp * 14 + 11, time * 0.8) * 0.45, far_);
-	float shore = saturate(1 - depthV / 0.075);
-	float wave = saturate(sin(depthV * 80 + time * 1.5 + nse * 3) * 0.5 + 0.5);
-	float cover = shore * (0.35 + 0.50 * wave);
-	// Living collar around characters, piers and rocks: solid against the object, lace beyond
-	cover = max(cover, near_ * (0.72 + 0.15 * far_ + 0.22 * sin(near_ * 24 + time * 4)));
-	float foam = smoothstep(0, 0.26, nse - lerp(1.02, 0.50, saturate(cover)) + 0.22 * far_ * near_) * saturate(cover * 4);	// never solid: the lace stays visible
-	foam = saturate(foam * oB.z);
-	c = lerp(c, float3(0.86, 0.90, 0.92) * (0.35 + 0.65 * sunL) * lerp(0.22, 1, max(day, lit * 0.6)) * mExpo.y, foam * 0.85 * saturate(v0.w + near_ * 2));
+	// A thin contact line on steep sides, a moving wash on sloping sand.
+	// Only evaluate the foam cells where something meets the surface.
+	float breaker = swell * (1 - smoothstep(0.09, 0.29, depth)) * peak * smoothstep(3, 6, bank);
+	float foam = 0;
+	[branch] if (oB.z > 0 && (near_ > 0.08 || depth < 0.08 || breaker > 0.01))
+	{
+		float2 wp = surface + w * 0.018 + seaward * wave * swell * 0.035;
+		float wash = (1 - smoothstep(0, 0.05, depth + rise)) * support;
+		float contact = smoothstep(0.10, 0.85, near_);
+		float cover = max(contact * smoothstep(0, 0.06, depth), wash * 0.72);
+		cover = max(cover, breaker * (0.80 + 0.14 * drift));
+		float coarse = Cells(wp * 9, time * 0.65);
+		float fine = Cells(wp * 31 + 7, time * 1.1);
+		float lace = lerp(coarse * 0.55 + fine * 0.60, coarse * 1.15, distant);
+		float bubbles = smoothstep(0.80, 1.04, lace + 0.40 * cover);
+		foam = saturate(oB.z * cover * (0.12 + 0.66 * bubbles + 0.10 * contact + 0.18 * breaker));
+		float3 white = float3(0.90, 0.97, 1) * (0.35 + 0.65 * sunL) * lerp(0.22, 1, max(day, lit * 0.6));
+		c = lerp(c, max(c, white * max(mExpo.y, day * 1.45)), foam * saturate(v0.w + near_ * 2));
+	}
 
 #ifdef LAYERS
 	float4 l1 = tex2D(sLay1, v4.zw), l0 = tex2D(sLay0, v4.xy) * mLay0; float la = saturate(l1.a * mLay1.a * vLay);
 	c = lerp(c, lerp(l0.rgb, l1.rgb, la) * vCol * mExpo.y, saturate(lerp(l0.a, la, la)) * 0.10);
 #endif
 	c = c * trans + fog;
-	c = lerp(Scene(uv), c, max(saturate(len * 60) * v0.w, foam * saturate(near_ * 3) * 0.9));		// soft edge, no cut line
+	// A trough exposes a strip of damp sand before the next crest rolls in.
+	float edge = smoothstep(-0.006, 0.006, depth + rise);
+	c = lerp(Scene(uv), c, edge * max(saturate(len * 60) * v0.w, foam * saturate(near_ * 3) * 0.9));
 #ifdef LAYERS
 	return float4(max(c, 0), 1);
 #else

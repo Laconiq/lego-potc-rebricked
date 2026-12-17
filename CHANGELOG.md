@@ -25,8 +25,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Water
 
+- **Clearer shallows** make fish and submerged studs easier to spot as sunlight ripples across the seabed. Waves roll
+  toward the beach, break into foam and draw back to reveal wet sand. Less foam gathers around floating seaweed.
 - When the camera dips below the surface, a ripple passes across the view and bubbles rise from the swimmer.
-  Shafts of light and moving reflections play across figures and scenery. Colors fade sooner in caves than in the port.
+  Shafts of light and moving reflections play across the seabed. Distant scenery fades into the blue while gold
+  and silver studs keep their color.
 - The open sea around ships no longer turns black with blue and purple shapes after playing several levels in a row.
 
 ## 0.9.1 (2026-12-17)

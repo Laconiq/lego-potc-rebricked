@@ -16,8 +16,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun rays, moving shadows in
   flickering lantern light and glossy LEGO plastic.
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
-- **Water**: reflections, clear shallows, shore foam and sun glitter on the open sea. Below the surface, moving light
-  plays across the seabed and swimmers, and distant colors fade.
+- **Clear water** reveals fish and submerged studs. Waves break along the shore and sunlight glitters farther out.
+  Below the surface, moving light plays across the seabed and swimmers, and distant colors fade.
 - **Optional HD texture pack**: minifigures, scenery, skies and clouds, vegetation that sways in the breeze, flames and
   smoke, sails, ship timbers and the whole interface.
 - **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
