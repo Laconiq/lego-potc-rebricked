@@ -16,7 +16,7 @@ To deliver from that worktree, without a PR: `git fetch origin && git rebase ori
 
 ## Build and look
 
-- `tools/dev.sh`, `ab.sh` and `tour.sh` act on the folder that contains them: run from a worktree, they build its sources
+- `tools/dev.sh`, `ab.sh`, `game.py` and `tour.py` act on the folder that contains them: run from a worktree, they build its sources
   and store images in its `captures/`. `tools/saves.sh` deliberately keeps a single save library, in the main folder: it
   survives the removal of the worktree.
 - The Steam-installed game is shared, and `tools/dev.sh build` copies the DLL and shaders into it: before using it or

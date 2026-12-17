@@ -459,7 +459,7 @@ test therefore changes neither the game mode, nor the settings, nor the player's
 launch, `tools/dev.sh start level=Hub_B window=1280`, or with `tools/dev.sh set pad=1`. Values are kept from one launch to
 the next; deleting `dev.ini` resets them.
 
-When the player is in a game, `dev.sh` and `tour.sh` refuse to act (exit code 3) instead of closing their game.
+When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3) instead of closing their game.
 
 - `tools/dev.sh`: build, start (game muted; `start sound` to hear it), stop, `fx` (hot-reloads shaders), shot, log.
 - With `pad=1`, `pad <buttons> <lx> <ly> <rx> <ry> <frames>` in `remaster/cmd.txt` drives the virtual controller.
@@ -467,7 +467,8 @@ When the player is in a game, `dev.sh` and `tour.sh` refuse to act (exit code 3)
   shorter press can be lost.
 - `tools\test_texts.bat`: every text of the mod menu (`src/texts.h`) in every language, each glyph already drawn by the
   game's font for that language, and the `LanguageVal` mapping of `tools/guides.json`.
-- `tools/ab.sh <name>`: original and remaster three frames apart. `tools/tour.sh <level>...`: the same over several levels.
+- `tools/ab.sh <name>`: original and remaster three frames apart. `python -B tools/tour.py [level...]`: the same, scene paused,
+  at the start of each level and at places far from it; sheets and `tour.tsv` in `captures/tour/`.
   `GAME=<folder>` before `dev.sh` or `ab.sh` targets an isolated copy of the game, whose exe may be renamed.
 - Before / after images (`media/`, shown at the top of this file and of the release notes): `nohud` in `remaster/cmd.txt`
   hides the interface in both modes (`hud on` shows it again). If the camera or the characters move, open the pause menu

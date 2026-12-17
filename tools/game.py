@@ -100,7 +100,7 @@ def variables():
 
 def until(test, seconds, what):
     """Repeats a reading until it suits; the game does not answer during a load."""
-    end, last = time.monotonic() + seconds, ""
+    end, last, check, seen = time.monotonic() + seconds, "", time.monotonic() + 2, running()
     while time.monotonic() < end:
         try:
             got = test()
@@ -108,7 +108,11 @@ def until(test, seconds, what):
                 return got
         except Refused as e:
             last = f" ({e})"
-            if not running():
+        if time.monotonic() > check:  # a game that closes will not answer any more: no need to wait for the end
+            check, was = time.monotonic() + 2, seen
+            seen = running()
+            if was and not seen:
+                last = " (the game closed)"
                 break
         time.sleep(0.1)
     raise Refused(f"{what}: not reached in {seconds:g} s{last}")
@@ -120,6 +124,8 @@ def playable(level, seconds):
         a = state()
         if a["level"].lower() != level.lower() or "x" not in a:
             return None
+        if a.get("riding") == "1":  # a swinging cage or a mount never stands still
+            return a
         time.sleep(0.3)
         b = state()
         return b if all(abs(float(a[k]) - float(b[k])) < 0.01 for k in "xyz" if k in b) and b["frame"] != a["frame"] and "x" in b else None
