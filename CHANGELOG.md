@@ -20,6 +20,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 - Dust catches the light in the Port Royal forge. Pollen, insects and falling leaves drift through the jungle,
   fireflies glow in the marsh and embers fade to ash above the fires at Port Royal.
+- Lanterns cast light farther across walls. A minifigure passing in front of a flame casts a moving shadow
+  that sways with the flame.
 
 ### Water
 

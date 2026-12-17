@@ -13,8 +13,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
 
 - **Sharper, richer image**: rendered at up to 200% of the screen resolution, in HDR, with filmic colors and smoothed edges.
 - **Detailed models at any distance**: characters no longer switch to simpler models away from the camera.
-- **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun rays, flickering lanterns and glossy
-  LEGO plastic.
+- **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun rays, moving shadows in
+  flickering lantern light and glossy LEGO plastic.
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
 - **Water**: reflections, clear shallows, shore foam and sun glitter on the open sea. Below the surface, moving light
   plays across the seabed and swimmers, and distant colors fade.
@@ -73,6 +73,12 @@ ubershaders at startup with `D3DXCompileShader`: the DLL intercepts the call, co
 - Same category: `hudopacity` (30 to 100), `hudhide` (1: panel hidden 5 s after the last change of health, studs or
   character) and `hudedges` (1: panels at the edges of the image beyond 16:9). Opacity and hiding go through the game's
   function that gives each panel's opacity (`src/join.h`). Compass items and hint messages do not depend on it.
+
+## Lantern shadows
+
+Each lantern tests two paths from the visible surface to the flickering flame against the current view's depth
+texture. A blocker only cuts the light from that flame. Parts of a figure hidden behind scenery or outside the
+view can be missing from the shadow. The effect fades near the screen edge.
 
 ## Particle fading, lighting and density
 
