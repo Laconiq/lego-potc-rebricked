@@ -79,13 +79,13 @@ Out main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 
 	float3 body = base.rgb * vCol;
 
 	float3 R = reflect(-V, Nr); R = normalize(R + N0 * max(0, 0.02 - dot(R, N0)));
-	float3 sky = texCUBE(sEnv, -(mEnv0.xyz * R.x + mEnv1.xyz * R.y + mEnv2.xyz * R.z)).rgb * mEnvP.y * mSpec.rgb * mSpecP.y;
+	float3 sky = texCUBE(sEnv, mEnv0.xyz * R.x + mEnv1.xyz * R.y + mEnv2.xyz * R.z).rgb * mEnvP.y * mSpec.rgb * mSpecP.y;
 	float f1 = 1 - saturate(dot(Nr, V)), F = lerp(pow(f1, max(mFres.z, 1)), 1, mFres.x);
 	float3 c = body * (1 - 0.5 * F * oB.x) + sky * F * lerp(1, 1.25, oB.x);
 
-	// Light path of the sun or the moon
+	// Light path of the sun or the moon. Its wide glow stays low: the reflected sky already holds the halo around them.
 	float3 L = -normalize(gSun.xyz), H = normalize(L + V); float nh = saturate(dot(N, H));
-	c += gSunC.rgb * (pow(nh, 240) * 1.5 + pow(nh, 36) * 0.22) * saturate(dot(N0, L) * 4) * (0.10 + F) * oB.x;
+	c += gSunC.rgb * (pow(nh, 240) * 1.5 + pow(nh, 36) * 0.12) * saturate(dot(N0, L) * 4) * (0.10 + F) * oB.x;
 	// Light passing through the crests
 	float crest = saturate(dot(w, w) * 1.4 / max(mSurf.x * mSurf.x, 0.01));
 	c += body * gSunC.rgb * crest * 0.35;
