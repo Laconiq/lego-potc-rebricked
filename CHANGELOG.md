@@ -9,6 +9,7 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Detailed models at any distance**: characters, what they carry and some scenery objects keep their full model, with
   rounder hands, hats and hair. The original game switched to simpler models a few steps from the camera, even for your
   own character.
+- Moving characters and scenery keep the same colors as the rest of the shot, including during cutscenes.
 
 ### Comfort
 
@@ -27,6 +28,7 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 - **Clearer shallows** make fish and submerged studs easier to spot as sunlight ripples across the seabed. Waves roll
   toward the beach, break into foam and draw back to reveal wet sand. Less foam gathers around floating seaweed.
+  In dark water, submerged studs keep their color without a pale ring around them.
 - When the camera dips below the surface, a ripple passes across the view and bubbles rise from the swimmer.
   Shafts of light and moving reflections play across the seabed. Distant scenery fades into the blue while gold
   and silver studs keep their color.

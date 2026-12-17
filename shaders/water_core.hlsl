@@ -192,11 +192,30 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 #endif
 	float3 deep = mTint.rgb * mExpo.y;
 	float dl = dot(deep, 0.3333);
-	// Ambient light read from the image around the point: a swamp or a cave keeps dark water.
+	// Estimate local light over a disk. A fixed sampling radius draws a
+	// bright ring around every stud. Keep foreground silhouettes and
+	// isolated highlights out of the estimate, especially in dark caves.
 	float3 ambC = floorC;
-	[unroll] for (int g = 0; g < 6; g++) { float sg, cg; sincos(g * 1.0472 + rot, sg, cg); ambC += min(Scene(saturate(uv + float2(cg, sg * 1.6) * 0.07)), 1); }
+	[branch] if (day < 1) // Full sun overrides the ambient estimate.
+	{
+		float weightSum = 1;
+		float jitter = Ign(vpos.yx + 17);
+		[unroll] for (int g = 0; g < 6; g++)
+		{
+			float sg, cg; sincos(g * 2.39996 + rot, sg, cg);
+			float radius = sqrt((g + jitter) / 6);
+			float2 at = saturate(uv + float2(cg * gPix.w / gPix.z, sg) * (0.112 * radius));
+			float3 sampleC = min(Scene(at), 1);
+			float3 delta = sampleC - floorC;
+			float below = dot(P - EyePos(at, Z(at)), gUp.xyz);
+			float weight = smoothstep(0, 0.035, below) / (1 + 80 * dot(delta, delta));
+			ambC += sampleC * weight;
+			weightSum += weight;
+		}
+		ambC /= weightSum;
+	}
 	float amb = dot(ambC, 0.3333);
-	float lit = saturate(max(day * 1.6, amb / 7 * 2.4));
+	float lit = saturate(max(day * 1.6, amb * 2.4));
 	deep = lerp(dl * ambC / max(amb, 0.001), deep, 0.45 + 0.55 * day);
 	deep = lerp(deep, dl * float3(0.35, 1.30, 1.35), 0.45 * day) * (1.15 + 0.75 * sunL) * lit;
 	deep = max(deep, float3(0.07, 0.33, 0.37) * day);		// turquoise, without betraying the level's hue
@@ -227,7 +246,7 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	env = max(env, lerp(float3(0.66, 0.78, 0.84), float3(0.30, 0.54, 0.74), saturate(dot(R, gUp.xyz) * 1.6)) * day * 0.72);
 	env *= 0.72 / (1 + 0.60 * dot(env, 0.3333));
 	// At night, the fallback sky must not be brighter than the scenery, otherwise reflections make patches there.
-	env *= lerp(min(1, (amb / 7 * 1.3 + 0.015) / max(dot(env, 0.3333), 0.001)), 1, day);
+	env *= lerp(min(1, (amb * 1.3 + 0.015) / max(dot(env, 0.3333), 0.001)), 1, day);
 	float t = 0.015 * P.z + 0.01, prev = 0, hit = 0; float2 huv = 0;
 	float s = t * (0.6 + 0.8 * noise); t = s;
 	[loop] for (int i = 0; i < 18; i++)

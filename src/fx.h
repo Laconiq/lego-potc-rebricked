@@ -85,6 +85,7 @@ static HRESULT STDMETHODCALLTYPE H_SetTex(Dev *d, DWORD i, IDirect3DBaseTexture9
 }
 static HRESULT STDMETHODCALLTYPE H_SetRT(Dev *d, DWORD i, IDirect3DSurface9 *s) {
     if (g_inner) return o_SetRT(d, i, s);
+    if (g_pendingDown && i == 0) FinishView(d);
     auto w = TwinSurf(s);
     HRESULT hr = o_SetRT(d, i, w ? w : s);
     if (i == 0) { g_vs = ScaleOf(w ? w : s); IDirect3DSurface9 *b = nullptr; d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &b); g_onBack = b == s; if (b) b->Release(); }
@@ -190,6 +191,7 @@ static struct SceneProbe {
 } g_probe;
 static IDirect3DStateBlock9 *g_sb;
 static void FxRelease(bool shaders) {
+    g_pendingDown = false;
     g_probe.Clear();
     g_wet = {};
     g_smokeSun.Clear();
@@ -521,6 +523,55 @@ static IDirect3DTexture9 *BloomPass(Dev *d, IDirect3DBaseTexture9 *scene, UINT w
 }
 #include "ambient.h"
 #include "dive.h"
+// The game redraws moving objects after composition. At screen resolution
+// their depth tests hit the wrong part of the supersampled depth buffer.
+// Keep this pass at scene resolution and blur the graded image (s1).
+template<class Draw> static bool MotionDraw(Dev *d, Draw draw) {
+    auto h = g_hash.find(g_cur);
+    if (h == g_hash.end() || (h->second != 0x3a251c60fd75ea3aull && h->second != 0x8a4e83f0976ffcb5ull)) return false;
+    IDirect3DBaseTexture9 *prev = nullptr;
+    d->GetTexture(1, &prev);
+    o_SetTex(d, 1, g_rt[2].t);
+    draw();
+    o_SetTex(d, 1, prev);
+    if (prev) prev->Release();
+    return true;
+}
+static void FinishView(Dev *d) {
+    g_pendingDown = false;
+    IDirect3DSurface9 *bb = nullptr, *ds = nullptr;
+    if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &bb))) return;
+    // The game may already have set up a viewport for its next draw.
+    D3DVIEWPORT9 vp;
+    bool restore = SUCCEEDED(H_GetVP(d, &vp));
+    RECT sc;
+    bool clipped = SUCCEEDED(d->GetScissorRect(&sc));
+    float k = 1 / g_vs;
+    g_inner = true;
+    d->GetDepthStencilSurface(&ds);
+    o_SetDS(d, nullptr);
+    o_SetRT(d, 0, bb);
+    g_vs = 1;
+    Save(d); PassState(d);
+    float o[] = {1.f / g_bbw, 1.f / g_bbh, (float)g_bbw, (float)g_bbh};
+    d->SetPixelShaderConstantF(217, o, 1); OptConstants(d);
+    Samp(d, 0, g_rt[3].t, D3DTEXF_LINEAR); o_SetPS(d, PS(d, "down")); Quad(d, g_bbw, g_bbh);
+    o_SetDS(d, ds); g_sb->Apply();
+    if (restore) o_SetVP(d, &vp);
+    if (clipped) {
+        RECT r = {Sc(sc.left, k), Sc(sc.top, k), Sc(sc.right, k), Sc(sc.bottom, k)};
+        o_SetSc(d, &r);
+    }
+    if (ds) ds->Release();
+    bb->Release();
+    g_inner = false;
+    HudComposed(d);
+}
+static HRESULT(STDMETHODCALLTYPE *o_EndScene)(Dev *);
+static HRESULT STDMETHODCALLTYPE H_EndScene(Dev *d) {
+    if (g_pendingDown) FinishView(d);
+    return o_EndScene(d);
+}
 // Final image, just before the interface: bloom, filmic grading then antialiasing. In split screen, once per view, in its area.
 static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     auto grade = PS(d, "grade"), aa = PS(d, "fxaa"), dn = PS(d, "down");
@@ -530,6 +581,7 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     D3DSURFACE_DESC q; rt->GetDesc(&q); UINT bw = q.Width, bh = q.Height, w = Up(bw), h = Up(bh);
     Target T = RT(d, 3, w, h, D3DFMT_A16B16G16R16F);
     Target L = RT(d, 2, w, h, D3DFMT_A16B16G16R16F);
+    if (!T.s || !L.s) { rt->Release(); g_inner = false; return false; }
     Save(d);
     IDirect3DBaseTexture9 *scene = nullptr; d->GetTexture(0, &scene);
     float c[4] = {1.0f / w, 1.0f / h, (float)w, (float)h}; d->SetPixelShaderConstantF(216, c, 1); OptConstants(d);
@@ -561,15 +613,23 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     o_SetRT(d, 0, L.s); Samp(d, 0, input, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
     o_SetTex(d, 0, nullptr);
     o_SetRT(d, 0, T.s); Samp(d, 0, L.t, D3DTEXF_LINEAR); o_SetPS(d, aa); Quad(d, w, h);
-    float o[4] = {1.0f / bw, 1.0f / bh, (float)bw, (float)bh}; d->SetPixelShaderConstantF(217, o, 1);
-    o_SetRT(d, 0, rt);
-    if (n <= 2) { Samp(d, 0, T.t, D3DTEXF_LINEAR); o_SetPS(d, dn); Quad(d, bw, bh); o_SetDS(d, ds); }
-    else {  // game mesh: the half screen of this view
+    if (n <= 2) {
+        o_SetDS(d, ds); g_sb->Apply();
+        g_vs = ScaleOf(T.s);
+        D3DVIEWPORT9 vp = {0, 0, w, h, 0, 1};
+        o_SetVP(d, &vp);
+        RECT sc = {0, 0, (LONG)w, (LONG)h};
+        o_SetSc(d, &sc);
+        g_pendingDown = true;
+    } else {  // game mesh: the half screen of this view
+        float o[4] = {1.0f / bw, 1.0f / bh, (float)bw, (float)bh};
+        o_SetRT(d, 0, rt);
         o_SetDS(d, ds); g_sb->Apply();
         d->SetPixelShaderConstantF(217, o, 1); OptConstants(d); Samp(d, 0, T.t, D3DTEXF_LINEAR); o_SetPS(d, dn); o_DP(d, t, s, n);
+        g_sb->Apply();
     }
     if (ds) ds->Release();
-    g_sb->Apply(); if (scene) scene->Release(); rt->Release();
+    if (scene) scene->Release(); rt->Release();
     g_inner = false;
     return true;
 }
@@ -731,6 +791,7 @@ static void FxToggled(Dev *d) {
     }
 }
 static void FxHooks(Dev *d) {
+    Hook(d, 42, H_EndScene, o_EndScene);
     Hook(d, 23, H_CreateTex, o_CreateTex); Hook(d, 65, H_SetTex, o_SetTex); Hook(d, 37, H_SetRT, o_SetRT); Hook(d, 39, H_SetDS, o_SetDS);
     Hook(d, 47, H_SetVP, o_SetVP); Hook(d, 48, H_GetVP, o_GetVP); Hook(d, 75, H_SetSc, o_SetSc); Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 43, H_Clear, o_Clear); Hook(d, 34, H_SR, o_SR); Hook(d, 69, H_SetSS, o_SetSS); Hook(d, 118, H_CreateQuery, o_CreateQuery);
 }
