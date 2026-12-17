@@ -39,6 +39,10 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 
 *Gibbs' jacket and Will's shirt, in Upriver.*
 
+![The soldiers' uniforms now continue onto their legs, in Dutchman Escape](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797509778-1833427793.jpg)
+
+*The soldiers' uniforms now continue onto their legs, in Dutchman Escape.*
+
 - **New printing on 83 outfits**: jackets, shirts and uniforms now continue onto the hips and legs, which used to be plain.
 - **541 drawings redone in HD**: jacket embroidery, faces, beards, belts and hat patterns, in game and in cutscenes.
 
