@@ -71,7 +71,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
 - **Clear water** reveals fish and submerged studs. Waves break along the shore and sunlight glitters farther out.
   Below the surface, moving light plays across the seabed and swimmers, and distant colors fade.
-- The **optional HD texture pack** adds detail to minifigures, animals, pirate equipment, the Dead Man's Chest,
+- The **optional HD texture pack** adds detail to minifigures, hats, animals, pirate equipment, the Dead Man's Chest,
   scenery, skies and clouds, flames and smoke, sails, ship timbers and the interface. Plants sway and part around characters.
 - **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
   original game.
@@ -178,16 +178,20 @@ The proxy compares the size, the DXT format and the SHA-256 of the texture's fir
 loads the matching PNG or DDS files. Identical textures share an entry and empty textures are skipped. Without a pack, or
 if loading fails, the game keeps the originals. The log `remaster/remaster.log` lists the replacements made.
 
-### Animal and prop prints
+### Animal, prop and minifigure prints
 
 On the build machine, install Node.js, Edge and Playwright (`npm install --prefix build --no-save playwright`).
 Refresh an existing batch with `python -B tools/ui_hd.py --missing`. The prop renderer uses the SVGs in
 `assets/props/`, the original compass face and four HD icons to prepare the prints in `extracted/ui/<model>/prints/`.
 For a custom batch, pass the model name to `node tools/prop_art.cjs <model>` and `--model <model>` to both pack scripts.
 
-`tools/animals.py` projects the 32 designs in `assets/animals/` and five prop prints onto full-detail PC models. Run it
-with NumPy, Pillow and the original archives available to `tools/dat.py`. Ship the whole `build/ui/animals/` directory.
-The index matches parts by draw range and a hash of vertex data. The depth maps keep ink off hidden surfaces.
+`tools/animals.py` projects 32 animal designs and five prop prints onto full-detail PC models. It also runs
+`tools/hats.py` for the eight designs in `assets/hats/`. Use NumPy, Pillow and the original archives available to
+`tools/dat.py`. Ship both `build/ui/animals/` and `build/ui/hats/` with their indexes and depth maps.
+
+The indexes match parts by draw range and a hash of vertex data. Blackbeard and Davy Jones share the same hat mesh.
+The diffuse texture selects their respective designs. Depth maps keep ink off hidden surfaces, while the sword
+carries the same engraving on both sides.
 The proxy passes the unanimated position to the material shader, blends the print into the plastic color and leaves
 lighting and skinning to the game. It loads the textures on first use and evicts unused pairs after 300 frames.
 The main body of the Kraken keeps its original finish.

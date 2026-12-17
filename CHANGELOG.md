@@ -143,6 +143,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **HD skies**: the texture pack refines clouds and gradients on 61 sky images, with panoramas up to 4,096 pixels wide.
 - **HD minifigures**: the texture pack refines 541 drawings, from jacket embroidery to beards and hat patterns, in game and
   in cutscenes.
+- **Hats and accessories** in the HD pack include crossed stitches on Jack's tricorn, a buckle on Barbossa's hat,
+  brass trim and braid rings for Blackbeard, shells for Davy Jones and cockades on soldiers' hats.
 - **Animal prints** in the HD pack add spots to pigs and goats, feathers to chickens and parrots, scales to
   crocodiles and bright eyes to both tarantulas. The prints move with the pieces and keep the shine of the plastic.
 - **Printed outfits**: on 83 outfits of the HD pack, jackets, shirts and uniforms now continue onto the hips and legs, which

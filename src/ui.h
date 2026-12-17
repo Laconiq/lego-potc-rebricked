@@ -18,7 +18,7 @@ static bool enabled = true, hasFoliage, hasSails;
 namespace Ui {
 static unsigned checked, failed, loaded, swaps;
 static std::unordered_map<DWORD, std::unordered_map<std::string, std::string>> files;
-enum State { Pending, Shared, Controller, Sail, Left, Right, Bottom, Top, Center };
+enum State { Pending, Shared, Controller, Sail, Blackbeard, DavyJones, Left, Right, Bottom, Top, Center };
 static State leaf[16];
 static bool sail5;
 static std::unordered_map<Texture *, State> candidates;
@@ -127,6 +127,10 @@ static bool Attach(Dev *d, IDirect3DTexture9 *src, State &state) {
         file == "controls-buttons_onlive.png") alt = "dual-" + file;
     if (file == "controls-controller_360_english.png") alt = "controls-controller_ps3_english.png";
     state = alt.empty() ? Shared : Controller;
+    // The two captains share the same hat mesh. Its diffuse texture identifies the print.
+    if (file == "minifigs-hat_blackbeard-hat_blackbeard_512.png") state = Blackbeard;
+    if (file == "minifigs-hat_daveyjones-hat_davyjones_512.png" ||
+        file == "minifigs-davyjones_heart-hat_daveyjones_256.png") state = DavyJones;
     if (file.rfind("sail-", 0) == 0) state = Sail;
     if (file.rfind("foliage-left-", 0) == 0) state = Left;
     if (file.rfind("foliage-right-", 0) == 0) state = Right;

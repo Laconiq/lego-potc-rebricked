@@ -1,4 +1,4 @@
-"""Prepare animal and prop prints in the HD pack from the PC models and original artwork."""
+"""Prepare animal, prop and minifigure prints in the HD pack from the PC models and original artwork."""
 
 import argparse
 import math
@@ -8,6 +8,7 @@ import struct
 from pathlib import Path
 
 import dat
+import hats
 import numpy as np
 from PIL import Image
 
@@ -366,6 +367,7 @@ def build(dest, model_name):
         "".join(f"{key} {row}\n" for key, row in sorted(records.items())), encoding="ascii"
     )
     print(f"{len(records)} pieces in {folder}")
+    hats.build(dest, depth_buffer)
 
 
 if __name__ == "__main__":

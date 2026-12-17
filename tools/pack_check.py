@@ -57,6 +57,17 @@ def check(ui):
         if len(prints - props) != 32 or len({tuple(row[:4]) for row in parts}) != 750 or len(parts) != 750:
             errors.append(f'animals/index.txt: expected 750 unique parts for 37 prints, got {len(parts)} for {len(prints)}')
         listed.update(f'animals/{name}{suffix}.png' for name in prints for suffix in ('', '-depth'))
+        listed.add('hats/index.txt')
+        hats = entries(ui / 'hats/index.txt', {30})
+        expected = {'sparrow', 'barbossa', 'blackbeard', 'davyjones', 'braids', 'redcoat', 'blade', 'hilt'}
+        if sorted(row[4] for row in hats) != sorted(expected):
+            errors.append('hats/index.txt: expected one entry per hat and accessory')
+        else:
+            # Only the two pirate captains share a mesh and its projection.
+            shared = [row[:4] + row[5:] for row in hats if row[4] in ('blackbeard', 'davyjones')]
+            if shared[0] != shared[1] or len({tuple(row[:4]) for row in hats}) != len(expected) - 1:
+                errors.append('hats/index.txt: inconsistent shared tricorn')
+        listed.update(f'hats/{name}{suffix}.png' for name in expected for suffix in ('', '-depth'))
         for side, want in SIDES.items():
             rows = entries(ui / side, {3, 4} if side.startswith('costumes/') else {5})
             if len(rows) != want:
