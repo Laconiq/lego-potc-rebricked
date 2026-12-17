@@ -72,8 +72,8 @@ If Nexus asks to sign in, Bastien does it.
 6. Save each tab, wait for "Mod saved successfully", reload and check the values. The page moves while it saves: a click by
    coordinates can miss, so use the button's reference.
 
-Go slowly: a fast series of title changes was answered "Request failed (403)", while the page showed them as saved. Only a
-reload tells what was kept. Open the public "Files" tab too: Nexus quarantines an installer (.exe) until its support has
+Some image titles are refused with "Request failed (403)", even one at a time, while the page shows them as saved (cause
+unknown, 2026-12-17). Only a reload tells what was kept. Do not insist: a title is optional. Open the public "Files" tab too: Nexus quarantines an installer (.exe) until its support has
 reviewed it; say so to Bastien, and never write to the support without an explicit go.
 
 A published page shows saved changes at once. If it is still "Unpublished", ask Bastien before clicking "Publish".
