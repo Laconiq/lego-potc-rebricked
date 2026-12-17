@@ -112,6 +112,57 @@ static Piece *Match(IDirect3DVertexBuffer9 *src, UINT b, UINT v, UINT n, UINT st
     return index && index <= group.size() ? &group[index - 1] : nullptr;
 }
 
+// Rigid props with separate float3 positions and packed normal/BGRA.
+static Piece *SplitMatch(Dev *d, IDirect3DVertexBuffer9 *src, UINT b, UINT v, UINT n, std::vector<Piece> &group) {
+    if (!group.front().art->accessory) return nullptr;
+    IDirect3DVertexBuffer9 *attr = nullptr;
+    UINT offset, stride;
+    if (FAILED(d->GetStreamSource(1, &attr, &offset, &stride)) || !attr) return nullptr;
+    // Cache on the immutable buffers themselves. A different pairing invalidates the result.
+    struct Link { Key serial; UINT index; };
+    static Key next = 0;
+    GUID id = {b, WORD(v), WORD(n), {0x13,0x71,0x31,0x88,0xb7,0x09,0x55,BYTE(stride)}};
+    Link link{};
+    Key serial = 0;
+    DWORD size = sizeof link, other = sizeof serial;
+    if (!offset && stride >= 8 && stride <= 64 && src != attr &&
+        SUCCEEDED(src->GetPrivateData(id, &link, &size)) && size == sizeof link &&
+        SUCCEEDED(attr->GetPrivateData(id, &serial, &other)) && other == sizeof serial && link.serial == serial) {
+        attr->Release();
+        return link.index && link.index <= group.size() ? &group[link.index - 1] : nullptr;
+    }
+    Piece *match = nullptr;
+    D3DVERTEXBUFFER_DESC pos{}, aux{};
+    if (src != attr && !offset && stride >= 8 && stride <= 64 && SUCCEEDED(src->GetDesc(&pos)) && SUCCEEDED(attr->GetDesc(&aux)) &&
+        pos.Pool == D3DPOOL_MANAGED && aux.Pool == D3DPOOL_MANAGED && !pos.Usage && !aux.Usage &&
+        (b+v)*12 <= pos.Size && (b+v)*stride <= aux.Size) {
+        void *a, *c;
+        if (SUCCEEDED(src->Lock(b*12, v*12, &a, D3DLOCK_READONLY))) {
+            if (SUCCEEDED(attr->Lock(b*stride, v*stride, &c, D3DLOCK_READONLY))) {
+                Key hash = 14695981039346656037ull;
+                auto p = (const unsigned char *)a;
+                auto q = (const unsigned char *)c;
+                for (UINT i = 0; i < v; ++i, p += 12, q += stride) {
+                    for (int j = 0; j < 12; ++j) hash = (hash ^ p[j]) * 1099511628211ull;
+                    for (int j = 4; j < 8; ++j) hash = (hash ^ q[j]) * 1099511628211ull;
+                }
+                attr->Unlock();
+                link = {++next, 0};
+                for (UINT i = 0; i < group.size(); ++i) if (group[i].hash == hash) {
+                    link.index = i + 1;
+                    match = &group[i];
+                    break;
+                }
+                src->SetPrivateData(id, &link, sizeof link, 0);
+                attr->SetPrivateData(id, &link.serial, sizeof link.serial, 0);
+            }
+            src->Unlock();
+        }
+    }
+    attr->Release();
+    return match;
+}
+
 // Splice a short SM3 fragment into the live program. Reject other passes
 // and any variant that already uses a register needed by the fragment.
 static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
@@ -120,6 +171,7 @@ static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
     // and highlight from material constants instead of vertex color.
     bool glass = prop && g_hash[g_cur] == 0x14e85f607f6ca818ULL;
     bool steel = prop && g_hash[g_cur] == 0xa9571699c4804f5bULL;
+    bool shadowMap = !vs && textured && g_hash[g_cur] == 0xa598e648be799997ULL;
     size_t at = 0, afterTint = 0;
     int base = -1;
     int color = -1;
@@ -136,7 +188,8 @@ static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
                 DWORD &x = code[j];
                 int reg = x & 2047, type = ((x >> 28) & 7) | ((x >> 8) & 24);
                 if (vs && type == D3DSPR_OUTPUT && reg == 10) return false;
-                if (!vs && ((type == D3DSPR_INPUT && reg == 9) || (type == D3DSPR_SAMPLER && reg >= 14) ||
+                if (!vs && ((type == D3DSPR_INPUT && reg == 9) ||
+                    (type == D3DSPR_SAMPLER && reg >= 14 && !(shadowMap && reg == 15)) ||
                     (type == D3DSPR_TEMP && reg >= (prop ? 27 : 28)) || (type == D3DSPR_CONST && reg >= 216))) return false;
                 if (op == D3DSIO_DCL) {
                     int usage = code[i+1] & 31, index = (code[i+1] >> 16) & 15;
@@ -171,7 +224,9 @@ static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
         // c216..218: piece -> model. c219..221: model -> ink UV and
         // depth. Fold side views at the middle plane, then reject hidden faces.
         std::string input = steel ? "c4" : "v" + std::to_string(color);
-        source = "ps_3_0\ndcl_texcoord7 v9\ndcl_2d s14\ndcl_2d s15\n"
+        source = "ps_3_0\ndcl_texcoord7 v9\ndcl_2d s14\n";
+        if (!shadowMap) source += "dcl_2d s15\n";
+        source +=
             "dp4 r28.x, v9, c216\ndp4 r28.y, v9, c217\ndp4 r28.z, v9, c218\n"
             "mov r28.w, c222.z\nmul r29.x, r28.x, c222.x\nmax r28.x, r28.x, r29.x\n"
             "dp4 r29.x, r28, c219\ndp4 r29.y, r28, c220\ndp4 r29.z, r28, c221\n";
@@ -184,7 +239,9 @@ static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
             "mul r27.z, r28.x, r28.x\nmad r27.z, r28.z, r28.z, r27.z\nadd r27.z, r27.z, -c223.w\n"
             "texld r31, r27, s14\n";
         else source += "texld r31, r29, s14\n";
-        source += "texld r28, r29, s15\n"
+        // The apple uses s15 for shadows and has a constant accept mask.
+        source += shadowMap ? "mov r28.x, r29.z\n" : "texld r28, r29, s15\n";
+        source +=
             "add r29.z, r29.z, -r28.x\nabs r29.z, r29.z\nadd r29.z, c222.y, -r29.z\n"
             "add r28.xy, c222.z, -r29\nmin r28.xy, r28, r29\n"
             "min r28.x, r28.x, r28.y\nmin r29.z, r29.z, r28.x\n";
@@ -283,8 +340,13 @@ static Print *Resolve(Dev *d, Print *art, UINT vertices) {
     indices->Release();
     return art;
 }
+#if defined(PRINT_STAGE) && !defined(RELEASE)
+#include "print_stage.h"
+#endif
 static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n, HRESULT &hr) {
-#ifndef RELEASE
+#if defined(PRINT_STAGE) && !defined(RELEASE)
+    if (!enabled && PrintStage::selected.empty()) return false;
+#elif !defined(RELEASE)
     if (!enabled) return false;
 #endif
     if (pieces.empty() || !g_enabled || !Ui::enabled || g_inner || !g_cur || t != D3DPT_TRIANGLELIST ||
@@ -295,16 +357,33 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
     UINT offset, stride;
     if (FAILED(d->GetStreamSource(0, &src, &offset, &stride)) || !src) return false;
     Piece *p = !offset && stride >= 16 && stride <= 64 ? Match(src, b, v, n, stride, it->second) : nullptr;
+    if (!offset && stride == 12) p = SplitMatch(d, src, b, v, n, it->second);
     src->Release();
     Print *art = p ? Resolve(d, p->art, v) : nullptr;
     if (!art) return false;
+    auto shader = g_hash.find(g_cur);
+    bool prop = art->prop || (art->accessory && shader != g_hash.end() && shader->second == 0xa9571699c4804f5bULL);
+#if defined(PRINT_STAGE) && !defined(RELEASE)
+    static std::set<std::string> seen;
+    if (shader != g_hash.end() && seen.insert(art->name + Hex(shader->second)).second)
+        Log("proof %s ps=%s stride=%u index=%u", art->name.c_str(), Hex(shader->second).c_str(), stride, s);
+    PrintStage::Move moved(d, art->name);
+    if (!enabled || (!PrintStage::selected.empty() && PrintStage::selected != art->name)) {
+        hr = o_DIP(d, t, b, m, v, s, n);
+        return true;
+    }
+#endif
     PS *ps = nullptr;
     d->GetPixelShader(&ps);
     if (!ps) return false;
-    auto shader = g_hash.find(g_cur);
     bool textured = art->accessory && shader != g_hash.end() && shader->second == 0x6e97599c92b2090eull;
-    auto &cache = textured ? diffuse : (art->prop ? propPixel : pixel);
-    PS *ink = Variant(d, ps, cache, false, art->prop, textured);
+    int samplers = 2;
+    if (art->name == "apple" && shader != g_hash.end() && shader->second == 0xa598e648be799997ULL) {
+        samplers = 1;
+        textured = true;
+    }
+    auto &cache = textured ? diffuse : (prop ? propPixel : pixel);
+    PS *ink = Variant(d, ps, cache, false, prop, textured);
     VS *vs = nullptr;
     if (ink) d->GetVertexShader(&vs);
     VS *bind = vs ? Variant(d, vs, vertex, true) : nullptr;
@@ -313,7 +392,7 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
         const D3DSAMPLERSTATETYPE ss[] = {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER, D3DSAMP_ADDRESSU, D3DSAMP_ADDRESSV, D3DSAMP_SRGBTEXTURE};
         DWORD old[2][6];
         IDirect3DBaseTexture9 *ot[2] = {};
-        for (int i = 0; i < 2; ++i) {
+        for (int i = 0; i < samplers; ++i) {
             d->GetTexture(14 + i, &ot[i]);
             for (int j = 0; j < 6; ++j) d->GetSamplerState(14 + i, ss[j], &old[i][j]);
         }
@@ -322,14 +401,14 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
         // The game stores white as 127 and modulates it with the instance tint.
         d->GetVertexShaderConstantF(73, p->constants[7], 1);
         for (float &c : p->constants[7]) c *= art->accessory ? .82f : 127.f/255.f;
-        if (art->prop) {
+        if (prop) {
             if (art->name == "rum" || art->name == "cutlass")
                 for (float &c : p->constants[7]) c = art->name == "rum" ? 1.65f : .58f;
             p->constants[7][3] = art->name == "ridebarrel" ? -1.f : (art->name == "turncannon" ? .042f * .042f : 0.f);
         }
         Samp(d, 14, art->ink, D3DTEXF_LINEAR);
         d->SetSamplerState(14, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
-        Samp(d, 15, art->depth, D3DTEXF_POINT);
+        if (samplers == 2) Samp(d, 15, art->depth, D3DTEXF_POINT);
         if (SUCCEEDED(d->SetPixelShaderConstantF(216, p->constants[0], 8)) &&
             SUCCEEDED(d->SetVertexShader(bind)) && SUCCEEDED(o_SetPS(d, ink))) {
             hr = o_DIP(d, t, b, m, v, s, n);
@@ -338,7 +417,7 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
         o_SetPS(d, ps);
         d->SetVertexShader(vs);
         d->SetPixelShaderConstantF(216, prev[0], 8);
-        for (int i = 0; i < 2; ++i) {
+        for (int i = 0; i < samplers; ++i) {
             o_SetTex(d, 14 + i, ot[i]);
             if (ot[i]) ot[i]->Release();
             for (int j = 0; j < 6; ++j) d->SetSamplerState(14 + i, ss[j], old[i][j]);
@@ -346,6 +425,12 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
     }
     if (vs) vs->Release();
     ps->Release();
+#if defined(PRINT_STAGE) && !defined(RELEASE)
+    if (!drawn && moved.device) {
+        hr = o_DIP(d, t, b, m, v, s, n);
+        return true;
+    }
+#endif
     return drawn;
 }
 }

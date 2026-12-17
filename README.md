@@ -72,7 +72,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Clear water** reveals fish and submerged studs. Waves break along the shore and sunlight glitters farther out.
   Below the surface, moving light plays across the seabed and swimmers, and distant colors fade.
 - The **optional HD texture pack** adds detail to minifigures, hats, animals, pirate equipment, the Dead Man's Chest,
-  scenery, skies and clouds, flames and smoke, sails, ship timbers and the interface. Plants sway and part around characters.
+  furniture, instruments, scenery, skies and clouds, flames and smoke, sails, ship timbers and the interface.
+  Plants sway and part around characters.
 - **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
   original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
@@ -186,8 +187,9 @@ Refresh an existing batch with `python -B tools/ui_hd.py --missing`. The prop re
 For a custom batch, pass the model name to `node tools/prop_art.cjs <model>` and `--model <model>` to both pack scripts.
 
 `tools/animals.py` projects 32 animal designs and five prop prints onto full-detail PC models. It also runs
-`tools/hats.py` for the eight designs in `assets/hats/`. Use NumPy, Pillow and the original archives available to
-`tools/dat.py`. Ship both `build/ui/animals/` and `build/ui/hats/` with their indexes and depth maps.
+`tools/hats.py` for the eight designs in `assets/hats/` and the 47 [approved object prints](docs/print-lab.md)
+in `assets/print-lab/approved/`. Use NumPy, Pillow and the original archives available to `tools/dat.py`.
+Ship both `build/ui/animals/` and `build/ui/hats/` with their indexes and depth maps.
 
 The indexes match parts by draw range and a hash of vertex data. Blackbeard and Davy Jones share the same hat mesh.
 The diffuse texture selects their respective designs. Depth maps keep ink off hidden surfaces, while the sword

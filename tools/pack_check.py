@@ -6,6 +6,7 @@ The 0.9.0 pack went out without its skies, loading artwork, logos, flames and pa
 partial extraction and nothing compared it with what the generators produce. The counts below are that reference.
 When a generator deliberately adds or removes textures, update its count here in the same commit.
 """
+import json
 import sys
 from pathlib import Path
 
@@ -60,6 +61,12 @@ def check(ui):
         listed.add('hats/index.txt')
         hats = entries(ui / 'hats/index.txt', {30})
         expected = {'sparrow', 'barbossa', 'blackbeard', 'davyjones', 'braids', 'redcoat', 'blade', 'hilt'}
+        approved = json.loads((ROOT / 'assets/print-lab/approved.json').read_bytes())
+        if len(approved) != 47 or set(approved) & (expected | prints):
+            errors.append('expected 47 distinct approved object prints')
+        expected.update(approved)
+        if {tuple(row[:4]) for row in hats} & {tuple(row[:4]) for row in parts}:
+            errors.append('hats/index.txt: object key conflicts with animals/index.txt')
         if sorted(row[4] for row in hats) != sorted(expected):
             errors.append('hats/index.txt: expected one entry per hat and accessory')
         else:

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier des textures · Rebricked</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#0d1b23;--rail:#1b303c;--paper:#fbf5e9;--brass:#f1bf73;--mute:#abc1ca;--edge:#37505b}
+body{margin:0;background:var(--base);color:var(--paper);font:15px/1.45 'Segoe UI',sans-serif}
+button,select,input{font:inherit;color:inherit;background:var(--rail);border:1px solid var(--edge);border-radius:6px;padding:.55em .9em;cursor:pointer}
+button:hover,select:hover{border-color:var(--brass);color:var(--brass)}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true],.gold{color:var(--base);background:var(--brass);border-color:var(--brass);font-weight:600}
+.gold:hover{background:#ffda9d;color:var(--base)}
+header{border-bottom:1px solid var(--edge)}
+main,header>div{max-width:1710px;padding:0 clamp(16px,4vw,70px);margin:auto}
+.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header .row{min-height:70px;padding-block:10px}
+.logo{color:var(--brass);width:38px;height:38px}
+.brand{font:24px Georgia,serif}
+.end{margin-left:auto}
+#stat{font-variant-numeric:tabular-nums;color:var(--mute)}
+progress{width:112px;height:6px;accent-color:var(--brass)}
+h1,h2{font:normal clamp(27px,2.4vw,42px)/1.12 Georgia,serif;margin:0}
+h2{font-size:28px}
+.meta{margin-block:clamp(14px,2vh,28px)}
+.meta p{margin:6px 0 0;color:var(--mute)}
+.meta small{font-size:14px;color:var(--brass);display:block;margin-bottom:4px}
+#stage{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:auto;width:min(100%,max(820px,130vh))}
+figure{margin:0;position:relative;overflow:hidden;border-radius:6px;background:#1a2934}
+figure img{display:block;width:100%;aspect-ratio:5/4;object-fit:contain;cursor:zoom-in}
+figcaption{position:absolute;left:12px;top:12px;padding:5px 10px;border-radius:4px;background:#0a1921df;font-size:13px;font-weight:600;pointer-events:none}
+figure+figure figcaption{color:var(--brass)}
+#stage.overlay{display:block;position:relative;width:min(100%,max(520px,72vh))}
+#stage.live{width:min(100%,max(980px,180vh))}
+#stage.live.overlay{width:min(100%,max(620px,102vh))}
+#stage.live img{aspect-ratio:16/9}
+#viewMode{flex-wrap:wrap}
+.overlay figure+figure{position:absolute;inset:0;clip-path:inset(0 0 0 var(--split))}
+.overlay figure+figure figcaption{left:auto;right:12px}
+#bar{display:none}
+.overlay #bar{display:block;position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:var(--brass);pointer-events:none}
+.overlay #bar:after{content:'↔';position:absolute;top:50%;transform:translate(-50%,-50%);background:var(--brass);color:var(--base);border-radius:50%;padding:5px 9px}
+#slider{width:100%;margin:0;position:absolute;inset:0;opacity:0;cursor:ew-resize}
+#action{padding:16px 0;gap:8px}
+#note{flex:1;min-width:170px;background:transparent;cursor:text}
+#vote{display:flex;gap:6px}
+#vote button{font-weight:600;min-width:80px}
+[data-v=yes]{color:#8ce4c3}
+[data-v=no]{color:#ffa997}
+[data-v=revise]{color:#ffd595}
+[data-v=yes][aria-pressed=true]{background:#8ce4c3;border-color:#8ce4c3}
+[data-v=no][aria-pressed=true]{background:#ffa997;border-color:#ffa997}
+#film{display:flex;gap:8px;overflow-x:auto;padding:3px 2px 10px;scrollbar-color:#486572 transparent}
+.tile{border:2px solid transparent;position:relative;padding:0;background:none;display:block;flex:0 0 clamp(86px,7vw,128px);overflow:hidden}
+.tile img{display:block;width:100%;aspect-ratio:5/4}
+.tile[aria-current=true]{border-color:var(--brass)}
+.tile b{position:absolute;bottom:3px;right:3px;min-width:22px;border-radius:4px;background:#0a1921e6}
+footer{color:var(--mute);font-size:13px;margin:12px 0 30px}
+a{color:var(--brass)}
+summary{cursor:pointer;color:var(--paper)}
+details{margin-top:14px;overflow-wrap:anywhere}
+dialog{background:var(--base);border:1px solid var(--edge);border-radius:12px;color:inherit;width:min(1300px,96vw);padding:20px;max-height:92vh}
+dialog::backdrop{background:#030b11e8}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:16px}
+#grid .tile{text-align:left;font-size:14px}
+#grid .tile b{top:5px;bottom:auto;text-align:center}
+#grid span{display:block;padding:7px 0}
+#zoom{width:fit-content;padding:0}
+#zoom img{display:block;max-height:85vh;max-width:94vw;cursor:zoom-out}
+#zoom button{position:absolute;right:10px;top:10px}
+kbd{font:inherit;border:1px solid var(--edge);padding:0 5px;border-radius:4px}
+#warning{color:#ffa997}
+#viewMode{display:flex;gap:6px}
+@media(max-width:980px){.meta .end{margin-left:0}progress{display:none}.brand{font-size:20px}}
+@media(max-width:700px){body{font-size:14px}.row{gap:7px}.brand{flex:1 0 65%}#stat{margin-left:0}
+#stage{grid-template-columns:1fr}.meta small{font-size:12px}#stage:not(.overlay) figure img{height:31vh}
+#action{align-items:stretch}#note{order:4;flex-basis:100%}#vote{order:3;flex:1 0 100%}#vote button{flex:1}
+#stage.live:not(.overlay) figure img{height:auto}
+#viewMode button{padding:.52em .56em;font-size:13px}
+#grid{grid-template-columns:1fr 1fr}#film .tile{flex-basis:76px}}
+</style>
+<header><div class="row">
+<svg class="logo" viewBox="-25 -25 50 50" aria-hidden="true"><circle r="18" stroke="currentColor" fill="none"/><circle r="14" stroke="currentColor" fill="none" stroke-dasharray="1 3"/>
+<path id="ray" fill="currentColor" d="M0 -25L5 -5L0 0L-5 -5Z"/><use href="#ray" transform="rotate(90)"/><use href="#ray" transform="rotate(180)"/><use href="#ray" transform="rotate(270)"/><circle r="2" fill="currentColor"/></svg>
+<span class="brand">Atelier des textures</span>
+<span class="end" id="stat" role="status"></span><progress id="progress"></progress>
+<button id="all">▦ &nbsp;Toutes les pièces</button><button id="export" class="gold">Exporter les votes ↓</button>
+</div></header>
+<main>
+<div id="warning" role="alert"></div>
+<div class="row meta"><div><small id="group"></small><h1 id="title"></h1><p id="caption"></p></div>
+<div id="viewMode" class="end"><button id="game">En jeu</button><button id="studio">Blender</button>
+<button id="one">Vue 1</button><button id="two">Vue 2</button><button id="mode">Superposer</button></div></div>
+<div id="stage" style="--split:50%">
+<figure><img id="base" alt=""><figcaption>Sans impression</figcaption></figure>
+<figure><img id="print" alt=""><figcaption>Proposition</figcaption></figure>
+<div id="bar"></div><input hidden id="slider" type="range" min="0" max="100" value="50" aria-label="Répartition avant et après">
+</div>
+<div id="action" class="row">
+<button id="prev" aria-label="Pièce précédente">←</button><span id="position"></span><button id="next" aria-label="Pièce suivante">→</button>
+<input id="note" aria-label="Note de retouche" placeholder="Une retouche à préciser…" maxlength="1200">
+<div id="vote"><button data-v="yes">✓ Oui</button><button data-v="revise">↻ À revoir</button><button data-v="no">× Non</button></div>
+<label><input id="auto" type="checkbox" checked> Avancer</label>
+</div>
+<nav id="film" aria-label="Miniatures"></nav>
+<footer>
+<div class="row"><span id="summary"></span><span class="end" id="source"></span></div>
+<p><kbd>←</kbd> <kbd>→</kbd> Parcourir &nbsp; <kbd>1</kbd> <kbd>2</kbd> Angle &nbsp; <kbd>O</kbd> Oui &nbsp; <kbd>R</kbd> À revoir &nbsp; <kbd>N</kbd> Non &nbsp; · &nbsp; Clique sur un rendu pour l’agrandir. Un second clic sur un vote l’annule.</p>
+<details><summary>Géométrie, fichiers et références</summary><p id="tech"></p>
+<p>En jeu · Cour de Port Royal, copie de test du jeu PC. Chaque pièce est chargée comme accessoire puis agrandie au premier plan. Les deux captures gardent la même pose et l’éclairage du niveau. Seule l’impression est activée à droite. Les personnages et leurs ombres peuvent bouger légèrement. Cette mise en scène ne reproduit pas toutes les scènes d’origine.</p>
+<p>Blender · Même géométrie isolée en studio, couleurs de sommets et normales du jeu. Les passes secondaires, la teinte de scène et les animations sont absentes.</p>
+<p>Sources d’inspiration pour les formes et les matériaux &nbsp;
+<a target="_blank" rel="noopener" href="https://www.rmg.co.uk/collections/objects/rmgc-object-43776">Longue-vue</a> ·
+<a target="_blank" rel="noopener" href="https://www.rmg.co.uk/collections/objects/rmgc-object-71316">Galons</a> ·
+<a target="_blank" rel="noopener" href="https://www.rmg.co.uk/collections/objects/rmgc-object-548000">Bordés</a> ·
+<a target="_blank" rel="noopener" href="https://www.metmuseum.org/art/collection/search/503932">Rosace</a> ·
+<a target="_blank" rel="noopener" href="https://www.metmuseum.org/art/collection/search/232031">Delft</a> ·
+<a target="_blank" rel="noopener" href="https://www.metmuseum.org/art/collection/search/23336">Arbalète</a> ·
+<a target="_blank" rel="noopener" href="https://www.horniman.ac.uk/object/2006.214/">Pipe sculptée</a></p>
+</details>
+</footer></main>
+<dialog id="browse"><div class="row"><h2>Les pièces</h2><select id="category" aria-label="Catégorie"><option value="">Tous les thèmes</option></select>
+<select id="filter" aria-label="Filtrer les votes"><option value="">Tous les votes</option><option value="pending">Sans vote</option><option value="yes">Oui</option><option value="revise">À revoir</option><option value="no">Non</option></select>
+<button class="end" id="close">Fermer ×</button></div><div id="grid"></div></dialog>
+<dialog id="zoom"><button aria-label="Fermer">×</button><img id="full" alt=""></dialog>
+<script>
+const pieces=/*MODELS*/[]
+const $=id=>document.getElementById(id)
+const store='rebricked-atelier-v1'
+let data={},i=0,view=0,live=true
+const icons={yes:'✓',revise:'↻',no:'×'}
+function warning(){$('warning').textContent='Stockage local indisponible. Exporte tes votes avant de quitter.'}
+try{data=JSON.parse(localStorage.getItem(store)||'{}')}catch{warning()}
+function result(m){
+    const saved=data[m.revision]||{}
+    if(m.approved&&!saved.afterApproval)return {...saved,vote:'yes'}
+    return saved
+}
+function save(patch){
+    const m=pieces[i]
+    data[m.revision]={...result(m),...patch,afterApproval:m.approved}
+    try{localStorage.setItem(store,JSON.stringify(data))}catch{warning()}
+}
+function tile(m,j,big){
+    const b=document.createElement('button'),v=result(m).vote
+    b.className='tile';b.title=m.title;b.setAttribute('aria-label',m.title)
+    b.setAttribute('aria-current',j===i)
+    b.innerHTML='<img alt="" src="shots/'+m.name+'-0b.png">'+(big?'<span>'+m.title+'</span>':'')+(v?'<b data-v="'+v+'">'+icons[v]+'</b>':'')
+    b.onclick=()=>{$('browse').close();show(j)}
+    return b
+}
+function grid(){
+    $('grid').replaceChildren()
+    const cat=$('category').value,f=$('filter').value
+    pieces.forEach((m,j)=>{
+        if((!cat||cat===m.group)&&(!f||f===(result(m).vote||'pending')))$('grid').append(tile(m,j,true))
+    })
+    if(!$('grid').childElementCount)$('grid').textContent='Aucune pièce pour ce filtre.'
+}
+function show(index){
+    i=(index+pieces.length)%pieces.length
+    const m=pieces[i],r=result(m)
+    $('title').textContent=m.title
+    $('group').textContent=(live?'En jeu · Port Royal':'Blender · Studio')+'   /   '+m.group
+    $('stage').classList.toggle('live',live)
+    $('game').setAttribute('aria-pressed',live)
+    $('studio').setAttribute('aria-pressed',!live)
+    $('source').textContent=live?'Jeu PC · Pièce agrandie dans la cour de Port Royal · 1600 × 900':'Blender · Éclairage studio · 1000 × 800'
+    $('caption').textContent=m.caption
+    $('note').value=r.note||''
+    $('position').textContent=(i+1)+' / '+pieces.length
+    $('one').setAttribute('aria-pressed',view===0)
+    $('two').setAttribute('aria-pressed',view===1)
+    for(const id of ['base','print']){
+        const img=$(id)
+        img.src=(live?'game/':'shots/')+m.name+'-'+view+(live?'-':'')+(id==='base'?'a':'b')+'.png'
+        img.alt=m.title+' · '+(id==='base'?'sans impression':'proposition')+' · vue '+(view+1)
+    }
+    const [b,v,t,h]=m.key.split(' ')
+    const size=m.bounds[1].map((x,j)=>((x-m.bounds[0][j])*1000).toFixed(1)).join(' × ')
+    $('tech').innerHTML=m.path+' · lot '+m.batch+' · '+v+' sommets · '+t+' triangles · base '+b+
+        ' · empreinte '+h+'<br>XYZ en millièmes d’unité &nbsp; '+size+' · axes '+m.axes+' · masque &nbsp; '+m.mask+
+        '<br>Jeu PC · Shader '+m.shader+' · Flux de positions '+m.stride+' octets · <a href="game/'+m.name+'.json" target="_blank">Relevé de capture</a>'+
+        '<br><a href="prints/'+m.name+'.png" target="_blank">Impression</a> · <a href="prints/'+m.name+'-depth.png" target="_blank">Profondeur</a> · <a href="models/'+m.name+'.json" target="_blank">Géométrie</a>'
+    const count=k=>pieces.filter(p=>result(p).vote===k).length
+    const total=pieces.filter(p=>result(p).vote).length
+    $('stat').textContent=total+' / '+pieces.length+' votes'
+    $('summary').textContent=count('yes')+' oui   ·   '+count('revise')+' à revoir   ·   '+count('no')+' non   ·   Enregistrement local dans ce navigateur'
+    $('progress').max=pieces.length;$('progress').value=total
+    document.querySelectorAll('#vote button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===r.vote))
+    $('film').replaceChildren(...pieces.map((p,j)=>tile(p,j,false)))
+    const active=$('film').children[i]
+    $('film').scrollLeft=active.offsetLeft-$('film').offsetLeft-($('film').clientWidth-active.offsetWidth)/2
+}
+function vote(v){
+    const next=result(pieces[i]).vote===v?null:v
+    save({vote:next})
+    if(next&&$('auto').checked){
+        for(let d=1;d<pieces.length;d++)if(!result(pieces[(i+d)%pieces.length]).vote)return show(i+d)
+    }
+    show(i)
+}
+for(const cat of new Set(pieces.map(p=>p.group)))$('category').add(new Option(cat,cat))
+$('filter').onchange=$('category').onchange=grid
+$('all').onclick=()=>{grid();$('browse').showModal()}
+$('close').onclick=()=>$('browse').close()
+$('next').onclick=()=>show(i+1);$('prev').onclick=()=>show(i-1)
+$('one').onclick=()=>{view=0;show(i)};$('two').onclick=()=>{view=1;show(i)}
+$('game').onclick=()=>{live=true;show(i)};$('studio').onclick=()=>{live=false;show(i)}
+$('mode').onclick=()=>{
+    const active=$('stage').classList.toggle('overlay')
+    $('slider').hidden=!active;$('mode').textContent=active?'Côte à côte':'Superposer'
+}
+$('slider').oninput=e=>$('stage').style.setProperty('--split',e.target.value+'%')
+document.querySelectorAll('figure img').forEach(img=>img.onclick=()=>{
+    $('full').src=img.src;$('full').alt=img.alt;$('zoom').showModal()
+})
+$('zoom').onclick=()=>$('zoom').close()
+$('note').oninput=e=>save({note:e.target.value})
+document.querySelectorAll('#vote button').forEach(b=>b.onclick=()=>vote(b.dataset.v))
+document.addEventListener('keydown',e=>{
+    if(e.ctrlKey||e.altKey||e.metaKey||e.repeat||document.querySelector('dialog[open]')||e.target.matches('input,select'))return
+    const a=({arrowleft:'prev',arrowright:'next',1:'one',2:'two'})[e.key.toLowerCase()]
+    const v=({o:'yes',r:'revise',n:'no'})[e.key.toLowerCase()]
+    if(a){e.preventDefault();$(a).click()}
+    if(v)vote(v)
+})
+$('export').onclick=()=>{
+    const list=pieces.map(m=>({name:m.name,title:m.title,key:m.key,revision:m.revision,
+        vote:result(m).vote??null,note:result(m).note||''}))
+    const a=document.createElement('a')
+    a.download='rebricked-votes.json'
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(list,null,2)],{type:'application/json'}))
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+show(0)
+</script></html>

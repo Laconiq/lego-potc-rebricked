@@ -1,4 +1,4 @@
-"""Prepare the HD pack's minifigure hat, beard and sword prints."""
+"""Prepare the HD pack's minifigure accessories and approved object prints."""
 
 import shutil
 from pathlib import Path
@@ -46,6 +46,7 @@ def mesh(key, source):
 
 
 def build(dest, depth_buffer):
+    from print_lab import approved_prints
     folder = dest / "hats"
     folder.mkdir(exist_ok=True, parents=True)
     records = []
@@ -77,5 +78,6 @@ def build(dest, depth_buffer):
         records.append(f"{key} {name} " + " ".join(f"{x:.9g}" for x in params))
         Image.fromarray(depth).save(folder / (name + "-depth.png"))
         shutil.copyfile(art, folder / art.name)
+    records.extend(approved_prints(folder))
     (folder / "index.txt").write_text("\n".join(records) + "\n", encoding="ascii")
     print(f"{len(records)} prints in {folder}")

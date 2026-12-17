@@ -311,6 +311,9 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     auto d = g_dev;
 #ifndef RELEASE
     if (s == "animals on" || s == "animals off") { Animals::enabled = s == "animals on"; return true; }
+#ifdef PRINT_STAGE
+    if (Animals::PrintStage::Command(s)) return true;
+#endif
     if (Clock::Command(s) || Pair::Command(s) || Film::Command(s)) return true;
     if (s == "ambient off" || s == "ambient on") { Ambient::enabled = s == "ambient on"; return true; }
     if (sscanf(s.c_str(), "push %f %f %f", &Wind::push, &Wind::reach, &Wind::press) >= 1) {

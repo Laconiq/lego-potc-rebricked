@@ -30,6 +30,15 @@ rule goes here and a project skill in `.claude/skills/<name>/SKILL.md`. Run `pyt
 clone or worktree, then after any change to `.claude/agents/`, hooks or `.mcp.json`, and when the first skill is created
 (`--check` says what is out of date). `.agents/` and `.codex/` are generated: never edited by hand, never committed.
 
+## Texture proofs
+
+For model or print work, start with [the print lab](docs/print-lab.md) and its measured batch table.
+The shared roles [mesh-reader](.claude/agents/mesh-reader.md) and [print-artist](.claude/agents/print-artist.md)
+cover geometry and artwork respectively. Reuse unchanged captures and check the vote revision before reworking a print.
+Keep proposals in `captures/` until selected. For every new or revised model print, capture both in-game
+before/after angles with `tools/print_game.py` in the dedicated worktree before rebuilding the gallery.
+Verify both angles visually. Distinguish the Port Royal test rig from the original gameplay or cutscene.
+
 ## Branches
 
 - `dev`: the working branch. Commits go straight there, without a PR.
