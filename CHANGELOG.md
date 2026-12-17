@@ -10,6 +10,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   ships, and after 10 seconds without playing it starts looking around by itself. The new Camera sway setting (effects
   settings, Comfort category) turns both off. It is on by default, as in the original game.
 
+### Light and shadows
+
+- Dust catches the light in the Port Royal forge. Pollen, insects and falling leaves drift through the jungle,
+  fireflies glow in the marsh and embers fade to ash above the fires at Port Royal.
+
 ## 0.9.1 (2026-12-17)
 
 ![HD vegetation in the jungle: original game on the left, Rebricked on the right](media/jungle.jpg)

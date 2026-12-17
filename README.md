@@ -14,6 +14,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Sharper, richer image**: rendered at up to 200% of the screen resolution, in HDR, with filmic colors and smoothed edges.
 - **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun rays, flickering lanterns and glossy
   LEGO plastic.
+- **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
 - **Clear water**: reflections, transparency by depth with the seabed showing through, foam on the shore, sun glitter on
   the open sea.
 - **Optional HD texture pack**: minifigures, scenery, skies and clouds, vegetation that sways in the breeze, flames and
@@ -86,6 +87,11 @@ is only used for the view that produced it. Without it, the fade stays active. F
 On the first sheet, a second additive pass draws a small ember next to each glowing spark, recognised by its texture
 coordinates. It starts beyond eight sprites per batch and reaches full intensity at twenty. It reuses the game's vertices
 without reading their content back on the CPU or changing the emitters.
+
+Dust, pollen, insects, leaves, fireflies and ash use the same sun and shadow data as smoke.
+`src/ambient.h` places them in world space and draws them once per view before bloom.
+Ash uses fixed fire positions at Port Royal and in Upriver. The fort's embers cool as they rise.
+In a development build, `ambient off` and `ambient on` isolate the effect while keeping the rest of the remaster active.
 
 ## HD texture pack in game
 

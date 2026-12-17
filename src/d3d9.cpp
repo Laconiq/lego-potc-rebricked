@@ -254,6 +254,14 @@ template<class F> static HRESULT ThinSurface(Dev *d, F draw) {
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
 static bool BloomOn() { return Menu::Game(Menu::G_BLOOM) != 0; }  // "Bloom", game setting
+// The active world and level row are the same ones used by drive.h.
+static const char *Ambient::Level() {
+    static const bool known = Menu::Same(0x7cf680, "\x6a\xff\x68\x48\x9c\xa1\x00", 7);
+    if (!known) return nullptr;
+    DWORD world = Menu::I(0xf76554);
+    DWORD row = world ? Menu::I(world + 0x14) : 0;
+    return row ? *(const char **)(row + 0x48) : nullptr;
+}
 // Released build: a single mode, the remaster. Neither F9, the menu, cmd.txt nor remaster.ini bring classic mode back.
 static void Toggle(Dev *d, bool on) {
 #ifdef RELEASE
@@ -315,6 +323,9 @@ static void PairFrame(Dev *d) {
 static Dev *g_dev;  // device of the frame being presented
 static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask.txt (drive.h); false: unknown
     auto d = g_dev;
+#ifndef RELEASE
+    if (s == "ambient off" || s == "ambient on") { Ambient::enabled = s == "ambient on"; return true; }
+#endif
     if (s == "on") Toggle(d, true);
     else if (s == "off") Toggle(d, false);
     else if (s == "ui on" || s == "ui off") {

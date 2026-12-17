@@ -162,6 +162,7 @@ struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; 
 static Target g_rt[6 + 6];                       // 6..11: bloom levels
 static struct WetView {
     bool water, rain;
+    float view[4][4];
     float camera[3][4];  // inverse projection, up and near plane of this view
     float mist[4][4];    // tint and density, then world X, world Z and view translation
 } g_wet;
@@ -232,6 +233,7 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     D3DSURFACE_DESC q; rt->GetDesc(&q); UINT W = q.Width, H = q.Height, w = W * 100 / g_scale, h = H * 100 / g_scale;  // occlusion at screen resolution
     float cam[4][4]; d->GetVertexShaderConstantF(9, cam[0], 4);
     float view[4][4]; d->GetVertexShaderConstantF(4, view[0], 4);
+    memcpy(g_wet.view, view, sizeof view);
     static bool once; if (!once) { once = true; Log("proj c9=(%g,%g,%g,%g) c10=(%g,%g,%g,%g) c12=(%g) up=(%g,%g,%g)", cam[0][0], cam[0][1], cam[0][2], cam[0][3], cam[1][0], cam[1][1], cam[1][2], cam[1][3], cam[3][0], view[1][0], view[1][1], view[1][2]); }
     Target A = RT(d, 0, w, h, D3DFMT_A16B16G16R16F), B = RT(d, 1, w, h, D3DFMT_A16B16G16R16F);
     Save(d);
@@ -513,6 +515,7 @@ static IDirect3DTexture9 *BloomPass(Dev *d, IDirect3DBaseTexture9 *scene, UINT w
     d->SetRenderState(D3DRS_ALPHABLENDENABLE, 0);
     return L[0].t;
 }
+#include "ambient.h"
 // Final image, just before the interface: bloom, filmic grading then antialiasing. In split screen, once per view, in its area.
 static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     auto grade = PS(d, "grade"), aa = PS(d, "fxaa"), dn = PS(d, "down");
@@ -546,6 +549,7 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
             input = T.t;
         }
     }
+    Ambient::Draw(d, input, T, w, h);
     auto bloom = BloomPass(d, input, w, h);
     float k[4] = {bloom ? 1.f : 0.f, 0, 0, 0}; d->SetPixelShaderConstantF(223, k, 1);
     o_SetRT(d, 0, L.s); Samp(d, 0, input, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
