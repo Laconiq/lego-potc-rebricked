@@ -12,6 +12,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
 ## Features
 
 - **Sharper, richer image**: rendered at up to 200% of the screen resolution, in HDR, with filmic colors and smoothed edges.
+- **Detailed models at any distance**: characters no longer switch to simpler models away from the camera.
 - **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun rays, flickering lanterns and glossy
   LEGO plastic.
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
@@ -364,6 +365,17 @@ through the originals.
   pyramid on the final image, threshold at 2 in linear light, replacing the game's own), `grade.hlsl` (colors), `fxaa.hlsl` (anti-aliasing).
 - `ps_<hash>.hlsl` replaces one of the game's precompiled shaders, identified by the FNV-1a hash of its bytecode.
 - **Scale**: a character is about 0.3 units tall. A penumbra of a few hundredths is enough to wipe out tree shadows.
+
+## Level of detail (`src/lod.h`)
+
+- The game swaps characters, what they carry and some scene objects for simpler models, usually from 1 unit to the camera, then
+  from 5. The mod always keeps the full model, in remaster mode only. In development, `lod off` and `lod on` in
+  `remaster/cmd.txt` compare the two without leaving the remaster.
+- The game animates a limited number of joints per frame (1500) and makes the characters left over wait for the next one, the
+  farthest first (`character_animframeratedistscale` in `stuff/game.txt`). Full models have more joints: the mod raises that
+  limit, otherwise two characters of the London banquet would move every other frame.
+- The `_lr` files of the archives play no part in this: they are the models of the "enhanced graphics" option turned off.
+- The full model's hips have 412 vertices, against 136 and 100 for the simpler ones: `src/costumes.h` recognizes all three.
 
 ## Automatic save backups
 

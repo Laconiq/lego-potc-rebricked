@@ -78,7 +78,7 @@ static Texture *Select(Dev *d, DWORD stage, UINT n, const Part &part) {
     Cast &cast = passes[stage == 5];
     if (part.piece == Piece::Hip) {
         // The 8x8 flat textures are also used for hands, arms and hair.
-        if (n != 136 && n != 100) return nullptr;
+        if (n != 412 && n != 136 && n != 100) return nullptr;  // hips of the full model, then of its two simpler variants
         float pos[4];
         if (FAILED(d->GetVertexShaderConstantF(51, pos, 1))) return nullptr;
         int id = cast.waist(pos);

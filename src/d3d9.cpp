@@ -251,6 +251,7 @@ template<class F> static HRESULT ThinSurface(Dev *d, F draw) {
 #include "cutscenes.h"
 #include "join.h"
 #include "title.h"
+#include "lod.h"
 static bool WaterOn() { return Opt(O_WATER) != 0; }
 static bool AnisoOn() { return Opt(O_ANISO) != 0; }
 static bool BloomOn() { return Menu::Game(Menu::G_BLOOM) != 0; }  // "Bloom", game setting
@@ -334,7 +335,7 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
     else if (s.rfind("pair ", 0) == 0) { g_pair = s.substr(5); g_pairT = 0; }
     else if (sscanf(s.c_str(), "hud %f %f", &g_hudSize, &g_hudMargin) == 2) { g_hudSize /= 100; g_hudMargin /= 100; }
-    else return Menu::Command(s) || GameConfig::Command(s) || DevCommand(s);
+    else return Lod::Command(s) || Menu::Command(s) || GameConfig::Command(s) || DevCommand(s);
     return true;
 }
 #include "drive.h"
@@ -354,6 +355,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (Ui::hasFoliage || Ui::hasSails) Wind::Frame(Opt(O_WIND));
     Startup::Frame();
     Cutscenes::Frame();
+    Lod::Frame();
     if (++g_frame % 30 == 0) {  // dev control: remaster\cmd.txt contains on | off | shot <name>
         Blob c; std::string p = g_root + "cmd.txt";
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {
@@ -495,7 +497,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookCompile();
     WideInit();
     HookRead();
-    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); GameConfig::Hook(); Join::Init(); Title::Init();
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); GameConfig::Hook(); Join::Init(); Title::Init(); Lod::Init();
 #ifndef RELEASE
         Pads::tick = Drive::OnGameThread;
 #endif

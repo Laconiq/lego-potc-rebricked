@@ -86,6 +86,15 @@ config.hires	0xdb7cb9	u8	UseHires
 display.modes	0xf4652c	ptr	{width, height, rate, format}; number of the one in use at 0xf46574
 screen	0xf45f10	struct	resolution settings, see src/wide.h
 #
+# --- level of detail: see src/lod.h
+lod.model	0x48fbc0	code	cdecl(model, matrix, int *level, float *distance): variant of a character or of what it carries; next one at +0x73c, squared limit at +0x98 of the header (+0x6a8)
+lod.count	0x48f490	code	cdecl(model): number of variants
+lod.object	0x5846c0	code	thiscall(scene object): variant from the squared limits at +0xbc of its model (+0x34), +0xc0 of them, farthest first
+lod.character	0x55b320	code	thiscall(drawn character): +0xad4 variant in use, +0xadc variant imposed by a script (SetDesiredLOD), -1 for none
+lod.anim_scale	0xf47994	f32	priority of animation with distance, 0.07 from stuff/game.txt; observed: skips no frame while the budget below is enough
+lod.anim_budget	0xdf9aac	i32	1500: total per frame of the +0xac4 of the characters animated (probably joints); the others wait
+camera.position	0xe58f20	f32	3 floats
+#
 # --- scenes
 cutscene.start	0x7b2e54	code	decides whether the scene can be skipped
 cutscene.skip	0x6daad0	code	first press shows the prompt, the second one skips

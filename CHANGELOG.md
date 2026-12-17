@@ -4,6 +4,12 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ## Unreleased
 
+### Image
+
+- **Detailed models at any distance**: characters, what they carry and some scenery objects keep their full model, with
+  rounder hands, hats and hair. The original game switched to simpler models a few steps from the camera, even for your
+  own character.
+
 ### Comfort
 
 - **A camera that stays still**: the game makes the camera float at all times, like a handheld camera, more strongly on
