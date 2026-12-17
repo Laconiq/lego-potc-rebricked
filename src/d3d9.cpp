@@ -470,6 +470,9 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         g_scale = Opt(O_SCALE);
         g_dump = GetPrivateProfileIntA("dev", "dump", 0, ini.c_str());
         g_devpad = GetPrivateProfileIntA("dev", "pad", 0, ini.c_str());
+#ifndef RELEASE
+        Menu::still = GetPrivateProfileIntA("dev", "stillcamera", 0, ini.c_str()) != 0;
+#endif
         g_winW = GetPrivateProfileIntA("dev", "window", 0, ini.c_str());
         g_prevFg = GetForegroundWindow();
         char lv[128]; GetPrivateProfileStringA("dev", "level", "", lv, 128, ini.c_str()); g_level = lv;

@@ -433,6 +433,7 @@ When the player is in a game, `dev.sh` and `tour.sh` refuse to act (exit code 3)
   first (`pad 10 0 0 0 0 6` with `pad=1`), then `photo on`: the game draws the paused scene live, without the menu, so
   both halves show the same moment; `photo off` before leaving the menu. Then `tools/ab.sh <name>` and
   `python -B tools/showcase.py <name> <image> [--split 0.5] [--crop x0 y0 x1 y1]`, and look at `media/<image>.jpg`.
+  `stillcamera=1` under `[dev]` removes the game's camera sway in both modes, so that fixed shots line up exactly.
   In the copy's `dev.ini`, keep `window=<width>` under `[dev]`: with `window=0`, the game stops drawing once it loses focus.
 
 ### Driving the game from the command line

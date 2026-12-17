@@ -225,18 +225,19 @@ static void Lights() {
 // - Always: three slow sines added to its position (0x42cbb0), through a pointer set once by the game and skipped when null.
 // - After 10 s without playing: it turns towards random angles (0x7fc1d2). The jump that skips this while playing becomes
 //   unconditional (je -> nop, jmp: same length, same target), and the camera eases back as it does when the player returns.
+static bool still;  // [dev] stillcamera=1: no sway in either mode, so that before / after takes line up
 static void Sway() {
     static const bool known = Same(0x42cbda, "\xf6\x41\x74\x20\x56\x0f\x84", 7) && Same(0x9301b5, "\xa1\x30\xf6\xf7\x00\x5f\x85\xc0\x74", 9) &&
                               Same(0x7fc1ca, "\x85\xf6\x0f\x84\x92\x01\x00\x00", 8);
-    static bool told, still; const bool want = !Opt(O_SWAY) && g_enabled;
+    static bool told, off; const bool want = still || (!Opt(O_SWAY) && g_enabled);
     if (!known) { if (!told) told = true, Log("camera sway: unknown game version, setting ignored"); return; }
     if (want && I(0xf7f630) == 0x42cbb0) I(0xf7f630) = 0;  // every frame: the game may set it after us
-    if (want == still) return;
+    if (want == off) return;
     auto jump = (WORD *)0x7fc1cc; DWORD o;
     if (!VirtualProtect(jump, 2, PAGE_EXECUTE_READWRITE, &o)) return;
     *jump = want ? 0xe990 : 0x840f; VirtualProtect(jump, 2, o, &o); FlushInstructionCache(GetCurrentProcess(), jump, 2);
     if (!want) I(0xf7f630) = 0x42cbb0;
-    still = want; Log("camera sway: %s", want ? "off" : "on");
+    off = want; Log("camera sway: %s", want ? "off" : "on");
 }
 static void WINAPI H_Exit(UINT code) { Pads::End(); ExitProcess(code); }
 static void HookExit() {  // normal game exit, whatever the path
