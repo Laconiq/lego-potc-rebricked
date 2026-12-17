@@ -1,0 +1,95 @@
+# Publishing a GitHub release by hand sends its three files and its notes to the Nexus Mods page. A draft sends nothing.
+# The page itself (description, images) is edited by hand: release/nexus.md.
+# If one file fails, use "Re-run failed jobs": running everything again would upload the other files twice.
+name: Nexus Mods
+
+on:
+  release:
+    types: [released]  # published for good: neither a draft nor a pre-release
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nexus
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          # file_id: "Advanced" in the menu of each file, Files tab of the page editor.
+          - suffix: .zip
+            file_id: '8624337'
+            name: Rebricked (zip)
+            category: main
+            primary: 'false'
+            changelog: true
+            description: >-
+              The mod without the HD textures. Extract into the game folder: d3d9.dll must sit next to LEGOPirates.exe.
+              The HD texture pack is a separate, optional file.
+          - suffix: -setup.exe
+            file_id: '8624349'
+            name: Rebricked (installer)
+            category: main
+            primary: 'true'
+            description: >-
+              Finds the game in Steam and installs the mod. The HD texture pack is included as an option.
+              Uninstalls from Windows.
+          - suffix: -hd-textures.zip
+            file_id: '8624355'
+            name: HD texture pack (zip)
+            category: optional
+            primary: 'false'
+            description: >-
+              Optional. Needs Rebricked (zip). Extract into the game folder, over the mod.
+              Not needed with the installer, which already includes it.
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+
+      - name: File and changelog
+        id: f
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+          SUFFIX: ${{ matrix.suffix }}
+          CHANGELOG: ${{ matrix.changelog }}
+        run: |
+          file="Rebricked-${TAG#v}$SUFFIX"
+          gh release download "$TAG" --pattern "$file"
+          gh release view "$TAG" --json assets \
+            -q ".assets[] | select(.name == \"$file\") | (.digest | sub(\"sha256:\"; \"\")) + \"  \" + .name" > sum.txt
+          test -s sum.txt
+          sha256sum -c sum.txt
+          {
+            echo "version=${TAG#v}"
+            echo "file=$file"
+            if [ "$CHANGELOG" = true ]; then
+              end="end-$(openssl rand -hex 8)"
+              echo "changelog<<$end"
+              gh release view "$TAG" --json body -q .body | python3 tools/nexus_changelog.py
+              echo "$end"
+            fi
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload
+        uses: Nexus-Mods/upload-action@98532f7670c27cbecc78fae03fa3e278147827e2  # v1.0.0-beta.11
+        with:
+          api_key: ${{ secrets.NEXUSMODS_API_KEY }}
+          mod_id: '23995982282762'
+          file_id: ${{ matrix.file_id }}
+          filename: ${{ steps.f.outputs.file }}
+          version: ${{ steps.f.outputs.version }}
+          display_name: ${{ matrix.name }}
+          description: ${{ matrix.description }}
+          category: ${{ matrix.category }}
+          primary_mod_manager_download: ${{ matrix.primary }}
+          archive_existing_version: true
+          update_mod_version: true
+          changelog: ${{ steps.f.outputs.changelog }}

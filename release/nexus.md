@@ -90,6 +90,6 @@ Source code: https://github.com/Laconiq/lego-potc-rebricked
 
 ## Updating with each release
 
-The page and the first upload of each file are done by hand. After that, the official action
-https://github.com/Nexus-Mods/upload-action (beta) can send each new version and its changelog from GitHub Actions. It
-needs the mod ID, one file ID per file and the `NEXUSMODS_API_KEY` secret. It changes neither the description nor the images.
+Publishing the GitHub release sends the three files, their version and the changelog (`.github/workflows/nexus.yml`, through
+the beta action https://github.com/Nexus-Mods/upload-action). The description and the images stay manual: update them here,
+then on the page.
