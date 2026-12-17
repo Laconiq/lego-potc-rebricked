@@ -16,7 +16,8 @@ struct Walker { bool here; int head; Spot trail[4]; };
 static Walker walkers[8];
 static float pushed[8][4];       // spots sent to the shader: position, size
 static bool pushing;
-static float push = 1.3f, reach = .7f, press = .06f;  // amount, radius, flattening
+static float push = 1.3f, reach = .7f, press = .06f;  // normal amount, radius, flattening
+static float amount;  // push, scaled by the player's setting
 static bool Character(int slot, float (&at)[3], bool &player);  // defined after menu.h
 
 static void Walk() {
@@ -30,7 +31,7 @@ static void Walk() {
     for (int i = 0; i < 8; i++) {
         auto &w = walkers[i];
         float at[3]; bool player = false;
-        bool here = push > 0 && Character(i, at, player);
+        bool here = amount > 0 && Character(i, at, player);
         float away = 0;
         if (here) {
             auto &h = w.trail[w.head];
@@ -64,12 +65,14 @@ static void Walk() {
     pushing = !all.empty();
 }
 
-static void Frame(int setting) {
+static void Frame(int setting, int parting) {
     // All views and cascades must use exactly the same sample this frame.
     double time = GetTickCount64() * .001;
     phase = (float)fmod(time * .31, 1.);
     gust = (float)fmod(time * .73, 1.);
     strength = setting * .0028f;
+    static const float level[] = {0, .6f, 1, 1.5f};
+    amount = push * level[parting];
     if (Ui::hasFoliage) Walk();
 }
 
@@ -187,7 +190,7 @@ template<class Draw> static HRESULT Apply(Dev *d, Draw draw) {
     // UV weight, spatial frequencies, wave phases and amplitude, polynomial constants.
     float params[16][4] = {
         {}, {}, {}, {}, {}, {}, {}, {},
-        {1 / reach, push * reach, -press, .6f / reach}, {}, {}, {},  // sideways scale, amount, downward press, vertical scale
+        {1 / reach, amount * reach, -press, .6f / reach}, {}, {}, {},  // sideways scale, amount, downward press, vertical scale
         {edge == Ui::Left ? 1.f : edge == Ui::Right ? -1.f : 0.f,
          edge == Ui::Bottom ? -1.f : 0.f, edge == Ui::Left ? 0.f : 1.f, 0},
         {.38f, 1.12f, .22f, -.57f},

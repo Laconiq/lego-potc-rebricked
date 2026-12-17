@@ -340,7 +340,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     down = k;
     Menu::Frame(d, pid == GetCurrentProcessId());
     GameConfig::Apply();
-    if (Ui::hasFoliage || Ui::hasSails) Wind::Frame(Opt(O_WIND));
+    if (Ui::hasFoliage || Ui::hasSails) Wind::Frame(Opt(O_WIND), Opt(O_PARTING));
     Startup::Frame();
     Cutscenes::Frame();
     Lod::Frame();

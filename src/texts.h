@@ -70,6 +70,9 @@ static constexpr Tx tDetail{"Detail", "Finesse", "Details", "Detalle", "Dettagli
 static constexpr Tx tController{"Controller", "Manette", "Controller", "Mando", "Controller", "Controller", "Геймпад", "Ovladač", "Kontroler",
                                 "Handkontroll", "Håndkontroll", "Controle", "Controller", nullptr, nullptr, "Control"};
 static constexpr Tx tHud{"HUD"};
+static constexpr Tx tPlants{"Wind and plants", "Vent et végétation", "Wind und Pflanzen", "Viento y plantas", "Vento e piante", "Vind og planter",
+                            "Ветер и растения", "Vítr a rostliny", "Wiatr i rośliny", "Vind och växter", "Vind og planter", "Vento e plantas",
+                            "Wind en planten"};
 static constexpr Tx tComfort{"Comfort", "Confort", "Komfort", "Comodidad", "Comodità", "Komfort", "Удобство", "Pohodlí", "Wygoda", "Bekvämlighet",
                              "Komfort", "Conforto", "Gemak"};
 
@@ -154,6 +157,10 @@ static constexpr Tx tWet{"Wet surfaces", "Surfaces mouillées", "Nasse Oberfläc
 static constexpr Tx tWind{"Wind (HD pack)", "Vent (pack HD)", "Wind (HD-Paket)", "Viento (pack HD)", "Vento (pacchetto HD)",
                           "Vind (HD-pakke)", "Ветер (HD-пакет)", "Vítr (HD balíček)", "Wiatr (pakiet HD)", "Vind (HD-paket)",
                           "Vind (HD-pakke)", "Vento (pacote HD)", "Wind (HD-pakket)"};
+static constexpr Tx tParting{"Plants move aside (HD)", "Plantes écartées (HD)", "Pflanzen weichen aus (HD)", "Plantas que se apartan (HD)",
+                             "Piante che si scostano (HD)", "Planter viger til side (HD)", "Растения расступаются (HD)",
+                             "Rostliny se rozestupují (HD)", "Rośliny rozchylają się (HD)", "Växter viker undan (HD)",
+                             "Planter viker unna (HD)", "Plantas se afastam (HD)", "Planten wijken uiteen (HD)"};
 // The game's own effects, kept on the page
 static constexpr Tx tBloom{"Bloom", "Halos lumineux", "Bloom", "Efecto bloom", "Effetto luce", "Bloom-effekt", "Размытие света", "Odlesky", "Poświata",
                            "Bloom-effekt", "Bloom-effekt", "Efeito bloom", "Bloom-effect"};

@@ -9,6 +9,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Detailed models at any distance**: characters, what they carry and some scenery objects keep their full model, with
   rounder hands, hats and hair. The original game switched to simpler models a few steps from the camera, even for your
   own character.
+- **Plants part around characters**, with the HD pack: grass and leaves bend away from anyone walking through them, then
+  spring back. The new Wind and plants category sets how far they bend, and now holds the Wind setting too.
 - Moving characters and scenery keep the same colors as the rest of the shot, including during cutscenes.
 
 ### Comfort
@@ -237,8 +239,6 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 Code is there, but not validated yet. An entry moves up to "Unreleased" once finished and checked in game.
 
-- **Plants part around characters**, with the HD pack: grass and leaves bend away from anyone walking through them, then
-  spring back.
 - **Recent controllers**: the game can read the inputs of a DualSense and of Xbox One and Series controllers, with
   detection during play.
 - **Button prompts and control guides**: HD Xbox Series and DualSense icons, in the colors of each controller's buttons

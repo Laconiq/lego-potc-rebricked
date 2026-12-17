@@ -5,7 +5,7 @@
 #include "pads.h"
 #include "texts.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_TRANSMISSION, O_SWAY, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_TRANSMISSION, O_SWAY, O_PARTING, O_COUNT };
 struct OptRow { const char *key; Tx label; int value, lo, hi, step; const Tx *names; bool restart; int def; };
 static const Tx kMode[] = {tClassic, {"Rebricked"}}, kRes[] = {{"1024"}, {"2048"}, {"4096"}}, kSoft[] = {tVerySharp, tSharp, tSoft},
                 kLvl[] = {tOff, tLight, tNormal, tStrong}, kWater[] = {tWaterOriginal, tReworked}, kYes[] = {tNo, tYes}, kUi[] = {tUiOriginal, {"HD"}};
@@ -49,6 +49,7 @@ static OptRow g_opts[O_COUNT] = {
     {"fpscounter", tFpsCounter, 0, 0, 1, 1, kYes},
     {"transmission", tTransmission, 2, 0, 3, 1, kLvl},
     {"camerasway", tCameraSway, 1, 0, 1, 1, kYes},
+    {"parting", tParting, 2, 0, 3, 1, kLvl},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -111,15 +112,16 @@ static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const Tx kGameName[] = 
 struct Page { Tx name; int row[5]; int n = 5; };
 static const Page kPages[] = {
 #ifdef RELEASE
-    {tGeneral, {PRESET, O_UIHD, O_WIND, RESET}, 4},  // "Version" row: development build only
+    {tGeneral, {PRESET, O_UIHD, RESET}, 3},  // "Version" row: development build only
 #else
-    {tGeneral, {O_MODE, PRESET, O_UIHD, O_WIND, RESET}},
+    {tGeneral, {O_MODE, PRESET, O_UIHD, RESET}, 4},
 #endif
     {tScreen, {O_WINDOW, O_FORMAT, O_CINE, O_SCALE, RESET}},
     {tFrameRate, {O_FPSCAP, O_FPS, RESET}, 3},
     {tShadows, {O_SHADOWRES, O_SHADOWSOFT, O_AO, RESET}, 4},
     {tLighting, {G_BLOOM, O_RAYS, O_TRANSMISSION, O_CAUSTIC, RESET}},
     {tWater, {O_WATER, O_REFL, O_FOAM, O_WET, RESET}},
+    {tPlants, {O_WIND, O_PARTING, RESET}, 3},
     {tColours, {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {tDetail, {O_AA, O_SHARP, G_DOF, G_BLUR, RESET}},
     {tController, {O_CONTROLLER, O_LIGHT, RESET}, 3},
@@ -260,6 +262,9 @@ static void HookPage() {
 }
 static bool Command(const std::string &s) {  // dev control: set <key> <value>
     char k[32]; int v;
+#ifndef RELEASE
+    if (sscanf(s.c_str(), "language %d", &v) == 1 && v >= 0 && v < L_COUNT) { g_lang = (Lang)v; return true; }  // the mod's texts only, in the order of Lang
+#endif
     if (sscanf(s.c_str(), "set %31s %d", k, &v) != 2) return false;
     for (int i = 0; i < O_COUNT; i++) if (!strcmp(k, g_opts[i].key)) want[i] = v + 1;
     return true;

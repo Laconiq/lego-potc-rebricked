@@ -71,8 +71,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
 - **Clear water** reveals fish and submerged studs. Waves break along the shore and sunlight glitters farther out.
   Below the surface, moving light plays across the seabed and swimmers, and distant colors fade.
-- **Optional HD texture pack**: minifigures, animal prints, scenery, skies and clouds, vegetation that sways in the breeze,
-  flames and smoke, sails, ship timbers and the whole interface.
+- **Optional HD texture pack**: minifigures, animal prints, scenery, skies and clouds, vegetation that sways in the breeze
+  and parts around characters, flames and smoke, sails, ship timbers and the whole interface.
 - **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
   original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
@@ -219,12 +219,13 @@ Run `python -B tools/foliage.py` to add the foliage supplement to `build/ui/`. S
 Color is extended under transparent pixels before processing. The alpha mask is handled separately to keep the
 gaps between blades and leaflets.
 
-**General → Wind (HD pack)** controls the extra motion (`wind=0..10`, default 5). Zero keeps the HD textures
+**Wind and plants → Wind (HD pack)** controls the extra motion (`wind=0..10`, default 5). Zero keeps the HD textures
 and the original animation. The pack identifies the fixed edge of each leaf or tuft by its filename. Only matching
 textures and known vertex shaders get the extra bend. The shader uses the same world-space waves for color, depth
 and shadows. Without the supplement or with the HD pack disabled, the game keeps its own motion.
 
-Characters on screen also push these plants away (`Walk` in `src/wind.h`), whatever the wind setting. Each leaves up to
+**Wind and plants → Plants move aside (HD)** (`parting=0..3`, default 2): characters on screen push these plants away
+(`Walk` in `src/wind.h`), whatever the wind setting. Each leaves up to
 four spots behind that spring back to rest, and the shader takes the eight strongest, players first. In development,
 `push <amount> <radius> <flattening>` in `remaster/cmd.txt` tries other values (`push 1.3 0.7 0.06`), and `push 0` stops it.
 
