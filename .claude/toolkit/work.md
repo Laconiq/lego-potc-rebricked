@@ -11,8 +11,23 @@ git worktree add ../lego-potc-<id> -b <branch> origin/dev
 ```
 
 To deliver from that worktree, without a PR: `git fetch origin && git rebase origin/dev`, check again, then
-`git push origin HEAD:dev`. Then remove the worktree and the branch. The main folder catches up with
+`git push origin HEAD:dev`. The main folder catches up with
 `git merge --ff-only origin/dev`; if git refuses because of changes in progress, do not force it and report it.
+
+**As soon as the work is on `dev`, clean up without asking**, only what this session created:
+
+1. Check that nothing is left behind: `git fetch origin`, then `git cherry origin/dev <branch>` prints no `+` line and
+   `git status --short` is empty in the worktree.
+2. Close the isolated copy of the game with `GAME=<copy> bash tools/dev.sh stop`.
+3. Move the captures worth keeping to the main folder's `captures/`: removing a worktree also deletes its ignored files.
+4. Remove any junction, such as `extracted/`, with `cmd //c rmdir <junction>`: it must go before the worktree, so that
+   its target is not emptied.
+5. From the main folder: `git worktree remove ../lego-potc-<id>` (never `--force`), `git branch -D <branch>`, and
+   `git push origin --delete <branch>` if it was pushed.
+6. Delete the isolated copy of the game, and any temporary worktree made for a build or a comparison. Its `GAME*.DAT`
+   files are usually hard links: deleting them does not affect the Steam-installed game.
+
+Work that is paused or not yet on `dev` keeps its worktree and its copy: say so in the issue.
 
 ## Build and look
 
