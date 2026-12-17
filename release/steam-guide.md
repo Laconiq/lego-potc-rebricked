@@ -15,7 +15,7 @@ Lighting, water, widescreen and HD textures, without modifying the game files. I
 
 ### What the mod does
 Image at a higher resolution and in HDR, rebuilt shadows and sunlight, rebuilt water, widescreen up to 32:9, HD interface
-and textures, Xbox Series and DualSense controllers. Before / after captures.
+and textures. Before / after captures.
 
 ### Installing
 1. Download the installer or the zip (links: Nexus Mods, GitHub).
