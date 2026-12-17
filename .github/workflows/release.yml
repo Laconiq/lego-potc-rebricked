@@ -35,6 +35,7 @@ jobs:
         id: v
         run: |
           mkdir -p build
+          python -B tools/media.py check
           echo "version=$(python -B tools/release_notes.py build/notes.md)" >> "$GITHUB_OUTPUT"
 
       - name: Packages

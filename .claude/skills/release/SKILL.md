@@ -27,9 +27,12 @@ refused, Bastien sets it himself.
    comforts included (skipping cutscenes, DualSense light bar...). Go through the new section line by line: add, correct or
    remove the matching line, in its category. Never just a summary of the latest version.
 4. Before / after images: `GAME=<isolated copy> python -B tools/media.py take` replays `release/scenes.json`. Add a scene for
-   each new visible effect. **Open every image** before keeping it: subject in view, both halves aligned, no interface.
+   each new visible effect, then show it in `release/nexus.md` and in the README. **Open every image** before keeping it:
+   subject in view, characters facing the camera, nothing in the way, no interface. Poses change from one run to the next:
+   `take <scene>` again if needed. Then `python -B tools/media.py publish`: `media/` is the single set, shown by the README,
+   the notes and the Nexus page. All of them are made again at **every** release, even if nothing seems to have changed.
    Video: issue #49 if its command exists.
-5. `python -B tools/release_notes.py build/notes.md` and `python -B tools/pack_check.py` must pass.
+5. `python -B tools/media.py check`, `python -B tools/release_notes.py build/notes.md` and `python -B tools/pack_check.py` must pass.
    Commit `chore(release): prepare x.y.z` and push `dev`.
 
 ## 2. Draft
@@ -60,11 +63,9 @@ If Nexus asks to sign in, Bastien does it.
    ed.val(TEXT); ed.updateOriginal();
    ```
 
-3. **Media**, before the description, which shows the same images: for each scene, "Add comparison" takes
-   `captures/media/<name>_original.jpg` then `_rebricked.jpg`; "Add image(s)" takes the split image `<name>.jpg`
-   (`file_upload`, 10 MB per call at most). Copy the address of each split image
-   (`https://staticdelivery.nexusmods.com/mods/5587/images/10/...`) into `release/nexus.md`, then set the description.
-   Remove an image only if a new one replaces it, and say which. The first image is the thumbnail.
+   The images come with it: they are read from `media/` on GitHub. Check on the public page that all of them load.
+3. **Media**: the gallery is a copy of `media/`. "Add image(s)" takes the new `media/*.jpg` (`file_upload`, 10 MB per call at
+   most), then remove the previous version's, and say so. The first image is the thumbnail.
 4. **Video**: Nexus only takes YouTube links. Give Bastien the file's path, a title and a description; Bastien uploads it and
    sends the link, then "Add video link".
 5. **Permissions**: touch only if the credits changed. Leave "Does your mod include content created by others?" empty:

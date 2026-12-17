@@ -4,7 +4,7 @@
 
 Writes the section to the file and prints the version. Fails if no section is numbered ("Unreleased" has not been
 renamed yet) or if its number differs from VERSION in src/version.h: an invented number is never published.
-Images of the section (before / after captures, media/*.jpg, made by tools/showcase.py) point to the repository at the
+Images of the section (before / after captures, media/*.jpg, made by tools/media.py) point to the repository at the
 commit being released: a draft release has no tag yet. A missing image stops the release as well.
 """
 import re

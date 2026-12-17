@@ -36,9 +36,9 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ## 0.9.1 (2026-12-17)
 
-![HD vegetation in the jungle: original game on the left, Rebricked on the right](media/jungle.jpg)
+![HD vegetation in the jungle: original game on the left, Rebricked on the right](media/vegetation.jpg)
 
-![HD seabeds under clear water on Jack's Island: original game on the left, Rebricked on the right](media/jacks-island.jpg)
+![HD seabeds under clear water on Jack's Island: original game on the left, Rebricked on the right](media/water.jpg)
 
 ### Image
 

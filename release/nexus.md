@@ -9,9 +9,10 @@ it against the patch notes before every release. Nothing from "In progress" goes
 - **Version**: the one on `main` (`src/version.h`)
 - **Tags**: AI-Generated Content, AI Media, Overhaul, Lighting, Visual Effects/Particles, Textures, User Interface, Quality of Life,
   Bug Fixes. Declaring the use of AI is mandatory (https://help.nexusmods.com/article/180-ai-policy-changes-2026).
-- **Images**: .jpg, .png or .gif, 8 MB at most, 1920x1080 recommended, banner 1300x372. "Add comparison" makes an
-  interactive before / after from two separate captures. The ones below come from `tools/media.py` (`release/scenes.json`)
-  and are shown from the page's own gallery: deleting one there removes it from the description.
+- **Images**: one set for the README, the release notes and this page, in `media/`: one file per scene of
+  `release/scenes.json`, made again at each release (`tools/media.py take`, then `publish`). The description shows them from
+  the repository, at the commit that last changed them. The page's gallery holds a copy, to replace by hand: .jpg, .png or
+  .gif, 8 MB at most, 1920x1080 recommended, banner 1300x372.
 - **Description**: exhaustive, one line for every entry of `CHANGELOG.md` up to the version online. "Experimental" marks the
   controller support still listed under "In progress", announced at Bastien's request.
 
@@ -25,21 +26,21 @@ A graphics remaster of the PC game: new lighting and shadows, clear water, wide 
 optional HD texture pack, wide screens up to 32:9, and a long list of comforts. No game file is modified, and every effect
 has its setting in the game's own menu (Pause, Options, effects settings).
 
-![Jack's Island: clear water, HD seabeds and vegetation](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797502699-1104698427.jpg)
+![Jack's Island: clear water, HD seabeds and vegetation](../media/water.jpg)
 
 *Jack's Island: clear water, HD seabeds and vegetation.*
 
 
 ### HD minifigures and new printing (HD texture pack)
-![Will's shirt now continues onto his hips and legs](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797504340-346974043.jpg)
+![Will's shirt now continues onto his hips and legs](../media/printing-will.jpg)
 
 *Will's shirt now continues onto his hips and legs.*
 
-![Gibbs' jacket and Will's shirt, in Upriver](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797504340-1229115123.jpg)
+![Gibbs' jacket and Will's shirt, in Upriver](../media/printing-crew.jpg)
 
 *Gibbs' jacket and Will's shirt, in Upriver.*
 
-![The soldiers' uniforms now continue onto their legs, in Dutchman Escape](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797509778-1833427793.jpg)
+![The soldiers' uniforms now continue onto their legs, in Dutchman Escape](../media/printing-navy.jpg)
 
 *The soldiers' uniforms now continue onto their legs, in Dutchman Escape.*
 
@@ -47,11 +48,11 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **541 drawings redone in HD**: jacket embroidery, faces, beards, belts and hat patterns, in game and in cutscenes.
 
 ### HD scenery (HD texture pack)
-![HD vegetation in the jungle near the Fountain of Youth](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797502701-1243679558.jpg)
+![HD vegetation in the jungle near the Fountain of Youth](../media/vegetation.jpg)
 
 *HD vegetation in the jungle near the Fountain of Youth.*
 
-![Stone, ground and sunlight in Port Royal](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797502699-765155667.jpg)
+![Stone, ground and sunlight in Port Royal](../media/scenery.jpg)
 
 *Stone, ground and sunlight in Port Royal.*
 
@@ -66,11 +67,11 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **Backlit leaves and sails**: warm sunlight passes through them, adjustable with the Translucency setting.
 
 ### Light and shadows
-![The lantern of the forge warms the wall and the beam next to it](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797504342-2072199595.jpg)
+![The lantern of the forge warms the wall and the beam next to it](../media/lantern.jpg)
 
 *The lantern of the forge warms the wall and the beam next to it.*
 
-![Low mist and reworked water on the Singapore waterfront](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797504343-432912176.jpg)
+![Low mist and reworked water on the Singapore waterfront](../media/mist.jpg)
 
 *Low mist and reworked water on the Singapore waterfront.*
 
@@ -88,15 +89,15 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **Reworked bloom**: a soft halo around flames, glowing objects and sun reflections, without blurring nearby details.
 
 ### Water
-![Transparency by depth and light patterns on Isla Cruces](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797504344-2008043296.jpg)
+![Transparency by depth and light patterns on Isla Cruces](../media/shore.jpg)
 
 *Transparency by depth and light patterns on Isla Cruces.*
 
-![Dark water and moonlight in Shipwreck Cove](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797504345-1712408829.jpg)
+![Dark water and moonlight in Shipwreck Cove](../media/night-water.jpg)
 
 *Dark water and moonlight in Shipwreck Cove.*
 
-![Open sea: the path of sunlight on the waves, around the Black Pearl](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797508772-288400892.jpg)
+![Open sea: the path of sunlight on the waves, around the Black Pearl](../media/open-sea.jpg)
 
 *Open sea: the path of sunlight on the waves, around the Black Pearl.*
 
@@ -113,11 +114,11 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **Explosions**: small orange embers break away from large bursts.
 
 ### Image
-![New color grading in the harbor](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797504345-969545464.jpg)
+![New color grading in the harbor](../media/harbor.jpg)
 
 *New color grading in the harbor.*
 
-![The bay and the sky, from the harbor tower](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797508771-147073362.jpg)
+![The bay and the sky, from the harbor tower](../media/bay.jpg)
 
 *The bay and the sky, from the harbor tower.*
 
@@ -130,7 +131,7 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **Sharp textures at an angle**: 16x anisotropic filtering, always on.
 
 ### Wide screens and windows
-![The same view in 16:9 and in 21:9](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797508773-1534988521.jpg)
+![The same view in 16:9 and in 21:9](../media/wide.jpg)
 
 *The same view in 16:9 and in 21:9.*
 
@@ -143,7 +144,7 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **Borderless window**: the whole screen at full resolution, and other windows come to the front instantly.
 
 ### Interface
-![The HUD: smaller, closer to the edges, redrawn in HD](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797504347-1721584825.jpg)
+![The HUD: smaller, closer to the edges, redrawn in HD](../media/hud.jpg)
 
 *The HUD: smaller, closer to the edges, redrawn in HD.*
 

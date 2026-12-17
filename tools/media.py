@@ -3,6 +3,9 @@
     GAME=<isolated copy> python -B tools/media.py take [scene...]    plays the scenes (all of them by default), then builds
     python -B tools/media.py build [scene...]                        builds again from the last captures: crop, split
     python -B tools/media.py sheet [scene...]                        captures/media/sheet.jpg, to look at everything at once
+    python -B tools/media.py publish [scene...]                      once looked at: copies the images to media/, the single set
+                                                                     shown by the README, the release notes and Nexus Mods
+    python -B tools/media.py check                                   media/ is complete, shown everywhere, and of this version
 
 For each scene, in captures/media/ (never committed): <name>_original.jpg and <name>_rebricked.jpg, the same instant, at most 1920
 pixels wide ("Add comparison" on Nexus Mods), and <name>.jpg, the split image of tools/showcase.py.
@@ -17,13 +20,15 @@ Needs a development build (tools/dev.sh build) in an isolated copy, which this c
 """
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "captures" / "media"
+OUT, SHOWN = ROOT / "captures" / "media", ROOT / "media"
 SIZE, SIZE_21_9, WIDE = (2400, 1350), (2520, 1080), 1920
 
 
@@ -135,9 +140,44 @@ def sheet(wanted):
     return OUT / "sheet.jpg"
 
 
+def version():
+    return re.search(r'#define VERSION "([^"]+)"', (ROOT / "src/version.h").read_text(encoding="utf-8")).group(1)
+
+
+def publish(wanted):
+    missing = [s["name"] for s in wanted if not (OUT / f"{s['name']}.jpg").exists()]
+    if missing:
+        sys.exit(f"media.py: no capture yet for {', '.join(missing)} (media.py take)")
+    for s in wanted:
+        shutil.copyfile(OUT / f"{s['name']}.jpg", SHOWN / f"{s['name']}.jpg")
+    if len(wanted) == len(scenes([])):  # only a whole set belongs to a version
+        (SHOWN / "version.txt").write_text(version() + "\n", encoding="utf-8", newline="\n")
+    print(f"media.py: {len(wanted)} image(s) in media/")
+
+
+def check():
+    names, files = {s["name"] for s in scenes([])}, {f.stem for f in SHOWN.glob("*.jpg")}
+    wrong = [f"{n}: in release/scenes.json, not in media/" for n in sorted(names - files)]
+    wrong += [f"{n}: in media/, not in release/scenes.json" for n in sorted(files - names)]
+    for page in ("README.md", "release/nexus.md"):
+        shown = set(re.findall(r"media/([\w-]+)\.jpg\)", (ROOT / page).read_text(encoding="utf-8")))
+        wrong += [f"{n}: not shown in {page}" for n in sorted(names - shown)]
+        wrong += [f"{n}: shown in {page}, unknown scene" for n in sorted(shown - names)]
+    made = (SHOWN / "version.txt").read_text(encoding="utf-8").strip() if (SHOWN / "version.txt").exists() else "none"
+    if made != version():
+        wrong.append(f"images made for {made}, the version is {version()}: media.py take, look at them, then publish")
+    if wrong:
+        sys.exit("media.py: " + "\n  ".join(["the images are not ready", *wrong]))
+    print(f"media.py: {len(names)} images, version {made}")
+
+
 def main(args):
-    if not args or args[0] not in ("take", "build", "sheet"):
+    if not args or args[0] not in ("take", "build", "sheet", "publish", "check"):
         sys.exit(__doc__)
+    if args[0] == "check":
+        return check()
+    if args[0] == "publish":
+        return publish(scenes(args[1:]))
     if args[0] == "take" and not os.environ.get("GAME"):
         sys.exit("media.py: GAME=<isolated copy> is required, the installed game stays Bastien's")
     wanted, failed = scenes(args[1:]), []
@@ -161,7 +201,8 @@ def main(args):
 if __name__ == "__main__":
     import guard
     guard.limit(gb=4, minutes=40)
-    import game
-    import showcase
-    from PIL import Image, ImageDraw
+    if sys.argv[1:2] not in (["check"], ["publish"]):  # these two run without the game nor Pillow
+        import game
+        import showcase
+        from PIL import Image, ImageDraw
     main(sys.argv[1:])

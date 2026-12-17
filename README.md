@@ -3,11 +3,64 @@
 A graphics remaster for LEGO Pirates of the Caribbean on PC: new lighting and shadows, clear water, HD textures and
 wide screens. Left of the white line, the original game; right, the same moment with Rebricked.
 
-![Jack's Island: original game on the left, Rebricked on the right](media/jacks-island.jpg)
+![Jack's Island: original game on the left, Rebricked on the right](media/water.jpg)
 
-![Port Royal: original game on the left, Rebricked on the right](media/port-royal.jpg)
+![Port Royal: original game on the left, Rebricked on the right](media/scenery.jpg)
 
-![Jungle near the Fountain of Youth: original game on the left, Rebricked on the right](media/jungle.jpg)
+![Jungle near the Fountain of Youth: original game on the left, Rebricked on the right](media/vegetation.jpg)
+
+<details>
+<summary><b>More before / after images</b></summary>
+
+![Will's shirt now continues onto his hips and legs](media/printing-will.jpg)
+
+*Will's shirt now continues onto his hips and legs.*
+
+![Gibbs' jacket and Will's shirt, in Upriver](media/printing-crew.jpg)
+
+*Gibbs' jacket and Will's shirt, in Upriver.*
+
+![The soldiers' uniforms now continue onto their legs, in Dutchman Escape](media/printing-navy.jpg)
+
+*The soldiers' uniforms now continue onto their legs, in Dutchman Escape.*
+
+![The lantern of the forge warms the wall and the beam next to it](media/lantern.jpg)
+
+*The lantern of the forge warms the wall and the beam next to it.*
+
+![Low mist and reworked water on the Singapore waterfront](media/mist.jpg)
+
+*Low mist and reworked water on the Singapore waterfront.*
+
+![Transparency by depth and light patterns on Isla Cruces](media/shore.jpg)
+
+*Transparency by depth and light patterns on Isla Cruces.*
+
+![Dark water and moonlight in Shipwreck Cove](media/night-water.jpg)
+
+*Dark water and moonlight in Shipwreck Cove.*
+
+![Open sea: the path of sunlight on the waves, around the Black Pearl](media/open-sea.jpg)
+
+*Open sea: the path of sunlight on the waves, around the Black Pearl.*
+
+![New color grading in the harbor](media/harbor.jpg)
+
+*New color grading in the harbor.*
+
+![The bay and the sky, from the harbor tower](media/bay.jpg)
+
+*The bay and the sky, from the harbor tower.*
+
+![The same view in 16:9 and in 21:9](media/wide.jpg)
+
+*The same view in 16:9 and in 21:9.*
+
+![The HUD: smaller, closer to the edges, redrawn in HD](media/hud.jpg)
+
+*The HUD: smaller, closer to the edges, redrawn in HD.*
+
+</details>
 
 ## Features
 
@@ -472,7 +525,7 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
   `python -B tools/tour.py [level...]`: the same, scene paused, at the start of each level and at places far from it;
   sheets and `tour.tsv` in `captures/tour/`.
   `GAME=<folder>` before `dev.sh` or `ab.sh` targets an isolated copy of the game, whose exe may be renamed.
-- Before / after images (`media/`, shown at the top of this file and of the release notes): `nohud` in `remaster/cmd.txt`
+- One before / after image by hand: `nohud` in `remaster/cmd.txt`
   hides the interface in both modes (`hud on` shows it again). If the camera or the characters move, open the pause menu
   first (`pad 10 0 0 0 0 6` with `pad=1`), then `photo on`: the game draws the paused scene live, without the menu;
   `photo off` before leaving the menu. Then `tools/ab.sh <name>` and
@@ -482,7 +535,9 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
 - `GAME=<isolated copy> python -B tools/media.py take [scene...]`: every before / after image of a release in one command,
   about 6 minutes. The list is `release/scenes.json`: level, what the image shows, crop, layout (one view cut in two, the same
   detail twice side by side, or 16:9 above 21:9), interface shown or hidden. Results in `captures/media/`, with `sheet.jpg` to look at
-  everything at once. `build` redoes the images from the last captures after a change of crop.
+  everything at once. `build` redoes the images from the last captures after a change of crop. Once looked at, `publish`
+  copies them to `media/`, the single set shown by this file, the release notes and the Nexus Mods page. `check` stops a
+  release whose images are missing, not shown, or made for another version.
 
 ### Driving the game from the command line
 
