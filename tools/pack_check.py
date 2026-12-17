@@ -32,7 +32,7 @@ def entries(path, columns):
 def check(ui):
     """Returns the list of problems, empty when the pack is complete."""
     errors = []
-    listed = {'index.txt', 'guides.txt', *SIDES}
+    listed = {'index.txt', 'guides.txt', 'animals/index.txt', *SIDES}
     try:
         index = entries(ui / 'index.txt', {5})
         counts = {}
@@ -49,6 +49,11 @@ def check(ui):
             twin = ui / ('dual-' + row[4])
             if twin.is_file():
                 listed.add(twin.name)
+        parts = entries(ui / 'animals/index.txt', {30})
+        animals = {row[4] for row in parts}
+        if len(animals) != 32 or len({tuple(row[:4]) for row in parts}) != 745 or len(parts) != 745:
+            errors.append(f'animals/index.txt: expected 745 unique parts for 32 prints, got {len(parts)} for {len(animals)}')
+        listed.update(f'animals/{name}{suffix}.png' for name in animals for suffix in ('', '-depth'))
         for side, want in SIDES.items():
             rows = entries(ui / side, {3, 4} if side.startswith('costumes/') else {5})
             if len(rows) != want:

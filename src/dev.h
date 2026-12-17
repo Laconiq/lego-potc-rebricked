@@ -78,6 +78,7 @@ static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n
     if (HudDraw(d, s, n, t == D3DPT_TRIANGLELIST, [&] { o_DP(d, t, s, n); })) return S_OK;
     return o_DP(d, t, s, n);
 }
+namespace Animals { static bool Draw(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT, HRESULT &); }
 namespace Canvas { static bool Draw(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT, HRESULT &); }
 namespace Wind { template<class Draw> static HRESULT Apply(Dev *, Draw); }
 static HRESULT DrawFigure(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
@@ -94,6 +95,7 @@ static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m
     if (WaterPass(d, draw) || HudDraw(d, b + m, n, false, draw)) return S_OK;
     return ThinSurface(d, [&] {
         HRESULT hr;
+        if (Animals::Draw(d, t, b, m, v, s, n, hr)) return hr;
         if (Canvas::Draw(d, t, b, m, v, s, n, hr)) return hr;
         return Wind::Apply(d, [&] { return DrawFigure(d, t, b, m, v, s, n); });
     });

@@ -71,8 +71,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
 - **Clear water** reveals fish and submerged studs. Waves break along the shore and sunlight glitters farther out.
   Below the surface, moving light plays across the seabed and swimmers, and distant colors fade.
-- **Optional HD texture pack**: minifigures, scenery, skies and clouds, vegetation that sways in the breeze, flames and
-  smoke, sails, ship timbers and the whole interface.
+- **Optional HD texture pack**: minifigures, animal prints, scenery, skies and clouds, vegetation that sways in the breeze,
+  flames and smoke, sails, ship timbers and the whole interface.
 - **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
   original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
@@ -167,6 +167,7 @@ without changing the shaders.
 
 1. Generate the PNGs as described below. To include scenery, also run `python -B tools/scenery.py` from the root.
    For animated plants, run `python -B tools/foliage.py`. For sails, run `python -B tools/sails.py`.
+   For animal prints, run `python -B tools/animals.py`.
 2. Run `tools\test_ui.bat` from the root. The script builds the proxy, prepares `build/ui/` and runs the Direct3D 9 test
    in `build/ui-test/`. It checks every texture, the toggles, a device reset, a missing PNG and an unknown hash. To prepare
    the pack alone, use `python -B tools/ui_pack.py`, optionally with the same `--model` as for generation.
@@ -176,6 +177,15 @@ without changing the shaders.
 The proxy compares the size, the DXT format and the SHA-256 of the texture's first mip level on first display. It only
 loads the matching PNG or DDS files. Identical textures share an entry and empty textures are skipped. Without a pack, or
 if loading fails, the game keeps the originals. The log `remaster/remaster.log` lists the replacements made.
+
+### Animal prints
+
+`tools/animals.py` projects the 32 transparent designs in `assets/animals/` onto full-detail PC models. Run it
+with NumPy, Pillow and the original archives available to `tools/dat.py`. Ship the whole `build/ui/animals/` directory.
+The index matches parts by draw range and a hash of position and color data. The depth maps keep ink off hidden surfaces.
+The proxy passes the unanimated position to the material shader, blends the print into the plastic color and leaves
+lighting and skinning to the game. It loads the textures on first use and evicts unused pairs after 300 frames.
+The main body of the Kraken keeps its original finish.
 
 ### Minifigure hips and legs
 
@@ -514,6 +524,15 @@ the next; deleting `dev.ini` resets them.
 
 When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3) instead of closing their game.
 
+- `python -B tools/showroom.py --list` lists the game's actor names. From a development worktree with a freshly built
+  proxy, run `python -B tools/showroom.py Pig LEGO_Chicken Goat Donkey RideBarrel LEGO_Parrot --pair farm`.
+  This stages up to six actors in two rows in Port Royal's courtyard. The first run creates `build/courtyard/` on the same
+  volume as the game, with a renamed executable, separate saves, a private copy of the archive used to stage the
+  scene (about 1.65 GiB), and hard links to the unchanged archives. The game runs muted with the local `build/ui/` pack.
+  `--pair` saves two PNGs under `captures/` at the same instant, switching only `animals off` and `animals on`.
+  Set `--angle 20` for a front view or `--spacing 1.1` for large models. Use `python -B tools/showroom.py --stop` between
+  groups. The list includes actors with special level requirements. Ships, bosses and loose equipment may not spawn
+  or fit in the courtyard. Static scenery is part of the level.
 - `tools/dev.sh`: build, start (game muted; `start sound` to hear it), stop, `fx` (hot-reloads shaders), shot, log.
 - With `pad=1`, `pad <buttons> <lx> <ly> <rx> <ry> <frames>` in `remaster/cmd.txt` drives the virtual controller.
   `pad2 <buttons> <frames>` plugs in a second one, for player 2, and `pad2 off` unplugs it. Hold a button 25 frames: a

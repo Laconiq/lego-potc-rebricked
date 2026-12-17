@@ -152,6 +152,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "fx.h"
 #include "wind.h"
 #include "canvas.h"
+#include "animals.h"
 #include "profile.h"
 #include "padsearch.h"
 #include "input.h"
@@ -290,6 +291,7 @@ static Dev *g_dev;  // device of the frame being presented
 static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask.txt (drive.h); false: unknown
     auto d = g_dev;
 #ifndef RELEASE
+    if (s == "animals on" || s == "animals off") { Animals::enabled = s == "animals on"; return true; }
     if (Clock::Command(s) || Pair::Command(s)) return true;
     if (s == "ambient off" || s == "ambient on") { Ambient::enabled = s == "ambient on"; return true; }
     if (s == "dive off" || s == "dive on") { Dive::enabled = s == "dive on"; return true; }
@@ -334,7 +336,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (g_frame % 600 == 0) { DWORD t = GetTickCount(); auto m = Mem::Read(); Log("%.1f frames/s addresses=%uMB hole=%uMB", 600000.0 / max(1ul, t - t0), m.used, m.hole); t0 = t; }
     if (g_frame % 600 == 0) Log("frame %u compiles=%u failures=%u shaders=%u swaps=%u", g_frame, g_nCompile, g_nFail, (unsigned)g_ps.size(), g_nSwap);
     g_nSwap = g_frame % 600 == 0 ? 0 : g_nSwap;
-    if (g_frame % 300 == 0) Ui::Sweep();
+    if (g_frame % 300 == 0) { Ui::Sweep(); Animals::Sweep(); }
     if (g_frame % 600 == 0 && !Ui::files.empty()) {
         Log("UI tests=%u unreadable=%u loaded=%u swaps=%u", Ui::checked, Ui::failed, Ui::loaded, Ui::swaps);
         Ui::swaps = 0;
@@ -366,6 +368,7 @@ static void Fix(D3DPRESENT_PARAMETERS *p) {
 }
 static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Fix(p);
+    Animals::Reset();
     Canvas::Reset();
     Ui::Reset(d);
     Bench::Free(); FrameRate::Release();
@@ -444,6 +447,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         Mem::Report();
         NewVersion();
         Ui::Init(ini);
+        Animals::Init();
         g_key = GetPrivateProfileIntA("remaster", "key", VK_F9, ini.c_str());
         Menu::Load(ini); g_enabled = Opt(O_MODE) != 0; Ui::enabled = Opt(O_UIHD) != 0; kShadowScale = 1 << Opt(O_SHADOWRES);
         g_scale = Opt(O_SCALE);
