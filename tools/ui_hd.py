@@ -17,7 +17,6 @@ import dat
 import minifigs
 import particles
 import skies
-from lz2k import decompress
 
 ROOT = Path(__file__).resolve().parents[1]
 ENGINE = ROOT / 'build/realesrgan/realesrgan-ncnn-vulkan.exe'
@@ -145,9 +144,7 @@ def extract():
         default_group = category(path)
         if not default_group:
             continue
-        data, compressed = dat.rd(path)
-        if compressed:
-            data = decompress(data, dat.A[path][1][2])
+        data = dat.load(path)
         offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
         model = minifigs.is_model(path)
         if not offsets and model and path not in minifigs.EXTRAS:

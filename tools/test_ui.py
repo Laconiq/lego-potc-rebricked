@@ -12,7 +12,6 @@ import subprocess
 from PIL import Image
 
 import dat
-from lz2k import decompress
 from ui_pack import ROOT, SOURCE
 
 TEST = ROOT / 'build/ui-test'
@@ -20,8 +19,7 @@ TEST = ROOT / 'build/ui-test'
 
 @lru_cache(maxsize=4)
 def source_data(key):
-    data, compressed = dat.rd(key)
-    return decompress(data, dat.A[key][1][2]) if compressed else data
+    return dat.load(key)
 
 
 def foliage_cases(out, index):

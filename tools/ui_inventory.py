@@ -4,7 +4,6 @@ import re
 import struct
 
 import dat
-from lz2k import decompress
 from ui_hd import OUT, THINGS, texture_names
 
 
@@ -20,9 +19,7 @@ def sources():
 
 def inventory():
     for path in sources():
-        data, compressed = dat.rd(path)
-        if compressed:
-            data = decompress(data, dat.A[path][1][2])
+        data = dat.load(path)
         offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
         if not offsets:
             continue

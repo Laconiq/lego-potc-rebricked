@@ -217,6 +217,13 @@ extracts the DDS textures of the interface, minifigures, skies and particles, th
 The game and the DLL stay unchanged. The inventory is always rebuilt in full; with `--missing`, only textures that have
 no result yet go through Real-ESRGAN, which completes a partial batch in minutes.
 
+Decompression is slow, pure Python. `dat.load()` in `tools/dat.py` keeps each decompressed file in `extracted/cache/`, and
+every tool reads the archives through it. A full `--missing` run with nothing to upscale takes 46 minutes the first time,
+then 26 seconds. The cache takes 1.5 GiB for this script and 6.2 GiB with every tool, `audit_skies.py` included. It is
+capped at 8 GiB (`CACHE_CAP`): beyond that, the files unused for longest are deleted. A game update or another install
+gets its own entries. The folder can be deleted at any time. A worktree has its own `extracted/`, so its own cache. A first
+run writes more than the default limit of `tools/guard.py`: use `--gb 5 --minutes 90`.
+
 Open `extracted/ui/index.html` in a browser to compare the PNGs on a dark, light or checkered background. The originals
 are in `original/` and the results in the model's folder, under `extracted/ui/`. A new run rewrites that model's results
 and the gallery. The `manifest.json` file keeps the paths, the offsets in the decompressed files and the SHA-256 hashes of

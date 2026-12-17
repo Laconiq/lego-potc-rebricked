@@ -9,7 +9,6 @@ import numpy as np
 from PIL import Image
 
 import dat
-from lz2k import decompress
 from ui_hd import ROOT, dds_digest, texture_names
 
 
@@ -37,9 +36,7 @@ SAILS = {
 
 def textures(source):
     path, = (p for p in dat.A if p.endswith('/' + source))
-    data, compressed = dat.rd(path)
-    if compressed:
-        data = decompress(data, dat.A[path][1][2])
+    data = dat.load(path)
     offsets = [m.start() for m in re.finditer(rb'DDS \x7c\0\0\0', data)]
     wanted = SAILS[source].copy()
     for offset, name in zip(offsets, texture_names(data, offsets)):

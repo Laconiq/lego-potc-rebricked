@@ -13,7 +13,6 @@ from PIL import Image
 
 import dat
 import seabed
-from lz2k import decompress
 from ui_hd import ENGINE, ROOT, dds_digest, texture_names
 
 
@@ -136,9 +135,7 @@ SURFACES = {
 
 def textures(scene, wanted):
     path, = (p for p in dat.A if p.startswith('levels/') and p.endswith('/' + scene + '_nxg.gsc'))
-    data, compressed = dat.rd(path)
-    if compressed:
-        data = decompress(data, dat.A[path][1][2])
+    data = dat.load(path)
     offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
     names = texture_names(data, offsets)
     textures = {}

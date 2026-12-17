@@ -9,7 +9,6 @@ import tempfile
 from PIL import Image
 
 import dat
-from lz2k import decompress
 from ui_hd import OUT, ROOT, dds_digest, texture_names, upscale_batch
 from ui_pack import copy_texture
 
@@ -46,9 +45,7 @@ SOURCES = {
 def textures():
     for scene, groups in SOURCES.items():
         path, = (p for p in dat.A if p.startswith('levels/') and p.endswith('/' + scene + '_nxg.gsc'))
-        data, compressed = dat.rd(path)
-        if compressed:
-            data = decompress(data, dat.A[path][1][2])
+        data = dat.load(path)
         offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
         wanted = {name: edge for edge, names in groups.items() for name in names}
         for start, name in zip(offsets, texture_names(data, offsets)):

@@ -5,7 +5,6 @@ import struct
 import subprocess
 
 import dat
-from lz2k import decompress
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'extracted/ui/controls'
@@ -13,9 +12,7 @@ OUT = ROOT / 'extracted/ui/controls'
 
 def slots(platform):
     key = f'framework-data/gui/font/buttons_{platform}_nxg.ft2'
-    buf, packed = dat.rd(key)
-    if packed:
-        buf = decompress(buf, dat.A[key][1][2])
+    buf = dat.load(key)
     dds = buf.index(b'DDS ')
     h, w = struct.unpack_from('<II', buf, dds + 12)
     height, = struct.unpack_from('>f', buf, 34)

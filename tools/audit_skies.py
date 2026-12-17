@@ -34,9 +34,7 @@ EXCEPTIONS = {
 
 
 def scan(path):
-    data, compressed = ui.dat.rd(path)
-    if compressed:
-        data = ui.decompress(data, ui.dat.A[path][1][2])
+    data = ui.dat.load(path)
     offsets = [m.start() for m in re.finditer(rb'DDS \x7c\x00\x00\x00', data)]
     if not offsets:
         return
