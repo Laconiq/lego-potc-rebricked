@@ -24,6 +24,12 @@ To deliver from that worktree, without a PR: `git fetch origin && git rebase ori
 - In order: `tools/dev.sh build`, `start`, then `tools/ab.sh <name>` and **open** `captures/<name>_ab.jpg`.
   After a shader-only change, `tools/dev.sh fx` hot-reloads and shows the errors.
 
+- To reach a place or a state, do not ask Bastien to play: `python tools/game.py` starts the game, moves, changes level,
+  gives bricks or Red Hats, reads variables and memory, and captures (README.md, "Driving the game from the command line").
+  Wait for a state (`game.py wait`), never for a fixed time.
+- `docs/memory/` lists the known addresses, structures and script actions. Look there first; whatever you work out, add it to
+  `symbols.tsv` in the same commit.
+
 ## Before closing the issue
 
 1. `CHANGELOG.md` up to date if the player sees a difference (rules in `AGENTS.md`).

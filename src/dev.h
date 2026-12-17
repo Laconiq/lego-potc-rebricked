@@ -102,9 +102,9 @@ static HRESULT STDMETHODCALLTYPE H_Clear(Dev *d, DWORD n, const D3DRECT *r, DWOR
     HudClear(f);
     return o_Clear(d, n, r, f, c, z, s);
 }
-static void DevCommand(const std::string &s) {
+static bool DevCommand(const std::string &s) {
     unsigned W, H; if (sscanf(s.c_str(), "size %u %u", &W, &H) == 2) { RECT r = {0, 0, (LONG)W, (LONG)H}; AdjustWindowRect(&r, GetWindowLongA(g_wnd, GWL_STYLE), FALSE);
-        SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); WantSize(g_wnd); return; }
+        SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); WantSize(g_wnd); return true; }
     unsigned b; int lx, ly, rx, ry, n;
     char nm[64]; float sec;
     if (s == "trace") g_wantTrace = true;
@@ -123,6 +123,8 @@ static void DevCommand(const std::string &s) {
         g_pad = {}; g_pad.wButtons = (WORD)b; g_pad.sThumbLX = (SHORT)lx; g_pad.sThumbLY = (SHORT)ly; g_pad.sThumbRX = (SHORT)rx; g_pad.sThumbRY = (SHORT)ry;
         g_padFrames = n; g_padPacket++;
     }
+    else return false;
+    return true;
 }
 static void DevFrame(Dev *d) {  // called right before Present
     if (g_padFrames && !--g_padFrames) { g_pad = {}; g_padPacket++; }

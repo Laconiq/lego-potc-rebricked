@@ -1,0 +1,100 @@
+# Known addresses of LEGOPirates.exe, Steam version (timestamp 0x4ddf74fd), loaded at 0x400000. Guide: README.md in this folder.
+# name <tab> address <tab> type <tab> note. "a+b" follows a pointer: value at a, plus b. Type "code": a function; "table": rows.
+# Read one with: python tools/re/live.py <name>      Add a line as soon as something is understood, even in passing.
+#
+# --- characters on screen
+players	0xf772f0	ptr	8 slots, one character object each, 0 when empty
+player1.x	0xf772f0+24	f32	position, 3 floats (the copies at +0x1c0, +0xe74, +0xfa0... are rewritten from it every frame)
+player1.flags	0xf772f0+50	u32	0x400: controlled by a player
+player1.model	0xf772f0+906	i16	character number, see characters.find
+player1.hearts_max	0xf772f0+e25	u8
+player1.hearts	0xf772f0+e26	u8
+player1.studs	0xf772f0+570+0	u64	picked up since the level started
+studs	0xf77680+0	u64	studs owned: what the shops take from and what the save keeps
+char.set_position	0x706400	code	thiscall(character, float[3]): the game's own teleport, also moves the physics body
+players.pad	0xc93a10	i16	controller number of each player, -1 for none
+#
+# --- levels and worlds
+world.current	0xf76554	ptr	world being played
+worlds	0xf766f0	ptr	the two loaded worlds, 0x580 apart: +4 flags (2: in use), +8 level number, +0x14 level row
+level.name	0xf76554+14+48+0	str	name of the level being played
+levels	0xf79178	ptr	level rows of 0x98: +0x48 name, +0x5c number, +0x88 and +0x8c flags, +0x90 flags
+levels.count	0xf79184	i32	467
+level.find	0x7f1bd0	code	cdecl(name, int *number): row of a level
+level.manager	0xe13fb0	struct	+0xc level asked for, -1 when none
+level.goto	0x7cf680	code	thiscall(level.manager, number, 0): changes level, false if refused
+areas	0xf6b1dc	ptr	area rows of 0x1458: +0 folder, +0x40 name, +0xc0 flags (0x10: story level with bricks)
+areas.count	0xf6b1e8	i32	22
+pause.depth	0xdff1c8	i32	above 0 while the pause menu is open
+#
+# --- script variables ("AIMessage")
+vars.manager	0xe39f64	ptr	+0x48 global list, +0x38 index of the level's own list
+vars.first	0xe39f64+48+58	ptr	global list; each one: +8 next, +0x14 name (32), +0x34 scope, +0x38 value (float)
+vars.find	0x75a550	code	thiscall(vars.manager, world, name, scope, 0): finds the variable or CREATES it
+vars.saved_names	0xc8f468	table	the 27 variables kept in the save (char *): 20 Red Hats, then the harbor's doors
+vars.to_save	0x42e6a0	code	thiscall(game+0x20b8): variables to the save; true if one changed
+vars.from_save	0x42e6f0	code	thiscall(game+0x20b8): save to the variables
+vars.watch	0x42e740	code	every frame in the harbor: saves by itself when one of the 27 changes
+#
+# --- save being played
+save	0xf7db84	ptr	the whole block; layout in README.md
+save.levels	0xf791f8	ptr	save+0x18: 0x34 per level, flags at +0x2b
+save.areas	0xf6b224	ptr	save+0x79f8: 0x14 per area, see README.md
+save.hats_shown	0xf7bdac	ptr	save+0x8078: one bit per Red Hat
+save.hats_bought	0xf7bd9c	ptr	save+0x8080: one bit per Red Hat
+save.characters	0xf764e4	ptr	save+0xad58: bits, for sale; from +0x58, one byte each, owned
+save.progress	0xf7767c	ptr	save+0x80a8: completion points (u16), gold bricks (u8 at +2), 1 and 2 at +3: totals reached
+points	0xf7767c+0	u16	completion points
+bricks	0xf7767c+2	u8	gold bricks
+points.total	0xf776cc	i32	497
+bricks.total	0xf776e4	i32	85
+progress.recount	0x6adc20	code	cdecl(): counts points and bricks again from the rest of the save
+save.ask	0x93c5e0	code	thiscall(0xf7f8c0, world, force): asks for an automatic save
+game	0xf6ce1c	ptr	game object; +0x20b8 the 27 saved variables, one byte each
+#
+# --- Red Hats and characters
+hats	0xe1882c	ptr	{rows, count}: rows of 0x18, +0 definition (char *name, char *label), +4 price, +0x12 already given
+hats.defs	0xe1b148	table	definitions, 0x10 each: name, label in the game's language
+hats.buy	0x821b80	code	cdecl(number, 1): shown and bought
+hats.is_bought	0x821930	code	cdecl(number)
+hats.is_shown	0x821ab0	code	cdecl(number)
+collection	0xe14004	ptr	characters of chars/collection.txt, 0x20 each: +0 number, +4 price, +0x10 code; count (u16) at 0xe1400a
+characters.find	0x6abf40	code	cdecl(name): character number, -1 if unknown
+characters.own	0x7d0510	code	cdecl(save.characters, number)
+area.put_on_sale	0x7cfdf0	code	cdecl(area): characters that a completed area puts on sale
+area.is_complete	0x89dc80	code	cdecl(area)
+#
+# --- menus and interface
+menus	0xf67788	ptr	menu manager: +0x310 pages, +0x418 page shown; the class name is at +0x10 of the page's vtable
+ui.draw	0x5a8bb0	code	draws the interface, called from 0x9458c1 every frame
+ui.text	0x5a8510	code	cdecl(text, x, y, size, r, g, b, align, r, g, b, a), see src/title.h
+menu.add_line	0x5b4520	code	cdecl(menu, text, alpha)
+menu.video_page	0xdff220	table	{id, open, draw, input} of the Video Settings page
+menu.back_label	0xf67998	ptr	"Back", in the game's language
+hud.opacity	0x7cc110	code	opacity of a player's panel
+hud.draw	0x946e50	code	loop over the players' panels
+#
+# --- settings (pcconfig.txt)
+config.names	0xdb6508	table	{name, setter}, one per line of the file; whole list in config-words.tsv
+config.write	0x52d140	code	thiscall(0xdb7840): writes pcconfig.txt
+config.aspect	0xdb7c70	i32	AspectRatio
+config.textures	0xdb7c74	i32	TextureQuality
+config.brightness	0xdb7c84	f32	Brightness, 10 is neutral
+config.shadows	0xdb7ca8	u8	ShadowsEnabled
+config.ssao	0xe58721	u8	SSAOEnabled
+config.hires	0xdb7cb9	u8	UseHires
+display.modes	0xf4652c	ptr	{width, height, rate, format}; number of the one in use at 0xf46574
+screen	0xf45f10	struct	resolution settings, see src/wide.h
+#
+# --- scenes
+cutscene.start	0x7b2e54	code	decides whether the scene can be skipped
+cutscene.skip	0x6daad0	code	first press shows the prompt, the second one skips
+cutscene.player	0xe39fb8	ptr	+0xa0: this scene can be skipped
+startup.sequence	0xf81268	ptr	logo screen at launch; its skip function is 0x66df00
+#
+# --- scripts of the levels (.git, .scp): names in script-actions.tsv and script-conditions.tsv
+action.SetAIMessage	0x951630	code
+action.GoToNewLevel	0x9519b0	code
+action.CompleteLevel	0x9517d0	code
+action.GiveItem	0x953ad0	code
+action.TriggerAutoSave	0x9530f0	code

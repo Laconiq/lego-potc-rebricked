@@ -435,6 +435,28 @@ When the player is in a game, `dev.sh` and `tour.sh` refuse to act (exit code 3)
   `python -B tools/showcase.py <name> <image> [--split 0.5] [--crop x0 y0 x1 y1]`, and look at `media/<image>.jpg`.
   In the copy's `dev.ini`, keep `window=<width>` under `[dev]`: with `window=0`, the game stops drawing once it loses focus.
 
+### Driving the game from the command line
+
+`python tools/game.py <command>` plays without a human: every command answers, with a result, or with the reason of the refusal
+and exit code 1. `GAME=<folder>` targets an isolated copy. Without argument, it lists its commands.
+
+```bash
+python tools/game.py start level=Hub_A      # muted; answers once the character can move
+python tools/game.py move forward 2         # then: level, position, studs, gold bricks
+python tools/game.py press y                # opens doors, mounts a barrel
+python tools/game.py shot harbor            # captures/harbor.jpg
+python tools/game.py goto 1-1PortRoyal_A    # without restarting
+python tools/game.py var DoorToCustard      # script variable; add a value to change it
+python tools/game.py give bricks 24         # also level, character, hat, nohat
+python tools/game.py peek player1.hearts    # any address named in docs/memory/symbols.tsv
+```
+
+From a named save: `tools/saves.sh load <name>`, `game.py start level=`, `game.py load`. To make one: `game.py save`, then
+`tools/saves.sh save <name>`. The module behind it, `src/drive.h`, is absent from the release build and refuses to touch the
+game when the player's own save is in use.
+
+What is known of the game's memory (addresses, structures, script actions) and how to find more: [docs/memory](docs/memory/README.md).
+
 ### Vulkan rendering (experiment) and measurements
 
 - `tools/dev.sh start vulkan=1` (`[dev]` option of `dev.ini`) routes the game through [DXVK](https://github.com/doitsujin/dxvk):

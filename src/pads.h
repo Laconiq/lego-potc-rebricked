@@ -85,8 +85,10 @@ static unsigned tint[4] = {0x0000ff, 0x00ff00, kFree, kFree};  // wanted color p
 static SRWLOCK sdl = SRWLOCK_INIT;
 static bool ended;
 
+static void (*tick)();  // dev: called each time the game reads the pads, on its own thread (drive.h)
 static DWORD WINAPI State(DWORD i, XINPUT_STATE *s) {
     if (i >= 4 || !s) return ERROR_BAD_ARGUMENTS;
+    if (tick) tick();
     AcquireSRWLockShared(&lock);
     auto fn = frame.native.state;
     bool ok = frame.connected[i];

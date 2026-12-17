@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # tour.sh <level>...: launches each level, lists its waters and captures original / remaster.
-# Without arguments: all playable scenes. Result in captures/tour.txt and captures/t_<level>_ab.jpg
-D="$(cd "$(dirname "$0")" && pwd)"; C=$D/../captures; G="$(ls -d /s/SteamLibrary/steamapps/common/LEGO*Pirates*)"; L="$G/remaster/remaster.log"
+# GAME=<folder>: as in dev.sh. Without arguments: all playable scenes. Result in captures/tour.txt and captures/t_<level>_ab.jpg
+D="$(cd "$(dirname "$0")" && pwd)"; C=$D/../captures; G="${GAME:-$(ls -d /s/SteamLibrary/steamapps/common/LEGO*Pirates*)}"; L="$G/remaster/remaster.log"
 ALL="Hub_A Hub_B Hub_C Hub_D Hub_Sunrise Hub_Sunset
 1-1PortRoyal_A 1-1PortRoyal_B 1-1PortRoyal_C 1-2Tortuga_A 1-2Tortuga_B 1-2Tortuga_C 1-3PearlvInter_A 1-3PearlvInter_B 1-3PearlvInter_C 1-3PearlvInter_D
 1-4JacksIsland_A 1-4JacksIsland_B 1-4JacksIsland_C 1-4JacksIsland_Sunset 1-5IslaDeMuerta_A 1-5IslaDeMuerta_B 1-5IslaDeMuerta_C 1-5IslaDeMuerta_D

@@ -312,8 +312,24 @@ static void PairFrame(Dev *d) {
     }
 }
 
+static Dev *g_dev;  // device of the frame being presented
+static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask.txt (drive.h); false: unknown
+    auto d = g_dev;
+    if (s == "on") Toggle(d, true);
+    else if (s == "off") Toggle(d, false);
+    else if (s == "ui on" || s == "ui off") {
+        Ui::enabled = s == "ui on"; FxToggled(d); Log("UI active=%d", Ui::enabled);
+    }
+    else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
+    else if (s.rfind("pair ", 0) == 0) { g_pair = s.substr(5); g_pairT = 0; }
+    else if (sscanf(s.c_str(), "hud %f %f", &g_hudSize, &g_hudMargin) == 2) { g_hudSize /= 100; g_hudMargin /= 100; }
+    else return Menu::Command(s) || GameConfig::Command(s) || DevCommand(s);
+    return true;
+}
+#include "drive.h"
+
 static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b, HWND w, const RGNDATA *r) {
-    static bool down;
+    static bool down; g_dev = d;
     DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
 #ifdef RELEASE
     bool k = false;
@@ -332,16 +348,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {
             DeleteFileA(p.c_str());
             std::string s(c.begin(), c.end()); s.erase(s.find_last_not_of("\r\n ") + 1);
-            if (s == "on") Toggle(d, true);
-            else if (s == "off") Toggle(d, false);
-            else if (s == "ui on" || s == "ui off") {
-                Ui::enabled = s == "ui on"; FxToggled(d); Log("UI active=%d", Ui::enabled);
-            }
-            else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
-            else if (s.rfind("pair ", 0) == 0) { g_pair = s.substr(5); g_pairT = 0; }
-            else if (sscanf(s.c_str(), "hud %f %f", &g_hudSize, &g_hudMargin) == 2) { g_hudSize /= 100; g_hudMargin /= 100; }
-            else if (Menu::Command(s) || GameConfig::Command(s)) {}
-            else DevCommand(s);
+            if (!Command(s)) Log("unknown command: %s", s.c_str());
         }
     }
     static DWORD t0 = GetTickCount();
@@ -363,6 +370,9 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     DevFrame(d);
     FrameRate::Draw(d, Opt(O_FPS) != 0);  // before the screenshot, which shows it
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
+#ifndef RELEASE
+    Drive::Frame();
+#endif
     PairFrame(d);
     FrameRate::Limit(FrameRate::kCaps[Opt(O_FPSCAP)]);
     Bench::End(); auto t1 = Bench::Now();
@@ -471,7 +481,11 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookCompile();
     WideInit();
     HookRead();
-    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); GameConfig::Hook(); Join::Init(); Title::Init(); }
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); GameConfig::Hook(); Join::Init(); Title::Init();
+#ifndef RELEASE
+        Pads::tick = Drive::OnGameThread;
+#endif
+    }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
     if (o) Hook(o, 16, H_CreateDevice, o_CreateDevice);
     return o;
