@@ -5,8 +5,12 @@ it against the patch notes before every release. Nothing from "In progress" goes
 
 - **Name**: LEGO POTC Rebricked - Graphics Remaster
 - **Category**: Miscellaneous
-- **AI tag**: mandatory on Nexus Mods (https://help.nexusmods.com/article/180-ai-policy-changes-2026). "AI-Generated
-  Content" when AI wrote most of the code, "AI Assisted" when its part is limited. Bastien picks it on the page.
+- **Draft**: mod 10, https://www.nexusmods.com/games/legopiratesofthecaribbean/mods/10/edit/general (unpublished)
+- **Version**: the one on `main` (`src/version.h`)
+- **Tags**: AI-Generated Content, Overhaul, Lighting, Visual Effects/Particles, Textures, User Interface, Quality of Life,
+  Bug Fixes. Declaring the use of AI is mandatory (https://help.nexusmods.com/article/180-ai-policy-changes-2026).
+- **Images**: .jpg, .png or .gif, 8 MB at most, 1920x1080 recommended, banner 1300x372. "Add comparison" makes an
+  interactive before / after from two separate captures.
 
 ## Summary (350 characters at most)
 
@@ -79,7 +83,7 @@ the author. The HD textures are the game's own, enlarged with Real-ESRGAN (reale
 models), then reworked by scripts.
 
 ### Credits
-Includes code adapted from LEGO Games Freeze Fix by pooka-v1 (MIT): https://www.nexusmods.com/legopiratesofthecaribbean/mods/9
+Includes code adapted from [LEGO Games Freeze Fix](https://www.nexusmods.com/legopiratesofthecaribbean/mods/9) by pooka-v1 (MIT).
 Full list in `Rebricked-CREDITS.txt`. Unofficial fan mod, not endorsed by the LEGO Group, Disney or TT Games.
 
 Source code: https://github.com/Laconiq/lego-potc-rebricked
