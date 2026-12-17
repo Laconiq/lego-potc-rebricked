@@ -21,6 +21,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - Dust catches the light in the Port Royal forge. Pollen, insects and falling leaves drift through the jungle,
   fireflies glow in the marsh and embers fade to ash above the fires at Port Royal.
 
+### Water
+
+- When the camera dips below the surface, a ripple passes across the view and bubbles rise from the swimmer.
+  Shafts of light and moving reflections play across figures and scenery. Colors fade sooner in caves than in the port.
+
 ## 0.9.1 (2026-12-17)
 
 ![HD vegetation in the jungle: original game on the left, Rebricked on the right](media/jungle.jpg)

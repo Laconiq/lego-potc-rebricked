@@ -16,8 +16,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun rays, flickering lanterns and glossy
   LEGO plastic.
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
-- **Clear water**: reflections, transparency by depth with the seabed showing through, foam on the shore, sun glitter on
-  the open sea.
+- **Water**: reflections, clear shallows, shore foam and sun glitter on the open sea. Below the surface, moving light
+  plays across the seabed and swimmers, and distant colors fade.
 - **Optional HD texture pack**: minifigures, scenery, skies and clouds, vegetation that sways in the breeze, flames and
   smoke, sails, ship timbers and the whole interface.
 - **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
@@ -93,6 +93,12 @@ Dust, pollen, insects, leaves, fireflies and ash use the same sun and shadow dat
 `src/ambient.h` places them in world space and draws them once per view before bloom.
 Ash uses fixed fire positions at Port Royal and in Upriver. The fort's embers cool as they rise.
 In a development build, `ambient off` and `ambient on` isolate the effect while keeping the rest of the remaster active.
+
+The underwater pass compares each view's eye position with the level's water plane in `src/dive.h`. It reuses the
+transparent water pass's linear depth and scene target before bloom. It needs a recognized water draw in that view.
+The existing water, caustics and sun ray settings apply. In development, `dive off` and `dive on` isolate this pass.
+To compare a dive, hold the special action in the port under the map boards or in the cave on Jack's Island.
+At the tested Isla Cruces beach and Upriver dock the camera stays above the water even when the swimmer goes down.
 
 ## HD texture pack in game
 

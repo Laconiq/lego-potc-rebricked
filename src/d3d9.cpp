@@ -263,6 +263,13 @@ static const char *Ambient::Level() {
     DWORD row = world ? Menu::I(world + 0x14) : 0;
     return row ? *(const char **)(row + 0x48) : nullptr;
 }
+// Same controlled character slots and position as drive.h. Read only on a dive.
+static const float *Dive::Player(int i) {
+    static const bool known = Menu::Same(0x706400, "\x55\x8b\xec\x83\xe4\xf0\x83\xec\x14\x53\x56\x8b\xf1", 13);
+    if (!known) return nullptr;
+    BYTE *p = ((BYTE **)0xf772f0)[i];
+    return p && (*(DWORD *)(p + 0x50) & 0x400) ? (const float *)(p + 0x24) : nullptr;
+}
 // Released build: a single mode, the remaster. Neither F9, the menu, cmd.txt nor remaster.ini bring classic mode back.
 static void Toggle(Dev *d, bool on) {
 #ifdef RELEASE
@@ -326,6 +333,7 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     auto d = g_dev;
 #ifndef RELEASE
     if (s == "ambient off" || s == "ambient on") { Ambient::enabled = s == "ambient on"; return true; }
+    if (s == "dive off" || s == "dive on") { Dive::enabled = s == "dive on"; return true; }
 #endif
     if (s == "on") Toggle(d, true);
     else if (s == "off") Toggle(d, false);

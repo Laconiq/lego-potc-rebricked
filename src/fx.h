@@ -450,6 +450,8 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         if (g_mist && !g_wet.mist[0][3]) CaptureMist(h->second, view);
         if (Wetness() > 0 || g_wet.mist[0][3]) WaterHeight(d, draw, rt, ds, w, hh, c[2]);
         if (sea == g_sea.end()) {
+        // Caves can have water without a preceding sun pass.
+        memcpy(g_wet.view, view, sizeof view);
         memcpy(g_wet.camera, c[1], sizeof g_wet.camera);
         Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
         if (!g_waterReady) {  // once per frame: copy of the scene and the depth
@@ -516,6 +518,7 @@ static IDirect3DTexture9 *BloomPass(Dev *d, IDirect3DBaseTexture9 *scene, UINT w
     return L[0].t;
 }
 #include "ambient.h"
+#include "dive.h"
 // Final image, just before the interface: bloom, filmic grading then antialiasing. In split screen, once per view, in its area.
 static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     auto grade = PS(d, "grade"), aa = PS(d, "fxaa"), dn = PS(d, "down");
@@ -550,6 +553,7 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
         }
     }
     Ambient::Draw(d, input, T, w, h);
+    Dive::Draw(d, input, w, h);
     auto bloom = BloomPass(d, input, w, h);
     float k[4] = {bloom ? 1.f : 0.f, 0, 0, 0}; d->SetPixelShaderConstantF(223, k, 1);
     o_SetRT(d, 0, L.s); Samp(d, 0, input, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
