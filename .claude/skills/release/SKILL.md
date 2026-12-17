@@ -48,6 +48,8 @@ refused, Bastien sets it himself.
 2. Follow the "Nexus Mods" run to its end. Three jobs, one per file. If one fails, read its log, then
    `gh run rerun <id> --failed`: rerunning everything would upload the other files twice.
    If the upload succeeded but the changelog failed, do not rerun: add the changelog by hand in step 4.
+   The API's changelog can take several minutes to show on the page. Reload `/edit/documents` ("More options", Documents)
+   before adding one by hand: a second entry for the same version is appended to the first, and every line appears twice.
 
 ## 4. Nexus page in Chrome
 
