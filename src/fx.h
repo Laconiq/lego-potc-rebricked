@@ -424,7 +424,7 @@ static void CaptureMist(unsigned long long shader, const float view[4][4]) {
         memcpy(m[2], view[2], sizeof m[2]);
         memcpy(m[3], view[3], sizeof m[3]);
         m[1][3] = site.height;
-        m[2][3] = (GetTickCount() % 42000) * (6.2831853f / 42000);
+        m[2][3] = (Ticks() % 42000) * (6.2831853f / 42000);
         break;
     }
 }
@@ -463,7 +463,7 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         g_inner = true;
         UINT w = q.Width, hh = q.Height;
         float cam[4][4], view[4][4]; d->GetVertexShaderConstantF(9, cam[0], 4); d->GetVertexShaderConstantF(4, view[0], 4);
-        float c[8][4] = {{1.0f / w, 1.0f / hh, (float)w, (float)hh}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (GetTickCount() % 3600000) / 1000.0f},
+        float c[8][4] = {{1.0f / w, 1.0f / hh, (float)w, (float)hh}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (Ticks() % 3600000) / 1000.0f},
                          {cam[0][0], cam[0][3], cam[3][0], 0}, {view[0][0], view[0][1], view[0][2], view[3][0]}, {view[2][0], view[2][1], view[2][2], view[3][1]},
                          {g_sunDir[0], g_sunDir[1], g_sunDir[2], view[3][2]}, {g_sunCol[0], g_sunCol[1], g_sunCol[2], 0}};
         if (g_mist && !g_wet.mist[0][3]) CaptureMist(h->second, view);
@@ -760,7 +760,7 @@ static void LanternPass(Dev *d, UINT first) {
     float saved[4][4];
     d->GetPixelShaderConstantF(216, saved[0], 4);
     float power[] = {0, 0.5f, 1.f, 1.65f};
-    float params[] = {1.f/q.Width, 1.f/q.Height, (GetTickCount() % 3600000) / 1000.f, power[g_lanterns]};
+    float params[] = {1.f/q.Width, 1.f/q.Height, (Ticks() % 3600000) / 1000.f, power[g_lanterns]};
     d->SetPixelShaderConstantF(216, params, 1);
     d->SetPixelShaderConstantF(217, g_wet.camera[0], 3);
     if (SUCCEEDED(o_SetTex(d, 13, g_smokeSun.depth)) && SUCCEEDED(d->SetVertexShader(vertex)) && SUCCEEDED(o_SetPS(d, pixel)))

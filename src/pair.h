@@ -1,6 +1,8 @@
 // Before / after: the original and the remaster at the same instant, in shots\<name>_0.png and _1.png ("pair <name>").
 // Each mode is first given the time to reach its own exposure, then the game's clock is stopped (clock.h) and both
-// images are taken a few frames apart, each with the exposure it had reached. Development build only.
+// images are taken a few frames apart, each with the exposure it had reached. The last frames before a capture last a normal time:
+// with hardly any time between two frames, the game's blur stretches floating objects, such as the boat of Isla Cruces, across the view.
+// Development build only.
 // Exposure in LEGOPirates.exe (Steam): 5 views at 0xf27074, 12 bytes each, whose first two floats are the exposure in use and
 // the one being adapted, at the speed of the game's clock: stopped, they stay as they are.
 #pragma once
@@ -12,8 +14,8 @@ static std::string name; static int step, frames;
 static Exposure reached[2];
 static std::vector<Exposure> seen; static DWORD t0, next;
 static IDirect3DSurface9 *keep[2]; static bool was;
-static const int kSettle = 30;  // frames drawn after a switch before its capture
-static int blur;  // the game's motion blur setting, off meanwhile: a stopped clock keeps characters blurred, in the original more than in the remaster
+static const int kSettle = 30, kMoving = 2;  // frames drawn after a switch before its capture; the last ones, 1/60 s long
+static int blur;  // the game's motion blur setting, off meanwhile: a slow clock keeps characters blurred, in the original more than in the remaster
 
 static Exposure &Live() { return *(Exposure *)0xf27074; }
 static bool Known() { static const bool ok = Menu::Same(0x4a2178, "\xd9\x05\x80\x70\xf2\x00\xd9\x1d\x8c\x0f\xe6\x00", 12); return ok; }
@@ -59,6 +61,7 @@ static void Frame(Dev *d) {  // just before Present
         if (step == 4) return Save();
         Toggle(d, was); Wait();
     }
+    if (frames > kSettle - kMoving && step > 2) Clock::Advance(1 / 60.);
     Live() = reached[g_enabled];
 }
 }  // namespace Pair

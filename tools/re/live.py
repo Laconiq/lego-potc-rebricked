@@ -24,6 +24,10 @@ handle = None
 
 def opened():
     global handle
+    code = ctypes.c_ulong()
+    if handle and not (k32.GetExitCodeProcess(handle, ctypes.byref(code)) and code.value == 259):  # that game has closed: 259 is "still running"
+        k32.CloseHandle(handle)
+        handle = None
     if handle is None:
         exe = next(game.GAME.glob("LEGOPirates*.exe")).name
         row = subprocess.run(["tasklist", "/nh", "/fo", "csv", "/fi", f"IMAGENAME eq {exe}"], capture_output=True, text=True, errors="replace").stdout

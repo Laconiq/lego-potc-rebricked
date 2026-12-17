@@ -22,7 +22,7 @@ static bool Character(int slot, float (&at)[3], bool &player);  // defined after
 
 static void Walk() {
     static ULONGLONG last;
-    ULONGLONG now = GetTickCount64();
+    ULONGLONG now = Ticks();
     float dt = min((now - last) * .001f, .05f);
     last = now;
     const float spacing = reach * .6f;
@@ -67,7 +67,7 @@ static void Walk() {
 
 static void Frame(int setting, int parting) {
     // All views and cascades must use exactly the same sample this frame.
-    double time = GetTickCount64() * .001;
+    double time = Ticks() * .001;
     phase = (float)fmod(time * .31, 1.);
     gust = (float)fmod(time * .73, 1.);
     strength = setting * .0028f;

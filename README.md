@@ -562,7 +562,16 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
   detail twice side by side, or 16:9 above 21:9), interface shown or hidden. Results in `captures/media/`, with `sheet.jpg` to look at
   everything at once. `build` redoes the images from the last captures after a change of crop. Once looked at, `publish`
   copies them to `media/`, the single set shown by this file, the release notes and the Nexus Mods page. `check` stops a
-  release whose images are missing, not shown, or made for another version.
+  release whose images are missing, not shown, or made for another version. A scene starts once the opening cutscene is
+  skipped and the camera at rest, so its framing is the same at every run. Characters never hold the same pose: their scenes
+  have several `takes`, shown in `captures/media/<scene>_takes.jpg`, and `pick <scene> <number>` uses another one.
+- `GAME=<isolated copy> python -B tools/film.py take`: the before / after video of a release, `captures/film/rebricked-<version>.mp4`
+  (2560x1440, 60 images per second, no sound) and `sheet.jpg` to look at every shot. The shots are the scenes of
+  `release/scenes.json` with a `film` length in seconds. Needs `ffmpeg` in the `PATH` (`winget install Gyan.FFmpeg`) and Pillow with
+  NumPy (`pip install pillow numpy`). The two sides are two launches of the game: the original one starts in original mode, with
+  the mod's resolution, shadows, filtering and interface settings off. A few game settings forced by the mod remain
+  (`src/gameconfig.h`): it is close to the game without the mod, not identical. `build` edits again without playing.
+  Each image is drawn one 60th of a second of game time after the previous one, so the film is smooth on any machine.
 
 ### Driving the game from the command line
 

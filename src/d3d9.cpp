@@ -150,6 +150,7 @@ static void WindowFormat(); static float FormatRatio(); static bool CineBars(); 
 #include "version.h"
 #include "memory.h"
 #include "bench.h"
+#include "ticks.h"
 #include "dev.h"
 #include "fx.h"
 #include "wind.h"
@@ -304,12 +305,13 @@ static void Toggle(Dev *d, bool on) {
 static std::string g_shot;
 #include "clock.h"
 #include "pair.h"
+#include "film.h"
 static Dev *g_dev;  // device of the frame being presented
 static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask.txt (drive.h); false: unknown
     auto d = g_dev;
 #ifndef RELEASE
     if (s == "animals on" || s == "animals off") { Animals::enabled = s == "animals on"; return true; }
-    if (Clock::Command(s) || Pair::Command(s)) return true;
+    if (Clock::Command(s) || Pair::Command(s) || Film::Command(s)) return true;
     if (s == "ambient off" || s == "ambient on") { Ambient::enabled = s == "ambient on"; return true; }
     if (sscanf(s.c_str(), "push %f %f %f", &Wind::push, &Wind::reach, &Wind::press) >= 1) {
         Wind::reach = max(.05f, Wind::reach); Log("push %g radius %g press %g", Wind::push, Wind::reach, Wind::press); return true;
@@ -374,6 +376,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
 #ifndef RELEASE
     Drive::Frame();
     Pair::Frame(d);
+    Film::Frame(d);
 #endif
     FrameRate::Limit(FrameRate::kCaps[Opt(O_FPSCAP)]);
     Bench::End(); auto t1 = Bench::Now();

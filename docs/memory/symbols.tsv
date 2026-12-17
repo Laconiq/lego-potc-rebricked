@@ -99,6 +99,7 @@ camera.position	0xe58f20	f32	3 floats
 cutscene.start	0x7b2e54	code	decides whether the scene can be skipped
 cutscene.skip	0x6daad0	code	first press shows the prompt, the second one skips
 cutscene.player	0xe39fb8	ptr	+0xa0: this scene can be skipped
+cutscene.playing	0xe39fb8+a1	u8	1 while a cutscene plays, 0 as soon as the player has control
 startup.sequence	0xf81268	ptr	logo screen at launch; its skip function is 0x66df00
 #
 # --- scripts of the levels (.git, .scp): names in script-actions.tsv and script-conditions.tsv

@@ -223,6 +223,10 @@ static LRESULT CALLBACK H_Wnd(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_SIZE) { if (a != SIZE_MINIMIZED && !g_moving && !g_applying) Resized(w); return 0; }
     if (m == WM_WINDOWPOSCHANGING && g_applying) { ((WINDOWPOS *)b)->flags |= SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE; return 0; }
     if (g_winW && (m == WM_KILLFOCUS || (m == WM_ACTIVATEAPP && !a) || (m == WM_ACTIVATE && !LOWORD(a)))) return 0;
+#ifndef RELEASE
+    // Images and films in 2560x1440 on a screen of that height: the frame goes past the edges, which Windows refuses by default.
+    if (m == WM_GETMINMAXINFO && g_winW) { LRESULT r = DefWindowProcA(w, m, a, b); ((MINMAXINFO *)b)->ptMaxTrackSize = {16384, 16384}; return r; }
+#endif
     if (m == WM_GETMINMAXINFO || m == WM_NCHITTEST || m == WM_WINDOWPOSCHANGING || (m == WM_SYSCOMMAND && (a & 0xfff0) != SC_CLOSE)) return DefWindowProcA(w, m, a, b);
     if (m == WM_SIZING) {  // free proportions between 4/3 and 32/9, or the setting's
         RECT *r = (RECT *)b, f = {0, 0, 0, 0}; AdjustWindowRect(&f, GetWindowLongA(w, GWL_STYLE), FALSE);

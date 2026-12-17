@@ -1,5 +1,5 @@
-// The game's clock, slowed down or stopped ("clock 0", "clock 1" to go back): with the pause menu's animation stopped, both
-// captures of a before / after pair show the same instant. Development build only. The mod's own timings keep the real time.
+// The game's clock, slowed down or stopped ("clock 0", "clock 1" to go back): both captures of a before / after
+// pair show the same instant, and a film advances image by image. Development build only. The mod's own timings keep the real time.
 // The game reads its time in a single function (0x46fb10), through its import of QueryPerformanceCounter.
 #pragma once
 #ifndef RELEASE
@@ -24,6 +24,10 @@ static bool Command(const std::string &s) {
     LARGE_INTEGER t; real(&t);
     EnterCriticalSection(&lock); shown = At(t.QuadPart); from = t.QuadPart; rate = want; LeaveCriticalSection(&lock);
     Log("clock: %g", want); return true;
+}
+// With the clock stopped: moves it on by that many seconds at once.
+static void Advance(double seconds) {
+    LARGE_INTEGER f; QueryPerformanceFrequency(&f); EnterCriticalSection(&lock); shown += (LONGLONG)(f.QuadPart * seconds); LeaveCriticalSection(&lock);
 }
 }  // namespace Clock
 #endif

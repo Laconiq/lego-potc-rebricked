@@ -86,7 +86,7 @@ static void Draw(Dev *d, IDirect3DBaseTexture9 *&input, UINT w, UINT h) {
     if (!(depth > -.035f && depth < 12.f && g_wet.camera[0][1] > 0)) return;
     auto ps = PS(d, "dive");
     if (!ps || FAILED(o_SetRT(d, 0, g_rt[4].s))) return;
-    ULONGLONG now = GetTickCount64();
+    ULONGLONG now = Ticks();
     float bubbles[8][4]{};
     int count = Bubbles(site, eye, now, bubbles);
     float c[][4] = {{eye[0], depth, eye[2], (now%3600000)*.001f},

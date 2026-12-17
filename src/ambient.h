@@ -15,7 +15,7 @@ static float Random(unsigned &seed) {
 
 static void Draw(Dev *d, IDirect3DBaseTexture9 *&input, Target target, UINT w, UINT h) {
     if (!g_smokeSun.depth || !g_smokeSun.shadow || !target.s || !input) return;
-    double seconds = GetTickCount64() * .001;
+    double seconds = Ticks() * .001;
 #ifndef RELEASE
     if (!enabled) return;
 #endif

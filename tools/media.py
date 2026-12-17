@@ -2,6 +2,7 @@
 
     GAME=<isolated copy> python -B tools/media.py take [scene...]    plays the scenes (all of them by default), then builds
     python -B tools/media.py build [scene...]                        builds again from the last captures: crop, split
+    python -B tools/media.py pick <scene> <number>                   uses another take, seen in captures/media/<scene>_takes.jpg
     python -B tools/media.py sheet [scene...]                        captures/media/sheet.jpg, to look at everything at once
     python -B tools/media.py publish [scene...]                      once looked at: copies the images to media/, the single set
                                                                      shown by the README, the release notes and Nexus Mods
@@ -9,11 +10,12 @@
 
 For each scene, in captures/media/ (never committed): <name>_original.jpg and <name>_rebricked.jpg, the same instant, at most 1920
 pixels wide ("Add comparison" on Nexus Mods), and <name>.jpg, the split image of tools/showcase.py.
-A scene that fails is named and does not stop the others; the exit code is then 1.
+A scene that fails is tried again once in a fresh game, then named; it does not stop the others; the exit code is then 1.
 
 Fields of a scene: name, level, shows (what the image proves, a line of the patch notes), and optionally
   steps   commands of tools/game.py played once the level is ready: ["move forward 2", "press y"]
-  hud     true: interface shown, so captured while playing. By default the game is paused and the interface hidden
+  hud     true: interface shown; hidden by default
+  takes   number of captures, a few seconds apart, when characters are the subject: their pose changes all the time
   layout  "side": the same view twice, for a detail; "wide": Rebricked in 16:9 above 21:9; by default one view cut in two
   crop    [x0, y0, x1, y1], fractions of the capture; split: place of the cut, 0 to 1
 Needs a development build (tools/dev.sh build) in an isolated copy, which this command starts and stops.
@@ -32,6 +34,16 @@ OUT, SHOWN = ROOT / "captures" / "media", ROOT / "media"
 SIZE, SIZE_21_9, WIDE = (2400, 1350), (2520, 1080), 1920
 
 
+def load():
+    """What "check" and "publish" do without: the game and Pillow."""
+    global game, live, showcase, Image, ImageDraw
+    import game
+    sys.path.insert(0, str(ROOT / "tools/re"))
+    import live
+    import showcase
+    from PIL import Image, ImageDraw
+
+
 def scenes(names):
     every = json.loads((ROOT / "release/scenes.json").read_text(encoding="utf-8"))
     unknown = set(names) - {s["name"] for s in every}
@@ -47,66 +59,83 @@ def launch(level):
 
 def resize(size):
     log = game.REMASTER / "remaster.log"
-    seen = len(log.read_text(encoding="latin1"))
     game.ask("size {} {}".format(*size))
-    game.until(lambda: "image {}x{}".format(*size) in log.read_text(encoding="latin1")[seen:], 30, "image size")
+    last = lambda: re.findall(r"^image (\d+x\d+)", log.read_text(encoding="latin1"), re.M)[-1:]
+    game.until(lambda: last() == ["{}x{}".format(*size)], 30, "image size")
 
 
-def paused():
-    return game.state()["paused"] == "1"
+def camera():
+    """Where the rendered view stands, cutscenes included."""
+    return [float(v) for v in live.peek("camera.position", count=3)[1].split()]
 
 
-def pause():
-    """Opens the pause menu. Refused during a cutscene, which the same button then offers to skip: "y" confirms."""
-    for _ in range(20):
-        game.press("start")
-        try:
-            game.until(paused, 1, "pause")
-            time.sleep(0.5)
-            if paused():  # not a menu that the press has just closed
-                return
+def ready(seconds=120):
+    """Past the opening cutscene, with the camera at rest: its path is the same at every launch, so is where it ends."""
+    end, at, since = time.monotonic() + seconds, None, 0
+    while time.monotonic() < end:
+        if live.peek("cutscene.playing")[1] != "0":
+            game.press("start", 8)  # offers to skip
+            game.press("y", 8)  # skips
+            at = None
             continue
-        except game.Refused:
-            game.press("y")
-    raise game.Refused("pause: not reached, even after skipping cutscenes")
-
-
-def resume():
-    if paused():
-        game.press("start")
-        game.until(lambda: not paused(), 10, "end of the pause")
+        now = camera()
+        if at is None or max(abs(a - b) for a, b in zip(now, at)) > 0.005:
+            at, since = now, time.monotonic()
+        elif time.monotonic() - since > 2:
+            return
+        time.sleep(0.1)
+    raise game.Refused(f"camera still moving, or cutscene still playing, after {seconds} s")
 
 
 def take(s):
+    """The scene is never paused: the pause menu moves the view of some levels. "pair" stops the clock for its two captures."""
     if not game.running():
         launch(s["level"])
     elif game.state()["level"].lower() != s["level"].lower() or s.get("steps"):
         game.goto(s["level"])
-    still = not s.get("hud")
-    if s.get("steps") or not still:  # out of the opening cutscene first
-        pause()
-        resume()
+    ready()
     for step in s.get("steps", []):
         game.main(step.split())
-    if still:
-        pause()
-    game.ask("photo on" if still else "hud on" if s.get("hud") else "nohud")
+    ready()
+    game.ask("hud on" if s.get("hud") else "nohud")
+    print(f"{s['name']}: camera", *(f"{v:.2f}" for v in camera()), flush=True)
+    for n in range(1, s.get("takes", 1) + 1):
+        pair(s, n)
+    choose(s, 1)
+
+
+def pair(s, n):
     shots, log = game.REMASTER / "shots", game.REMASTER / "remaster.log"
-    for i in (0, 1):
-        (shots / f"{s['name']}_{i}.png").unlink(missing_ok=True)
-    game.ask(f"pair {s['name']}")
-    game.until(lambda: f"pair {s['name']} ok" in log.read_text(encoding="latin1"), 60, "both captures")
-    if s.get("layout") == "wide":
-        resize(SIZE_21_9)
-        time.sleep(2)  # the scene is drawn again at the new size
-        game.ask(f"shot {s['name']}_wide", 20)
+    name, wide, start = f"{s['name']}-{n}", s.get("layout") == "wide", len(log.read_text(encoding="latin1"))
+    for f in shots.glob(f"{name}_*.png"):
+        f.unlink()
+    resize(SIZE)  # a click or a window manager may have changed it since the last capture
+    game.ask(f"pair {name}")
+    game.until(lambda: f"pair {name} ok" in log.read_text(encoding="latin1")[start:], 60, "both captures")
+    if wide:
+        game.ask("clock 0.01")  # nearly the same instant, in the other size
+        try:
+            resize(SIZE_21_9)
+            time.sleep(2)  # the scene is drawn again at the new size
+        finally:
+            game.ask("clock 1")
+        game.ask(f"shot {name}_wide", 20)
         resize(SIZE)
-    if still:
-        game.ask("photo off")
-        resume()
     OUT.mkdir(parents=True, exist_ok=True)
-    for i in (0, 1, "wide") if s.get("layout") == "wide" else (0, 1):
-        Image.open(shots / f"{s['name']}_{i}.png").convert("RGB").save(OUT / f"{s['name']}_{i}.png")
+    for i in (0, 1, "wide") if wide else (0, 1):
+        im = Image.open(shots / f"{name}_{i}.png").convert("RGB")
+        if im.size != (SIZE_21_9 if i == "wide" else SIZE):
+            raise game.Refused("the game's window was resized during the capture, {}x{}".format(*im.size))
+        im.save(OUT / f"{name}_{i}.png")
+
+
+def choose(s, n):
+    """Makes take n the one that "build" uses."""
+    files = sorted(OUT.glob(f"{s['name']}-{n}_*.png"))
+    if not files:
+        raise OSError(f"no take {n}")
+    for f in files:
+        shutil.copyfile(f, OUT / f.name.replace(f"-{n}_", "_"))
 
 
 def build(s):
@@ -125,6 +154,22 @@ def build(s):
         im = showcase.side(before, after) if layout == "side" else showcase.split(before, after, s.get("split", .5))
     im.save(OUT / f"{s['name']}.jpg", quality=88, optimize=True, progressive=True)
     return f"{im.width}x{im.height}"
+
+
+def takes(s):
+    """captures/media/<name>_takes.jpg: every take of a scene, numbered, to pick from."""
+    rows = []
+    for n in range(1, s["takes"] + 1):
+        choose(s, n)
+        build(s)
+        rows.append(Image.open(OUT / f"{s['name']}.jpg").copy())
+    img = Image.new("RGB", (rows[0].width, rows[0].height * len(rows)))
+    for y, im in enumerate(rows):
+        img.paste(im, (0, y * im.height))
+        ImageDraw.Draw(img).text((12, y * im.height + 8), f"take {y + 1}", fill=(255, 255, 0), font_size=40)
+    img.save(OUT / f"{s['name']}_takes.jpg", quality=85)
+    choose(s, 1)
+    build(s)
 
 
 def sheet(wanted):
@@ -172,7 +217,7 @@ def check():
 
 
 def main(args):
-    if not args or args[0] not in ("take", "build", "sheet", "publish", "check"):
+    if not args or args[0] not in ("take", "build", "pick", "sheet", "publish", "check"):
         sys.exit(__doc__)
     if args[0] == "check":
         return check()
@@ -180,17 +225,26 @@ def main(args):
         return publish(scenes(args[1:]))
     if args[0] == "take" and not os.environ.get("GAME"):
         sys.exit("media.py: GAME=<isolated copy> is required, the installed game stays Bastien's")
+    if args[0] == "pick":
+        s = scenes(args[1:2])[0]
+        choose(s, int(args[2]))
+        return print(f"{s['name']}: take {args[2]}, {build(s)}")
     wanted, failed = scenes(args[1:]), []
     for s in wanted if args[0] != "sheet" else ():
-        try:
-            if args[0] == "take":
-                take(s)
-            print(f"{s['name']}: {build(s)}", flush=True)
-        except (game.Refused, OSError, subprocess.SubprocessError) as e:
-            failed.append(s["name"])
-            print(f"{s['name']}: FAILED, {e}", flush=True)
-            if args[0] == "take" and game.running():  # the next scene starts from a fresh game
-                game.main(["stop"])
+        for attempt in (1, 2) if args[0] == "take" else (2,):
+            try:
+                if args[0] == "take":
+                    take(s)
+                    if s.get("takes"):
+                        takes(s)
+                print(f"{s['name']}: {build(s)}", flush=True)
+                break
+            except (game.Refused, OSError, subprocess.SubprocessError) as e:
+                print(f"{s['name']}: {'FAILED' if attempt == 2 else 'tried again'}, {e}", flush=True)
+                if attempt == 2:
+                    failed.append(s["name"])
+                if args[0] == "take" and game.running():  # a fresh game next
+                    game.main(["stop"])
     if args[0] == "take" and game.running():
         game.main(["stop"])
     print(sheet(wanted))
@@ -202,7 +256,5 @@ if __name__ == "__main__":
     import guard
     guard.limit(gb=4, minutes=40)
     if sys.argv[1:2] not in (["check"], ["publish"]):  # these two run without the game nor Pillow
-        import game
-        import showcase
-        from PIL import Image, ImageDraw
+        load()
     main(sys.argv[1:])
