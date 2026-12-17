@@ -283,61 +283,14 @@ static void Toggle(Dev *d, bool on) {
 #endif
     g_enabled = on; g_opts[O_MODE].value = on; o_SetPS(d, Pick(g_cur)); FxToggled(d); Log("remaster=%d", on); }
 
-// Before / after: the displayed mode is taken right away, its exposure is already its own. The other mode only is once
-// the game has finished adapting its exposure: we wait until the average brightness of the image stops moving. Copies in memory
-// first, PNG afterwards, so the game does not advance.
-static std::string g_shot, g_pair; static int g_pairT;
-static float BackLuma(Dev *d) {  // average brightness of the displayed image, 0..255, or -1 if unreadable
-    static IDirect3DSurface9 *sys; static D3DSURFACE_DESC sd;
-    IDirect3DSurface9 *b = nullptr; D3DSURFACE_DESC q; if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &b))) return -1;
-    b->GetDesc(&q);
-    if (q.Format != D3DFMT_X8R8G8B8 && q.Format != D3DFMT_A8R8G8B8) { b->Release(); return -1; }
-    if (sys && (sd.Width != q.Width || sd.Height != q.Height || sd.Format != q.Format)) { sys->Release(); sys = nullptr; }
-    if (!sys && FAILED(d->CreateOffscreenPlainSurface(q.Width, q.Height, q.Format, D3DPOOL_SYSTEMMEM, &sys, nullptr))) { b->Release(); return -1; }
-    sd = q; HRESULT hr = d->GetRenderTargetData(b, sys); b->Release();
-    D3DLOCKED_RECT r; if (FAILED(hr) || FAILED(sys->LockRect(&r, nullptr, D3DLOCK_READONLY))) return -1;
-    double s = 0; int n = 0;
-    for (UINT y = q.Height / 128; y < q.Height; y += q.Height / 64 + 1)
-        for (UINT x = q.Width / 256; x < q.Width; x += q.Width / 128 + 1) {
-            auto p = (const BYTE *)r.pBits + y * r.Pitch + x * 4; s += 0.0722 * p[0] + 0.7152 * p[1] + 0.2126 * p[2]; n++;
-        }
-    sys->UnlockRect(); return n ? float(s / n) : -1;
-}
-static void PairFrame(Dev *d) {
-    static IDirect3DSurface9 *keep[2]; static bool was; static std::vector<float> seen; static DWORD t0, next;
-    if (g_pair.empty()) return;
-    int t = g_pairT++;
-    auto grab = [&](int i) {
-        IDirect3DSurface9 *b = nullptr; D3DSURFACE_DESC q; if (FAILED(d->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &b))) return;
-        b->GetDesc(&q); d->CreateOffscreenPlainSurface(q.Width, q.Height, q.Format, D3DPOOL_SYSTEMMEM, &keep[i], nullptr);
-        HRESULT hr = keep[i] ? d->GetRenderTargetData(b, keep[i]) : E_FAIL; b->Release(); Log("pair %d hr=%08lx remaster=%d", i, hr, g_enabled);
-    };
-    DWORD now = GetTickCount();
-    if (t == 0) { was = g_enabled; grab(was); Toggle(d, !was); t0 = now; next = now + 500; seen.clear(); return; }
-    // Stable: four measurements half a second apart fit within 1 % (about 6 s at 200 frames/s in the port).
-    bool stable = false, late = now - t0 >= 20000;
-    if (now >= next && !late) {
-        next = now + 500; float m = BackLuma(d); seen.push_back(m);
-        if (m < 0) late = now - t0 >= 3000;
-        else if (seen.size() >= 4) {
-            auto [lo, hi] = std::minmax_element(seen.end() - 4, seen.end());
-            stable = *lo >= 0 && *hi - *lo <= 0.01f * max(m, 8.f);
-        }
-    }
-    if (stable || late) {
-        std::string curve; for (float v : seen) curve += " " + std::to_string(int(v + 0.5f));
-        Log("pair exposure %s after %lu ms (%d frames), brightness:%s", stable ? "stable" : "not stabilized", now - t0, t, curve.c_str());
-        grab(!was); Toggle(d, was);
-        auto save = (SaveSurfaceFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXSaveSurfaceToFileA");
-        for (int i = 0; i < 2; i++) if (keep[i]) { if (save) save((g_root + "shots\\" + g_pair + (i ? "_1.png" : "_0.png")).c_str(), 3, keep[i], nullptr, nullptr); keep[i]->Release(); keep[i] = nullptr; }
-        Log("pair %s ok", g_pair.c_str()); g_pair.clear();
-    }
-}
-
+static std::string g_shot;
+#include "clock.h"
+#include "pair.h"
 static Dev *g_dev;  // device of the frame being presented
 static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask.txt (drive.h); false: unknown
     auto d = g_dev;
 #ifndef RELEASE
+    if (Clock::Command(s) || Pair::Command(s)) return true;
     if (s == "ambient off" || s == "ambient on") { Ambient::enabled = s == "ambient on"; return true; }
     if (s == "dive off" || s == "dive on") { Dive::enabled = s == "dive on"; return true; }
 #endif
@@ -347,7 +300,6 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
         Ui::enabled = s == "ui on"; FxToggled(d); Log("UI active=%d", Ui::enabled);
     }
     else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
-    else if (s.rfind("pair ", 0) == 0) { g_pair = s.substr(5); g_pairT = 0; }
     else if (sscanf(s.c_str(), "hud %f %f", &g_hudSize, &g_hudMargin) == 2) { g_hudSize /= 100; g_hudMargin /= 100; }
     else return Lod::Command(s) || Menu::Command(s) || GameConfig::Command(s) || DevCommand(s);
     return true;
@@ -399,8 +351,8 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
 #ifndef RELEASE
     Drive::Frame();
+    Pair::Frame(d);
 #endif
-    PairFrame(d);
     FrameRate::Limit(FrameRate::kCaps[Opt(O_FPSCAP)]);
     Bench::End(); auto t1 = Bench::Now();
     HRESULT hr = o_Present(d, a, b, w, r);

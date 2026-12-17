@@ -467,19 +467,21 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
   shorter press can be lost.
 - `tools\test_texts.bat`: every text of the mod menu (`src/texts.h`) in every language, each glyph already drawn by the
   game's font for that language, and the `LanguageVal` mapping of `tools/guides.json`.
-- `tools/ab.sh <name>`: original and remaster three frames apart. `python -B tools/tour.py [level...]`: the same, scene paused,
-  at the start of each level and at places far from it; sheets and `tour.tsv` in `captures/tour/`.
+- `tools/ab.sh <name>`: original and remaster at the same instant. Each mode first reaches its own exposure, then the
+  game's clock stops for both captures. `clock <speed>` in `remaster/cmd.txt` does it by hand: 0 stops, 1 is normal.
+  `python -B tools/tour.py [level...]`: the same, scene paused, at the start of each level and at places far from it;
+  sheets and `tour.tsv` in `captures/tour/`.
   `GAME=<folder>` before `dev.sh` or `ab.sh` targets an isolated copy of the game, whose exe may be renamed.
 - Before / after images (`media/`, shown at the top of this file and of the release notes): `nohud` in `remaster/cmd.txt`
   hides the interface in both modes (`hud on` shows it again). If the camera or the characters move, open the pause menu
-  first (`pad 10 0 0 0 0 6` with `pad=1`), then `photo on`: the game draws the paused scene live, without the menu, so
-  both halves show the same moment; `photo off` before leaving the menu. Then `tools/ab.sh <name>` and
+  first (`pad 10 0 0 0 0 6` with `pad=1`), then `photo on`: the game draws the paused scene live, without the menu;
+  `photo off` before leaving the menu. Then `tools/ab.sh <name>` and
   `python -B tools/showcase.py <name> <image> [--split 0.5] [--crop x0 y0 x1 y1]`, and look at `media/<image>.jpg`.
   `stillcamera=1` under `[dev]` removes the game's camera sway in both modes, so that fixed shots line up exactly.
   In the copy's `dev.ini`, keep `window=<width>` under `[dev]`: with `window=0`, the game stops drawing once it loses focus.
 - `GAME=<isolated copy> python -B tools/media.py take [scene...]`: every before / after image of a release in one command,
-  about 4 minutes. The list is `release/scenes.json`: level, what the image shows, crop, layout (one view cut in two, or the
-  same detail twice side by side), interface shown or hidden. Results in `captures/media/`, with `sheet.jpg` to look at
+  about 6 minutes. The list is `release/scenes.json`: level, what the image shows, crop, layout (one view cut in two, the same
+  detail twice side by side, or 16:9 above 21:9), interface shown or hidden. Results in `captures/media/`, with `sheet.jpg` to look at
   everything at once. `build` redoes the images from the last captures after a change of crop.
 
 ### Driving the game from the command line

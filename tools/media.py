@@ -4,15 +4,14 @@
     python -B tools/media.py build [scene...]                        builds again from the last captures: crop, split
     python -B tools/media.py sheet [scene...]                        captures/media/sheet.jpg, to look at everything at once
 
-For each scene, in captures/media/ (never committed): <name>_original.jpg and <name>_rebricked.jpg, aligned, at most 1920
+For each scene, in captures/media/ (never committed): <name>_original.jpg and <name>_rebricked.jpg, the same instant, at most 1920
 pixels wide ("Add comparison" on Nexus Mods), and <name>.jpg, the split image of tools/showcase.py.
 A scene that fails is named and does not stop the others; the exit code is then 1.
 
 Fields of a scene: name, level, shows (what the image proves, a line of the patch notes), and optionally
   steps   commands of tools/game.py played once the level is ready: ["move forward 2", "press y"]
-  live    true: captured while playing. By default the game is paused, so that both images show the same moment
-  hud     true: interface shown, and captured while playing
-  layout  "side": the same view twice, for a detail; by default one view cut in two
+  hud     true: interface shown, so captured while playing. By default the game is paused and the interface hidden
+  layout  "side": the same view twice, for a detail; "wide": Rebricked in 16:9 above 21:9; by default one view cut in two
   crop    [x0, y0, x1, y1], fractions of the capture; split: place of the cut, 0 to 1
 Needs a development build (tools/dev.sh build) in an isolated copy, which this command starts and stops.
 """
@@ -25,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "captures" / "media"
-SIZE, WIDE = (2400, 1350), 1920
+SIZE, SIZE_21_9, WIDE = (2400, 1350), (2520, 1080), 1920
 
 
 def scenes(names):
@@ -38,9 +37,14 @@ def scenes(names):
 
 def launch(level):
     game.start([f"level={level}", "window=1600", "windowed=1", "stillcamera=1"])
+    resize(SIZE)
+
+
+def resize(size):
     log = game.REMASTER / "remaster.log"
-    game.ask("size {} {}".format(*SIZE))
-    game.until(lambda: "image {}x{}".format(*SIZE) in log.read_text(encoding="latin1"), 30, "image size")
+    seen = len(log.read_text(encoding="latin1"))
+    game.ask("size {} {}".format(*size))
+    game.until(lambda: "image {}x{}".format(*size) in log.read_text(encoding="latin1")[seen:], 30, "image size")
 
 
 def paused():
@@ -73,7 +77,7 @@ def take(s):
         launch(s["level"])
     elif game.state()["level"].lower() != s["level"].lower() or s.get("steps"):
         game.goto(s["level"])
-    still = not (s.get("live") or s.get("hud"))
+    still = not s.get("hud")
     if s.get("steps") or not still:  # out of the opening cutscene first
         pause()
         resume()
@@ -86,29 +90,36 @@ def take(s):
     for i in (0, 1):
         (shots / f"{s['name']}_{i}.png").unlink(missing_ok=True)
     game.ask(f"pair {s['name']}")
-    game.until(lambda: f"pair {s['name']} ok" in log.read_text(encoding="latin1"), 40, "both captures")
+    game.until(lambda: f"pair {s['name']} ok" in log.read_text(encoding="latin1"), 60, "both captures")
+    if s.get("layout") == "wide":
+        resize(SIZE_21_9)
+        time.sleep(2)  # the scene is drawn again at the new size
+        game.ask(f"shot {s['name']}_wide", 20)
+        resize(SIZE)
     if still:
         game.ask("photo off")
         resume()
     OUT.mkdir(parents=True, exist_ok=True)
-    for i in (0, 1):
+    for i in (0, 1, "wide") if s.get("layout") == "wide" else (0, 1):
         Image.open(shots / f"{s['name']}_{i}.png").convert("RGB").save(OUT / f"{s['name']}_{i}.png")
 
 
 def build(s):
     pair = [Image.open(OUT / f"{s['name']}_{i}.png") for i in (0, 1)]
     part = s.get("crop", (0, 0, 1, 1))
-    moved = bool(s.get("live") or s.get("hud"))  # paused, with the still camera, both captures already line up
     showcase.W = min(WIDE, round(pair[0].width * (part[2] - part[0])))
-    before, after, shift = showcase.shared(*pair, part, moved)
+    before, after, _ = showcase.shared(*pair, part, False)  # same instant, still camera: they already line up
     for im, side in ((before, "original"), (after, "rebricked")):
         im.save(OUT / f"{s['name']}_{side}.jpg", quality=92, optimize=True)
-    beside = s.get("layout") == "side"
-    showcase.W = 798 if beside else 1280
-    before, after, shift = showcase.shared(*pair, part, moved)
-    im = showcase.side(before, after) if beside else showcase.split(before, after, s.get("split", .5))
+    layout = s.get("layout", "split")
+    if layout == "wide":
+        im = showcase.wide(pair[1], Image.open(OUT / f"{s['name']}_wide.png"))
+    else:
+        showcase.W = 798 if layout == "side" else 1280
+        before, after, _ = showcase.shared(*pair, part, False)
+        im = showcase.side(before, after) if layout == "side" else showcase.split(before, after, s.get("split", .5))
     im.save(OUT / f"{s['name']}.jpg", quality=88, optimize=True, progressive=True)
-    return f"{im.width}x{im.height}, shift {shift[0]:+d} {shift[1]:+d} px"
+    return f"{im.width}x{im.height}"
 
 
 def sheet(wanted):

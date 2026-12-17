@@ -1,0 +1,29 @@
+// The game's clock, slowed down or stopped ("clock 0", "clock 1" to go back): with the pause menu's animation stopped, both
+// captures of a before / after pair show the same instant. Development build only. The mod's own timings keep the real time.
+// The game reads its time in a single function (0x46fb10), through its import of QueryPerformanceCounter.
+#pragma once
+#ifndef RELEASE
+namespace Clock {
+typedef BOOL(WINAPI *CounterFn)(LARGE_INTEGER *);
+static CounterFn real; static CRITICAL_SECTION lock;
+static LONGLONG from, shown; static double rate = 1;  // the game was told "shown" when the real clock said "from"
+static LONGLONG At(LONGLONG now) { return shown + (LONGLONG)((now - from) * rate); }
+static BOOL WINAPI H_Counter(LARGE_INTEGER *t) {
+    BOOL ok = real(t); EnterCriticalSection(&lock);
+    if (!rate) shown++;  // a tenth of a microsecond per reading: on sea levels, the game freezes when no time at all has passed
+    t->QuadPart = At(t->QuadPart); LeaveCriticalSection(&lock); return ok;
+}
+static bool Command(const std::string &s) {
+    double want; if (sscanf(s.c_str(), "clock %lf", &want) != 1 || want < 0 || want > 10) return false;
+    auto slot = (CounterFn *)0xa321f4;
+    if (!real) {
+        DWORD o; if (!Menu::Same(0x46fb19, "\xff\x15\xf4\x21\xa3\x00", 6) || !VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &o)) { Log("clock: unknown game version"); return false; }
+        InitializeCriticalSection(&lock); real = *slot; LARGE_INTEGER t; real(&t); from = shown = t.QuadPart;
+        *slot = H_Counter; VirtualProtect(slot, sizeof *slot, o, &o);
+    }
+    LARGE_INTEGER t; real(&t);
+    EnterCriticalSection(&lock); shown = At(t.QuadPart); from = t.QuadPart; rate = want; LeaveCriticalSection(&lock);
+    Log("clock: %g", want); return true;
+}
+}  // namespace Clock
+#endif

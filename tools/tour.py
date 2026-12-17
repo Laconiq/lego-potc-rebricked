@@ -93,7 +93,7 @@ def pair(name, folder):
     game.ask("photo on" if paused else "nohud")
     start = LOG.stat().st_size
     game.ask(f"pair {name}")
-    game.until(lambda: f"pair {name} ok" in news(start), 45, f"pair {name}")
+    game.until(lambda: f"pair {name} ok" in news(start), 60, f"pair {name}")
     game.ask("photo off")
     if paused:
         game.press("start", 8)

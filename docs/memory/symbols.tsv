@@ -113,3 +113,5 @@ camera	0xf79308	ptr	main camera: +0xc0 matrix (4x4, position at +0xf0), +0x244 i
 camera.sway_hook	0xf7f630	u32	function called every frame on the camera, 0x42cbb0; skipped when null
 camera.sway	0x42cbb0	code	adds three sines to the camera position, 3 to 4 times wider with cam_wobble
 camera.look	0x7fb9a0	code	right stick, then random angles after 10 s without playing (0x7fc1d2)
+exposure.views	0xf27074	f32	5 views, 12 bytes each: exposure in use, exposure being adapted, third float not identified; the main view is the second one. Adapts with the game's clock, stays put when it stops
+clock.read	0x46fb10	code	the only place where the game reads QueryPerformanceCounter for its time, through the import at 0xa321f4 (hooked by src/clock.h)

@@ -88,6 +88,18 @@ def side(before, after):
     return img
 
 
+def wide(narrow, broad):
+    """Rebricked in 16:9 above the same view in 21:9, at the same height: what the wide screen adds on both sides."""
+    W, H = 1280, round(1280 * broad.height / broad.width)
+    w = round(H * narrow.width / narrow.height)
+    img = Image.new('RGB', (W, H * 2 + 4), DARK[:3])
+    img.paste(narrow.resize((w, H), Image.LANCZOS), ((W - w) // 2, 0))
+    img.paste(broad.resize((W, H), Image.LANCZOS), (0, H + 4))
+    tag(img, '16:9', ((W - w) // 2 + 40, H - 30), DARK, (235, 235, 235), 'lb')
+    tag(img, '21:9', (40, H * 2 - 26), GOLD, (20, 16, 8), 'lb')
+    return img
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('capture'); p.add_argument('output'); p.add_argument('--split', type=float, default=.5)

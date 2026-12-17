@@ -92,6 +92,10 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 
 *Dark water and moonlight in Shipwreck Cove.*
 
+![Open sea: the path of sunlight on the waves, around the Black Pearl](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797508772-288400892.jpg)
+
+*Open sea: the path of sunlight on the waves, around the Black Pearl.*
+
 - **Water reworked in every chapter**: reflections of the scenery and characters, transparency by depth, light patterns on
   the bottom, foam on the shore and around whatever breaks the surface, sun glitter.
 - **Open sea** around ships: more detailed waves, foam on the crests, a path of sunlight or moonlight.
@@ -109,6 +113,10 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 
 *New color grading in the harbor.*
 
+![The bay and the sky, from the harbor tower](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797508771-147073362.jpg)
+
+*The bay and the sky, from the harbor tower.*
+
 - **Higher internal resolution**: 150% of the screen by default, from 100 to 200%, then scaled down. At 2560x1440, the game
   is rendered in 4K.
 - **HDR rendering**: highlights keep their detail and hue instead of blowing out to white.
@@ -118,6 +126,10 @@ has its setting in the game's own menu (Pause, Options, effects settings).
 - **Sharp textures at an angle**: 16x anisotropic filtering, always on.
 
 ### Wide screens and windows
+![The same view in 16:9 and in 21:9](https://staticdelivery.nexusmods.com/mods/5587/images/10/10-1797508773-1534988521.jpg)
+
+*The same view in 16:9 and in 21:9.*
+
 - **Wide screens up to 32:9**: the image opens up on the sides instead of being stretched. The HUD and the menus keep their
   proportions and stay grouped in the center.
 - **Full-width cutscenes**, without cropping the top and bottom. A setting puts them back in 16:9 with black bars.

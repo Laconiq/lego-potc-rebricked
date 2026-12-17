@@ -9,5 +9,9 @@
   {"name": "shore", "level": "2-4IslaCruces_A", "shows": "Transparency by depth, light patterns and foam on Isla Cruces", "layout": "side"},
   {"name": "night-water", "level": "3-4ShipwreckCove_A", "shows": "Dark water under the moonlight in Shipwreck Cove", "layout": "side"},
   {"name": "harbor", "level": "Hub_A", "shows": "New color grading in the harbor"},
-  {"name": "hud", "level": "Hub_A", "shows": "HUD 20% smaller, closer to the edges and redrawn in HD", "layout": "side", "hud": true, "crop": [0, 0, 0.42, 0.42]}
+  {"name": "hud", "level": "Hub_A", "shows": "HUD 20% smaller, closer to the edges and redrawn in HD", "layout": "side", "hud": true, "crop": [0, 0, 0.42, 0.42]},
+  {"name": "printing-navy", "level": "3-3DutchmanEscape_B", "shows": "New printing: the soldiers' uniforms continue onto their legs", "layout": "side", "crop": [0.4, 0.33, 0.68, 0.86]},
+  {"name": "open-sea", "level": "2-5Kraken_A", "shows": "Open sea with a path of sunlight, under the deck of the Pearl", "layout": "side", "crop": [0.42, 0.05, 1, 0.95]},
+  {"name": "bay", "level": "Hub_Sunrise", "shows": "Reworked sea and sky seen from the harbor tower", "layout": "side", "crop": [0.4, 0, 1, 0.75]},
+  {"name": "wide", "level": "1-4JacksIsland_A", "shows": "21:9 opens the view on the sides", "layout": "wide"}
 ]
