@@ -463,6 +463,10 @@ When the player is in a game, `dev.sh` and `tour.sh` refuse to act (exit code 3)
   `python -B tools/showcase.py <name> <image> [--split 0.5] [--crop x0 y0 x1 y1]`, and look at `media/<image>.jpg`.
   `stillcamera=1` under `[dev]` removes the game's camera sway in both modes, so that fixed shots line up exactly.
   In the copy's `dev.ini`, keep `window=<width>` under `[dev]`: with `window=0`, the game stops drawing once it loses focus.
+- `GAME=<isolated copy> python -B tools/media.py take [scene...]`: every before / after image of a release in one command,
+  about 4 minutes. The list is `release/scenes.json`: level, what the image shows, crop, layout (one view cut in two, or the
+  same detail twice side by side), interface shown or hidden. Results in `captures/media/`, with `sheet.jpg` to look at
+  everything at once. `build` redoes the images from the last captures after a change of crop.
 
 ### Driving the game from the command line
 

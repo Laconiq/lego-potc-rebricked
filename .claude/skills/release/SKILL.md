@@ -22,9 +22,13 @@ refused, Bastien sets it himself.
 2. In `CHANGELOG.md`, rename "Unreleased" to `## x.y.z (YYYY-MM-DD)`, summarize the open bugs under "Known limitations" and
    open an empty "Unreleased" above. Same number in `VERSION` (`src/version.h`).
 3. Bring up to date, against the patch notes: the README "Features" list, `release/nexus.md` (summary, description, tags),
-   `release/steam-guide.md`, `release/CREDITS.txt`. Nothing from "In progress".
-4. Before / after images and video: made by the commands of issues #102 and #49 if they exist. Otherwise, take the images
-   with `tools/ab.sh` and `tools/showcase.py`. **Open every image** before keeping it.
+   `release/steam-guide.md`, `release/CREDITS.txt`. Nothing from "In progress", unless Bastien asks for it.
+   **The Nexus description is exhaustive**: every line of every released version of `CHANGELOG.md` has its own there, small
+   comforts included (skipping cutscenes, DualSense light bar...). Go through the new section line by line: add, correct or
+   remove the matching line, in its category. Never just a summary of the latest version.
+4. Before / after images: `GAME=<isolated copy> python -B tools/media.py take` replays `release/scenes.json`. Add a scene for
+   each new visible effect. **Open every image** before keeping it: subject in view, both halves aligned, no interface.
+   Video: issue #49 if its command exists.
 5. `python -B tools/release_notes.py build/notes.md` and `python -B tools/pack_check.py` must pass.
    Commit `chore(release): prepare x.y.z` and push `dev`.
 
@@ -56,14 +60,21 @@ If Nexus asks to sign in, Bastien does it.
    ed.val(TEXT); ed.updateOriginal();
    ```
 
-3. **Media**: add the new images (`file_upload`, 10 MB per call at most). "Add comparison" takes the two separate captures of
-   a pair. Remove an image only if a new one replaces it, and say which. The first image is the thumbnail.
+3. **Media**, before the description, which shows the same images: for each scene, "Add comparison" takes
+   `captures/media/<name>_original.jpg` then `_rebricked.jpg`; "Add image(s)" takes the split image `<name>.jpg`
+   (`file_upload`, 10 MB per call at most). Copy the address of each split image
+   (`https://staticdelivery.nexusmods.com/mods/5587/images/10/...`) into `release/nexus.md`, then set the description.
+   Remove an image only if a new one replaces it, and say which. The first image is the thumbnail.
 4. **Video**: Nexus only takes YouTube links. Give Bastien the file's path, a title and a description; Bastien uploads it and
    sends the link, then "Add video link".
 5. **Permissions**: touch only if the credits changed. Leave "Does your mod include content created by others?" empty:
    its "Yes" claims a permission nobody gave for the game's textures.
 6. Save each tab, wait for "Mod saved successfully", reload and check the values. The page moves while it saves: a click by
    coordinates can miss, so use the button's reference.
+
+Go slowly: a fast series of title changes was answered "Request failed (403)", while the page showed them as saved. Only a
+reload tells what was kept. Open the public "Files" tab too: Nexus quarantines an installer (.exe) until its support has
+reviewed it; say so to Bastien, and never write to the support without an explicit go.
 
 A published page shows saved changes at once. If it is still "Unpublished", ask Bastien before clicking "Publish".
 Large files cannot be sent from Chrome: a file missing from Nexus goes through the workflow, or Bastien drops it on the page.

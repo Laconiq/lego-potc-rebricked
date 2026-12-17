@@ -12,6 +12,7 @@ PAGE = Path(__file__).resolve().parents[1] / 'release/nexus.md'
 
 
 def inline(text):
+    text = re.sub(r'!\[[^\]]*\]\((https?://[^)]+)\)', r'[img]\1[/img]', text)
     text = re.sub(r'\*\*(.+?)\*\*', r'[b]\1[/b]', text)
     text = re.sub(r'\*([^*]+)\*', r'[i]\1[/i]', text)
     text = re.sub(r'`([^`]+)`', r'[b]\1[/b]', text)

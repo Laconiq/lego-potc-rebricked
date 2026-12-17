@@ -42,9 +42,9 @@ def offset(a, b):
     return round(x * k), round(y * k)
 
 
-def shared(a, b, part):
+def shared(a, b, part, align=True):
     """Both images cropped to their common area, in the capture's proportions, then to the requested part."""
-    dx, dy = offset(a, b)
+    dx, dy = offset(a, b) if align else (0, 0)
     w, h = a.width - abs(dx), a.height - abs(dy)
     ax, ay = max(dx, 0), max(dy, 0)  # common area in a; in b it starts at (ax - dx, ay - dy)
     k = a.width / a.height
@@ -66,6 +66,28 @@ def tag(img, text, xy, fill, ink, anchor):
     d.text(xy, text, font=font, fill=ink, anchor=anchor)
 
 
+def split(before, after, place):
+    W, H = before.size
+    cut = round(W * min(max(place, .1), .9))
+    img = after.copy()
+    img.paste(before.crop((0, 0, cut, H)), (0, 0))
+    ImageDraw.Draw(img).rectangle((cut - 2, 0, cut + 1, H), fill=(245, 245, 245))
+    tag(img, 'ORIGINAL', (40, H - 30), DARK, (235, 235, 235), 'lb')
+    tag(img, 'REBRICKED', (W - 40, H - 30), GOLD, (20, 16, 8), 'rb')
+    return img
+
+
+def side(before, after):
+    """The same view twice, for a detail that a cut would show on one side only."""
+    W, H = before.size
+    img = Image.new('RGB', (W * 2 + 4, H), (245, 245, 245))
+    img.paste(before, (0, 0))
+    img.paste(after, (W + 4, 0))
+    tag(img, 'ORIGINAL', (40, H - 30), DARK, (235, 235, 235), 'lb')
+    tag(img, 'REBRICKED', (W * 2 - 36, H - 30), GOLD, (20, 16, 8), 'rb')
+    return img
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('capture'); p.add_argument('output'); p.add_argument('--split', type=float, default=.5)
@@ -73,13 +95,7 @@ def main():
     o = p.parse_args()
     src = [Image.open(ROOT / 'captures' / f'{o.capture}_{i}.jpg').convert('RGB') for i in (0, 1)]
     before, after, (dx, dy) = shared(*src, o.crop)
-    H = before.height
-    cut = round(W * min(max(o.split, .1), .9))
-    img = after.copy()
-    img.paste(before.crop((0, 0, cut, H)), (0, 0))
-    ImageDraw.Draw(img).rectangle((cut - 2, 0, cut + 1, H), fill=(245, 245, 245))
-    tag(img, 'ORIGINAL', (40, H - 30), DARK, (235, 235, 235), 'lb')
-    tag(img, 'REBRICKED', (W - 40, H - 30), GOLD, (20, 16, 8), 'rb')
+    img = split(before, after, o.split)
     out = ROOT / 'media' / f'{o.output}.jpg'
     out.parent.mkdir(exist_ok=True)
     img.save(out, quality=84, optimize=True, progressive=True)

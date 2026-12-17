@@ -1,0 +1,13 @@
+[
+  {"name": "water", "level": "1-4JacksIsland_A", "shows": "Clear water, HD seabeds and vegetation on Jack's Island"},
+  {"name": "printing-will", "level": "1-2Tortuga_B", "shows": "New printing: Will's shirt continues onto his hips and legs", "layout": "side", "crop": [0.4, 0.38, 0.7, 0.9]},
+  {"name": "printing-crew", "level": "2-2Upriver_A", "shows": "New printing: Gibbs' jacket and Will's shirt", "layout": "side", "crop": [0.27, 0.4, 0.49, 0.66]},
+  {"name": "vegetation", "level": "4-5Fountain_B", "shows": "HD vegetation, with low mist in the jungle"},
+  {"name": "scenery", "level": "1-1PortRoyal_C", "shows": "HD stone and sunlight in Port Royal"},
+  {"name": "lantern", "level": "1-1PortRoyal_A", "shows": "Lantern light that warms the walls of the forge", "layout": "side", "crop": [0, 0, 0.5, 0.72]},
+  {"name": "mist", "level": "3-1Singapore_A", "shows": "Low mist and reworked water on the Singapore waterfront", "layout": "side"},
+  {"name": "shore", "level": "2-4IslaCruces_A", "shows": "Transparency by depth, light patterns and foam on Isla Cruces", "layout": "side"},
+  {"name": "night-water", "level": "3-4ShipwreckCove_A", "shows": "Dark water under the moonlight in Shipwreck Cove", "layout": "side"},
+  {"name": "harbor", "level": "Hub_A", "shows": "New color grading in the harbor"},
+  {"name": "hud", "level": "Hub_A", "shows": "HUD 20% smaller, closer to the edges and redrawn in HD", "layout": "side", "hud": true, "crop": [0, 0, 0.42, 0.42]}
+]
