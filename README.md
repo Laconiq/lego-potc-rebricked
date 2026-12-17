@@ -406,8 +406,9 @@ Inno Setup: `winget install JRSoftware.InnoSetup`. Release page texts: `release/
 on the PC (`gh-runners` skill, `.claude/gh-runners.conf`, started with `up`) and creates a draft release `v<version>` with
 the three files and the patch notes section (`tools/release_notes.py`). The draft is reviewed and published by hand.
 Publishing it starts `.github/workflows/nexus.yml`, which sends the same three files and the notes (`tools/nexus_changelog.py`)
-to the Nexus Mods page with the `NEXUSMODS_API_KEY` secret. The page's description and images stay manual
-(`release/nexus.md`).
+to the Nexus Mods page with the `NEXUSMODS_API_KEY` secret. The API covers neither the page's description nor its
+images: the `release` skill (`.claude/skills/release/`) runs the whole release, then updates them in Chrome from
+`release/nexus.md` (`tools/nexus_description.py` gives the BBCode).
 The HD pack is read from `S:\Git\lego-potc-remaster\build\ui`, or from the repository variable `REBRICKED_UI`.
 
 ## Development
