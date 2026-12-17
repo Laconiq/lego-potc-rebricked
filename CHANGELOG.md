@@ -27,6 +27,7 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 - When the camera dips below the surface, a ripple passes across the view and bubbles rise from the swimmer.
   Shafts of light and moving reflections play across figures and scenery. Colors fade sooner in caves than in the port.
+- The open sea around ships no longer turns black with blue and purple shapes after playing several levels in a row.
 
 ## 0.9.1 (2026-12-17)
 

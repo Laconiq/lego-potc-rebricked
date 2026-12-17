@@ -192,7 +192,13 @@ static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *p) {
     g_nSwap++;
     return it->second;
 }
-static HRESULT STDMETHODCALLTYPE H_SetPS(Dev *d, IDirect3DPixelShader9 *p) { g_cur = p; return o_SetPS(d, Pick(p)); }
+// Restoring a state block calls back here with our own replacement shader. Kept as the game's, its address could carry
+// the identity of a game shader destroyed since: the next sea tiles were then drawn with the lightmaps of the scenery.
+static HRESULT STDMETHODCALLTYPE H_SetPS(Dev *d, IDirect3DPixelShader9 *p) {
+    if (g_inner) return o_SetPS(d, p);
+    g_cur = p;
+    return o_SetPS(d, Pick(p));
+}
 
 static void Shot(Dev *d, const std::string &name) {
     auto save = (SaveSurfaceFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXSaveSurfaceToFileA");

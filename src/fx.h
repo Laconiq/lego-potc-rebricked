@@ -327,6 +327,8 @@ static std::string WaterLayout(const DWORD *code, size_t n) {
         if (op == 31 && i + 2 < words && ((code[i + 2] >> 28) & 7) == 1) {  // dcl of an input
             DWORD use = code[i + 1] & 31; auto ix = std::to_string((code[i + 1] >> 16) & 15);
             if (use == D3DDECLUSAGE_TEXCOORD) s += "#define IN_TEXCOORD" + ix + "\n"; else if (use == D3DDECLUSAGE_COLOR) s += "#define IN_COLOR" + ix + "\n";
+            DWORD mask = (code[i + 2] >> 16) & 15;  // components the vertex shader really sends
+            if (use == D3DDECLUSAGE_TEXCOORD && !(mask & 12)) s += "#define IN_TEXCOORD" + ix + "_XY\n"; else if (use == D3DDECLUSAGE_COLOR && mask == 1) s += "#define IN_COLOR" + ix + "_X\n";
         }
         i += 1 + ((t >> 24) & 15);
     }

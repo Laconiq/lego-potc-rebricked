@@ -54,7 +54,7 @@ static void Draw(Dev *d, bool on) {
         for (int c = 0; c < 15; c++)
             if (kDigit[n[i] - '0'][c] == '1') box(x0 + k * 2 + (i * 4 + c % 3) * k - .5f, y0 + k * 2 + (c / 3) * k - .5f, k, k, 0xffffe066);
     (o_DPUP ? o_DPUP(d, D3DPT_TRIANGLELIST, (UINT)v.size() / 3, v.data(), sizeof(V)) : d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, (UINT)v.size() / 3, v.data(), sizeof(V)));
-    o_SetRT(d, 0, old); g_sb->Apply();
+    o_SetRT(d, 0, old); g_inner = true; g_sb->Apply(); g_inner = false;  // not a change made by the game
     if (old) old->Release();
     bb->Release();
 }

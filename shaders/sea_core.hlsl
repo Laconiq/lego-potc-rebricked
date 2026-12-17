@@ -51,6 +51,13 @@ Out main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 
 #endif
 		 )
 {
+#ifdef IN_TEXCOORD4_XY	// a single set of coordinates: both layers share it
+	v4.zw = v4.xy;
+#endif
+#if defined(IN_COLOR0_X) && !defined(IN_COLOR1)	// no tint: the only value is the weight of the second layer
+	float vLay = vCol.x; vCol = 1;
+#define IN_COLOR1
+#endif
 	float3 P = v0.xyz, V = normalize(-P), N0 = normalize(v1.xyz), T = normalize(v2.xyz), B = normalize(v3.xyz);
 	float time = gUp.w, day = Day(), far_ = saturate(P.z * 0.02);
 
