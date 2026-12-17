@@ -69,6 +69,8 @@ If Nexus asks to sign in, Bastien does it.
    The images come with it: they are read from `media/` on GitHub. Check on the public page that all of them load.
 3. **Media**: the gallery is a copy of `media/`. "Add image(s)" takes the new `media/*.jpg` (`file_upload`, 10 MB per call at
    most), then remove the previous version's, and say so. The first image is the thumbnail.
+   Deleting cannot be undone: ask Bastien first. The images vanish from the page before they are really deleted: wait for
+   "Successfully deleted N images" before leaving it, then reload and count.
 4. **Video**: Nexus only takes YouTube links. Give Bastien the path of `captures/film/rebricked-<version>.mp4`, a title and a description; Bastien uploads it and
    sends the link, then "Add video link".
 5. **Permissions**: touch only if the credits changed. Leave "Does your mod include content created by others?" empty:
