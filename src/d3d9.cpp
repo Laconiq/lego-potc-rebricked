@@ -2,6 +2,8 @@
 // Compiles each shader twice (original / remaster) and switches with F9 (F2 = player 2 in the game).
 #include <windows.h>
 #include <d3d9.h>
+#include <algorithm>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <intrin.h>
@@ -277,6 +279,21 @@ static const float *Dive::Player(int i) {
     BYTE *p = ((BYTE **)0xf772f0)[i];
     return p && (*(DWORD *)(p + 0x50) & 0x400) ? (const float *)(p + 0x24) : nullptr;
 }
+// Every character on screen, enemies included. The game's thread may free one meanwhile.
+static bool CharactersKnown() {
+    static const bool known = Menu::Same(0x706400, "\x55\x8b\xec\x83\xe4\xf0\x83\xec\x14\x53\x56\x8b\xf1", 13);
+    return known;
+}
+static bool Wind::Character(int i, float (&at)[3], bool &player) {
+    if (!CharactersKnown()) return false;
+    __try {
+        BYTE *p = ((BYTE **)0xf772f0)[i];
+        if (!p) return false;
+        memcpy(at, p + 0x24, sizeof at);
+        player = (*(DWORD *)(p + 0x50) & 0x400) != 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) { return false; }
+    return isfinite(at[0]) && isfinite(at[1]) && isfinite(at[2]);
+}
 // Released build: a single mode, the remaster. Neither F9, the menu, cmd.txt nor remaster.ini bring classic mode back.
 static void Toggle(Dev *d, bool on) {
 #ifdef RELEASE
@@ -294,6 +311,9 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     if (s == "animals on" || s == "animals off") { Animals::enabled = s == "animals on"; return true; }
     if (Clock::Command(s) || Pair::Command(s)) return true;
     if (s == "ambient off" || s == "ambient on") { Ambient::enabled = s == "ambient on"; return true; }
+    if (sscanf(s.c_str(), "push %f %f %f", &Wind::push, &Wind::reach, &Wind::press) >= 1) {
+        Wind::reach = max(.05f, Wind::reach); Log("push %g radius %g press %g", Wind::push, Wind::reach, Wind::press); return true;
+    }
     if (s == "dive off" || s == "dive on") { Dive::enabled = s == "dive on"; return true; }
 #endif
     if (s == "on") Toggle(d, true);

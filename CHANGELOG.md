@@ -237,6 +237,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 Code is there, but not validated yet. An entry moves up to "Unreleased" once finished and checked in game.
 
+- **Plants part around characters**, with the HD pack: grass and leaves bend away from anyone walking through them, then
+  spring back.
 - **Recent controllers**: the game can read the inputs of a DualSense and of Xbox One and Series controllers, with
   detection during play.
 - **Button prompts and control guides**: HD Xbox Series and DualSense icons, in the colors of each controller's buttons

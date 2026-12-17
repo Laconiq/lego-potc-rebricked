@@ -224,6 +224,10 @@ and the original animation. The pack identifies the fixed edge of each leaf or t
 textures and known vertex shaders get the extra bend. The shader uses the same world-space waves for color, depth
 and shadows. Without the supplement or with the HD pack disabled, the game keeps its own motion.
 
+Characters on screen also push these plants away (`Walk` in `src/wind.h`), whatever the wind setting. Each leaves up to
+four spots behind that spring back to rest, and the shader takes the eight strongest, players first. In development,
+`push <amount> <radius> <flattening>` in `remaster/cmd.txt` tries other values (`push 1.3 0.7 0.06`), and `push 0` stops it.
+
 ### HD sails
 
 Ship `sails.txt` and the `sail-*.dds` files together in the optional pack. The generator reads 22 diffuse maps from
