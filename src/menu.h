@@ -5,7 +5,7 @@
 #include "pads.h"
 #include "texts.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_TRANSMISSION, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_TRANSMISSION, O_SWAY, O_COUNT };
 struct OptRow { const char *key; Tx label; int value, lo, hi, step; const Tx *names; bool restart; int def; };
 static const Tx kMode[] = {tClassic, {"Rebricked"}}, kRes[] = {{"1024"}, {"2048"}, {"4096"}}, kSoft[] = {tVerySharp, tSharp, tSoft},
                 kLvl[] = {tOff, tLight, tNormal, tStrong}, kWater[] = {tWaterOriginal, tReworked}, kYes[] = {tNo, tYes}, kUi[] = {tUiOriginal, {"HD"}};
@@ -48,6 +48,7 @@ static OptRow g_opts[O_COUNT] = {
     {"fpslimit", tFpsLimit, 0, 0, 3, 1, kCap},
     {"fpscounter", tFpsCounter, 0, 0, 1, 1, kYes},
     {"transmission", tTransmission, 2, 0, 3, 1, kLvl},
+    {"camerasway", tCameraSway, 1, 0, 1, 1, kYes},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -79,9 +80,9 @@ static void Set(Dev *d, int i, int v) {
     if (i == O_HUDEDGES) g_hudEdges = !!v;
     if (!o.restart) Thaw();
 }
-static void Lights();
+static void Lights(); static void Sway();
 static void Frame(Dev *d, bool focus) {
-    Lights(); Pads::Update(focus);
+    Lights(); Sway(); Pads::Update(focus);
     if (Opt(O_CONTROLLER) == 2 && Ui::dualSense != Pads::sony) { Ui::SetController(Pads::sony); FxToggled(d); }
     for (int i = 0; i < O_COUNT; i++) if (int w = want[i].exchange(0)) Set(d, i, w - 1);
     if (gameChanged.exchange(false)) Thaw();
@@ -123,7 +124,7 @@ static const Page kPages[] = {
     {tDetail, {O_AA, O_SHARP, G_DOF, G_BLUR, RESET}},
     {tController, {O_CONTROLLER, O_LIGHT, RESET}, 3},
     {tHud, {O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, RESET}},
-    {tComfort, {O_JOIN, O_LOGOS, O_BACKUPS, RESET}, 4},
+    {tComfort, {O_JOIN, O_SWAY, O_LOGOS, O_BACKUPS, RESET}},
 };
 static const int kPageN = sizeof kPages / sizeof *kPages; static int page;
 static int &I(DWORD a) { return *(int *)a; }
@@ -219,6 +220,23 @@ static void Lights() {
         int player = held ? port[0] != i : known && port[0] >= 0 ? 1 : i > 0;  // not in the game yet: the slot it would take
         Pads::tint[i] = (held || !known) && LastHeart(player) ? 0xff0000 : ring[player];
     }
+}
+// "Camera sway": the two ways the game moves a camera nobody touches. Deliberate shakes go through other code.
+// - Always: three slow sines added to its position (0x42cbb0), through a pointer set once by the game and skipped when null.
+// - After 10 s without playing: it turns towards random angles (0x7fc1d2). The jump that skips this while playing becomes
+//   unconditional (je -> nop, jmp: same length, same target), and the camera eases back as it does when the player returns.
+static void Sway() {
+    static const bool known = Same(0x42cbda, "\xf6\x41\x74\x20\x56\x0f\x84", 7) && Same(0x9301b5, "\xa1\x30\xf6\xf7\x00\x5f\x85\xc0\x74", 9) &&
+                              Same(0x7fc1ca, "\x85\xf6\x0f\x84\x92\x01\x00\x00", 8);
+    static bool told, still; const bool want = !Opt(O_SWAY) && g_enabled;
+    if (!known) { if (!told) told = true, Log("camera sway: unknown game version, setting ignored"); return; }
+    if (want && I(0xf7f630) == 0x42cbb0) I(0xf7f630) = 0;  // every frame: the game may set it after us
+    if (want == still) return;
+    auto jump = (WORD *)0x7fc1cc; DWORD o;
+    if (!VirtualProtect(jump, 2, PAGE_EXECUTE_READWRITE, &o)) return;
+    *jump = want ? 0xe990 : 0x840f; VirtualProtect(jump, 2, o, &o); FlushInstructionCache(GetCurrentProcess(), jump, 2);
+    if (!want) I(0xf7f630) = 0x42cbb0;
+    still = want; Log("camera sway: %s", want ? "off" : "on");
 }
 static void WINAPI H_Exit(UINT code) { Pads::End(); ExitProcess(code); }
 static void HookExit() {  // normal game exit, whatever the path

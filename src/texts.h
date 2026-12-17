@@ -235,3 +235,8 @@ static constexpr Tx tUltra{"Ultra", "Ultra", "Ultra", "Ultra", "Ultra", "Ultra",
 static constexpr Tx tBorderless{"Borderless window", "Fenêtre sans bordure", "Randloses Fenster", "Ventana sin bordes", "Finestra senza bordi",
                                 "Kantløst vindue", "Окно без рамки", "Okno bez okrajů", "Okno bez ramki", "Kantlöst fönster", "Rammeløst vindu",
                                 "Janela sem bordas", "Randloos venster"};
+
+// Comfort: the slow handheld motion of the camera at rest
+static constexpr Tx tCameraSway{"Camera sway", "Flottement de la caméra", "Kameraschwanken", "Balanceo de la cámara", "Oscillazione telecamera",
+                                "Svajende kamera", "Покачивание камеры", "Pohupování kamery", "Kołysanie kamery", "Gungande kamera", "Svaiende kamera",
+                                "Balanço da câmera", "Deinende camera"};

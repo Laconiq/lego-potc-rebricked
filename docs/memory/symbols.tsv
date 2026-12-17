@@ -98,3 +98,9 @@ action.GoToNewLevel	0x9519b0	code
 action.CompleteLevel	0x9517d0	code
 action.GiveItem	0x953ad0	code
 action.TriggerAutoSave	0x9530f0	code
+#
+# --- camera
+camera	0xf79308	ptr	main camera: +0xc0 matrix (4x4, position at +0xf0), +0x244 idle time, +0x248 / +0x24c random angles when idle
+camera.sway_hook	0xf7f630	u32	function called every frame on the camera, 0x42cbb0; skipped when null
+camera.sway	0x42cbb0	code	adds three sines to the camera position, 3 to 4 times wider with cam_wobble
+camera.look	0x7fb9a0	code	right stick, then random angles after 10 s without playing (0x7fc1d2)

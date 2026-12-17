@@ -4,6 +4,12 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ## Unreleased
 
+### Comfort
+
+- **A camera that stays still**: the game makes the camera float at all times, like a handheld camera, more strongly on
+  ships, and after 10 seconds without playing it starts looking around by itself. The new Camera sway setting (effects
+  settings, Comfort category) turns both off. It is on by default, as in the original game.
+
 ## 0.9.1 (2026-12-17)
 
 ![HD vegetation in the jungle: original game on the left, Rebricked on the right](media/jungle.jpg)
