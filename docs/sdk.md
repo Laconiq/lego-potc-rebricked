@@ -1,0 +1,138 @@
+# Rebricked SDK: adding an effect, a texture or a setting
+
+Read this before adding anything to the mod. It says which tool to use at which step and where the details live. It
+does not repeat [README.md](../README.md) (how each feature works) or [AGENTS.md](../AGENTS.md) (the rules: worktree,
+isolated game copy, muted game, `guard`, patch notes). This is an internal guide, not a public modding API.
+
+## Before you start
+
+Work in a worktree with an isolated copy of the game, so that neither the player's game nor another session's is
+touched. Every command below reads `GAME`:
+
+```bash
+export GAME=/s/Git/lego-potc-<id>/build/<task>/game   # renamed exe, hard links to GAME*.DAT
+bash tools/dev.sh build                               # builds this worktree, installs the DLL and shaders in $GAME
+python tools/game.py start level=Hub_A pads=0 pad=1   # muted; answers once the character can move
+```
+
+`pads=0 pad=1` gives the virtual controller even when a real one is plugged in. `tools/showroom.py` shows how a copy is
+built (`setup()`): hard links for `GAME*.DAT`, a renamed `LEGOPirates<task>.exe`, `remaster/shaders/` created by hand
+the first time. Commands that write files run through `python tools/guard.py <command>`.
+
+## Task, tool, check
+
+| Task | Tool | Check |
+|---|---|---|
+| Find a draw call | `bash tools/dev.sh cmd trace`, then `$GAME/remaster/trace.txt` | the shader hash hides the object: `cache <hash>` |
+| Get the game's shader sources | `tools/dev.sh clean`, then `start dump=1`: `remaster/dump/` | `.src.hlsl` per entry point, `.txt` per variant |
+| Replace or wrap a shader | `shaders/ps_<hash>.hlsl` or `shaders/<entry>.post.hlsl` | `bash tools/dev.sh fx` prints compile errors |
+| Tune a value | edit the shader, `bash tools/dev.sh fx` | `bash tools/ab.sh <name>`, open `captures/<name>_ab.jpg` |
+| Measure the cost | `bash tools/dev.sh cmd "bench <name> 10"` | `bash tools/dev.sh log` |
+| Add or replace a texture | generator in `tools/`, then `python -B tools/ui_pack.py` | `python -B tools/pack_check.py [folder]`, `tools\test_ui.bat` |
+| Print on a model | [print lab](print-lab.md) | `tools/print_game.py`, both in-game angles |
+| Add a setting | row of `g_opts` (`src/menu.h`), texts in `src/texts.h` | `tools\test_texts.bat`, then the menu in game |
+| Read the game's memory | `python tools/game.py peek <name>` | compare before and after one action in game |
+| Read the game's code | `python tools/re/exe.py dump`, then `dis`, `strings`, `xref` | add the address to `docs/memory/symbols.tsv` |
+| Search the game's text files | `python -B tools/dat.py grep <word>` | |
+| Reach a place or a state | `python tools/game.py goto`, `tp`, `give`, `var` | `python tools/game.py state` |
+| Before / after image | `bash tools/ab.sh <name>` | open the image |
+
+## Recipe: a new rendering effect
+
+1. **Find the draw call.** With the object on screen, `bash tools/dev.sh cmd trace` writes the next frame to
+   `remaster/trace.txt`: one line per draw, copy or clear, with the render targets, the viewport, the blend state, the
+   pixel shader hash (`ps=`) and the bound textures (`s0=<pointer>:<width>x<height>/<format>`, `*` for a render
+   target). Draws of 64 primitives or fewer, and water, also list their pixel shader constants.
+   `grep -o "ps=[0-9a-f]*" trace.txt | sort | uniq -c` gives the shaders of the frame. The trace is `TraceDraw` in
+   `src/dev.h`; the draw hooks it installs stay in place for the session.
+2. **Confirm the hash.** `bash tools/dev.sh cmd "cache <hash>"` stops drawing that shader: the object disappears.
+   `cache 0` draws everything again.
+3. **Read the original.** `[dev] dump=1` writes each compiled shader to `remaster/dump/<hash>.pso`. The game only
+   compiles what its cache lacks: run `bash tools/dev.sh clean` first to also get `<entry>.src.hlsl` and, per variant,
+   `<hash>.txt` with its `#define` list.
+4. **Write the replacement.** Three ways, from the lightest:
+   - `shaders/<entry>.post.hlsl` wraps a game ubershader: the original entry point is renamed `original_<entry>` and
+     ours takes its name, for every variant (`H_Compile` in `src/d3d9.cpp`, see `fragmentProgram.post.hlsl`).
+   - `shaders/ps_<hash>.hlsl` replaces one precompiled shader, identified by the FNV-1a hash of its bytecode
+     (`H_CreatePS`).
+   - A header in `src/` when the effect needs its own pass, render target, vertex data or game memory. Follow a small
+     one: `src/dive.h` (a pass), `src/lod.h` (a memory patch). Give it an `on`/`off` command under `#ifndef RELEASE`
+     to isolate it in captures, as `dive`, `ambient` and `clouds` do in `Command` (`src/d3d9.cpp`).
+5. **Iterate.** After a shader-only change, `bash tools/dev.sh fx` copies the shaders and reloads them in the running
+   game; it prints nothing when they compile. After a C++ change, `python tools/game.py stop`, `bash tools/dev.sh build`
+   and start again.
+6. **Look.** `bash tools/ab.sh <name>` captures original and remaster at the same instant, then **open**
+   `captures/<name>_ab.jpg`. For a refactor, capture before and after with the clock stopped (`clock 0`) and
+   `stillcamera=1`: the two images must be identical.
+7. **Measure** with `bench <name> <seconds>` when the effect adds a pass: the line in `remaster.log` gives frames per
+   second, GPU time and memory.
+8. **Deliver.** A line in `CHANGELOG.md` under "In progress", moved up once the capture was looked at; the "Features"
+   list of the README if a player would look for it first. Rules in `AGENTS.md`.
+
+A character is about 0.3 units tall: distances in shaders are in hundredths.
+
+## Recipe: a new or replaced texture
+
+The HD pack replaces a texture **by content**, never by name: each line of an index (`index.txt`, `scenery.txt`,
+`foliage.txt`, `sails.txt` in `remaster/ui/`) gives width, height, DXT format, the SHA-256 of the first mip level and
+the replacement file. The internal name only appears in the file name, for us. Loading is in `src/ui.h`.
+
+1. Find the texture: its size and format in the trace, its internal name with `python -B tools/ui_inventory.py` or the
+   gallery (`extracted/ui/index.html`), its archive in the table "Where the pack's textures come from" of the README.
+2. Add it to the generator of its group (`tools/ui_hd.py`, `scenery.py`, `foliage.py`, `sails.py`, `seabed.py`,
+   `skies.py`, `particles.py`, `minifigs.py`). Approved hand-made textures live in `assets/`.
+3. `python -B tools/ui_pack.py` prepares `build/ui/`. When a generator deliberately changes a count, update it in
+   `tools/pack_check.py`, then run `python -B tools/pack_check.py`: it must end with "HD pack complete".
+4. `tools\test_ui.bat` checks the pack against a real Direct3D 9 device, without the game.
+5. Copy `build/ui/` to `$GAME/remaster/ui/`, start, and compare with `ui off` / `ui on` in `cmd.txt`.
+   `remaster.log` lists the replacements made.
+
+A print on a model (animal, hat, prop, outfit) is not a texture replacement: start with [the print lab](print-lab.md),
+and capture both in-game angles with `tools/print_game.py` before rebuilding the gallery.
+
+## Recipe: a new setting
+
+1. Add an `OptId` and its row in `g_opts` (`src/menu.h`): `{key, label, default, min, max, step, value names,
+   needs restart}`. The key is the name in `remaster.ini`: keep it stable. Read it with `Opt(O_...)`.
+2. Put the row in a category of `kPages` (five rows at most, the last one is `RESET`).
+3. Write every text in `src/texts.h`: a `Tx` takes the 13 languages in the order of `Lang`, then the regional variants
+   that word it differently (16 variants in all). English fallback is not a translation.
+4. `tools\test_texts.bat` checks that every variant is filled in and that every glyph exists in the game's font for
+   that language. It must end with `<n> texts, 16 variants`.
+5. Look at the menu in game in at least one Latin and one Cyrillic language: `python tools/game.py start language=1049`
+   (Russian), pause, Options, effects page. `set <key> <value>` in `cmd.txt` changes a setting without the menu.
+6. Patch notes and README in the same commit.
+
+A development switch is not a setting: use a `cmd.txt` command or a `[dev]` key, under `#ifndef RELEASE`.
+
+## Recipe: read or patch the game's memory
+
+Start with [docs/memory](memory/README.md): known addresses, structures, script actions and conditions.
+
+1. **Read.** `python tools/game.py peek level.name` reads a value by its name in `docs/memory/symbols.tsv`;
+   `peek player1.x f32 3` reads three floats.
+2. **Find.** `python tools/re/exe.py dump` takes an image of the running game (the exe on disk is encrypted), then
+   `strings <regex>`, `xref <name|address>` and `dis <name>:<length>`. The game kept its identifiers: search by name
+   first. `python -B tools/dat.py grep <word>` searches the text files of the archives.
+3. **Compare.** Read a structure, do one thing with `tools/game.py`, read it again.
+4. **Patch only after checking the bytes.** `Menu::Same(address, bytes, n)` compares the code at an address with what
+   we read in the Steam version; without a match the feature stays off and the game is untouched. See `Lod`,
+   `GameConfig` and `Ambient::Level` (`src/d3d9.cpp`).
+5. **Record.** Add the address to `symbols.tsv` in the same commit, with what was observed. `peek` can use it at once.
+
+Game functions must be called from the game's own thread: `src/drive.h` does it when the game reads the controllers.
+
+## Recipe: change a level
+
+No game file is modified on disk. In order of preference:
+
+- **Script variables and progress**: `python tools/game.py var`, `give`, `goto` for a test; a memory patch for a
+  delivered change.
+- **Replace a file as the game reads it**: `H_ReadFile` in `src/dev.h` moves `start_level` in `levels.txt`
+  (`[dev] level=`), and `Studio::Replace` swaps three tables of Jack's Island after checking their full hash
+  (`tools/studio.py`). `tools/showroom.py` stages actors through a private copy of one archive.
+- **`PATCH.DAT`**: a whole level rebuilt and read by the game in place of the original. The seamless harbor does this
+  (`tools/seamless_patch.py`, `docs/seamless-harbor.md`); both live on the `feature/seamless-harbor` branch until it
+  is delivered. Read that document before touching a level format, and add every format finding to it.
+
+The file formats known so far are listed in "Files in the archives" of [docs/memory](memory/README.md).

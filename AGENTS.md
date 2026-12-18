@@ -5,6 +5,8 @@ Rules for agents working in this repository: Claude Code reads them through `CLA
 A graphics mod for the PC game LEGO Pirates of the Caribbean: a proxy `d3d9.dll` that replaces shaders, render targets
 and interface textures. How it works, how to build it, and the tools: `README.md`. The mod is not released yet.
 
+Before adding an effect, a texture or a setting, read [the SDK guide](docs/sdk.md): which tool to use at which step.
+
 ## Project language
 
 Use English for documentation, `CHANGELOG.md`, new code comments and identifiers, commit messages (type, scope and

@@ -541,6 +541,8 @@ The HD pack is read from `S:\Git\lego-potc-remaster\build\ui`, or from the repos
 
 ## Development
 
+To add an effect, a texture or a setting, start with [the SDK guide](docs/sdk.md): recipes and the tool for each step.
+
 The game launched normally reads `remaster/remaster.ini`, the player's settings: never put a `[dev]` section in it in the
 Steam-installed game. Launched by `tools/dev.sh start`, it reads `remaster/dev.ini` instead (variable `REMASTER_INI`): a
 test therefore changes neither the game mode, nor the settings, nor the player's save.
