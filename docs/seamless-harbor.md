@@ -16,7 +16,7 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | 2 | Collision: one ground (`*_terr.dno`) | done: B's and C's ground scenes are listed too, the player stands on both |
 | 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | doors done: the player walks from A into B and C; the rest to check |
 | 3b | Camera: one rail set for the three zones | done |
-| 4 | Scripts, AI, characters (`ai.pak`, `.scp`, `*_ai.led`) | to do |
+| 4 | Scripts, AI, characters (`.scp`, `*_ai.led`) | characters, creatures and rooms of B and C merged; walking graph (`_ai_graph.led`) and Freeplay to do |
 | 5 | The same for the Freeplay variants, then the release patcher | to do |
 
 Each step is checked in game before the next one. Record every finding here as it comes, and dead ends too.
@@ -364,8 +364,27 @@ brought everything back, as in the original; `seam lift 1 0.5` moved B's cobbles
 tagged right (the log `seam file ... (N buffers made before, as Z)` shows each zone's scene creating its own when its
 `_REF_NXG.TEX` is read).
 
-So in the merged level A is drawn inside B's and C's areas as well (`Passes`, one more pass per zone, `passLift`): in
-B lowered with B (B was built 0.14 above A, so that its plaza covers A's flat copy), in C at its own height.
+**That first reading was wrong, and cost a detour.** Drawing A inside B's and C's areas as well (one more pass per
+zone) brought the plants back, but also A's stand-in of each zone: its paths, its flat ground and its trees, standing
+in the middle of B's plaza and on C's islet. Side by side with the original at the same spots (player put there, game
+camera, then a free camera), the merge **without** A inside those areas is the one that matches: what the first
+comparison had missed came from objects not merged yet, not from A. So:
+
+- A's scene is drawn outside B's and C's areas only (`seam inside <bits>` draws it inside again, to compare: 2 for B,
+  4 for C);
+- **a placed object is drawn whole or not at all.** The clip planes cut a tree in two at the border and left crowns
+  floating. A draw of a scene whose world matrix has a translation is an instance (a tree, a crate, a bush): the mod
+  tests its position against the areas and draws it uncut, or skips it. Only the baked geometry (world at the origin:
+  ground, cliffs, sea) is cut by the planes. `seam whole 0` goes back to cutting everything;
+- B's area follows its real shore: a second, diagonal plane keeps A's wooded hill south of the mansion as the backdrop
+  it is in the original. With the single straight plane the sea there is flat and empty and B's interior rooms float.
+
+`seam hide <tag>` stops drawing one family of draws (100-102 the scenes of A, B, C; 201, 202 the tech scenes of B, C;
+2, 4, 6 what the game builds at level start), to find where something on screen comes from.
+
+**The game's own clip plane.** The game enables clip plane 0 itself for some draws (water reflection). The mod's
+planes go after the ones already enabled (it reads `D3DRS_CLIPPLANEENABLE` on the first pass and restores it): writing
+them at index 0 replaced the game's plane and painted cyan bands across the sea.
 
 **Collision follows the same rule**, the other way round: each zone's ground holds rough copies of its neighbors
 (`*_tech_terr.dno`), and a background level adds none. With the three grounds loaded, the player stood on A's copy of
@@ -385,6 +404,76 @@ come from their own `legosets.txt`, which A's did not list (`legosets()` in `too
 A teleport right after arriving can show sand where the sea is (the water appears a moment later); wait before
 judging water in a capture.
 
+## Water: three seas drawn one after the other
+
+Each zone's scene has its own sea mesh, at the same level (`seacut_y -0.1671` in `hub_a.txt` and `hub_c.txt`,
+`sealevel_y -0.1671` in `hub_b.txt`), and the three are drawn in the merged level, each cut to its area. The game's
+draws were all there, with the same shaders as in the original (`seam why` of the same view in both: no draw of A
+missing), and yet the bay south of the pier and the sea around C's islet showed a dry sea bed.
+
+The cause was in the mod, not in the level. The remaster's water replaces the game's water shader and reads a copy of
+the scene and of the depth for refraction and depth color. That copy was taken once per view, at the first water draw.
+In a normal level all the water comes last. In the merged level the scenes come one after the other: A's water is drawn
+before B's and C's ground, so the copy lacked their sea bed, and their water, drawn later, showed the stale copy: sea
+bed with no water where the copy had none, patches shaped like whatever stood there. The copy is now taken again when
+the water of another scene comes (`Seam::WaterZone` gives the scene a draw belongs to; three copies per frame in the
+harbor, one elsewhere).
+
+What ruled out the rest, to save the next reader the same tests: the patch without the merged `tech.txt`, without the
+AI files or without the `levels.txt` change stays dry; hiding B's or C's scenes or tech scenes stays dry; leaving every
+zone uncut stays dry. Only the merged `.led` (three scenes) mattered, which pointed at the draw order.
+
+Still open: B's sea is drawn 0.14 lower than A's and C's, since it is baked in B's scene and moves with B's lift.
+
+## AI: characters, creatures and their rooms
+
+**The game reads the text scripts.** `ai\script.txt` lists script names; for each the game looks up `<name>.sf`, then
+`<name>.scp` (text) in the level's `ai\` folder; scripts shared by several levels are in `scripts\` (`hubcrocodile`,
+`hubpig`, `hubdonkey`, `hubparty`, `generalparty`). `ai.pak` holds
+compiled copies and is not needed: with the `CreateCreatures` lines removed from A's `level.scp` alone, the Black Pearl
+disappears. So the merge is done on text (`merge_ai()` in `tools/seamless_patch.py`):
+
+- `level.scp` runs `Base`, then `SetupCharacters` (`#HubCollection`, `#ModCharacterPurchaser`, `#ModHubCharacters`,
+  in C also `#HubMiniKit` and a `CreateCreatures ... type=FisherMan ... script=Island`), `CreateSets` (the character
+  sets, shared: `levels\hub\hubsets.scp`) and `CreateRooms`. A room is one line group `AddToModule #Create=#Room ...
+  #AddOffScreenSpawnPos="set" #SetWander="wander" #AddArea=area #SetScriptName=... #EndCreate`; the list ends with
+  `AddToModule #Global` and `EndAddToModule`. Room ids can repeat (A has two `#HubBeach`). The merged script has A's
+  25 rooms plus B's and C's, and their extra `Base` and `SetupCharacters` actions;
+- a zone's own scripts are copied next to A's (`galleon`, `parrot`, `fly`, `hubdancing`, `hubblackbeard`, `barrel`,
+  `feederchicken`, `island`, `minikit`);
+- `party.scp` and `playercontrol.scp` exist in the three zones with different states: A's is kept and receives C's
+  `MovePlayerOutTheWayBonus` state with its `Level.StartBoard == 5` test (C's bonus board; 1-4 are A's film boards) and
+  B's `Init`, `HelpWithTriggers` and `BeenTagged` states with their `CONST` lines;
+- **names collide.** The three zones name their own locators, sets, areas and wanders alike (`CrocodileAttack`,
+  `wander1`...). B's and C's colliding names get `_B` / `_C`, in the `.led` and in the scripts that name them. A common
+  script that names a renamed object (`scripts\hubcrocodile.scp` names the area `CrocodileAttack`) is copied under a
+  new name for that zone (`hubcrocodileb.scp`). `NoTagArea` is matched by the game as a substring, so a suffixed
+  name still works.
+
+**`<zone>_ai.led`** holds the objects the scripts name, in the generic `.led` format (`tools/led.py` reads and writes
+it; `python tools/led.py objects <file.led> [class]` lists them and checks the bytes written back are the same):
+
+- after the `StreamInfo` chunk: `Editors` (u32 1), `Class Editor`, a `TypeList` (u32 count, then `Type`: name and
+  size) and a `ClassList` (u32 count, then `Class`: name, `Version`, `Types` = the fields, each a u32 type index, a
+  name, three u32 and an i32 that is 0 or more for a list; `Components` = (name, class index));
+- then a u32 count of lists, each an `OLST` chunk: u16 class index, u16 object count, and one `MOBJ` per object: 5
+  bytes, then the fields in the class's order. A String is u32 length, text, a zero; a list is u16 count then its
+  elements; an empty class object is one byte; components are nested `OLST`;
+- AI classes: `Locator` (position, scale and rotation matrices with the translation at 12-14, angle, radius, height,
+  flags, `SaveID` = its index), `Locator Set` (position, flags, the indices of its locators), `Area` (position, size,
+  angle, shape), `CreatureAI` (only B: parrots and the ride barrel; indices of its locator, respawn locator and set),
+  `Link` (`FromSaveID`, `ToSaveID`), `Wander` (spline points with a radius).
+
+Appending B's and C's objects to A's lists means shifting every index by the number of objects A already has
+(`SaveID`, set indices, link ends, creature locators) and lowering B's y by 0.14. Merged: 373 locators, 32 sets, 21
+areas, 7 creatures, 97 links, 15 wanders.
+
+Not merged: `<zone>_ai_graph.led` (one `ConvexGraph` object: vertices, nodes, edges with save indices; it round-trips
+through `led.py`), so characters of B and C find their way with A's graph only; and `hub_x.led`, `_lighting.led`,
+`_audio.led` (lights, sounds, crawly splines and spawners), whose objects have another header that the reader does not
+decode yet. The level settings `hub_b.txt` / `hub_c.txt` (`character "..." resident`, `surface ...`) are not merged
+either.
+
 ## What a level looks up
 
 `seam file` lines in the log (development build) list every harbor file the game looks up, in order. For `Hub_A`,
@@ -398,13 +487,12 @@ exist and are skipped. Not merged yet, per zone B and C:
 | What | Files | Plan |
 |---|---|---|
 | placed objects | `hub_b.led`, `hub_b_lighting.led`, `hub_b_audio.led`, `tech\*_anim.led`, `_flow.led`, `_ai.led` | append their objects to A's (`tools/led.py`), adding class definitions A lacks |
-| characters and their paths | `hub_b_ai.led`, `hub_b_ai_graph.led`, `ai\*.scp`, `ai\ai.pak`, `ai\script.txt` | to study |
+| characters and their paths | `hub_b_ai.led`, `ai\*.scp`, `ai\script.txt` merged (see "AI"); `hub_b_ai_graph.led` | graph to merge |
 | gizmos | `tech\hub_b_tech.giz`: obstacles, blowups, spell-it, ledges, teleport, ladders, pickups, doors | merge section by section (each: u32 name length, name, u32 size, payload starting with version and count) |
 | level logic | `tech\hub_b_tech.git` | to study |
-| settings | `tech\hub_b_tech.txt` (B's cannons, C's spyglass), `legosets.txt`, `spellitcontrollers.txt` | append |
+| settings | `tech\hub_b_tech.txt` (B's cannons, C's spyglass), `legosets.txt`, `spellitcontrollers.txt`: merged; `hub_b.txt`, `hub_c.txt` (residents, surfaces) | append |
 
-Until then, B and C have their geometry, ground, camera and their dyno objects (`*_tech.dno`), but not their studs,
-characters, cannons, spyglass and other interactive objects.
+B and C have their geometry, ground, camera, dyno objects (`*_tech.dno`), gizmos, cannons, spyglass and characters.
 
 ## Prototype: two worlds drawn together
 

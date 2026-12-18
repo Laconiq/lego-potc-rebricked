@@ -146,6 +146,7 @@ static HRESULT DrawIndexed(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UI
 static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) {
 #ifndef RELEASE
     int passes = Seam::Passes(d, s, n);  // seamless harbor: the scenery of two zones, each cut to its own ground
+    if (passes < 0) return S_OK;  // "seam hide"
     if (!passes) return DrawIndexed(d, t, b, m, v, s, n);
     DWORD before; d->GetRenderState(D3DRS_CLIPPLANEENABLE, &before);
     HRESULT hr = S_OK;
