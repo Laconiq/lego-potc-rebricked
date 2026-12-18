@@ -1,0 +1,110 @@
+# Seamless harbor: one level for Hub_A, Hub_B and Hub_C
+
+Goal: the harbor becomes a single map. Everything is loaded at once, there is no door, fade or load between the pier
+(`Hub_A`), the governor's mansion (`Hub_B`) and the fort (`Hub_C`), and the camera never cuts. `Hub_D` (interior, opens
+from B) keeps its door. Work branch: `feature/seamless-harbor`.
+
+Bastien allowed replacing game files for this (2026-12-18). The mod does it without touching `GAME*.DAT`: see
+[Replacing game files](#replacing-game-files).
+
+## Plan and status
+
+| Step | What | Status |
+|---|---|---|
+| 0 | Replace any game file from the mod (`remaster/PATCH.DAT`) | done, checked in game |
+| 1 | Geometry: one scene (`.gsc`) holding A, B and C | format being decoded |
+| 2 | Collision: one ground (`*_terr.dno`) | to do |
+| 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | to do |
+| 4 | Scripts, AI, characters (`ai.pak`, `.scp`, `*_ai.led`) | to do |
+| 5 | The same for the Freeplay variants, then the release patcher | to do |
+
+Each step is checked in game before the next one. Record every finding here as it comes, and dead ends too.
+
+## How a harbor zone is made
+
+`levels/levels.txt` declares each zone with two folders:
+
+```
+level_start
+name HUB
+dir "Hub\Hub_A"              scene: geometry, scripts, AI, lighting
+file "Hub_A"
+common_dir "Hub\Hub_A\TECH"  tech: ground, logic objects, tech geometry
+common_file "Hub_A_TECH"
+loadgame_level
+hub_level
+unlit
+has_goldbrick
+level_end
+```
+
+The level parser (`0x7f494f`) knows no keyword for a third folder. Rows in `levels.txt` order: 0 Loading, 1 LoadingNight,
+2 Hub_A, 3 Hub_A_Freeplay, 4 Hub_B, 5 Hub_B_Freeplay, 6 Hub_C, 7 Hub_C_Freeplay, 8 Hub_D, 9 Hub_Sunrise, 10 Hub_Sunset.
+
+Files of `Hub_A` (sizes in bytes; B and C have the same set, B also a `.por`):
+
+| File | Size | Content |
+|---|---|---|
+| `hub_a/hub_a_nxg.gsc` | 46,822,128 | geometry, enhanced graphics (NU20, see below) |
+| `hub_a/hub_a_lr.gsc` | 14,635,648 | geometry, standard graphics |
+| `hub_a/hub_a.txt` | 589 | settings: far clip, sky colors, sea level (`seacut_y`), ripples |
+| `hub_a/hub_a.led`, `_ai.led`, `_ai_graph.led`, `_lighting.led`, `_audio.led` | | editor data: objects, creatures, AI paths, lights, sounds |
+| `hub_a/ai/ai.pak`, `ai/*.scp`, `ai/script.txt` | | character behaviors |
+| `hub_a/tech/hub_a_tech.txt` | 1,298 | AI messages, camera settings (`area_split_settings`, `sock`) |
+| `hub_a/tech/hub_a_tech.giz` | 22,185 | logic objects: obstacles, doors, pickups |
+| `hub_a/tech/hub_a_tech.git` | 32,958 | level logic: boxes linked by parent and child |
+| `hub_a/tech/hub_a_tech_terr.dno` | 91,642 | ground collision (`SERIALISED`, `pDynoEntity`, `TERRAIN`) |
+| `hub_a/tech/hub_a_tech_nxg.gsc` | 13,165,185 | tech geometry |
+| `hub_a/tech/hub_a_tech_cam_nxg.gsc`, `_terr_nxg.gsc` | ~1,200 / ~700 | camera and ground scenes, nearly empty |
+| `hub_a/tech/hub_a_tech.dno`, `.sfx`, `legosets.txt`, `spellitcontrollers.txt` | | |
+| `hub_a/freeplay/...` | | the Freeplay variant: its own scene, AI and scripts, same tech |
+
+The three zones share one coordinate system: drawn together, B fits west of the pier and C east (see the
+[prototype](#prototype-two-worlds-drawn-together)).
+
+## Replacing game files
+
+The game opens `upd:\PATCH.DAT`, then `upd:\PATCH0.DAT`, `PATCH1.DAT`... until one is missing, before `GAME.DAT` and
+`GAME0.DAT` to `GAME8.DAT` (`0x45e030`). `upd:\` is no real folder: the mod maps it to `remaster\`
+(`src/profile.h`, `H_Create`). A file found in `remaster\PATCH.DAT` replaces the game's. Checked in game: a `hub_a.txt`
+with `farclip=6` in the patch takes effect.
+
+`tools/patchdat.py out.dat <archive path>=<file> ...` builds such an archive. Format of a `GAME*.DAT` index (version -4):
+
+- header: u32 offset of the index, u32 size of the index (offset with the top bit set: `((o ^ 0xffffffff) << 8) + 256`);
+- index: i32 -4, u32 n, then n entries of 4 u32: offset >> 8, packed size, size, flags (offset & 0xff in the top byte,
+  low byte 2 when packed with LZ2K);
+- u32 m, then m name nodes (i16, i16, i32 offset of the name): a directory's first child follows it, the i16 pair is
+  "last child" (or -entry for a file) and "previous sibling" (0 for a first child);
+- u32 size of the names, the names (each ending with a zero byte, the first one empty for the root);
+- n hashes, sorted, then two u32 0. **Entry i is the file of hash i**: the game finds a file by binary search on the hash.
+
+Hash of a path (`0x472400`): FNV-1a with `0x199933` as the multiplier (not FNV's `0x1000193`), over the path in upper case
+with backslashes, each character sign-extended: `LEVELS\HUB\HUB_A\HUB_A.TXT`. Checked on all 358 files of `GAME1.DAT`.
+
+[dev] `files=1` logs every file the game opens (`open <path>` in `remaster.log`).
+
+## Geometry: NU20 scenes
+
+`*.gsc` starts with a big-endian u32 (size?), u32 1, then `02UN` (NU20 read backward) and `0x12` (version 18?), `OFNI`
+(INFO), `LBTN` (NTBL, names: `default_string`...), author and date (`ukewhittak`, `Mon Apr 04 18:46:42 2011`).
+BrickBench (github.com/BrickBench/BrickBench) reads NU20 of LEGO Star Wars: The Complete Saga, an older version.
+Being decoded.
+
+## Prototype: two worlds drawn together
+
+Before the merge, a development prototype (`src/seamless.h`, dev builds only) drew the neighbor zone in place:
+
+- the game keeps two worlds; in `Hub_A` the second already holds `Hub_B` (loaded in the background) or `Hub_C`;
+- adding that world's scene to the list of drawn scenes (`[0xf67a14]+0x10`, `0x66cf90` adds, `0x66ac70` removes)
+  draws it; its scene must stay out of the game's update, or walking through a door crashes the game at `0x62df58`:
+  clear its `+0x31` and set `+0x14` on each of its 256 parts (`+0x44`);
+- `Hub_A` holds stand-ins of B's and C's shores: each zone is cut to its own ground with clip planes, B and C inside a
+  convex area, A outside it, in several passes;
+- the driver takes new clip planes only when a vertex shader is bound: bind the current one again before each pass and
+  after the last one, otherwise the planes of the previous draw stay;
+- buffers are tagged with the level being loaded (`0xf76548`) when created; characters loaded with A keep A's tag, so
+  their faces got cut while standing in B: a limit of tagging by buffer.
+
+It showed the zones fit together, but the logic still changes level at each door, with a fade (`fadetype_areachange
+blackcrossfade` in `stuff/game.txt`) and a camera reset. Kept as a tool to compare.

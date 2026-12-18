@@ -100,6 +100,8 @@ harbor the game saves by itself when one changes. `vars.find` creates the variab
 | `<level>/*_ai.led` | `LZ2K`: creatures and their positions |
 | `*_nxg.gsc`, `*_lr.gsc` | models of the level, enhanced and standard graphics |
 
+The archive format, its path hash and how the mod replaces a file (`remaster/PATCH.DAT`): [seamless-harbor.md](../seamless-harbor.md#replacing-game-files).
+
 ## Elsewhere
 
 Searched on 2026-12-17: no Cheat Engine table, LiveSplit script or memory map was found for this game. What exists is about the
