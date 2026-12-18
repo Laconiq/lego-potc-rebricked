@@ -289,8 +289,9 @@ reduced level.
 
 #### Ship timbers
 
-The Interceptor's deck uses the approved color texture in `assets/scenery/` at every mip level. This keeps the
-iron nails and worn joints visible at gameplay distance. The pack check verifies the entire DDS by SHA-256.
+The Interceptor's deck and the Black Pearl's hull use the approved color textures in `assets/scenery/` at every
+mip level. This keeps the iron nails, worn joints and grain visible at gameplay distance. The pack check verifies
+each complete DDS by SHA-256.
 
 On selected ship timbers, the generator follows the grain to pick out fibers and worn edges. It uses the same detail
 to adjust the normal map at its own resolution. Salt lightens the edges of exposed planks. The Pearl's hold shares a
