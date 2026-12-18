@@ -140,12 +140,12 @@ namespace Wind { template<class Draw> static HRESULT Apply(Dev *, Draw); }
 static HRESULT DrawFigure(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
 template<class F> static HRESULT ThinSurface(Dev *, F);
 #ifndef RELEASE
-namespace Seam { static int Passes(Dev *); static void Pass(Dev *, int); static void Rebind(Dev *); static void Done(Dev *); }
+namespace Seam { static int Passes(Dev *, UINT, UINT); static void Pass(Dev *, int); static void Rebind(Dev *); static void Done(Dev *); }
 #endif
 static HRESULT DrawIndexed(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n);
 static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) {
 #ifndef RELEASE
-    int passes = Seam::Passes(d);  // seamless harbor: the scenery of two zones, each cut to its own ground
+    int passes = Seam::Passes(d, s, n);  // seamless harbor: the scenery of two zones, each cut to its own ground
     if (!passes) return DrawIndexed(d, t, b, m, v, s, n);
     DWORD before; d->GetRenderState(D3DRS_CLIPPLANEENABLE, &before);
     HRESULT hr = S_OK;

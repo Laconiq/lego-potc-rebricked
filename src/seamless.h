@@ -111,6 +111,7 @@ static HRESULT(STDMETHODCALLTYPE *o_CreateIB)(Dev *, UINT, DWORD, D3DFORMAT, D3D
 static std::unordered_map<void *, DWORD> usage;  // creation flags of each tagged buffer, for "seam why"
 // Merged harbor: Hub_A's tech .led declares B's and C's scenes too (remaster/PATCH.DAT, tools/led.py). The buffers they create are tagged with the zone of the file read.
 static volatile int reading = -1;  // zone of the scene file being read: 0 A, 1 B, 2 C, -1 another file
+static int made;                    // buffers created since the last file lookup, for the log
 static void __cdecl Looked(const char *path) {
     char u[MAX_PATH]; int i = 0; for (; path && path[i] && i < MAX_PATH - 1; i++) u[i] = (char)toupper((unsigned char)path[i]); u[i] = 0;
     int z = -1;
@@ -119,7 +120,8 @@ static void __cdecl Looked(const char *path) {
     else if (strstr(u, "HUB\\HUB_A\\") && strstr(u, ".GSC")) z = 0;
     else if (strstr(u, "HUB\\HUB_B\\TECH\\HUB_B_TECH_NXG.GSC")) z = 11;  // 10 + zone: tech objects, moved with their zone, not cut
     else if (strstr(u, "HUB\\HUB_C\\TECH\\HUB_C_TECH_NXG.GSC")) z = 12;
-    if (strstr(u, "LEVELS\\HUB\\")) Log("seam file %s", path);  // every harbor file the game looks up, in order
+    if (strstr(u, "LEVELS\\HUB\\") || made) Log("seam file %s (%d buffers made before, as %d)", path, made, reading);  // every harbor file the game looks up, in order
+    made = 0;
     reading = z;
 }
 static __declspec(naked) void H_Find() { __asm {
@@ -137,7 +139,7 @@ static void Own(void *b, DWORD u = 0) {
     int z = forced >= 0 ? forced : reading;
     if (z >= 10) owner[b] = 190 + z;  // 200 + zone
     else if (z >= 0) { owner[b] = 100 + z; counts[z]++; } else owner[b] = (int)W(0xf76548);  // 100 + zone: a scene of the merged harbor
-    usage[b] = u;
+    usage[b] = u; made++;
 }
 static HRESULT STDMETHODCALLTYPE H_CreateVB(Dev *d, UINT n, DWORD u, DWORD f, D3DPOOL p, IDirect3DVertexBuffer9 **b, HANDLE *s) {
     HRESULT hr = o_CreateVB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b, u); return hr;
@@ -189,9 +191,9 @@ static float overlap = 0.15f;  // how far each zone is drawn past a cut
 static float passes[4][4][4], passInv[4][4]; static int passPlanes[4], passCount;  // the draw in progress: clip planes of each pass
 // A draw of a harbor zone's scenery while two zones are drawn: how many passes it takes, each cut by Pass. 0: as it is.
 // The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
-static int Passes(Dev *d) {
+static int Passes(Dev *d, UINT start, UINT count) {
     passCount = 0;
-    if (!linked && !merged) return 0;
+    if (!linked && !merged && !why) return 0;
     IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return 0;
     int level; { std::lock_guard<std::mutex> g(lock); auto it = owner.find(b); level = it == owner.end() ? -1 : it->second; }
     int z = level >= 100 ? level - 100 : Zone(level); if (z < 0) { b->Release(); return 0; }
@@ -201,9 +203,10 @@ static int Passes(Dev *d) {
         if (SUCCEEDED(d->GetVertexDeclaration(&vd)) && vd) { vd->GetDeclaration(e, &ne); vd->Release(); }
         for (UINT i = 0; i + 1 < ne && k < 240; i++) k += sprintf(el + k, "%d.%d ", e[i].Usage, e[i].UsageIndex);
         auto h = g_hash.find(g_cur);
-        Log("seam why vb=%p level=%d usage=%lx stride=%u at %.2f %.2f %.2f shader=%s decl=%s", (void *)b, level, usage[b], st, w[3][0], w[3][1], w[3][2], h == g_hash.end() ? "?" : Hex(h->second).c_str(), el);
+        Log("seam why vb=%p level=%d usage=%lx stride=%u at %.2f %.2f %.2f draw=%u+%u shader=%s decl=%s", (void *)b, level, usage[b], st, w[3][0], w[3][1], w[3][2], start, count, h == g_hash.end() ? "?" : Hex(h->second).c_str(), el);
     }
     b->Release();
+    if (!linked && !merged) return 0;
     float vp[4][4]; d->GetVertexShaderConstantF(0, vp[0], 4);  // read before the first pass: drawing may change it
     auto set = [](float *q, const float *p, float s) { q[0] = s * p[0]; q[1] = 0; q[2] = s * p[1]; q[3] = s * p[2]; };
     // The two grounds never meet exactly at a cut: each zone is drawn a little past it (overlap, world units), so the

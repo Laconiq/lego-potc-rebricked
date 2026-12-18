@@ -250,6 +250,46 @@ Checked by walking A to B to A (ground y 0.44, 0.45, 0.51, 0.55: no step) and th
 had a second steep ramp on the gate's north side (0.49 to 0.60 over 12 cm), softened like the first (`C_RAMP`). In
 C's narrow gate the open leaves of the golden gate collide: walking along a pillar, the player stops against a leaf.
 
+## Gizmos: one .giz for the three zones
+
+`hub_a_tech.giz` gets B's and C's gizmos (`merge_giz` in `tools/seamless_patch.py`). The format, as far as the merge needs
+it (little-endian):
+
+| Part | Layout |
+|---|---|
+| header | u32 17, u32 0 |
+| section, repeated | u32 length of the name, the name (a gizmo type), u32 size, payload: version and count (u32 and u32; u8 and u16 for `GizObstacle`, `GizSpellIt`, `GizDig`), then the records |
+| instance list | u32 0, then records to the end of the file: u8 length and instance name, u8 length and type, u8 length and template, x y z, type-specific bytes |
+
+What the game needs, each found by a crash or a missing object:
+
+- **`GizmoPickup` starts with 28 bytes of settings** (floats 0, 10, 1, 100, 5, -6, -6) before its records, the same in
+  every zone. Copied twice, the level crashes on load. Only the base file's are kept (`PREAMBLE`).
+- **Instances are read in groups by type**, in the order `GizObstacle`, `Blowup`, `GizSpellIt`, `ComplexGizmo`, `GizItem`,
+  `GizSwitch`, `GizDig`. Appended after A's list, B's second `ComplexGizmo` group was ignored: no palm, cage or poletree
+  of B was built. The merge keeps one group per type (`INSTANCE_TYPES`).
+- **Names the editor generates** (`ledge12`, `ladder`, `grapple1`, `g_pup`, `techno1`, `door3`...) repeat between zones,
+  and ledges name their neighbours with them: B's and C's get a `_B` / `_C` suffix (`GENERATED`). Instance names that
+  A already uses get the suffix too. Names with capitals (`TwirlChain1_Ledge`, `Winch`, `Clock_Cut`) point to scene
+  objects, animations or cutscenes and are kept.
+- **Positions in the sections**: most records give a world position right after their name (u8 length, name, zero,
+  x y z). B's are lowered with its ground (`move_placed`), in the sections listed in `PLACED`. Not `GizSpellIt`: its
+  pieces are placed relative to the build (C's `CraneBuild_*` at 1, 2, 0). Bytes that only read as floats (around 1e-36,
+  after `DefaultDecal` in a `Blowup`) crashed the level once lowered: a position must be 0 or between 0.001 and 200.
+- **Gizmos are not drawn as their zone's scene**: lowering B's drawing (`seam lift 1 -0.5`) moves its buildings, not its
+  ledge poles or studs. So their positions are lowered in the data, never in the drawing.
+- **Doors**: B's and C's doors are kept (B's lead to Hub_D's rooms and to `Hub_Sunrise`); the ones back to `Hub_A` are
+  closed like A's to B and C. A target can have several doors: `close_doors` checks each match by the path before it.
+
+Still missing in B after the merge (draws counted against the original `Hub_B`, `seam why`): obstacles whose template
+is not a section record (`BPost1pc_` posts of the flower bed, `Torch_Clip_Ob`), two cages and a poletree, B's cannons,
+the dyno bridge, and the characters. Their template names appear nowhere else than in the `.giz` and B's AI script.
+
+`seam why` logs, for the next frame, every draw with its zone tag, stride, world translation and `draw=start+count`:
+with the instance's position, a key that stays the same from one load to the next, to compare a level with the merge.
+`level=4` (B's level id) marks objects the game builds at level start rather than read from a scene: dyno objects and
+complex gizmos.
+
 ## What a level looks up
 
 `seam file` lines in the log (development build) list every harbor file the game looks up, in order. For `Hub_A`,
