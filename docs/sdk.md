@@ -238,4 +238,18 @@ No game file is modified on disk. In order of preference:
   (`tools/seamless_patch.py`, `docs/seamless-harbor.md`); both live on the `feature/seamless-harbor` branch until it
   is delivered. Read that document before touching a level format, and add every format finding to it.
 
+Lessons from the harbor that apply to any level merged or edited the same way (details and formats in
+`docs/seamless-harbor.md`):
+
+- **Compare with the original zone at the same spot**, player put there with `tools/game.py tp` (twice) and the game's
+  camera, not only from a free camera: what one zone shows may come from another. A level without
+  `no_background_levels` in `levels.txt` draws its neighbor as background level (no collision, no gizmos).
+- **Each zone's ground (`*_tech_terr.dno`) holds rough copies of its neighbors.** Merged, the player walks on the
+  highest one; `seamless_patch.cut_ground()` removes faces by area. A collision face reduced to a point is a wall.
+- **Prefab objects come from `levels\builder\*` sets** listed in the zone's `tech/legosets.txt`: a gizmo whose set is
+  not loaded is not built.
+- **Live checks in game** (development build): `seam on|off`, `seam noclip <zone> 1` (a zone drawn uncut),
+  `seam lift <zone> <dy>`, `seam overlap <d>`, `seam cam x y z yaw pitch` / `seam cam off`, `seam why` (each draw's
+  zone and position in `remaster.log`). `tools/walkto.py` walks through waypoints and says where the player is stuck.
+
 The file formats known so far are listed in "Files in the archives" of [docs/memory](memory/README.md).
