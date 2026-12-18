@@ -212,6 +212,27 @@ bytes.
 Checked in game: the camera follows the player in A, B and C, and continuously from the pier through the gate into
 B's plaza (no cut, no fade).
 
+## What a level looks up
+
+`seam file` lines in the log (development build) list every harbor file the game looks up, in order. For `Hub_A`,
+besides the scenes: `hub.txt` and every zone's `.txt`, `script/hub.sf`, `legosets.txt`, `compass.txt`; then for the zone
+(`hub_a\hub_a`) and its tech folder (`hub_a\tech\hub_a_tech`) the same list of `.por`, `.led`, `_audio.led`, `_flow.led`,
+`_physics.led`, `_lighting.led`, `_ai.led`, `_ai_graph.led`, `_anim.led`, `_instance.led`, `__ptl.led`, `_giz.led`;
+`tech.ptl`, `tech.par`, `vfx_placed.cfg`; `hub_a.giz` then `tech\hub_a_tech.giz`; `spellitcontrollers.txt`; the AI
+(`ai\script.txt`, `.sf` and `.scp` files, `ai.pak`, `hub\ai\ai.pak`); `tech\hub_a_tech.git`, `.sfx`. Most of these do not
+exist and are skipped. Not merged yet, per zone B and C:
+
+| What | Files | Plan |
+|---|---|---|
+| placed objects | `hub_b.led`, `hub_b_lighting.led`, `hub_b_audio.led`, `tech\*_anim.led`, `_flow.led`, `_ai.led` | append their objects to A's (`tools/led.py`), adding class definitions A lacks |
+| characters and their paths | `hub_b_ai.led`, `hub_b_ai_graph.led`, `ai\*.scp`, `ai\ai.pak`, `ai\script.txt` | to study |
+| gizmos | `tech\hub_b_tech.giz`: obstacles, blowups, spell-it, ledges, teleport, ladders, pickups, doors | merge section by section (each: u32 name length, name, u32 size, payload starting with version and count) |
+| level logic | `tech\hub_b_tech.git` | to study |
+| settings | `tech\hub_b_tech.txt` (B's cannons, C's spyglass), `legosets.txt`, `spellitcontrollers.txt` | append |
+
+Until then, B and C have their geometry, ground, camera and their dyno objects (`*_tech.dno`), but not their studs,
+characters, cannons, spyglass and other interactive objects.
+
 ## Prototype: two worlds drawn together
 
 Before the merge, a development prototype (`src/seamless.h`, dev builds only) drew the neighbor zone in place:
