@@ -70,7 +70,7 @@ static bool FromBack(Dev *, IDirect3DSurface9 *); static void NoteCopy(IDirect3D
 static void HudClear(DWORD); static void HudComposed(Dev *);
 static bool g_pendingDown;
 static void FinishView(Dev *);
-template<class Draw> static bool MotionDraw(Dev *, Draw);
+template<class Draw> static bool MotionDraw(Dev *, Draw); static bool StillRedraw();
 // Inspector (inspect.h): told about each draw of the game right after it, with a way to draw it again.
 namespace Inspect {
 #ifdef RELEASE
@@ -110,6 +110,7 @@ static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m
     Inspect::Start();
     auto again = [&] { o_DIP(d, t, b, m, v, s, n); };
     auto draw = [&] { o_DIP(d, t, b, m, v, s, n); Inspect::Drawn(d, "DIP", n, b, v, s, again); };
+    if (StillRedraw()) return S_OK;
     if (g_pendingDown) {
         if (MotionDraw(d, draw)) return S_OK;
         FinishView(d);

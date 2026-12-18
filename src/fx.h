@@ -582,6 +582,13 @@ template<class Draw> static bool MotionDraw(Dev *d, Draw draw) {
     if (prev) prev->Release();
     return true;
 }
+// Original mode (F9) keeps the game's own redraw, straight onto the final image: over a still scene, it smears there too.
+static bool StillRedraw() {
+    if (g_enabled || !g_onBack || !(Photo::Active() || g_still)) return false;
+    auto h = g_hash.find(g_cur);
+    int name = h == g_hash.end() ? -1 : Rules::NameOf(h->second);
+    return name == Rules::figure_color || name == Rules::moving_object;
+}
 static void FinishView(Dev *d) {
     g_pendingDown = false;
     IDirect3DSurface9 *bb = nullptr, *ds = nullptr;
