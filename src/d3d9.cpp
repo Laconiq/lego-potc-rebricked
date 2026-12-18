@@ -255,7 +255,13 @@ static void Shot(Dev *d, const std::string &name) {
     s->Release();
     Log("capture %s hr=%08lx remaster=%d swaps=%u", name.c_str(), hr, g_enabled, g_nSwap);
 }
+#ifndef RELEASE
+namespace Seam { static void Install(Dev *); static bool Command(const std::string &); }
+#endif
 static void InstallDevice(Dev *d) {
+#ifndef RELEASE
+    Seam::Install(d);
+#endif
     if (Ui::hasFoliage) Hook(d, 91, Wind::Created, Wind::create);
     Hook(d, 106, H_CreatePS, o_CreatePS);
     Hook(d, 107, H_SetPS, o_SetPS);
@@ -362,10 +368,14 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     }
     else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
     else if (sscanf(s.c_str(), "hud %f %f", &g_hudSize, &g_hudMargin) == 2) { g_hudSize /= 100; g_hudMargin /= 100; }
+#ifndef RELEASE
+    else if (Seam::Command(s)) return true;
+#endif
     else return Lod::Command(s) || Menu::Command(s) || GameConfig::Command(s) || DevCommand(s);
     return true;
 }
 #include "drive.h"
+#include "seamless.h"
 
 static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b, HWND w, const RGNDATA *r) {
     static bool down; g_dev = d;
@@ -546,7 +556,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookRead();
     static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); Menu::HookHints(); GameConfig::Hook(); Join::Init(); Title::Init(); Lod::Init(); Outfits::Init();
 #ifndef RELEASE
-        Pads::tick = Drive::OnGameThread;
+        Pads::tick = Seam::GameTick;
 #endif
     }
     auto o = ((IDirect3D9 * (WINAPI *)(UINT)) GetProcAddress(real, "Direct3DCreate9"))(v);
