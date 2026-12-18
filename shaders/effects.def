@@ -1,0 +1,10 @@
+// Simple effects: one rule per line, "this shader of the game gets this treatment". Guide: docs/sdk.md.
+// A shader is named by the hash of its bytecode, as the inspector and trace.txt print it (16 hexadecimal digits).
+// The file is compiled into the DLL (src/rules.h). In a development build, tools/dev.sh fx reads it again while the
+// game runs, "rules" in cmd.txt counts what each rule catches, and remaster.log names the rules that caught nothing
+// in a level.
+//
+// REPLACE(pixel shader, file)     the shader is replaced by shaders/<file>.hlsl, compiled as ps_2_0
+
+REPLACE(c096e9990c669669, bloom_cut)	// the game's bloom extraction: black, our bloom starts from the final image
+REPLACE(bd5ec76c350b0c3e, depth_copy)	// downsized copy for the depth blur: clamped, flames no longer bleed into halos

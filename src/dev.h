@@ -152,6 +152,9 @@ static HRESULT STDMETHODCALLTYPE H_Clear(Dev *d, DWORD n, const D3DRECT *r, DWOR
     HudClear(f);
     return o_Clear(d, n, r, f, c, z, s);
 }
+#ifndef RELEASE
+namespace Rules { static void Reload(); static void Frame(Dev *); }  // rules.h
+#endif
 static bool DevCommand(const std::string &s) {
     unsigned W, H; if (sscanf(s.c_str(), "size %u %u", &W, &H) == 2) { RECT r = {0, 0, (LONG)W, (LONG)H}; AdjustWindowRect(&r, GetWindowLongA(g_wnd, GWL_STYLE), FALSE);
         SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); WantSize(g_wnd); return true; }
@@ -167,7 +170,12 @@ static bool DevCommand(const std::string &s) {
     else if (sscanf(s.c_str(), "mist %d", &n) == 1 && n >= 0 && n <= 3) g_mist = n;
     else if (sscanf(s.c_str(), "bench %63s %f", nm, &sec) == 2) Bench::Start(nm, sec);
     else if (s.rfind("cache ", 0) == 0) { g_skip = _strtoui64(s.c_str() + 6, nullptr, 16); Log("shader cache: %s", Hex(g_skip).c_str()); }  // stop drawing this shader (0: all)
-    else if (s == "reload") { FxRelease(true); Log("shaders reloaded"); }
+    else if (s == "reload") {
+        FxRelease(true); Log("shaders reloaded");
+#ifndef RELEASE
+        Rules::Reload();
+#endif
+    }
     else if (s == "pad2 off") g_pad2on = false;
     else if (sscanf(s.c_str(), "pad2 %x %d", &b, &n) == 2) { g_pad2on = true; g_pad2 = {}; g_pad2.wButtons = (WORD)b; g_pad2Frames = n; g_padPacket++; }
     else if (sscanf(s.c_str(), "pad %x %d %d %d %d %d", &b, &lx, &ly, &rx, &ry, &n) == 6) {
@@ -181,6 +189,9 @@ static void DevFrame(Dev *d) {  // called right before Present
     if (g_padFrames && !--g_padFrames) { g_pad = {}; g_padPacket++; }
     if (g_pad2Frames && !--g_pad2Frames) { g_pad2 = {}; g_padPacket++; }
     bool traced = g_tr != nullptr, tracing = g_wantTrace;
+#ifndef RELEASE
+    Rules::Frame(d);
+#endif
     if (g_tr) { fclose(g_tr); g_tr = nullptr; Log("trace: %d events", g_draw); }
     if (g_wantTrace) {
         g_wantTrace = false; g_draw = 0;

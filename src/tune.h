@@ -64,6 +64,7 @@ static void Report() {
 static void Reload() {  // compiled again when next used, in this frame or the next
     unsigned n = 0;
     for (auto &name : readers) { auto fx = g_fx.find(name); if (fx != g_fx.end()) { if (fx->second) fx->second->Release(); g_fx.erase(fx); n++; } }
+    Rules::rebind = true;  // a replacement shader of effects.def may read a parameter too
     Log("tune: %u values tried, %u shaders to compile again", (unsigned)tried.size(), n);
 }
 static bool Command(const std::string &s) {

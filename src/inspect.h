@@ -195,11 +195,11 @@ static void Resolve(Dev *d) {  // the probed frame is drawn: read the counts
     mark.valid = false;
     if (top) {
         auto ps = CodeHash(top->ps, false), vs = CodeHash(top->vs, true);
-        std::string own = g_root + "shaders\\ps_" + Hex(ps) + ".hlsl";
-        bool file = GetFileAttributesA(own.c_str()) != INVALID_FILE_ATTRIBUTES;
+        Rules::Rule rule;
+        bool file = Rules::Get(Rules::kReplace, ps, rule);
         std::vector<std::string> lines = {Line(*top) + (top->blend ? ", blended" : "")};
         lines.push_back("ps " + (top->ps ? Hex(ps) : std::string("none")) + (g_enabled && g_water.count(ps) ? "  drawn by our water shader" : !top->ours ? "  original" :
-                        file ? "  replaced by ps_" + Hex(ps) + ".hlsl" : "  remaster variant (.post.hlsl)"));
+                        file ? "  replaced by " + std::string(rule.shader) + ".hlsl (effects.def)" : "  remaster variant (.post.hlsl)"));
         lines.push_back("vs " + (top->vs ? Hex(vs) : std::string("none (fixed pipeline)")));
         auto textures = [&](const Rec &r) {
             unsigned used = Samplers(r.ps);

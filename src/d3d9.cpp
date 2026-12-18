@@ -167,6 +167,7 @@ static void Pass(Dev *, IDirect3DTexture9 *, IDirect3DSurface9 *, IDirect3DBaseT
 #include "ticks.h"
 #include "dev.h"
 #include "fx.h"
+#include "rules.h"
 #include "wind.h"
 #include "canvas.h"
 #include "animals.h"
@@ -193,7 +194,8 @@ static HRESULT STDMETHODCALLTYPE H_CreatePS(Dev *d, const DWORD *code, IDirect3D
     std::lock_guard<std::recursive_mutex> l(g_mx);
     g_hash[*out] = h;
     WaterDetect(code, h);
-    if (auto own = PS(d, ("ps_" + Hex(h)).c_str(), "ps_2_0")) { own->AddRef(); auto o2 = g_ps.find(*out); if (o2 != g_ps.end()) o2->second->Release(); g_ps[*out] = own; return hr; }
+    auto rule = Rules::Find(Rules::kReplace, h);  // shaders\effects.def
+    if (auto own = rule ? PS(d, rule->shader, "ps_2_0") : nullptr) { own->AddRef(); auto o2 = g_ps.find(*out); if (o2 != g_ps.end()) o2->second->Release(); g_ps[*out] = own; return hr; }
     auto old = g_ps.find(*out);  // address reused by a new shader
     if (old != g_ps.end()) { old->second->Release(); g_ps.erase(old); }
     auto it = g_mods.find(h);
@@ -210,6 +212,10 @@ static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *p) {
     auto it = g_ps.find(p);
     if (it == g_ps.end()) return p;
     g_nSwap++;
+#ifndef RELEASE
+    auto hash = g_hash.find(p);
+    if (hash != g_hash.end()) Rules::Hit(Rules::kReplace, hash->second);
+#endif
     return it->second;
 }
 // Restoring a state block calls back here with our own replacement shader. Kept as the game's, its address could carry
@@ -328,7 +334,7 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     auto d = g_dev;
 #ifndef RELEASE
     if (s == "animals on" || s == "animals off") { Animals::enabled = s == "animals on"; return true; }
-    if (Inspect::Command(s) || Tune::Command(s)) return true;
+    if (Inspect::Command(s) || Tune::Command(s) || Rules::Command(s)) return true;
 #ifdef PRINT_STAGE
     if (Animals::PrintStage::Command(s)) return true;
 #endif

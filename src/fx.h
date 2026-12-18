@@ -534,7 +534,7 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
     return ok;
 }
 // Bloom. The game does its own at 256 x 256, before the flames and particles, and many levels turn it off; in
-// remaster its extraction renders black (ps_c096e9990c669669.hlsl) and ours starts from the final HDR image: a pyramid of 6
+// remaster its extraction renders black (bloom_cut.hlsl, by a rule of effects.def) and ours starts from the final HDR image: a pyramid of 6
 // half-size reductions, then back up. Only what exceeds white glows: it runs in every level, as long as the game's
 // "Bloom" setting is On, with the tint the level gives its own if it has one.
 static const unsigned long long kBloomCut = 0xc096e9990c669669ull;
