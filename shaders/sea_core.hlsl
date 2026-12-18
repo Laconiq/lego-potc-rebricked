@@ -79,7 +79,8 @@ Out main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 
 	float3 body = base.rgb * vCol;
 
 	float3 R = reflect(-V, Nr); R = normalize(R + N0 * max(0, 0.02 - dot(R, N0)));
-	float3 sky = texCUBE(sEnv, mEnv0.xyz * R.x + mEnv1.xyz * R.y + mEnv2.xyz * R.z).rgb * mEnvP.y * mSpec.rgb * mSpecP.y;
+	float3 sky = texCUBE(sEnv, mEnv0.xyz * R.x + mEnv1.xyz * R.y + mEnv2.xyz * R.z).rgb * mEnvP.y;
+	sky = CloudReflection(sky, R) * mSpec.rgb * mSpecP.y;
 	float f1 = 1 - saturate(dot(Nr, V)), F = lerp(pow(f1, max(mFres.z, 1)), 1, mFres.x);
 	float3 c = body * (1 - 0.5 * F * oB.x) + sky * F * lerp(1, 1.25, oB.x);
 

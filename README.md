@@ -76,6 +76,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Detailed models at any distance**: characters no longer switch to simpler models away from the camera.
 - **Light and shadows**: shadows 4 times finer with soft edges, ambient occlusion, sun and moon rays, moving shadows in
   flickering lantern light and glossy LEGO plastic.
+- **Living skies** with billowing clouds, slower wisps high above them and shifting reflections at sea.
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
 - **Clear water** reveals fish and submerged studs. Waves break along the shore and sunlight glitters farther out.
   Below the surface, moving light plays across the seabed and swimmers, and distant colors fade.

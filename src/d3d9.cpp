@@ -315,6 +315,7 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     if (Animals::PrintStage::Command(s)) return true;
 #endif
     if (Clock::Command(s) || Pair::Command(s) || Film::Command(s)) return true;
+    if (s == "clouds off" || s == "clouds on") { Clouds::enabled = s == "clouds on"; return true; }
     if (s == "ambient off" || s == "ambient on") { Ambient::enabled = s == "ambient on"; return true; }
     if (sscanf(s.c_str(), "push %f %f %f", &Wind::push, &Wind::reach, &Wind::press) >= 1) {
         Wind::reach = max(.05f, Wind::reach); Log("push %g radius %g press %g", Wind::push, Wind::reach, Wind::press); return true;

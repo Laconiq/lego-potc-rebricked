@@ -3,6 +3,19 @@ float4 gAxX : register(c220);	// world X axis in camera space; w = x translation
 float4 gAxZ : register(c221);	// Z axis; w = y translation
 float4 gSun : register(c222);	// sun direction; w = z translation
 float4 gSunC : register(c223);
+#include "cloud_layers.hlsl"
+float3 CloudReflection(float3 sky, float3 direction)
+{
+	// Ripples blur the edges. Keep the two largest scales at the
+	// same world coordinates as the visible clouds.
+	float y = dot(direction, gUp.xyz);
+	float2 p = CloudPlane(direction);
+	float a = CloudNoise(p * 0.21 + drift.xy).r;
+	float b = CloudNoise(CirrusUV(p)).r;
+	float cover = smoothstep(0.50, 0.65, a + 0.13 * (b - 0.5) + 0.095 * weather.y);
+	float3 lit = lerp(float3(0.04,0.07,0.12), float3(0.68,0.78,0.89), weather.w);
+	return lerp(sky, lit, cover * smoothstep(0.002, 0.075, y) * weather.x * 0.75);
+}
 
 float3 World(float3 p) { p -= float3(gAxX.w, gAxZ.w, gSun.w); return float3(dot(p, gAxX.xyz), dot(p, gUp.xyz), dot(p, gAxZ.xyz)); }
 

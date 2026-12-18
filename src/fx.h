@@ -160,7 +160,7 @@ static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3
 #include "particles.h"
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
-static Target g_rt[15];                          // 6..11: bloom, 12..14: sky source and shafts
+static Target g_rt[16];                          // 6..11: bloom, 12..14: sky source and shafts, 15: cloud noise
 static struct WetView {
     bool water, rain;
     float view[4][4];
@@ -225,6 +225,7 @@ static void Quad(Dev *d, UINT w, UINT h) {
 
 // Sun pass: ambient occlusion and contact shadows, then our lighting.
 static float g_sunDir[4], g_sunCol[4];
+#include "clouds.h"
 static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     g_smokeSun.Capture(d);
     d->GetPixelShaderConstantF(180, g_sunDir, 1); d->GetPixelShaderConstantF(181, g_sunCol, 1);
@@ -244,6 +245,7 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     IDirect3DBaseTexture9 *depth = nullptr; d->GetTexture(0, &depth);
     PassState(d);
     IDirect3DSurface9 *ds = nullptr; d->GetDepthStencilSurface(&ds); o_SetDS(d, nullptr);
+    Clouds::Prepare(d);
     Samp(d, 0, depth, D3DTEXF_POINT);
     // B is free until the blur. March at half resolution in its top left corner,
     // then store the rays in A's alpha to share the bilateral filter.
@@ -279,6 +281,7 @@ static bool SunPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     Samp(d, 9, A.t, D3DTEXF_LINEAR);
     g_probe.Bind(d);
     if (g_probe.cube) Samp(d, 13, g_probe.cube, D3DTEXF_LINEAR);
+    Clouds::Sun(d, view);
     o_SetPS(d, sun); (o_DP ? o_DP : nullptr)(d, t, s, n);
     g_sb->Apply();
     if (depth) depth->Release(); if (ds) ds->Release(); rt->Release();
@@ -468,12 +471,11 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
                          {g_sunDir[0], g_sunDir[1], g_sunDir[2], view[3][2]}, {g_sunCol[0], g_sunCol[1], g_sunCol[2], 0}};
         if (g_mist && !g_wet.mist[0][3]) CaptureMist(h->second, view);
         if (Wetness() > 0 || g_wet.mist[0][3]) WaterHeight(d, draw, rt, ds, w, hh, c[2]);
-        if (sea == g_sea.end()) {
-        // Caves can have water without a preceding sun pass.
+        // Caves and the harbor panoramas can have water without a preceding sun pass.
         memcpy(g_wet.view, view, sizeof view);
         memcpy(g_wet.camera, c[1], sizeof g_wet.camera);
-        Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
-        if (!g_waterReady) {  // once per frame: copy of the scene and the depth
+        if (sea == g_sea.end() && !g_waterReady) {  // once per view: copy of the scene and the depth
+            Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
             g_waterReady = true;
             o_SR(d, rt, nullptr, S.s, nullptr, D3DTEXF_NONE);
             Save(d); PassState(d);
@@ -482,20 +484,16 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
             o_SetRT(d, 0, rt); o_SetDS(d, ds); g_sb->Apply();
         }
         const D3DSAMPLERSTATETYPE ss[] = {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER, D3DSAMP_ADDRESSU, D3DSAMP_ADDRESSV, D3DSAMP_SRGBTEXTURE};
-        DWORD old[2][6]; float oc[16][4]; d->GetPixelShaderConstantF(208, oc[0], 16);
-        IDirect3DBaseTexture9 *ot[2] = {};
-        for (int i = 0; i < 2; i++) { d->GetTexture(14 + i, &ot[i]); for (int j = 0; j < 6; j++) d->GetSamplerState(14 + i, ss[j], &old[i][j]); }
-        Samp(d, 14, S.t, D3DTEXF_LINEAR); Samp(d, 15, Z.t, D3DTEXF_POINT);
+        DWORD old[3][6]; float oc[16][4]; d->GetPixelShaderConstantF(208, oc[0], 16);
+        IDirect3DBaseTexture9 *ot[3] = {};
+        int slots = sea == g_sea.end() ? 3 : 1;
+        for (int i = 0; i < slots; i++) { d->GetTexture(13 + i, &ot[i]); for (int j = 0; j < 6; j++) d->GetSamplerState(13 + i, ss[j], &old[i][j]); }
+        Clouds::Bind(d);
+        if (slots == 3) { Samp(d, 14, g_rt[4].t, D3DTEXF_LINEAR); Samp(d, 15, g_rt[5].t, D3DTEXF_POINT); }
         d->SetPixelShaderConstantF(216, c[0], 8); OptConstants(d);
         o_SetPS(d, ps); draw(); o_SetPS(d, Pick(g_cur));
         d->SetPixelShaderConstantF(208, oc[0], 16);
-        for (int i = 0; i < 2; i++) { o_SetTex(d, 14 + i, ot[i]); if (ot[i]) ot[i]->Release(); for (int j = 0; j < 6; j++) d->SetSamplerState(14 + i, ss[j], old[i][j]); }
-        } else {  // opaque surface: neither scene copy nor depth
-            float oc[16][4]; d->GetPixelShaderConstantF(208, oc[0], 16);
-            d->SetPixelShaderConstantF(216, c[0], 8); OptConstants(d);
-            o_SetPS(d, ps); draw(); o_SetPS(d, Pick(g_cur));
-            d->SetPixelShaderConstantF(208, oc[0], 16);
-        }
+        for (int i = 0; i < slots; i++) { o_SetTex(d, 13 + i, ot[i]); if (ot[i]) ot[i]->Release(); for (int j = 0; j < 6; j++) d->SetSamplerState(13 + i, ss[j], old[i][j]); }
         g_inner = false;
     }
     if (dt) dt->Release(); if (ds) ds->Release(); if (rt) rt->Release();
@@ -639,22 +637,23 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     // Opaque sea is drawn before the sun, transparent water after it. In both
     // cases use the depth of the solid scenery, before the transparent layers.
     IDirect3DBaseTexture9 *input = scene;
-    if ((Wetness() > 0 || g_wet.mist[0][3]) && (g_wet.rain || g_wet.water) && (g_waterReady || g_smokeSun.depth)) {
-        auto wet = PS(d, "wet");
-        auto depth = g_waterReady ? g_rt[5].t : g_smokeSun.depth;
-        if (wet && depth && T.s && SUCCEEDED(o_SetRT(d, 0, T.s))) {
-            float params[] = {Wetness(), g_wet.rain ? 1.f : 0.f, g_wet.water ? 1.f : 0.f, g_waterReady ? 1.f : 0.f};
-            d->SetPixelShaderConstantF(217, g_wet.camera[0], 3);
-            d->SetPixelShaderConstantF(220, params, 1);
-            d->SetPixelShaderConstantF(212, g_wet.mist[0], 4);
-            Samp(d, 0, scene, D3DTEXF_LINEAR);
-            Samp(d, 1, depth, D3DTEXF_POINT);
-            Samp(d, 2, g_wet.water ? g_rt[6].t : nullptr, D3DTEXF_POINT);
-            o_SetPS(d, wet); Quad(d, w, h);
-            o_SetTex(d, 2, nullptr);
-            input = T.t;
-        }
-    }
+    auto depth = g_waterReady ? g_rt[5].t : g_smokeSun.depth;
+    auto wet = depth && (Wetness() > 0 || g_wet.mist[0][3]) && (g_wet.rain || g_wet.water) ? PS(d, "wet") : nullptr;
+    Clouds::Draw(d, input, depth, wet ? L : T, w, h, g_waterReady);
+    if (wet && SUCCEEDED(o_SetRT(d, 0, T.s))) {
+        float params[] = {Wetness(), g_wet.rain ? 1.f : 0.f, g_wet.water ? 1.f : 0.f, g_waterReady ? 1.f : 0.f};
+        float sky[] = {input == L.t ? 1.f : 0.f, 0, 0, 0};
+        d->SetPixelShaderConstantF(217, g_wet.camera[0], 3);
+        d->SetPixelShaderConstantF(220, params, 1);
+        d->SetPixelShaderConstantF(221, sky, 1);
+        d->SetPixelShaderConstantF(212, g_wet.mist[0], 4);
+        Samp(d, 0, input, D3DTEXF_LINEAR);
+        Samp(d, 1, depth, D3DTEXF_POINT);
+        Samp(d, 2, g_wet.water ? g_rt[6].t : nullptr, D3DTEXF_POINT);
+        o_SetPS(d, wet); Quad(d, w, h);
+        o_SetTex(d, 2, nullptr);
+        input = T.t;
+    } else if (input == L.t) input = scene;
     Ambient::Draw(d, input, T, w, h);
     Dive::Draw(d, input, w, h);
     auto shafts = SkyRays(d, input, bw, bh);

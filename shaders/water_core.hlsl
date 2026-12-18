@@ -329,6 +329,8 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float2 ed = smoothstep(0, 0.16, 0.5 - abs(huv - 0.5));
 	float k = max(hit, sky * 0.85) * ed.x * ed.y * saturate(1.5 - R.z * -2.0);
 	float3 refl = lerp(env, min(Scene(huv), 2.0), saturate(k));
+	// Both the cube and the distant screen sample predate the cloud pass.
+	if (!hit) refl = CloudReflection(refl, R);
 
 	float f1 = 1 - saturate(dot(Nr, V));
 	float F = max(0.035 + 0.965 * pow(f1, 4.5), lerp(pow(f1, max(mFres.z, 1)), 1, mFres.x) * 0.22);

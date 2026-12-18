@@ -17,6 +17,8 @@ float4 gDir  : register(c180);
 float4 gCol  : register(c181);
 float4 gPar  : register(c182);
 float4 gFall : register(c183);
+float4 cloudLight : register(c207);
+sampler2D cloudMap : register(s12);
 
 #define kSize (oA.w * float2(1, 4))
 static const int kPcf = 16, kBlock = 6;
@@ -107,7 +109,10 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	float f0 = saturate(nt.b) * 0.5, F = f0 + (max(f0, 0.5 * nt.b) - f0) * pow(1 - vdh, 5);
 	float spec = min(D * G * F, 4.0) * gPar.x;
 
-	float3 sun = gCol.rgb * float3(1.05, 0.985, 0.90);
+	float cover = 0;
+	[branch] if (cloudLight.z > 0)
+		cover = smoothstep(0.44, 0.68, tex2Dlod(cloudMap, float4(cloudLight.xy, 0, 0)).r);
+	float3 sun = gCol.rgb * float3(1.05, 0.985, 0.90) * (1 - cloudLight.z * cover);
 	float3 c = al.rgb * (sun * (gPar.z * ndl * sh * 1.06 + gPar.y)) + sun * spec * ndl * sh;
 
 	// Scattered light retains the leaf veins, stitching and cast shadows.

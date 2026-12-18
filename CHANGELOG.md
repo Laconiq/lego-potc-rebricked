@@ -6,6 +6,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Image
 
+- **Moving skies** bring sunlit cloud tops and shaded billows to the islands. Distant banks drift more slowly,
+  storm clouds race ahead and their reflections move across the sea.
 - **Animal prints** in the HD pack give seagulls fine pearl-gray feathers, bright eyes and a thin line along
   the bill. The markings follow the birds as they turn their heads and take flight.
 

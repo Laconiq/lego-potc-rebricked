@@ -3,6 +3,7 @@ sampler2D scene : register(s0);
 sampler2D depth : register(s1);
 sampler2D water : register(s2);
 float4 wet : register(c220); // strength, rainfall, water mesh, linear depth
+float4 sky : register(c221); // scene includes the cloud pass
 float4 mist : register(c212); // light color, density
 float4 axisX : register(c213); // w = water level
 float4 axisZ : register(c214); // w = drift phase
@@ -46,6 +47,14 @@ float4 WetFilm(float2 uv, float4 base, float3 p, float2 surface)
 	float fresnel = pow(1 - saturate(dot(n, v)), 3);
 	float luminance = dot(base.rgb, float3(0.30, 0.59, 0.11));
 	float3 reflection = lerp(base.rgb, luminance.xxx, 0.65) * (1.25 + 0.75 * saturate(dot(r, gUp.xyz)));
+	// The short trace below can only reach nearby objects. Where the reflected
+	// ray points at open sky, start with the actual clouds from this view.
+	if (sky.x && r.z > 0.05 && dot(r, gUp.xyz) > 0) {
+		float2 at = EyeUv(r * 1000);
+		float2 fade = smoothstep(0, 0.08, 0.5 - abs(at - 0.5));
+		float openSky = smoothstep(90, 160, Z(at)) * fade.x * fade.y;
+		reflection = lerp(reflection, min(ColorAt(at), 1.4), 0.65 * openSky);
+	}
 	float t = max(0.025, 0.018 * p.z), previous = 0;
 	[loop] for (int i = 0; i < 12; ++i) {
 		float3 q = p + r * t;
