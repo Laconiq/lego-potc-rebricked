@@ -103,6 +103,7 @@ static void Pass(Dev *d, IDirect3DTexture9 *in, IDirect3DSurface9 *out, IDirect3
 // The photo itself, from the finished image of a single view (img), before the downsample to the screen and the interface.
 static void Capture(Dev *d, IDirect3DTexture9 *img, UINT w, UINT h) {
     views++;
+
     if (!shoot || lastViews != 1) return;
     shoot = false;
     auto copy = PS(d, "copy"); auto &C = RT(d, 17, w, h, D3DFMT_A8R8G8B8);
@@ -115,7 +116,7 @@ static void Capture(Dev *d, IDirect3DTexture9 *img, UINT w, UINT h) {
 // --- free camera. The game calls a function on each camera once it is placed (camera.sway_hook, see menu.h); in photo mode
 // that is ours, and it replaces the main camera's matrix: rows right, up, forward, then the position. The game rebuilds the
 // camera from its own state at every frame, so the view comes back as soon as we stop.
-static const float kReach = 8;           // how far from the game's camera, in world units (it stands about 2.6 from the player)
+static const float kReach = 30;          // how far from the game's camera, in world units (it stands about 2.6 from the player)
 static DWORD camSlot;                    // the function the game had there, put back when photo mode closes
 static bool camHooked;
 static std::atomic<bool> camSet;         // false: take the game's camera again at the next call
@@ -140,13 +141,15 @@ static void CameraHook(bool want) {
     if (want && !camHooked) { camSlot = slot; slot = (DWORD)&Camera; camHooked = true; camSet = false; }
     if (!want && camHooked) { if (slot == (DWORD)&Camera) slot = camSlot; camHooked = false; }
 }
-// Moves the free camera by the sticks and the keyboard: move (x, z: along the view, flat), rise (y), turn (yaw, pitch).
+// Moves the free camera by the sticks and the keyboard, as it flies: forward (z) where it looks, sideways (x), up (y);
+// then turns it (yaw, pitch). At the edge of its reach, a step that goes farther is refused rather than bent around it.
+static float Away(const float *p) { float d[3] = {p[0] - camHome[0], p[1] - camHome[1], p[2] - camHome[2]}; return sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]); }
 static void CameraMove(float mx, float my, float mz, float yaw, float pitch) {
     if (!camSet) return;
     camYaw += yaw; camPitch = max(-1.4f, min(1.4f, camPitch + pitch));
-    float s = sinf(camYaw), c = cosf(camYaw), p[3] = {camPos[0] + mx * c + mz * s, camPos[1] + my, camPos[2] - mx * s + mz * c};
-    float d[3] = {p[0] - camHome[0], p[1] - camHome[1], p[2] - camHome[2]}, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    for (int i = 0; i < 3; i++) camPos[i] = l > kReach ? camHome[i] + d[i] * kReach / l : p[i];
+    float s = sinf(camYaw), c = cosf(camYaw), cp = cosf(camPitch), sp = sinf(camPitch);
+    float p[3] = {camPos[0] + mx * c + mz * cp * s, camPos[1] + my + mz * sp, camPos[2] - mx * s + mz * cp * c};
+    if (Away(p) <= kReach || Away(p) < Away(camPos)) memcpy(camPos, p, sizeof p);
 }
 // The keys at the places of W, A, S, D, Q, E and R on a US keyboard, whatever the layout (ZQSD... on AZERTY).
 enum { K_FWD, K_LEFT, K_BACK, K_RIGHT, K_DOWN, K_UP, K_RESET, KEYS };
@@ -230,7 +233,7 @@ static void Frame(Dev *d, bool focus) {
         if (dragging) yaw += (c.x - was.x) * .004f, pitch -= (c.y - was.y) * .004f;
         was = c; dragging = keys = true;
     } else dragging = false;
-    float speed = 2.5f * dt;
+    float speed = 4 * dt;
     CameraMove(max(-1.f, min(1.f, mx)) * speed, max(-1.f, min(1.f, my)) * speed, max(-1.f, min(1.f, mz)) * speed, yaw, pitch);
     if (hidden) return;  // the panel only answers while it shows
     if (pressed & UP) row = (row + ROWS - 1) % ROWS;
