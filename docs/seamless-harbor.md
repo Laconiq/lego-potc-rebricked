@@ -12,8 +12,8 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | Step | What | Status |
 |---|---|---|
 | 0 | Replace any game file from the mod (`remaster/PATCH.DAT`) | done, checked in game |
-| 1 | Geometry: B and C loaded inside A's level, each cut to its own ground | C works (scene slot), B: looking for a drawn slot |
-| 2 | Collision: one ground (`*_terr.dno`) | to do |
+| 1 | Geometry: B and C loaded inside A's level, each cut to its own ground | done: A's tech `.led` lists B's and C's scenes |
+| 2 | Collision: one ground (`*_terr.dno`) | done: B's and C's ground scenes are listed too, the player stands on both |
 | 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | to do |
 | 4 | Scripts, AI, characters (`ai.pak`, `.scp`, `*_ai.led`) | to do |
 | 5 | The same for the Freeplay variants, then the release patcher | to do |
@@ -120,7 +120,39 @@ Each zone's scene also holds stand-ins of its neighbors (B's scene has a green h
 geometry buffer with the scene file being read when it is created (hook on `0x472400`, the archive lookup) and cuts each
 zone to its own ground with clip planes (`seam on`): B inside its area, C east of x 3.4, A outside both.
 
-Next: find the function that draws the `_cam` / `terr` scenes (trace the callers of C's draws), and call it for B.
+## The answer: the tech `.led` lists the level's scenes
+
+None of the slots above is needed. Logging the return addresses on the stack at each lookup shows that the tech, ground
+and camera scenes are not loaded by a fixed path: `hub_a_tech.led` (the level editor file of the tech folder) holds
+**scene resources**, one object per `.gsc` to load with the level:
+
+```
+Hub_A_TECH                  levels\Hub\Hub_A\TECH\Hub_A_TECH.led
+  Hub_A_TECH_scene          levels\Hub\Hub_A\TECH\Hub_A_TECH_nxg.gsc
+  HUB_A_TECH_TERR_NXG_scene Levels\Hub\Hub_A\Tech\HUB_A_TECH_TERR_nxg.gsc
+  HUB_A_TECH_CAM_NXG_scene  Levels\Hub\Hub_A\Tech\HUB_A_TECH_CAM_nxg.gsc
+```
+
+Each `.gsc` loaded this way also loads its `.dno` beside it (the `_terr.dno` is the ground collision) and is drawn and
+updated like A's own. So adding objects to that list is the merge, with no code in the mod: `tools/led.py` writes them
+(`.led` format in its docstring; a rebuilt object is byte for byte the game's own), `tools/seamless_patch.py` builds the
+`PATCH.DAT`:
+
+```
+python tools/seamless_patch.py "<game>/remaster/PATCH.DAT"   # stop the game first: the file is locked while it runs
+```
+
+It adds `Hub_B_nxg.gsc`, `Hub_B_TECH_nxg.gsc`, `HUB_B_TECH_TERR_nxg.gsc` and the same three for C. Checked in game: B and
+C drawn in place, A's camera rails kept, the player lands on B's plaza (y 0.66) and on C's path (y 0.72, 1.72).
+
+**Background levels must go.** With the extra scenes, the game crashed (`0x6e036a`, called from the level loader
+`0x7ca2ba`) when the player came near C: it was loading C's level again in its second world, the one that streams
+the zone behind a door. `levels.txt` has a `no_background_levels` flag: the patch puts it on `Hub_A` and
+`Hub_A_Freeplay`, and the crash is gone. A side effect to keep in mind: the doors of A no longer have their next zone
+ready, so walking through one now loads it the slow way. Those doors are removed in step 3.
+
+Still to do in this step: the stand-ins (each zone's scene draws its neighbors roughly) are cut by `seam on` in the
+development build only; the release needs them removed from the data or cut the same way.
 
 ## Prototype: two worlds drawn together
 
