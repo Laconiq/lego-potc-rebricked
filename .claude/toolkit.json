@@ -47,6 +47,7 @@
   },
   "checks": {
     "build": ["cmd //c '.\\build.bat'"],
+    "test": ["python tools/check.py"],
     "capture": "bash tools/ab.sh <name>, game running with the mod: original and remaster in captures/<name>_ab.jpg (see .claude/toolkit/work.md)"
   }
 }

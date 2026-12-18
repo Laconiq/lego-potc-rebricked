@@ -36,6 +36,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Search the game's text files | `python -B tools/dat.py grep <word>` | |
 | Reach a place or a state | `python tools/game.py goto`, `tp`, `give`, `var` | `python tools/game.py state` |
 | Before / after image | `bash tools/ab.sh <name>` | open the image |
+| Before any delivery | `python tools/check.py` (`--fast` while iterating) | every line `ok` or `skipped` with a reason |
 
 ## Recipe: a new rendering effect
 

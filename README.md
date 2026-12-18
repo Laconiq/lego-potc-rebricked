@@ -575,6 +575,10 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
   Use `--check` to validate a selection without launching. The game starts in the cave and can then travel to the
   beach by day (default, includes the intro) or night. Three tables are replaced in memory for this launch only.
   Close the isolated game before changing the group. The test guard limits each session to ten minutes.
+- `python tools/check.py`: every check that does not need the game running, one line each: the build, the text, save,
+  controller, costume and HD pack tests, the pack count, and the rules (every setting translated, `symbols.tsv`
+  readable, no game content in git). A check whose prerequisite is missing is skipped and says what to install.
+  `--fast` keeps what takes a few seconds; `python tools/check.py texts` runs one. Run it before every delivery.
 - `tools/dev.sh`: build, start (game muted; `start sound` to hear it), stop, `fx` (hot-reloads shaders), shot, log.
 - With `pad=1`, `pad <buttons> <lx> <ly> <rx> <ry> <frames>` in `remaster/cmd.txt` drives the virtual controller.
   `pad2 <buttons> <frames>` plugs in a second one, for player 2, and `pad2 off` unplugs it. Hold a button 25 frames: a
