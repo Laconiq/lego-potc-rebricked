@@ -137,7 +137,10 @@ float4 main(float4 v0 : TEXCOORD0, float4 v1 : TEXCOORD1, float2 vpos : VPOS) : 
 	float gold = smoothstep(0.33, 0.45, al.r) * smoothstep(0.56, 0.72, al.g / max(al.r, 0.01))
 	           * smoothstep(0.14, 0.22, al.g - al.b) * step(al.g, al.r);
 	float polished = smoothstep(0.62, 0.78, nt.a) * smoothstep(0.04, 0.06, nt.b) * smoothstep(0.23, 0.41, ndv);
-	float silver = neutral * smoothstep(0.20, 0.28, hi) * (1 - smoothstep(0.69, 0.77, hi));
+	// Weathered grey wood shares the gloss of metal (Maelstrom deck): a mid grey counts as silver only when
+	// almost perfectly neutral, otherwise it needs the brighter albedo of polished metal.
+	float grey = 1 - smoothstep(0.04, 0.08, (hi - lo) / max(hi, 0.01));
+	float silver = max(grey * smoothstep(0.20, 0.28, hi), neutral * smoothstep(0.38, 0.50, hi)) * (1 - smoothstep(0.69, 0.77, hi));
 	float roughMetal = (1 - smoothstep(0.32, 0.65, nt.a)) * smoothstep(0.32, 0.62, nt.b);
 	float amount = metal.x * max(polished * max(silver, gold), roughMetal * max(neutral, gold));
 	[branch] if (amount > 0) {
