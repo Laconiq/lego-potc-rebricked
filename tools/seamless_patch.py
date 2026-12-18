@@ -1,8 +1,9 @@
 """Builds the seamless harbor's PATCH.DAT: seamless_patch.py <out PATCH.DAT>. Reads the game's archives (tools/dat.py).
 
 Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
-- levels/levels.txt: Hub_A and Hub_A_Freeplay get `no_background_levels`, so the game stops loading the zone behind a door
+- levels/levels.txt: the six harbor rows get `no_background_levels`, so the game stops loading the zone behind a door
   in its second world: B and C are already in A's level, and loading C twice crashes the game;
+- hub_d, hub_sunrise and hub_sunset .giz: their doors to Hub_B lead to Hub_A (retarget_doors);
 - hub_a_tech.led: B's and C's scenes, their tech scenes and their ground (the *_tech_terr scene, whose .dno is the ground
   collision) are declared next to A's own, so the game loads them with A;
 - hub_c_tech_terr.dno and hub_c_nxg.gsc: C's ground at the gate from A, a slab 17 cm above A's floor that the player
@@ -43,9 +44,11 @@ def scenes():
 
 
 def levels_txt(t):
-    """Adds no_background_levels to the rows of Hub_A and Hub_A_Freeplay."""
-    t2, n = re.subn(rb'level_start\s+name HUB\s+dir "Hub\\Hub_A(?:\\Freeplay)?"[^\0]*?level_end', row, t)
-    if n != 2: raise ValueError(f'{n} Hub_A rows found in levels.txt, expected 2')
+    """Adds no_background_levels to the rows of Hub_A, Hub_B, Hub_C and their Freeplay (night) twins. Hub_A: its
+    neighbors are inside it. Hub_B and Hub_C are no longer reached through a door, only by a save made there before the
+    patch: with Hub_A, which now holds their own scenes, as background level, leaving them for Hub_A crashed the game."""
+    t2, n = re.subn(rb'level_start\s+name HUB\s+dir "Hub\\Hub_[ABC](?:\\Freeplay)?"[^\0]*?level_end', row, t)
+    if n != 6: raise ValueError(f'{n} harbor rows found in levels.txt, expected 6')
     return t2
 
 
@@ -440,14 +443,16 @@ DOORS = (b'Hub_B', b'Hub_C', b'Hub_B_Freeplay', b'Hub_C_Freeplay')
 
 
 def close_doors(giz, targets=DOORS):
-    """Moves 1000 units away every door whose target is one of targets; returns the new file and what was moved.
+    """Lifts 1000 units up the trigger of every door whose target is one of targets, so that nobody crosses it; returns
+    the new file and what was moved. The door's path and first position stay: a player who still comes from that level
+    (a save made in Hub_B or Hub_C before the patch) arrives there.
     Several doors may lead to the same level (each is closed).
 
     A record of the `Door` section of a .giz, as far as it is understood: 3 floats, 5 bytes of flags, the door's path
     (a u8 count, 5 zero bytes, then each point: x y z as little-endian floats, a u16, and a u16 index of the next point
     except after the last one), the target level's name (zero-terminated), three (level, character) pairs, `None`, 29
     bytes, a first position, -2.0, a u8, the door's name (u8 length with its zero), then the position whose crossing
-    starts the level change, and 12 zero bytes. Both positions and the path are moved, along x only."""
+    starts the level change, and 12 zero bytes."""
     b = bytearray(giz)
     start = b.index(b'\x04\x00\x00\x00Door')
     end = start + 8 + struct.unpack_from('<I', b, start + 8)[0]
@@ -470,15 +475,44 @@ def close_doors(giz, targets=DOORS):
             i = b.find(target + b'\0', i + 1, end)
     if {t for t, _, _ in found} != set(targets): raise ValueError(f'doors not found: {set(targets) - {t for t, _, _ in found}}')
     for target, i, points in found:
-        for p in points: away(p)
         first = b.index(b'None\0', i, end) + 5 + 29
         if struct.unpack_from('<f', b, first + 12)[0] != -2.0: raise ValueError(f'unexpected record after {target}')
         n = b[first + 17]
         name = bytes(b[first + 18:first + 17 + n])
-        away(first)
-        away(first + 18 + n)
+        away(first + 18 + n + 4)
         done.append((target.decode(), name.decode(), len(points)))
     return bytes(b), done
+
+
+def door_list(giz):
+    """[(target, door name, first position, trigger position)] of a .giz Door section (see close_doors)."""
+    start = giz.index(b'\x04\x00\x00\x00Door')
+    end = start + 8 + struct.unpack_from('<I', giz, start + 8)[0]
+    out = []
+    for m in re.finditer(rb'([A-Za-z0-9_\-]*)\0(?:[^\0]*\0){6}None\0', giz[start:end]):
+        first = start + m.end() + 29
+        if first + 18 > end or struct.unpack_from('<f', giz, first + 12)[0] != -2.0: continue
+        n = giz[first + 17]
+        out.append((m.group(1).decode(), giz[first + 18:first + 17 + n].decode('latin1'),
+                    struct.unpack_from('<3f', giz, first), struct.unpack_from('<3f', giz, first + 18 + n)))
+    return out
+
+
+def retarget_doors(giz, targets):
+    """A .giz whose doors to a level of targets = {old: new} lead to new instead (names of the same length, replaced in
+    the Door section only). Hub_D's rooms and the day and night rooms open onto Hub_B: with B inside Hub_A's level, they
+    must bring the player back to Hub_A, where B's own door to them is the arrival point."""
+    start = giz.index(b'\x04\x00\x00\x00Door')
+    end = start + 8 + struct.unpack_from('<I', giz, start + 8)[0]
+    section = giz[start:end]
+    for old, new in targets.items():
+        if len(old) != len(new): raise ValueError('door targets must keep their length')
+        if old + b'\0' not in section: raise ValueError(f'no door to {old}')
+        section = section.replace(old + b'\0', new + b'\0')
+    return giz[:start] + section + giz[end:]
+
+
+BACK = {b'Hub_B': b'Hub_A', b'Hub_B_Freeplay': b'Hub_A_Freeplay'}
 
 
 def gizmos():
@@ -767,6 +801,9 @@ def build_files():
             lambda x, z: not in_area(C_AREA, x, z, -GROUND_MARGIN) or west_of_gate(x, z))[0],
         'levels/hub/hub_c/hub_c_nxg.gsc': slope_scene(dat.load('levels/hub/hub_c/hub_c_nxg.gsc')),
         'levels/hub/hub_a/tech/hub_a_tech.giz': gizmos()[0],
+        **{f'levels/hub/hub_{z}/tech/hub_{z}_tech.giz': retarget_doors(dat.load(f'levels/hub/hub_{z}/tech/hub_{z}_tech.giz'),
+                                                                        {k: v for k, v in BACK.items() if k in keys})
+           for z, keys in (('d', BACK), ('sunrise', (b'Hub_B',)), ('sunset', (b'Hub_B_Freeplay',)))},
         'levels/hub/hub_a/tech/hub_a_tech.git': merge_git(dat.load('levels/hub/hub_a/tech/hub_a_tech.git'), [
             (dat.load(f'levels/hub/hub_{z}/tech/hub_{z}_tech.git'), gizmos()[1][suffix]) for z, suffix in (('b', '_B'), ('c', '_C'))]),
         'levels/hub/hub_a/tech/legosets.txt': legosets(),
