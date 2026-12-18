@@ -6,6 +6,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Image
 
+- **The harbor piers** in the HD pack have sun-bleached planks, steps and mooring posts with flecks of faded
+  blue-green paint.
 - **Port Royal’s forge** in the HD pack has soot-darkened stone walls with rust streaks and flakes of limewash.
 - **Tortuga’s walls** in the HD pack show ochre paint beneath flaking whitewash. Near the ground, crumbling
   plaster reveals damp stones with moss in the joints.
