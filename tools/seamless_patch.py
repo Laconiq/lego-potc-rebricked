@@ -13,7 +13,8 @@ Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
   rails; its drawing in the mod (src/seamless.h, lift);
 - hub_a_tech.giz: B's and C's gizmos (obstacles, breakables, ledges, ladders, pickups, spell-its, doors...) join A's;
   the doors between the three zones (and their Freeplay twins) are moved 1000 units away, so walking through the gate
-  or the path no longer loads another level. B's and C's doors to the rest of the game (Hub_D...) stay.
+  or the path no longer loads another level. B's and C's doors to the rest of the game (Hub_D...) stay;
+- hub_a/tech/legosets.txt: the prefab sets and critters B and C load, so their gizmos can be built.
 """
 import sys, re, struct
 import guard, dat, patchdat, led
@@ -337,6 +338,19 @@ def gizmos():
                                                  (close_doors(zone('c'), back)[0], '_C', 0)], skip=())[0]
 
 
+def legosets():
+    """A's prefab sets (levels\\builder\\*: crates, cages, balance posts, cannons, fire...) and the critter collections,
+    with those only B or C load added after A's, in their order: a gizmo whose template is in no loaded set is not built."""
+    out, seen = [], set()
+    for z in 'abc':
+        for line in dat.load(f'levels/hub/hub_{z}/tech/legosets.txt').decode('latin1').splitlines():
+            key = line.split('"')[1].lower() if '"' in line else line.strip().lower()
+            if line.strip() and key not in seen:
+                seen.add(key)
+                out.append(line.rstrip())
+    return ('\r\n'.join(out) + '\r\n').encode('latin1')
+
+
 def build():
     files = {
         'levels/levels.txt': levels_txt(dat.load('levels/levels.txt')),
@@ -348,6 +362,7 @@ def build():
         'levels/hub/hub_b/tech/hub_b_tech_terr.dno': lift_ground(dat.load('levels/hub/hub_b/tech/hub_b_tech_terr.dno'), B_LIFT),
         'levels/hub/hub_c/tech/hub_c_tech_terr.dno': move_vertices(dat.load('levels/hub/hub_c/tech/hub_c_tech_terr.dno'), C_RAMP),
         'levels/hub/hub_a/tech/hub_a_tech.giz': gizmos(),
+        'levels/hub/hub_a/tech/legosets.txt': legosets(),
     }
     return patchdat.build(files)
 

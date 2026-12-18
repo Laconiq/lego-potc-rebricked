@@ -188,7 +188,8 @@ static Area areas[3] = {
 static float lift[3] = {0, -0.14f, 0};
 static float world[4][4]; static bool lifted;  // the world matrix of the draw in progress, before the lift
 static float overlap = 0.15f;  // how far each zone is drawn past a cut
-static float passes[4][4][4], passInv[4][4]; static int passPlanes[4], passCount;  // the draw in progress: clip planes of each pass
+static bool noclip[3];          // "seam noclip <zone> 1": that zone drawn whole, to see what its cut removes
+static float passes[5][4][4], passInv[4][4], passLift[5]; static int passPlanes[5], passCount;  // the draw in progress: clip planes of each pass
 // A draw of a harbor zone's scenery while two zones are drawn: how many passes it takes, each cut by Pass. 0: as it is.
 // The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
 static int Passes(Dev *d, UINT start, UINT count) {
@@ -215,11 +216,10 @@ static int Passes(Dev *d, UINT start, UINT count) {
     if (level >= 100) {  // merged harbor: B and C inside their areas, A outside both (C's area is one plane)
         if (!merged || !Inverse(vp, passInv)) return 0;
         int m = level >= 200 ? level - 200 : level - 100;
-        if (lift[m] != 0) {  // world matrix rows: the translation is the last one
-            d->GetVertexShaderConstantF(48, world[0], 4); float w[4][4]; memcpy(w, world, sizeof w);
-            w[3][1] += lift[m]; d->SetVertexShaderConstantF(48, w[0], 4); lifted = true;
-        }
-        if (level >= 200) { passPlanes[0] = 0; return passCount = 1; }
+        d->GetVertexShaderConstantF(48, world[0], 4);  // world matrix rows: the translation is the last one
+        for (int i = 0; i < 5; i++) passLift[i] = lift[m];
+        if (level >= 200 || (m && noclip[m])) { passPlanes[0] = 0; return passCount = 1; }
+        if (!m && noclip[0]) return 0;
         if (m) { const Area &a = areas[m]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1), wide(passes[0][i]); passPlanes[0] = a.n; return passCount = 1; }
         const Area &a = areas[1], &c = areas[2];
         for (int i = 0; i < a.n; i++) {
@@ -227,6 +227,12 @@ static int Passes(Dev *d, UINT start, UINT count) {
             set(passes[i][i], a.p[i], -1); wide(passes[i][i]);
             for (int k = 0; k < c.n; k++) set(passes[i][i + 1 + k], c.p[k], -1), wide(passes[i][i + 1 + k]);
             passPlanes[i] = i + 1 + c.n; passCount++;
+        }
+        // Inside B's area A is drawn too, lowered with B: B was built 0.14 above A so that its plaza covers A's flat copy
+        // of it, while A's flower beds, bushes and trees there show through, as the original Hub_B shows them.
+        if (lift[1] != 0) {
+            for (int k = 0; k < a.n; k++) set(passes[passCount][k], a.p[k], 1);
+            passPlanes[passCount] = a.n; passLift[passCount++] = lift[1];
         }
         return passCount;
     }
@@ -244,12 +250,18 @@ static int Passes(Dev *d, UINT start, UINT count) {
 }
 // The driver takes new clip planes only when a vertex shader is bound: bind the current one again.
 static void Done(Dev *d) { if (lifted) d->SetVertexShaderConstantF(48, world[0], 4), lifted = false; }
+static void Lift(Dev *d, float dy) {  // the draw's world matrix moved up by dy, or put back
+    if (dy == 0 && !lifted) return;
+    float w[4][4]; memcpy(w, world, sizeof w); w[3][1] += dy;
+    d->SetVertexShaderConstantF(48, w[0], 4); lifted = dy != 0 || lifted;
+}
 static void Rebind(Dev *d) {
     IDirect3DVertexShader9 *vs = nullptr; d->GetVertexShader(&vs);
     d->SetVertexShader(nullptr); d->SetVertexShader(vs);
     if (vs) vs->Release();
 }
 static void Pass(Dev *d, int i) {
+    if (merged) Lift(d, passLift[i]);
     const auto &inv = passInv;
     for (int k = 0; k < passPlanes[i]; k++) {  // clip = world * VP (rows): a plane p of the world is inv * p in clip space
         const float *p = passes[i][k]; float c[4];
@@ -289,6 +301,7 @@ static bool Command(const std::string &s) {
     if (s == "seam load") { loadAsk = true; return true; }
     if (s == "seam why") { why = 2; return true; }
     if (sscanf(s.c_str(), "seam overlap %f", &overlap) == 1) return true;
+    { int z, v; if (sscanf(s.c_str(), "seam noclip %d %d", &z, &v) == 2 && z >= 0 && z < 3) { noclip[z] = v != 0; return true; } }
     { int z; float y; if (sscanf(s.c_str(), "seam lift %d %f", &z, &y) == 2 && z >= 0 && z <= 2) { lift[z] = y; return true; } }  // drawing only
     if (sscanf(s.c_str(), "seam film %d", &filmLeft) == 1) { filmFrame = 0; return true; }
     if (s == "seam on" || s == "seam off") { on = s == "seam on"; Log("seam=%d", on); return true; }
