@@ -5,7 +5,7 @@ namespace Wind {
 using VS = IDirect3DVertexShader9;
 using Create = HRESULT(STDMETHODCALLTYPE *)(Dev *, const DWORD *, VS **);
 static Create create;
-struct Variant { VS *shader; unsigned stage; };
+struct Variant { VS *shader; unsigned stage; unsigned long long hash; };
 static std::unordered_map<VS *, Variant> variants;
 static float strength, phase, gust;
 
@@ -161,22 +161,13 @@ static HRESULT STDMETHODCALLTYPE Created(Dev *d, const DWORD *code, VS **out) {
     if (old != variants.end()) { old->second.shader->Release(); variants.erase(old); }
     size_t size = CodeSize(code);
     auto hash = Hash(code, size);
-    int uv;
-    unsigned stage = 5;
-    switch (hash) {
-        case 0x0ca2abffa9124820ull: uv = 1; stage = 0; break; // depth and shadows
-        case 0x4868d660a259817full: uv = 2; stage = 0; break; // motion vectors
-        case 0xf6dacb6c4c91295aull:
-        case 0xf8eb9727c50faf1cull:
-        case 0x447b35cb28337313ull: uv = 3; break; // the last one blends two layers, like the next
-        case 0xa2203c633434dfd2ull: // unfogged foliage, including the port shrubs
-        case 0xaad494eb069b9926ull:
-        case 0x8f2311105e39d40cull: uv = 2; break;
-        default: return hr;
-    }
+    auto rule = Rules::Find(Rules::kWind, hash);  // shaders\effects.def
+    if (!rule) return hr;
+    int uv = rule->a;
+    unsigned stage = rule->b;
     if (g_dump) WriteAll(g_root + "dump\\" + Hex(hash) + ".vso", code, size);
     auto vs = Bend(d, code, size / 4, uv);
-    if (vs) variants[*out] = {vs, stage};
+    if (vs) variants[*out] = {vs, stage, hash};
     Log("wind %s %s", Hex(hash).c_str(), vs ? "ready" : "unavailable");
     return hr;
 }
@@ -192,6 +183,7 @@ template<class Draw> static HRESULT Apply(Dev *d, Draw draw) {
         original->Release();
         return draw();
     }
+    Rules::Hit(Rules::kWind, it->second.hash);
     float power = edge == Ui::Bottom ? strength * .60f : strength;
     // UV weight, spatial frequencies, wave phases and amplitude, polynomial constants.
     float params[16][4] = {

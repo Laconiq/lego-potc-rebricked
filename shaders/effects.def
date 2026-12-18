@@ -7,6 +7,9 @@
 // REPLACE(pixel shader, file)     the shader is replaced by shaders/<file>.hlsl, compiled as ps_2_0
 // THIN(pixel shader)              material of HD leaves and sails: its draws are tagged so that light passes through
 //                                 them. Only for a material audited to use c48.x for the character bit alone.
+// WIND(vertex shader, uv, stage)  foliage that bends in the wind: the input register holding the leaf UV in that
+//                                 shader (v<uv>), and the texture stage where the leaf texture is bound (5: colour,
+//                                 0: depth, shadow and motion passes). Applies to shaders the game creates afterwards.
 
 REPLACE(c096e9990c669669, bloom_cut)	// the game's bloom extraction: black, our bloom starts from the final image
 REPLACE(bd5ec76c350b0c3e, depth_copy)	// downsized copy for the depth blur: clamped, flames no longer bleed into halos
@@ -22,3 +25,12 @@ THIN(4a5d20db991eadda)
 THIN(ddf74d03a305a606)
 THIN(f133c919349cbb97)
 THIN(d6de0ac8275c5567)
+
+WIND(0ca2abffa9124820, 1, 0)	// depth and shadows
+WIND(4868d660a259817f, 2, 0)	// motion vectors
+WIND(f6dacb6c4c91295a, 3, 5)
+WIND(f8eb9727c50faf1c, 3, 5)
+WIND(447b35cb28337313, 3, 5)	// blends two layers, like the next three
+WIND(a2203c633434dfd2, 2, 5)	// unfogged foliage, including the port shrubs
+WIND(aad494eb069b9926, 2, 5)
+WIND(8f2311105e39d40c, 2, 5)
