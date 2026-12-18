@@ -15,6 +15,7 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | 1 | Geometry: B and C loaded inside A's level, each cut to its own ground | done: A's tech `.led` lists B's and C's scenes |
 | 2 | Collision: one ground (`*_terr.dno`) | done: B's and C's ground scenes are listed too, the player stands on both |
 | 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | doors done: the player walks from A into B and C; the rest to check |
+| 3b | Camera: one rail set for the three zones | done |
 | 4 | Scripts, AI, characters (`ai.pak`, `.scp`, `*_ai.led`) | to do |
 | 5 | The same for the Freeplay variants, then the release patcher | to do |
 
@@ -190,6 +191,26 @@ The level logic (`hub_a_tech.git`) names `BSTART_Day` and `Bstart_Night`, which 
 five u32 counts (vertices, boxes, faces, ?, ?), the vertices (x y z floats, sorted by x), the faces (four u16 vertex
 indices, a u16 of flags; a triangle repeats an index), then boxes of faces (min x y z + u32, max x y z + u32). In A: 2897
 vertices, 2489 faces, at 0x18d. `seamless_patch.ground()` finds them in any zone; `move_vertices()` edits them.
+
+## Camera
+
+A level has **one** camera scene (world `+0x38`, passed to `0x69e290`). Declaring B's and C's `_tech_cam` scenes in
+the `.led` as well makes the game keep the last one: the camera then works in C and breaks in A and B. So the rails are
+merged into A's camera scene.
+
+The rails are splines named `Sock_<role>_<NN>` (roles `A`, `B`, `Cam`, `Mid`, and in B also `a`-`d`, `left`, `right`);
+`NN` is the sock, whose settings are the `sock_start NN` ... `sock_end` block of the zone's `_tech.txt`. A uses sock 01, B
+01, 02, 03, 05, 10 and 11, C 01 and 02. `seamless_patch.merge_cams()` adds B's splines as 21-31 and C's as 41-42 to A's
+camera scene, and `merge_socks()` appends their settings blocks to A's `_tech.txt` with the same numbers.
+
+Camera scene format (`*_tech_cam_nxg.gsc`, big-endian): the file's first u32 is its size minus the 132 bytes of the
+META trailer (whose last 8 bytes are the export date, twice); `LBTN`, u32 version, u32 table size, the zero-terminated
+names (first `default_string`); u32 1; `HGXT`, u32 7, three u32 0, u32 spline count, then per spline u32 offset of its
+name in the table, u32 point count, the points (x y z floats). Rebuilding each of the three files gives back the same
+bytes.
+
+Checked in game: the camera follows the player in A, B and C, and continuously from the pier through the gate into
+B's plaza (no cut, no fade).
 
 ## Prototype: two worlds drawn together
 
