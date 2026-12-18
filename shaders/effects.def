@@ -5,6 +5,20 @@
 // in a level.
 //
 // REPLACE(pixel shader, file)     the shader is replaced by shaders/<file>.hlsl, compiled as ps_2_0
+// THIN(pixel shader)              material of HD leaves and sails: its draws are tagged so that light passes through
+//                                 them. Only for a material audited to use c48.x for the character bit alone.
 
 REPLACE(c096e9990c669669, bloom_cut)	// the game's bloom extraction: black, our bloom starts from the final image
 REPLACE(bd5ec76c350b0c3e, depth_copy)	// downsized copy for the depth blur: clamped, flames no longer bleed into halos
+
+THIN(0bb45b9858d32f4c)
+THIN(ce402373c203a5fe)
+THIN(eb82cb741cec0fcb)
+THIN(ee1ff177311e208e)
+THIN(eb1dafc3902f32fe)
+THIN(b432a11b4ac19150)
+THIN(6215e64c8f747bff)
+THIN(4a5d20db991eadda)
+THIN(ddf74d03a305a606)
+THIN(f133c919349cbb97)
+THIN(d6de0ac8275c5567)
