@@ -30,6 +30,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   sepia, warm, cool, vivid or faded), adjust brightness, background blur around the nearest character and a vignette,
   then take the shot with a controller or the keyboard. Pictures are saved without the menu, at the full rendering
   resolution, in Pictures, LEGO Pirates Rebricked. Leaving puts you back in the pause menu, the game exactly where it was.
+- **Free camera** in photo mode: move, turn and raise the view around the game's own camera, with the sticks
+  and shoulder buttons, or the keyboard and the mouse. One button puts it back.
 
 ## 0.10.0 (2026-12-17)
 

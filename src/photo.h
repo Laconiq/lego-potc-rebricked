@@ -1,7 +1,8 @@
 // Photo mode: last line of the pause menu. The game stays paused and draws its scene live, without the menu or the HUD
 // (g_photo, wide.h). A small panel sets a filter, the brightness, a depth of field focused on the center of the image and a
 // vignette; the photo is the image before the interface, at the internal resolution (up to 200 % of the screen), saved as
-// PNG in Pictures\LEGO Pirates Rebricked. Meanwhile the game sees released controls, until every button and key is up again.
+// PNG in Pictures\LEGO Pirates Rebricked. A free camera moves around the game's view. Meanwhile the game sees released
+// controls, until every button and key is up again.
 #pragma once
 #include <shlobj.h>
 #include <wincodec.h>
@@ -111,9 +112,55 @@ static void Capture(Dev *d, IDirect3DTexture9 *img, UINT w, UINT h) {
     if (!Save(d, C.s)) { result = 2; resultAt = GetTickCount(); }
 }
 
+// --- free camera. The game calls a function on each camera once it is placed (camera.sway_hook, see menu.h); in photo mode
+// that is ours, and it replaces the main camera's matrix: rows right, up, forward, then the position. The game rebuilds the
+// camera from its own state at every frame, so the view comes back as soon as we stop.
+static const float kReach = 8;           // how far from the game's camera, in world units (it stands about 2.6 from the player)
+static DWORD camSlot;                    // the function the game had there, put back when photo mode closes
+static bool camHooked;
+static std::atomic<bool> camSet;         // false: take the game's camera again at the next call
+static float camHome[3], camPos[3], camYaw, camPitch;
+static void __cdecl Camera(void *a, BYTE *cam) {
+    if (!on || lastViews != 1 || cam != *(BYTE **)0xf79308) { if (camSlot) ((void(__cdecl *)(void *, BYTE *))camSlot)(a, cam); return; }
+    float *m = (float *)(cam + 0xc0);
+    if (!camSet) {
+        memcpy(camHome, m + 12, sizeof camHome); memcpy(camPos, camHome, sizeof camPos);
+        camYaw = atan2f(m[8], m[10]); camPitch = asinf(max(-1.f, min(1.f, m[9])));
+        camSet = true;
+    }
+    float f[3] = {cosf(camPitch) * sinf(camYaw), sinf(camPitch), cosf(camPitch) * cosf(camYaw)};
+    float n = sqrtf(f[0] * f[0] + f[2] * f[2]), r[3] = {f[2] / n, 0, -f[0] / n};
+    float u[3] = {f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]};
+    for (int i = 0; i < 3; i++) m[i] = r[i], m[4 + i] = u[i], m[8 + i] = f[i], m[12 + i] = camPos[i];
+    // The view is then built towards the point the camera looks at (+0x130, and +0x13c that follows it): put it ahead.
+    for (int t : {0x130, 0x13c}) for (int i = 0; i < 3; i++) ((float *)(cam + t))[i] = camPos[i] + f[i] * 3;
+}
+static void CameraHook(bool want) {
+    auto &slot = *(DWORD *)0xf7f630;
+    if (want && !camHooked) { camSlot = slot; slot = (DWORD)&Camera; camHooked = true; camSet = false; }
+    if (!want && camHooked) { if (slot == (DWORD)&Camera) slot = camSlot; camHooked = false; }
+}
+// Moves the free camera by the sticks and the keyboard: move (x, z: along the view, flat), rise (y), turn (yaw, pitch).
+static void CameraMove(float mx, float my, float mz, float yaw, float pitch) {
+    if (!camSet) return;
+    camYaw += yaw; camPitch = max(-1.4f, min(1.4f, camPitch + pitch));
+    float s = sinf(camYaw), c = cosf(camYaw), p[3] = {camPos[0] + mx * c + mz * s, camPos[1] + my, camPos[2] - mx * s + mz * c};
+    float d[3] = {p[0] - camHome[0], p[1] - camHome[1], p[2] - camHome[2]}, l = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    for (int i = 0; i < 3; i++) camPos[i] = l > kReach ? camHome[i] + d[i] * kReach / l : p[i];
+}
+// The keys at the places of W, A, S, D, Q, E and R on a US keyboard, whatever the layout (ZQSD... on AZERTY).
+enum { K_FWD, K_LEFT, K_BACK, K_RIGHT, K_DOWN, K_UP, K_RESET, KEYS };
+static int KeyAt(int k) {
+    static const UINT sc[KEYS] = {0x11, 0x1e, 0x1f, 0x20, 0x10, 0x12, 0x13};
+    UINT vk = MapVirtualKeyW(sc[k], MAPVK_VSC_TO_VK);
+    return vk ? (int)vk : "WASDQER"[k];
+}
+static std::string KeyName(int k) { int vk = KeyAt(k); return std::string(1, vk >= 'A' && vk <= 'Z' || vk >= '0' && vk <= '9' ? (char)vk : "WASDQER"[k]); }
+
 // --- controls, read at each Present
 static void Leave() {
     on = false; g_photo = g_noHud = false; Clock::Set(1);  // the menu takes a new copy of the scene (wide.h)
+    CameraHook(false);
     Log("photo mode: off");
 }
 static void Frame(Dev *d, bool focus) {
@@ -129,24 +176,27 @@ static void Frame(Dev *d, bool focus) {
     if (enter.exchange(false)) {
         // The game's clock stops, the world with it; g_photo has the scene drawn live instead of the menu's still copy.
         on = true; row = 0; hidden = false; g_photo = g_noHud = true; Pads::mute = Input::mute = muted = true; result = 0; before = ~0; Clock::Set(0);
+        CameraHook(true);
         Log("photo mode: on");
     }
     if (on && !IsPaused()) Leave();
     // What is held now: the game's controllers (pads.h), and the keyboard while the window has focus.
-    WORD b = 0; float lx = 0, ly = 0;
-    for (auto &p : Pads::held) {
-        unsigned long long v = p; b |= (WORD)v;
-        float x = (short)(WORD)(v >> 16) / 32767.f, y = (short)(WORD)(v >> 32) / 32767.f;
-        if (fabsf(x) > fabsf(lx)) lx = x;
-        if (fabsf(y) > fabsf(ly)) ly = y;
+    WORD b = 0; float lx = 0, ly = 0, rx = 0, ry = 0;
+    auto most = [](float &to, float v) { if (fabsf(v) > fabsf(to)) to = v; };
+    for (int i = 0; i < 4; i++) {
+        unsigned long long v = Pads::held[i]; unsigned w = Pads::heldRight[i]; b |= (WORD)v;
+        most(lx, (short)(WORD)(v >> 16) / 32767.f); most(ly, (short)(WORD)(v >> 32) / 32767.f);
+        most(rx, (short)(WORD)w / 32767.f); most(ry, (short)(WORD)(w >> 16) / 32767.f);
     }
     auto key = [&](int vk) { return focus && (GetAsyncKeyState(vk) & 0x8000) != 0; };
-    enum { UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, SHOOT = 16, HIDE = 32, BACK = 64 };
-    int pad = (b & XINPUT_GAMEPAD_DPAD_UP || ly > .5f ? UP : 0) | (b & XINPUT_GAMEPAD_DPAD_DOWN || ly < -.5f ? DOWN : 0) |
-              (b & XINPUT_GAMEPAD_DPAD_LEFT || lx < -.5f ? LEFT : 0) | (b & XINPUT_GAMEPAD_DPAD_RIGHT || lx > .5f ? RIGHT : 0) |
-              (b & XINPUT_GAMEPAD_A ? SHOOT : 0) | (b & XINPUT_GAMEPAD_Y ? HIDE : 0) | (b & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START) ? BACK : 0);
+    enum { UP = 1, DOWN = 2, LEFT = 4, RIGHT = 8, SHOOT = 16, HIDE = 32, BACK = 64, RESET = 128 };
+    // The panel takes the directional pad and the arrows; the sticks, the shoulder buttons and the letters move the camera.
+    int pad = (b & XINPUT_GAMEPAD_DPAD_UP ? UP : 0) | (b & XINPUT_GAMEPAD_DPAD_DOWN ? DOWN : 0) | (b & XINPUT_GAMEPAD_DPAD_LEFT ? LEFT : 0) |
+              (b & XINPUT_GAMEPAD_DPAD_RIGHT ? RIGHT : 0) | (b & XINPUT_GAMEPAD_A ? SHOOT : 0) | (b & XINPUT_GAMEPAD_Y ? HIDE : 0) |
+              (b & (XINPUT_GAMEPAD_B | XINPUT_GAMEPAD_START) ? BACK : 0) | (b & XINPUT_GAMEPAD_X ? RESET : 0);
     int kb = (key(VK_UP) ? UP : 0) | (key(VK_DOWN) ? DOWN : 0) | (key(VK_LEFT) ? LEFT : 0) | (key(VK_RIGHT) ? RIGHT : 0) |
-             (key(VK_RETURN) || key(VK_SPACE) ? SHOOT : 0) | (key('H') ? HIDE : 0) | (key(VK_ESCAPE) || key(VK_BACK) ? BACK : 0);
+             (key(VK_RETURN) || key(VK_SPACE) ? SHOOT : 0) | (key('H') ? HIDE : 0) | (key(VK_ESCAPE) || key(VK_BACK) ? BACK : 0) |
+             (key(KeyAt(K_RESET)) ? RESET : 0);
     int now = pad | kb;
     static DWORD since;
     int pressed = now & ~before;
@@ -163,6 +213,26 @@ static void Frame(Dev *d, bool focus) {
     if (pressed & BACK) { Leave(); return; }
     if (pressed & HIDE) hidden = !hidden;
     if (pressed & SHOOT) shoot = true;
+    if (pressed & RESET) camSet = false;
+    // The camera, in real time: the game's clock is stopped.
+    static DWORD last; DWORD t = GetTickCount(); float dt = min(.1f, (t - last) / 1000.f); last = t;
+    auto dead = [](float v) { return fabsf(v) < .2f ? 0 : (v - (v > 0 ? .2f : -.2f)) / .8f; };
+    float mx = dead(lx), mz = dead(ly), my = (b & XINPUT_GAMEPAD_RIGHT_SHOULDER ? 1.f : 0) - (b & XINPUT_GAMEPAD_LEFT_SHOULDER ? 1.f : 0);
+    float yaw = dead(rx) * 1.8f * dt, pitch = dead(ry) * 1.4f * dt;
+    if (mx || mz || my || yaw || pitch) keys = false;  // the hints follow what was used last
+    float kx = (key(KeyAt(K_RIGHT)) ? 1.f : 0) - (key(KeyAt(K_LEFT)) ? 1.f : 0), kz = (key(KeyAt(K_FWD)) ? 1.f : 0) - (key(KeyAt(K_BACK)) ? 1.f : 0),
+          ky = (key(KeyAt(K_UP)) ? 1.f : 0) - (key(KeyAt(K_DOWN)) ? 1.f : 0);
+    if (kx || ky || kz) keys = true, mx += kx, my += ky, mz += kz;
+    // The mouse turns the camera while its right button is held.
+    static POINT was; static bool dragging;
+    if (key(VK_RBUTTON)) {
+        POINT c; GetCursorPos(&c);
+        if (dragging) yaw += (c.x - was.x) * .004f, pitch -= (c.y - was.y) * .004f;
+        was = c; dragging = keys = true;
+    } else dragging = false;
+    float speed = 2.5f * dt;
+    CameraMove(max(-1.f, min(1.f, mx)) * speed, max(-1.f, min(1.f, my)) * speed, max(-1.f, min(1.f, mz)) * speed, yaw, pitch);
+    if (hidden) return;  // the panel only answers while it shows
     if (pressed & UP) row = (row + ROWS - 1) % ROWS;
     if (pressed & DOWN) row = (row + 1) % ROWS;
     if (pressed & (LEFT | RIGHT)) {
@@ -202,6 +272,11 @@ static void Overlay() {
         std::string hint = keys ? std::string(tKeyEnter()) + ": " + tTakePhoto() + "   H: " + tHideHelp() + "   " + tKeyEsc() + ": " + back
                                 : std::string("[[JUMP]] ") + tTakePhoto() + "   [[TAG]] " + tHideHelp() + "   [[SPECIAL]] " + back;
         Text(hint, x, y - dy * (ROWS + 1.6f), .8f, 0xd0, 0xd0, 0xd0);
+        std::string move = KeyName(K_FWD) + KeyName(K_LEFT) + KeyName(K_BACK) + KeyName(K_RIGHT);
+        hint = keys ? move + ", " + tMouseRight() + ": " + tCamera() + "   " + KeyName(K_DOWN) + " / " + KeyName(K_UP) + ": " + tHeight() + "   " +
+                          KeyName(K_RESET) + ": " + tResetCamera()
+                    : std::string(tSticks()) + ": " + tCamera() + "   [[L1]] [[R1]] " + tHeight() + "   [[ACTION]] " + tResetCamera();
+        Text(hint, x, y - dy * (ROWS + 2.4f), .8f, 0xd0, 0xd0, 0xd0);
     }
     Text(".", .985f, .985f, .5f, 0, 0, 0);
 }

@@ -115,8 +115,8 @@ action.GiveItem	0x953ad0	code
 action.TriggerAutoSave	0x9530f0	code
 #
 # --- camera
-camera	0xf79308	ptr	main camera: +0xc0 matrix (4x4, position at +0xf0), +0x244 idle time, +0x248 / +0x24c random angles when idle
-camera.sway_hook	0xf7f630	u32	function called every frame on the camera, 0x42cbb0; skipped when null
+camera	0xf79308	ptr	main camera: +0xc0 matrix (4x4, position at +0xf0), +0x130 point looked at (the view is built from the position towards it, the matrix's rows do not count), +0x13c a copy of it, +0x244 idle time, +0x248 / +0x24c random angles when idle; +0x70, +0xb0, +0x124, +0x154 hold the position too. Rebuilt every frame, also when paused if the scene is drawn
+camera.sway_hook	0xf7f630	u32	function called every frame on the camera, cdecl(?, camera), after it is placed and before the view is built: 0x42cbb0; skipped when null. Photo mode's free camera goes through it (src/photo.h)
 camera.sway	0x42cbb0	code	adds three sines to the camera position, 3 to 4 times wider with cam_wobble
 camera.look	0x7fb9a0	code	right stick, then random angles after 10 s without playing (0x7fc1d2)
 exposure.views	0xf27074	f32	5 views, 12 bytes each: exposure in use, exposure being adapted, third float not identified; the main view is the second one. Adapts with the game's clock, stays put when it stops

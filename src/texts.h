@@ -278,3 +278,15 @@ static constexpr Tx tPictures{"Pictures", "Images", "Bilder", "Imágenes", "Imma
                               "Imagens", "Afbeeldingen"};
 static constexpr Tx tKeyEnter{"Enter", "Entrée", "Eingabe", "Intro", "Invio", "Enter", "Enter", "Enter", "Enter", "Enter", "Enter", "Enter", "Enter"};
 static constexpr Tx tKeyEsc{"Esc", "Échap", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc"};
+static constexpr Tx tCamera{"Camera", "Caméra", "Kamera", "Cámara", "Telecamera", "Kamera", "Камера", "Kamera", "Kamera", "Kamera", "Kamera",
+                            "Câmera", "Camera"};
+static constexpr Tx tHeight{"Height", "Hauteur", "Höhe", "Altura", "Altezza", "Højde", "Высота", "Výška", "Wysokość", "Höjd", "Høyde", "Altura",
+                            "Hoogte"};
+static constexpr Tx tResetCamera{"Reset", "Réinitialiser", "Zurücksetzen", "Restablecer", "Ripristina", "Nulstil", "Сбросить", "Obnovit", "Przywróć",
+                                 "Återställ", "Tilbakestill", "Redefinir", "Herstellen"};
+// The words of the game's own hints for the sticks
+static constexpr Tx tSticks{"Sticks", "Sticks", "Sticks", "Sticks", "Levette", "Styrepinde", "Мини-джойстики", "Páčky", "Drążki", "Styrspakar",
+                            "Styrespaker", "Analógicos", "Sticks", nullptr, nullptr, "Joysticks"};
+static constexpr Tx tMouseRight{"Right mouse button", "Clic droit", "Rechte Maustaste", "Botón derecho del ratón", "Tasto destro del mouse",
+                                "Højre museknap", "Правая кнопка мыши", "Pravé tlačítko myši", "Prawy przycisk myszy", "Höger musknapp",
+                                "Høyre museknapp", "Botão direito do mouse", "Rechtermuisknop", nullptr, nullptr, "Botón derecho del mouse"};
