@@ -18,7 +18,7 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | 3b | Camera: one rail set for the three zones | done |
 | 4 | Scripts, AI, characters (`.scp`, `*_ai.led`) | characters, creatures and rooms of B and C merged; done |
 | 5 | The same for the Freeplay variants (the night harbor) | done |
-| 6 | Release: clipping and lift out of the dev-only code, patcher | to do |
+| 6 | Release: clipping and lift in every build | done; shipping `PATCH.DAT` with the mod is still to decide |
 
 Each step is checked in game before the next one. Record every finding here as it comes, and dead ends too.
 
@@ -120,7 +120,7 @@ Results, all through `remaster/PATCH.DAT`:
 
 Each zone's scene also holds stand-ins of its neighbors (B's scene has a green hill over A's pier). The mod tags every
 geometry buffer with the scene file being read when it is created (hook on `0x472400`, the archive lookup) and cuts each
-zone to its own ground with clip planes (`seam on`): B inside its area, C east of x 3.4, A outside both.
+zone to its own ground with clip planes (on by itself; `seam off` shows the zones uncut): B inside its area, C east of x 3.4, A outside both.
 
 ## The answer: the tech `.led` lists the level's scenes
 
@@ -539,6 +539,22 @@ main scene, lighting, AI files and scripts, settings) and shares the day level's
   Freeplay scenes are tagged like the day ones.
 
 Checked in game: day and night, the pier, B's plaza and C's hill at the same points, with their walkers.
+
+## In the released mod
+
+The drawing half lives in `src/seamless.h` and is in every build; only the `seam ...` commands, the free camera, the
+file log and the two-world prototype are development code.
+
+- **It turns itself on.** At the first device the mod hooks the game's path hash (`0x472400`, checked by signature:
+  another exe is left alone). A buffer created while B's or C's scene file is read is tagged with its zone, **only
+  when the level being loaded (`0xf76548`) is 2 or 3**, `Hub_A` or its night: in a game without the archive those
+  files are the levels `Hub_B` and `Hub_C`, and tagging them would cut holes in the pier once back in `Hub_A`.
+  The merge is on when the level played is 2 or 3 and B has tagged buffers; it is checked once a frame.
+- **Without `remaster\PATCH.DAT` nothing changes**: nothing is tagged, no draw is touched. Checked in game by
+  visiting the original `Hub_B` then `Hub_A`.
+- **Still to decide: how the archive reaches the player.** `tools/seamless_patch.py` builds it from the player's own
+  game files (52 MB, 17 of them a plain copy of the pier's tech scene for the night level). `tools/package.py` does
+  not ship it yet.
 
 ## Level logic: `<zone>_tech.git`
 

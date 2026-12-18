@@ -312,6 +312,9 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 Code is there, but not validated yet. An entry moves up to "Unreleased" once finished and checked in game.
 
+- **One harbor**: the pier, the governor's mansion and the fort are a single place, by day and by night. Walk
+  through either gate without a door, a fade or a loading screen: the camera follows, and the characters, animals,
+  cannons and spyglass of all three are there together. The tavern keeps its door.
 - **Recent controllers**: the game can read the inputs of a DualSense and of Xbox One and Series controllers, with
   detection during play.
 - **Button prompts and control guides**: HD Xbox Series and DualSense icons, in the colors of each controller's buttons
