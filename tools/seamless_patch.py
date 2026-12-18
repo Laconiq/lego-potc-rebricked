@@ -19,6 +19,8 @@ Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
 - hub_a/tech/legosets.txt: the prefab sets and critters B and C load, so their gizmos can be built.
 - hub_a_tech.txt also gets B's `Cannon` lines and C's `Spyglass` line, and spellitcontrollers.txt the gold brick
   prices of B's and C's builds.
+- hub_a.txt: C's resident characters (shark, fisherman, bottle ships) and B's and C's animset and surface lines;
+- hub_a_ai_graph.led: the three walking graphs in one;
 - hub_a_ai.led and hub_a/ai/*: B's and C's locators, sets, areas, creatures, links and wanders join A's, their
   colliding names suffixed _B / _C; level.scp gets their rooms and setup actions, party.scp and playercontrol.scp their
   states, and their own scripts are copied (merge_ai).
@@ -605,6 +607,29 @@ def scp_rename(t, names):
     return t
 
 
+def merge_ai_graph(base, others):
+    """A's walking graph (hub_a_ai_graph.led) with those of others = [(file, dy)]. The file holds one ConvexGraph: its
+    vertices, and convex nodes that name their corners by vertex index (V2Verts) and their neighbors by node index
+    (an edge's Destination Save Index; a node's Save Index is its place in the list, an edge's MinIndex and MaxIndex are
+    vertex indices). A zone's vertices and nodes are appended, every index moved by what the graph already holds.
+    The zones' graphs do not touch: no walker crosses a gate. Without its zone's graph a room spawns nobody."""
+    out = led.Led(base)
+    g = out.objects('ConvexGraph')[0]
+    for data, dy in others:
+        h = led.Led(data).objects('ConvexGraph')[0]
+        nv, nn = len(g['Vertices']), len(g['Nodes'])
+        g['Vertices'] += [[x, y + dy, z] for x, y, z in h['Vertices']]
+        for n in h['Nodes']:
+            assert not n['Links'], 'a graph link: indices to move'
+            n['V2Verts'] = [i + nv for i in n['V2Verts']]
+            n['Save Index'] += nn
+            for e in n['Edges']:
+                e['MinIndex'] += nv; e['MaxIndex'] += nv; e['Destination Save Index'] += nn
+            g['Nodes'].append(n)
+    g['Vertices Count'] = len(g['Vertices'])
+    return out.write()
+
+
 def merge_ai(zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
     """A's characters and animals with those of B and C: {archive path: content}.
 
@@ -613,6 +638,7 @@ def merge_ai(zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
       `ModHubCharacters` module (CreateRooms), which spawns the walkers of each place;
     - ai/<name>.scp and ai/script.txt: the scripts only they have. A script of the game's common folder (scripts/)
       that names a renamed object is copied under its name with the zone's suffix, and the zone's rooms use the copy;
+    - hub_a_ai_graph.led: their walking graphs (merge_ai_graph);
     - ai/party.scp and ai/playercontrol.scp: A's, with C's bonus board (Level.StartBoard 5) and B's extra party states.
     The game reads these scripts as text: ai.pak, which holds them compiled, is not needed for them."""
     folder = 'levels/hub/hub_%s/ai/'
@@ -664,16 +690,34 @@ def merge_ai(zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
             ours = ''.join(l + '\r\n' for l in consts) + ours
             if mine == 0: party = ours
             else: control = ours
+    graph = 'levels/hub/hub_%s/hub_%s_ai_graph.led'
+    files[graph % ('a', 'a')] = merge_ai_graph(dat.load(graph % ('a', 'a')), [(dat.load(graph % (z, z)), dy) for z, _, dy in zones])
     files.update({'levels/hub/hub_a/hub_a_ai.led': led_file, folder % 'a' + 'level.scp': level,
                   folder % 'a' + 'script.txt': '\r\n'.join(listed) + '\r\n',
                   folder % 'a' + 'party.scp': party, folder % 'a' + 'playercontrol.scp': control})
     return {k: v if isinstance(v, bytes) else v.encode('latin1') for k, v in files.items()}
 
 
+def level_settings(base, others):
+    """A's level settings (hub_a.txt) with the lines only B's and C's have among those that load or switch something:
+    `character "<type>" resident` (C's shark, fisherman and the twenty-one bottle ships of its minikit shelf: a creature
+    whose type is not resident is not created), `animset` and the `surface` rules of the red-hat shop floors."""
+    lines = base.decode('latin1').split('\r\n')
+    have = {l.strip().lower() for l in lines}
+    add = []
+    for other in others:
+        for l in other.decode('latin1').split('\r\n'):
+            if l.strip().lower().startswith(('character ', 'animset ', 'surface ')) and l.strip().lower() not in have:
+                add.append(l); have.add(l.strip().lower())
+    at = next(i for i, l in enumerate(lines) if l.lower().startswith('farclip'))
+    return '\r\n'.join(lines[:at] + add + lines[at:]).encode('latin1')
+
+
 def build_files():
     """{archive path: content} of every file the patch replaces."""
     return merge_ai() | {
         'levels/levels.txt': levels_txt(dat.load('levels/levels.txt')),
+        'levels/hub/hub_a/hub_a.txt': level_settings(dat.load('levels/hub/hub_a/hub_a.txt'), [dat.load('levels/hub/hub_b/hub_b.txt'), dat.load('levels/hub/hub_c/hub_c.txt')]),
         'levels/hub/hub_a/tech/hub_a_tech.led': led.add_scenes(dat.load('levels/hub/hub_a/tech/hub_a_tech.led'), scenes()),
         'levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc': merge_cams(dat.load('levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc'), [
             (lift_cam(dat.load('levels/hub/hub_b/tech/hub_b_tech_cam_nxg.gsc'), B_LIFT), 20), (dat.load('levels/hub/hub_c/tech/hub_c_tech_cam_nxg.gsc'), 40)]),

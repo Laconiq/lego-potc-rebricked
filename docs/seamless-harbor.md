@@ -16,7 +16,7 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | 2 | Collision: one ground (`*_terr.dno`) | done: B's and C's ground scenes are listed too, the player stands on both |
 | 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | doors done: the player walks from A into B and C; the rest to check |
 | 3b | Camera: one rail set for the three zones | done |
-| 4 | Scripts, AI, characters (`.scp`, `*_ai.led`) | characters, creatures and rooms of B and C merged; walking graph (`_ai_graph.led`) and Freeplay to do |
+| 4 | Scripts, AI, characters (`.scp`, `*_ai.led`) | characters, creatures and rooms of B and C merged; Freeplay to do |
 | 5 | The same for the Freeplay variants, then the release patcher | to do |
 
 Each step is checked in game before the next one. Record every finding here as it comes, and dead ends too.
@@ -423,7 +423,13 @@ What ruled out the rest, to save the next reader the same tests: the patch witho
 AI files or without the `levels.txt` change stays dry; hiding B's or C's scenes or tech scenes stays dry; leaving every
 zone uncut stays dry. Only the merged `.led` (three scenes) mattered, which pointed at the draw order.
 
-Still open: B's sea is drawn 0.14 lower than A's and C's, since it is baked in B's scene and moves with B's lift.
+**The three sheets must meet exactly.** Elsewhere each zone is drawn a little past its cut (`overlap`) and B is
+lowered by 0.14. For the sea both showed: a lighter band along every cut, where two sheets of transparent water were
+drawn one over the other, and a step at B's. A draw with a water shader is now cut with no overlap and never lowered.
+
+One sheet for the whole harbor does not work (`seam sea <zone>` draws that zone's sea uncut and hides the others, to
+see it): C's leaves the bay south of the pier dry, A's has no shore line around C's islet and is drawn before C's sea
+bed. Seen from far above with the free camera a slight change of tint remains at C's cut; not from the game's camera.
 
 ## AI: characters, creatures and their rooms
 
@@ -468,11 +474,29 @@ Appending B's and C's objects to A's lists means shifting every index by the num
 (`SaveID`, set indices, link ends, creature locators) and lowering B's y by 0.14. Merged: 373 locators, 32 sets, 21
 areas, 7 creatures, 97 links, 15 wanders.
 
-Not merged: `<zone>_ai_graph.led` (one `ConvexGraph` object: vertices, nodes, edges with save indices; it round-trips
-through `led.py`), so characters of B and C find their way with A's graph only; and `hub_x.led`, `_lighting.led`,
-`_audio.led` (lights, sounds, crawly splines and spawners), whose objects have another header that the reader does not
-decode yet. The level settings `hub_b.txt` / `hub_c.txt` (`character "..." resident`, `surface ...`) are not merged
-either.
+**`<zone>_ai_graph.led`, the walking graph, is needed too**: without its zone's graph a room spawns nobody (B's
+plaza stayed empty with every room and locator merged). The file holds one `ConvexGraph` object: `Vertices`, then
+`Nodes` (`V2Verts` = its corners as vertex indices, `Save Index` = its place in the list, `Edges` with `MinIndex` /
+`MaxIndex` as vertex indices and `Destination Save Index` as the neighbor node, `Links`, empty in the three harbor
+files). `merge_ai_graph()` appends B's and C's vertices and nodes with every index shifted (2379 vertices, 969 nodes).
+The three graphs do not touch, so no walker crosses a gate.
+
+Walkers come and go: judge a room after a minute in its place, not on one capture. With 25 rooms in one level a place
+holds fewer walkers at a time than in the original zone.
+
+**Level settings (`hub_x.txt`)**: `character "<type>" resident` lines load a character type with the level. C lists
+the shark, the fisherman of the far island and the 21 bottle ships of its minikit shelf; `level_settings()` adds them
+to A's file with B's and C's `animset` and `surface` lines.
+
+Not merged: `hub_x.led`, `_lighting.led`, `_audio.led` (lights, sounds, crawly splines and spawners), whose objects
+have another header that the reader does not decode yet.
+
+**Ships are creatures that walk.** The galleon of room `#Galleon` (C) spawns at (42.6, -0.17, 22.6) and walks to
+(-30, -0.17, 26.9) with `GoToLocator walk`; A's ground has a flat lane at -0.17 out there (its faces beyond z 20,
+which `cut_ground` keeps), B's and C's only their deep floor at -0.99.
+
+A board of the pier (film boards, level map) opens when the player is put next to it with `game.py tp`, and stays
+open in every later capture: keep test points away from them, and look at each capture.
 
 ## What a level looks up
 
@@ -487,10 +511,10 @@ exist and are skipped. Not merged yet, per zone B and C:
 | What | Files | Plan |
 |---|---|---|
 | placed objects | `hub_b.led`, `hub_b_lighting.led`, `hub_b_audio.led`, `tech\*_anim.led`, `_flow.led`, `_ai.led` | append their objects to A's (`tools/led.py`), adding class definitions A lacks |
-| characters and their paths | `hub_b_ai.led`, `ai\*.scp`, `ai\script.txt` merged (see "AI"); `hub_b_ai_graph.led` | graph to merge |
+| characters and their paths | `hub_b_ai.led`, `hub_b_ai_graph.led`, `ai\*.scp`, `ai\script.txt` | merged (see "AI") |
 | gizmos | `tech\hub_b_tech.giz`: obstacles, blowups, spell-it, ledges, teleport, ladders, pickups, doors | merge section by section (each: u32 name length, name, u32 size, payload starting with version and count) |
 | level logic | `tech\hub_b_tech.git` | to study |
-| settings | `tech\hub_b_tech.txt` (B's cannons, C's spyglass), `legosets.txt`, `spellitcontrollers.txt`: merged; `hub_b.txt`, `hub_c.txt` (residents, surfaces) | append |
+| settings | `tech\hub_b_tech.txt` (B's cannons, C's spyglass), `legosets.txt`, `spellitcontrollers.txt`: and `hub_b.txt`, `hub_c.txt` (residents, surfaces) | merged |
 
 B and C have their geometry, ground, camera, dyno objects (`*_tech.dno`), gizmos, cannons, spyglass and characters.
 

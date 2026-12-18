@@ -252,7 +252,7 @@ Lessons from the harbor that apply to any level merged or edited the same way (d
 - **Live checks in game** (development build): `seam on|off`, `seam noclip <zone> 1` (a zone drawn uncut),
   `seam lift <zone> <dy>`, `seam overlap <d>`, `seam cam x y z yaw pitch` / `seam cam off`, `seam why` (each draw's
   zone and position in `remaster.log`), `seam hide <tag>` (one family of draws not drawn), `seam whole 0|1` and
-  `seam inside <bits>`. `tools/walkto.py` walks through waypoints, steering from the camera read in memory, and says where the player is stuck.
+  `seam inside <bits>`, `seam sea <zone>` (one zone's sea drawn over the whole harbor). `tools/walkto.py` walks through waypoints, steering from the camera read in memory, and says where the player is stuck.
 
 - **A scene added to a level is drawn after the level's own, water included.** An effect that captures the frame "once,
   at the first water draw" then misses everything drawn later: capture again when the scene changes.
