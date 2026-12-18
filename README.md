@@ -291,9 +291,9 @@ unchanged. The photo model refines colors with a 16-pixel margin taken from the 
 interpolated separately. The Direct3D test also checks the format, the level count and the expected pixels of the first
 reduced level.
 
-The cobblestones, the Interceptor's deck and mast, and the Black Pearl's hull use approved color textures from
-`assets/scenery/` at every mip level. This keeps the stone chips, iron nails and wood grain visible at gameplay
-distance. The pack check verifies each complete DDS by SHA-256.
+Tortuga's plaster, the cobblestones, the Interceptor's deck and mast, and the Black Pearl's hull use approved color
+textures from `assets/scenery/` at every mip level. This keeps flaking paint, stone chips, iron nails and wood grain
+visible at gameplay distance. The pack check verifies each complete DDS by SHA-256.
 
 #### Ship timbers
 
