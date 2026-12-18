@@ -290,6 +290,23 @@ with the instance's position, a key that stays the same from one load to the nex
 `level=4` (B's level id) marks objects the game builds at level start rather than read from a scene: dyno objects and
 complex gizmos.
 
+## What the original draws in B: A's beds and plants, under B's plaza
+
+Comparing the original `Hub_B` with the merge at the same spots (the player standing there, the game's camera) showed
+B's plaza bare in the merge: no flower beds, bushes, trees or crates around the mansion. They are **A's** scenery: with
+`seam noclip 1 1` (B drawn whole) nothing came back, with A drawn whole as well everything did, as in the original, and
+lifting B's drawing (`seam lift 1 0.5`) moved B's cobbles, not the hill. So the harbor is built like this: A holds a
+flat copy of B's plaza and, on it, the beds and plants of B's gardens; B is built 0.12-0.16 higher, so its plaza covers
+A's flat copy while A's beds and plants come through it. The cut that removed A inside B's area removed them too.
+
+Now A is drawn inside B's area as well, lowered by B's own lift (a fifth pass, `passLift`): A's copy stays under B's
+plaza and A's gardens sit on it as they do in the original, while the ground at the gate stays level. A's prefab sets
+matter the same way: B's balance posts, cannons and fire come from `levels\builder\*` sets that only B's
+`legosets.txt` loaded (`legosets()` in `tools/seamless_patch.py`).
+
+In the original Hub_B, a player put at (-19.9, -5.2) falls out of the world: B's ground stops at z -5.44 for x -20,
+which is where B's area's second plane is (`seam noclip`, `seam lift` and `seam overlap` change the cut live).
+
 ## What a level looks up
 
 `seam file` lines in the log (development build) list every harbor file the game looks up, in order. For `Hub_A`,
