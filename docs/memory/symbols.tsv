@@ -28,6 +28,19 @@ levels.count	0xf79184	i32	467
 level.find	0x7f1bd0	code	cdecl(name, int *number): row of a level
 level.manager	0xe13fb0	struct	+0xc level asked for, -1 when none
 level.goto	0x7cf680	code	thiscall(level.manager, number, 0): changes level, false if refused
+level.loading	0xf76548	i32	level being loaded, -1 when none; 0xf7654c the next one
+world.free	0x7c7fe0	code	thiscall?(world): frees a world
+world.activate	0x7cb0e0	code	(world): makes it current, adds its scene to scenes.drawn
+world.stream	0x7cadd0	code	(world): every frame, starts loading the zone behind the door the player heads to (0x7c8520), unless no_background_levels
+scenes.drawn	0xf67a14+10	struct	list of the scenes drawn: head +0x24, tail +0x28, count +0x2c; a scene: +0x30 drawn, +0x31 updated, 256 parts at +0x44 (+0x14 not updated, +0x15 not drawn)
+scenes.add	0x66cf90	code	thiscall(scenes.drawn, scene, int), ret 8
+scenes.remove	0x66ac70	code	thiscall(scenes.drawn, scene), ret 4
+scenes.has	0x66ad00	code	thiscall(scenes.drawn, scene): true if listed
+fade.ingame	0xe1a684	i32	fadetype_ingame of stuff/game.txt (5 crossfade); 0xe1a688 fadetype_areachange (6 blackcrossfade)
+fade.active	0xf67824	ptr	transition being played: +8 active, +0x14 alpha of the old image (1 to 0), +0x18 rate, +0x20 type
+archives.open	0x45e030	code	opens upd:\PATCH.DAT, PATCH0.DAT... then GAME.DAT, GAME0.DAT...: the mod maps upd:\ to remaster\
+archives.find	0x472400	code	thiscall(archive, path): binary search of the path hash (FNV-1a, multiplier 0x199933, upper case)
+camera.hook	0xf7f630	ptr	cdecl(ebx, camera) called each frame after the camera matrix (camera+0xc0, rows right, up, forward, position); default 0x42cbb0 sway
 areas	0xf6b1dc	ptr	area rows of 0x1458: +0 folder, +0x40 name, +0xc0 flags (0x10: story level with bricks)
 areas.count	0xf6b1e8	i32	22
 pause.depth	0xdff1c8	i32	above 0 while the pause menu is open
