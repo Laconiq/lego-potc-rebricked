@@ -431,6 +431,33 @@ static void CaptureMist(unsigned long long shader, const float view[4][4]) {
         break;
     }
 }
+// Calm water: lakes, ponds, rivers, swamps, canals and cave pools have no swell rolling to the shore. The fingerprint
+// alone does not tell them apart (the same shader draws the Fountain jungle and the Shipwreck Cove bay): the level
+// counts, and where one shader draws both in a level, the shader too. Anything else is sea.
+struct Calm { const char *level; unsigned shader; };  // shader: first 8 hex digits, 0 = any
+static const Calm g_calmWater[] = {
+    {"1-4JacksIsland_B", 0},          // pool of the cave
+    {"1-5IslaDeMuerta_A", 0},         // treasure grotto
+    {"1-5IslaDeMuerta_B", 0},
+    {"1-5IslaDeMuerta_D", 0},
+    {"2-1Pelegosto_C", 0xf52b73d4},   // river down the gorge; the beach stays sea
+    {"2-2Upriver_A", 0},              // river and swamp
+    {"2-2Upriver_B", 0},              // pond
+    {"2-2Upriver_C", 0},              // Tia Dalma's shack
+    {"3-1Singapore_A", 0},            // canals
+    {"3-1Singapore_B", 0},
+    {"4-5Fountain_A", 0},             // jungle streams and the pools of the fountain
+    {"4-5Fountain_B", 0},
+    {"4-5Fountain_D", 0},
+    {"TheRide_C", 0},                 // channel of the ride
+};
+static bool IsCalm(unsigned long long shader) {
+    if (g_calmForce) return g_calmForce == 2;
+    const char *level = Ambient::Level();
+    if (level) for (auto &c : g_calmWater)
+        if (!_stricmp(c.level, level) && (!c.shader || c.shader == (unsigned)(shader >> 32))) return true;
+    return false;
+}
 template <class F> static bool WaterPass(Dev *d, F draw) {
     if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
@@ -469,6 +496,7 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         float c[8][4] = {{1.0f / w, 1.0f / hh, (float)w, (float)hh}, {cam[1][0], cam[1][1], cam[1][2], cam[1][3]}, {view[1][0], view[1][1], view[1][2], (Ticks() % 3600000) / 1000.0f},
                          {cam[0][0], cam[0][3], cam[3][0], 0}, {view[0][0], view[0][1], view[0][2], view[3][0]}, {view[2][0], view[2][1], view[2][2], view[3][1]},
                          {g_sunDir[0], g_sunDir[1], g_sunDir[2], view[3][2]}, {g_sunCol[0], g_sunCol[1], g_sunCol[2], 0}};
+        c[3][3] = IsCalm(h->second) ? 1.f : 0.f;
         if (g_mist && !g_wet.mist[0][3]) CaptureMist(h->second, view);
         if (Wetness() > 0 || g_wet.mist[0][3]) WaterHeight(d, draw, rt, ds, w, hh, c[2]);
         // Caves and the harbor panoramas can have water without a preceding sun pass.

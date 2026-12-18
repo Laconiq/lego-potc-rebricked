@@ -16,6 +16,7 @@ static DWORD WINAPI H_PadCaps(DWORD i, DWORD, XINPUT_CAPABILITIES *c) {
 
 static unsigned long long g_skip;
 static int g_lanterns = 2;
+static int g_calmForce;  // "calm 1": every water is sea, "calm 2": every water is calm, "calm 0": the table (fx.h)
 static int g_metal = 2;
 static int g_mist = 2;
 static bool Skip() { return g_skip && g_cur && g_hash[g_cur] == g_skip; }
@@ -130,6 +131,7 @@ static bool DevCommand(const std::string &s) {
     else if (s == "nohud" || s == "hud on") { g_noHud = s == "nohud"; Log("interface hidden=%d", g_noHud); }
     else if (s == "photo on" || s == "photo off") { g_photo = g_noHud = s == "photo on"; Log("photo=%d", g_photo); }
     else if (s == "water") WaterReport();
+    else if (sscanf(s.c_str(), "calm %d", &n) == 1 && n >= 0 && n <= 2) { g_calmForce = n; Log("calm=%d", n); }
     else if (sscanf(s.c_str(), "lanterns %d", &n) == 1 && n >= 0 && n <= 3) g_lanterns = n;
     else if (sscanf(s.c_str(), "metal %d", &n) == 1 && n >= 0 && n <= 3) g_metal = n;
     else if (sscanf(s.c_str(), "mist %d", &n) == 1 && n >= 0 && n <= 3) g_mist = n;

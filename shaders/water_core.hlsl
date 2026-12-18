@@ -139,6 +139,9 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float depth = max(0, dot(P - EyePos(uv, z0), gUp.xyz));
 	float offshore = smoothstep(0.06, 1.65, depth);
 	float distant = smoothstep(4, 18, P.z);
+	// Lakes, ponds, rivers, canals and cave pools (gCam.w = 1, see WaterPass): no swell, no breakers, a surface that
+	// barely quivers and sharper reflections. Never a perfect mirror.
+	float calm = gCam.w;
 	float3 T = normalize(v2.xyz), B = normalize(v3.xyz), N0 = normalize(v1.xyz);
 	float2 uvw = UV_WAVE;
 	float2 a = (tex2D(sSurf, uvw).xy * 2 - 1) * mSurf.x;
@@ -153,6 +156,7 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float2 ripple = a + b;
 	w *= lerp(0.48, 0.85, offshore) * (1 - 0.65 * distant);
 	w += (d3 * 0.50 + d4 * 0.36) * mSurf.x * (0.12 + 0.32 * offshore + 0.56 * distant);
+	w *= 1 - 0.55 * calm;
 #ifndef POND
 	// Read here, before the loops: the mipmaps keep the distant ripples from shimmering.
 	float4 skyWave = texCUBE(sEnv, EnvDir(normalize(N0 * 2 + T * ripple.x + B * ripple.y), V));
@@ -187,7 +191,7 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float phase = 17 * coast / (coast + 0.55) + time * 1.95 + 0.48 * drift;
 	float wave, crest;
 	sincos(phase, wave, crest);
-	float swell = shoal * (1 - smoothstep(0.30, 0.75, depth)) * (1 - distant);
+	float swell = shoal * (1 - smoothstep(0.30, 0.75, depth)) * (1 - distant) * (1 - calm);
 	float peak = smoothstep(0.48, 1, crest);
 	float rise = swell * (0.024 * crest + 0.014 * peak);
 	float3 tilt = (gAxX.xyz * seaward.x + gAxZ.xyz * seaward.y) * wave * (0.18 + 0.24 * peak) * swell;
@@ -207,12 +211,13 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	}
 	float support = max(smoothstep(4, 7.5, bank), smoothstep(0.5, 2.5, solid));
 	near_ *= saturate(2 - P.z * 0.025) * lerp(0.15, 1, support);
-	float ring = sin(near_ * 12 + time * 3.5) * near_ * (1 - near_) * 4;
+	support *= 1 - calm;	// no wash on a calm bank
+	float ring = sin(near_ * 12 + time * 3.5) * near_ * (1 - near_) * 4 * (1 - calm);
 	w += away / (length(away) + 0.3) * ring * 0.085;
 	float flat_ = rsqrt(1 + 4 * dot(w, w)) / (1 + P.z * 0.04);
 	float3 bend = (T * w.x + B * w.y) * flat_ + tilt;
 	float3 N = normalize(N0 + bend);
-	float3 Nr = normalize(N0 + bend * 0.67);	// calmer, for readable reflections
+	float3 Nr = normalize(N0 + bend * lerp(0.67, 0.45, calm));	// calmer, for readable reflections
 
 	// Project the change in refraction relative to still water. Limit the
 	// travel so the bottom ripples without pulling apart submerged studs.

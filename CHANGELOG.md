@@ -15,6 +15,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 - **Ripples** gently bend the view of submerged objects. In sunlit shallows, brighter moving lines of light
   stand out against the darker patches of sand between them.
+- **Calm water**: rivers, ponds, swamps, canals and cave pools no longer roll waves onto their banks or break into
+  foam. Their surface barely quivers and reflects the scenery more sharply. Beaches and harbors keep their waves.
 
 ### Photo mode
 
