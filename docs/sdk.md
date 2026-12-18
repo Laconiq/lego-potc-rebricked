@@ -251,6 +251,13 @@ Lessons from the harbor that apply to any level merged or edited the same way (d
   not loaded is not built.
 - **Live checks in game** (development build): `seam on|off`, `seam noclip <zone> 1` (a zone drawn uncut),
   `seam lift <zone> <dy>`, `seam overlap <d>`, `seam cam x y z yaw pitch` / `seam cam off`, `seam why` (each draw's
-  zone and position in `remaster.log`). `tools/walkto.py` walks through waypoints, steering from the camera read in memory, and says where the player is stuck.
+  zone and position in `remaster.log`), `seam hide <tag>` (one family of draws not drawn), `seam whole 0|1` and
+  `seam inside <bits>`. `tools/walkto.py` walks through waypoints, steering from the camera read in memory, and says where the player is stuck.
+
+- **A scene added to a level is drawn after the level's own, water included.** An effect that captures the frame "once,
+  at the first water draw" then misses everything drawn later: capture again when the scene changes.
+- **Placed objects must not be cut by a clip plane**: test the instance's position and draw it whole or not at all.
+- **AI is text**: the game reads `ai/*.scp` and `<zone>_ai.led` (`python tools/led.py objects <file.led> [class]`);
+  names collide between zones and must be suffixed in both.
 
 The file formats known so far are listed in "Files in the archives" of [docs/memory](memory/README.md).

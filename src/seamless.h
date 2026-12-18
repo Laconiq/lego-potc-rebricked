@@ -159,7 +159,14 @@ static LONG CALLBACK Crash(EXCEPTION_POINTERS *e) {
     }
     Log("%s", s); return EXCEPTION_CONTINUE_SEARCH;
 }
-static void Install(Dev *d) { Hook(d, 26, H_CreateVB, o_CreateVB); Hook(d, 27, H_CreateIB, o_CreateIB); static bool v; if (!v) v = true, AddVectoredExceptionHandler(1, Crash); }
+// The scene of the merged harbor that the draw in progress belongs to, for the water (src/fx.h): 0 outside the merge.
+static int WaterZone(Dev *d) {
+    if (!merged) return 0;
+    IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return 0;
+    int level; { std::lock_guard<std::mutex> g(lock); auto it = owner.find(b); level = it == owner.end() ? 0 : it->second; }
+    b->Release(); return level;
+}
+static void Install(Dev *d) { g_waterZoneOf = WaterZone; Hook(d, 26, H_CreateVB, o_CreateVB); Hook(d, 27, H_CreateIB, o_CreateIB); static bool v; if (!v) v = true, AddVectoredExceptionHandler(1, Crash); }
 
 // Inverse of a 4x4 matrix (rows), false if it has none.
 static bool Inverse(const float m[4][4], float r[4][4]) {
@@ -188,6 +195,9 @@ static Area areas[3] = {
 static float lift[3] = {0, -0.14f, 0};
 static float world[4][4]; static bool lifted;  // the world matrix of the draw in progress, before the lift
 static float overlap = 0.15f;  // how far each zone is drawn past a cut
+static bool whole = true;       // "seam whole 0": placed objects cut by the planes like the ground
+static int inside = 0;          // "seam inside <bits>": Hub_A's ground also drawn inside B's (2) and C's (4) areas
+static int hide = -1000;        // "seam hide <tag>": the draws of that buffer tag skipped (100-102 scenes, 201-202 tech scenes, 2-7 level numbers)
 static bool noclip[3];          // "seam noclip <zone> 1": that zone drawn whole, to see what its cut removes
 static float passes[6][4][4], passInv[4][4], passLift[6]; static int passPlanes[6], passCount;  // the draw in progress: clip planes of each pass
 // A draw of a harbor zone's scenery while two zones are drawn: how many passes it takes, each cut by Pass. 0: as it is.
@@ -197,6 +207,7 @@ static int Passes(Dev *d, UINT start, UINT count) {
     if (!linked && !merged && !why) return 0;
     IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return 0;
     int level; { std::lock_guard<std::mutex> g(lock); auto it = owner.find(b); level = it == owner.end() ? -1 : it->second; }
+    if (level == hide) { b->Release(); return -1; }
     int z = level >= 100 ? level - 100 : Zone(level); if (z < 0) { b->Release(); return 0; }
     if (why) {
         float w[4][4]; d->GetVertexShaderConstantF(48, w[0], 4);
@@ -220,6 +231,14 @@ static int Passes(Dev *d, UINT start, UINT count) {
         for (int i = 0; i < 6; i++) passLift[i] = lift[m];
         if (level >= 200 || (m && noclip[m])) { passPlanes[0] = 0; return passCount = 1; }
         if (!m && noclip[0]) return 0;
+        // A placed object (a tree, a bush, a crate: its own world matrix) is drawn whole or not at all, by where it
+        // stands: cut by a plane, a tree leaves its crown floating on the other side. Only what is modelled in place
+        // (the ground, the buildings: no translation) is cut along the planes.
+        if (whole && (world[3][0] != 0 || world[3][1] != 0 || world[3][2] != 0)) {
+            auto in = [&](int z) { const Area &o = areas[z]; for (int k = 0; k < o.n; k++) if (o.p[k][0] * world[3][0] + o.p[k][1] * world[3][2] + o.p[k][2] < 0) return false; return true; };
+            if (m) { if (!in(m)) return -1; passPlanes[0] = 0; return passCount = 1; }
+            return !in(1) && !in(2) ? 0 : -1;
+        }
         if (m) { const Area &a = areas[m]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1), wide(passes[0][i]); passPlanes[0] = a.n; return passCount = 1; }
         const Area &a = areas[1], &c = areas[2];
         for (int i = 0; i < a.n; i++) {
@@ -228,10 +247,11 @@ static int Passes(Dev *d, UINT start, UINT count) {
             for (int k = 0; k < c.n; k++) set(passes[i][i + 1 + k], c.p[k], -1), wide(passes[i][i + 1 + k]);
             passPlanes[i] = i + 1 + c.n; passCount++;
         }
-        // Inside B's and C's areas A is drawn too: the original Hub_B and Hub_C load Hub_A as their background level (no
-        // no_background_levels in levels.txt), and A's flower beds, bushes, trees and crates there are part of their look.
-        // In B, A is lowered with B: B was built 0.14 above A so that its plaza covers A's flat copy of it.
+        // "seam inside 1" also draws A inside B's and C's areas, lowered with B. Off: there A only has its rough copy of
+        // the neighbor (a hill, a path, trees and crates), which the original Hub_B and Hub_C never show at that place and
+        // which hid the real plaza and the real islet (captures t3s_*, docs/seamless-harbor.md).
         for (int z = 1; z <= 2; z++) {
+            if (!(inside >> z & 1)) continue;
             const Area &o = areas[z];
             for (int k = 0; k < o.n; k++) set(passes[passCount][k], o.p[k], 1);
             passPlanes[passCount] = o.n; passLift[passCount++] = lift[z];
@@ -262,15 +282,18 @@ static void Rebind(Dev *d) {
     d->SetVertexShader(nullptr); d->SetVertexShader(vs);
     if (vs) vs->Release();
 }
+// The game clips with its own planes while it draws the water's reflection: ours take the next ones and leave them alone.
+static DWORD clipGame; static int clipFirst;
 static void Pass(Dev *d, int i) {
+    if (i == 0) { d->GetRenderState(D3DRS_CLIPPLANEENABLE, &clipGame); clipFirst = 0; while (clipFirst < 2 && (clipGame >> clipFirst & 1)) clipFirst++; }
     if (merged) Lift(d, passLift[i]);
     const auto &inv = passInv;
     for (int k = 0; k < passPlanes[i]; k++) {  // clip = world * VP (rows): a plane p of the world is inv * p in clip space
         const float *p = passes[i][k]; float c[4];
         for (int r = 0; r < 4; r++) c[r] = inv[r][0] * p[0] + inv[r][1] * p[1] + inv[r][2] * p[2] + inv[r][3] * p[3];
-        d->SetClipPlane(k, c);
+        d->SetClipPlane(clipFirst + k, c);
     }
-    d->SetRenderState(D3DRS_CLIPPLANEENABLE, (1u << passPlanes[i]) - 1);
+    d->SetRenderState(D3DRS_CLIPPLANEENABLE, clipGame | (((1u << passPlanes[i]) - 1) << clipFirst));
     Rebind(d);
 }
 static void Film() {
@@ -295,13 +318,15 @@ static void __cdecl FreeCamera(void *, BYTE *cam) {
     memcpy(m, rows, sizeof rows);
 }
 static bool Command(const std::string &s) {
-    float x;
     if (s == "seam cam off") { camOn = false; Menu::I(0xf7f630) = 0; return true; }
     if (sscanf(s.c_str(), "seam cam %f %f %f %f %f", camAt, camAt + 1, camAt + 2, &camYaw, &camPitch) == 5) {
         camOn = true; Menu::I(0xf7f630) = (int)(DWORD)FreeCamera; return true;
     }
     if (s == "seam load") { loadAsk = true; return true; }
     if (s == "seam why") { why = 2; return true; }
+    if (sscanf(s.c_str(), "seam hide %d", &hide) == 1) return true;
+    { int v; if (sscanf(s.c_str(), "seam whole %d", &v) == 1) { whole = v != 0; return true; } }
+    if (sscanf(s.c_str(), "seam inside %d", &inside) == 1) return true;
     if (sscanf(s.c_str(), "seam overlap %f", &overlap) == 1) return true;
     { int z, v; if (sscanf(s.c_str(), "seam noclip %d %d", &z, &v) == 2 && z >= 0 && z < 3) { noclip[z] = v != 0; return true; } }
     { int z; float y; if (sscanf(s.c_str(), "seam lift %d %f", &z, &y) == 2 && z >= 0 && z <= 2) { lift[z] = y; return true; } }  // drawing only

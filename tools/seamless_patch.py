@@ -19,6 +19,9 @@ Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
 - hub_a/tech/legosets.txt: the prefab sets and critters B and C load, so their gizmos can be built.
 - hub_a_tech.txt also gets B's `Cannon` lines and C's `Spyglass` line, and spellitcontrollers.txt the gold brick
   prices of B's and C's builds.
+- hub_a_ai.led and hub_a/ai/*: B's and C's locators, sets, areas, creatures, links and wanders join A's, their
+  colliding names suffixed _B / _C; level.scp gets their rooms and setup actions, party.scp and playercontrol.scp their
+  states, and their own scripts are copied (merge_ai).
 """
 import sys, re, struct
 import guard, dat, patchdat, led
@@ -496,9 +499,180 @@ def legosets():
     return ('\r\n'.join(out) + '\r\n').encode('latin1')
 
 
+AI_NAMED = ('Locator', 'Locator Set', 'Area', 'CreatureAI', 'Wander')
+
+
+def merge_ai_led(base, others):
+    """A's AI objects (hub_a_ai.led) with those of others = [(file, suffix, dy)]: locators, locator sets, areas,
+    creatures, links and wander paths, moved by dy. What points at a locator follows it: a locator's SaveID is its
+    place in the list, a set's Indices and a link's FromSaveID and ToSaveID are such places, and so are a creature's
+    Locator and Respawn Locator (its Locator Set is a place in the set list). A name that base or an earlier zone
+    already has gets the suffix in every class of its zone, since scripts find these objects by name.
+    Returns the file and {suffix: {old name: new name}}."""
+    out = led.Led(base)
+    used = {x['Name'].lower() for c in AI_NAMED if c in [n for n, _ in out.lists] for x in out.objects(c)}
+    renamed = {}
+    for data, suffix, dy in others:
+        f = led.Led(data)
+        for i, c in enumerate(f.classes):   # a class base lacks (CreatureAI) takes the place it has in the zone's file
+            if c.name not in [k.name for k in out.classes]: out.classes.insert(i, c)
+        mine = {x['Name'].lower() for c in AI_NAMED if c in [n for n, _ in f.lists] for x in f.objects(c)}
+        new = renamed.setdefault(suffix, {})
+        first = len(out.objects('Locator'))
+        first_set = len(out.objects('Locator Set'))
+
+        def named(x):
+            if x['Name'].lower() in used & mine:
+                new[x['Name']] = x['Name'] + suffix
+                x['Name'] += suffix
+            return x
+
+        def place(i):
+            return i + first if i >= 0 else i
+
+        for name, objs in f.lists:
+            for x in objs:
+                if name == 'Locator':
+                    x['Position'][1] += dy; x['Scale'][13] += dy; x['Rotation'][13] += dy
+                    x['SaveID'] += first
+                elif name == 'Locator Set':
+                    x['Position'][1] += dy
+                    x['Indices'] = [place(i) for i in x['Indices']]
+                elif name == 'Area':
+                    x['Position'][1] += dy
+                elif name == 'CreatureAI':
+                    x['Position'][1] += dy; x['MtxRotation'][13] += dy
+                    x['Locator'], x['Respawn Locator'] = place(x['Locator']), place(x['Respawn Locator'])
+                    if x['Locator Set'] >= 0: x['Locator Set'] += first_set
+                elif name == 'Link':
+                    x['FromSaveID'], x['ToSaveID'] = place(x['FromSaveID']), place(x['ToSaveID'])
+                    x['Name'] = 'Link_%d_%d' % (x['FromSaveID'], x['ToSaveID'])
+                elif name == 'Wander':
+                    for q in x['Points']: q['Pos'][1] += dy
+                else:
+                    raise ValueError('AI class not merged: ' + name)
+                out.objects(name).append(named(x) if name in AI_NAMED else x)
+        used |= {x.lower() for x in new.values()} | mine
+    return out.write(), renamed
+
+
+def scp_match(t, o):
+    """Offset of the brace that closes the one at o."""
+    depth = 0
+    for i in range(o, len(t)):
+        depth += (t[i] == '{') - (t[i] == '}')
+        if not depth: return i
+    raise ValueError('brace never closed')
+
+
+def scp_state(t, state):
+    """(start, end) of a state of a script, from its `state` line to its closing brace."""
+    m = re.search(r'(?im)^[ \t]*state[ \t]+%s[ \t]*(;[^\n]*)?\r?\n' % re.escape(state), t)
+    if not m: raise ValueError('no state ' + state)
+    return m.start(), scp_match(t, t.index('{', m.end())) + 1
+
+
+def scp_block(t, state, kind):
+    """(start, end) of what is between the braces of a state's `conditions` or `actions`."""
+    a, b = scp_state(t, state)
+    k = re.compile(r'(?i)\b%s\b\s*\{' % kind).search(t, a, b)
+    if not k: raise ValueError('no %s in state %s' % (kind, state))
+    return k.end(), scp_match(t, k.end() - 1)
+
+
+def scp_lines(t, state, kind):
+    a, b = scp_block(t, state, kind)
+    return [l.strip() for l in t[a:b].splitlines() if l.strip()]
+
+
+def scp_add(t, state, kind, lines, before=None):
+    """The script with lines added to a state's conditions or actions: before the first line that starts with
+    `before`, at the top without it."""
+    a, b = scp_block(t, state, kind)
+    at = a
+    if before:
+        m = re.compile(r'(?im)^[ \t]*' + re.escape(before)).search(t, a, b)
+        if not m: raise ValueError('no line %s in state %s' % (before, state))
+        at = m.start()
+    else:
+        at = t.index('\n', a) + 1 if '\n' in t[a:b] else a
+    return t[:at] + ''.join(l + '\r\n' for l in lines) + t[at:]
+
+
+def scp_rename(t, names):
+    for old, new in names.items():
+        t = re.sub(r'(?i)(?<![\w#])%s(?!\w)' % re.escape(old), new, t)
+    return t
+
+
+def merge_ai(zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
+    """A's characters and animals with those of B and C: {archive path: content}.
+
+    - hub_a_ai.led: their locators, sets, areas, creatures, links and wander paths (merge_ai_led);
+    - ai/level.scp: what their own level script does at start (Base, SetupCharacters) and the rooms it gives the
+      `ModHubCharacters` module (CreateRooms), which spawns the walkers of each place;
+    - ai/<name>.scp and ai/script.txt: the scripts only they have. A script of the game's common folder (scripts/)
+      that names a renamed object is copied under its name with the zone's suffix, and the zone's rooms use the copy;
+    - ai/party.scp and ai/playercontrol.scp: A's, with C's bonus board (Level.StartBoard 5) and B's extra party states.
+    The game reads these scripts as text: ai.pak, which holds them compiled, is not needed for them."""
+    folder = 'levels/hub/hub_%s/ai/'
+    read = lambda path: dat.load(path).decode('latin1')
+    led_file, renamed = merge_ai_led(dat.load('levels/hub/hub_a/hub_a_ai.led'),
+                                     [(dat.load(f'levels/hub/hub_{z}/hub_{z}_ai.led'), suffix, dy) for z, suffix, dy in zones])
+    level = read(folder % 'a' + 'level.scp')
+    listed = read(folder % 'a' + 'script.txt').split()
+    have = {n.lower() for n in listed}
+    files = {}
+    party, control = read(folder % 'a' + 'party.scp'), read(folder % 'a' + 'playercontrol.scp')
+    for z, suffix, dy in zones:
+        names = renamed[suffix]
+        theirs = scp_rename(read(folder % z + 'level.scp'), names)
+        for state, before in (('Base', 'setstate'), ('SetupCharacters', 'CreateModule type=#ModHubCharacters')):
+            known = {l.split(';;')[0].strip().lower() for l in scp_lines(level, state, 'actions')}
+            add = [l for l in scp_lines(theirs, state, 'actions') if l.split(';;')[0].strip().lower() not in known]
+            level = scp_add(level, state, 'actions', add, before)
+        rooms = scp_lines(theirs, 'CreateRooms', 'actions')
+        rooms = rooms[:max(i for i, l in enumerate(rooms) if '#endcreate' in l.lower()) + 1]
+        for i, l in enumerate(rooms):   # a common script that names a renamed object: a copy for this zone
+            m = re.search(r'(?i)#SetScriptName=(\w+)', l)
+            if not m or m.group(1).lower() in have or folder % z + m.group(1).lower() + ".scp" in dat.A: continue
+            common = read('scripts/%s.scp' % m.group(1).lower())
+            if scp_rename(common, names) != common:
+                copy = m.group(1) + suffix.strip('_')
+                files[folder % 'a' + copy.lower() + '.scp'] = scp_rename(common, names)
+                listed.append(copy); have.add(copy.lower())
+                rooms[i] = l.replace(m.group(1), copy)
+        level = scp_add(level, 'CreateRooms', 'actions', rooms, 'AddToModule #Global')
+        for name in read(folder % z + 'script.txt').split():
+            if name.lower() in have: continue
+            if folder % z + name.lower() + '.scp' in dat.A:   # B lists `pig`, which it does not have
+                files[folder % 'a' + name.lower() + '.scp'] = scp_rename(read(folder % z + name.lower() + '.scp'), names)
+            listed.append(name); have.add(name.lower())
+        # the boards: A's scripts move the players away from the four film boards, C's from the bonus board
+        for mine, their_name in ((0, 'party.scp'), (1, 'playercontrol.scp')):
+            theirs = scp_rename(read(folder % z + their_name), names) if folder % z + their_name in dat.A else ''
+            ours = (party, control)[mine]
+            home = 'Update' if mine == 0 else 'Base'
+            for state in re.findall(r'(?im)^[ \t]*state[ \t]+(\w+)', theirs):
+                if re.search(r'(?im)^[ \t]*state[ \t]+%s\b' % state, ours): continue
+                a, b = scp_state(theirs, state)
+                ours = ours.rstrip() + '\r\n' + theirs[a:b] + '\r\n'
+                going = [l for l in scp_lines(theirs, 'Base', 'conditions') if l.lower().endswith('goto ' + state.lower())
+                         and 'level.startboard' in l.lower()]
+                ours = scp_add(ours, home, 'conditions', going)
+            consts = [l.strip() for l in theirs.splitlines() if l.strip().upper().startswith('CONST ') and l.strip() not in ours]
+            ours = ''.join(l + '\r\n' for l in consts) + ours
+            if mine == 0: party = ours
+            else: control = ours
+    files.update({'levels/hub/hub_a/hub_a_ai.led': led_file, folder % 'a' + 'level.scp': level,
+                  folder % 'a' + 'script.txt': '\r\n'.join(listed) + '\r\n',
+                  folder % 'a' + 'party.scp': party, folder % 'a' + 'playercontrol.scp': control})
+    return {k: v if isinstance(v, bytes) else v.encode('latin1') for k, v in files.items()}
+
+
 def build_files():
     """{archive path: content} of every file the patch replaces."""
-    return {
+    return merge_ai() | {
         'levels/levels.txt': levels_txt(dat.load('levels/levels.txt')),
         'levels/hub/hub_a/tech/hub_a_tech.led': led.add_scenes(dat.load('levels/hub/hub_a/tech/hub_a_tech.led'), scenes()),
         'levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc': merge_cams(dat.load('levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc'), [

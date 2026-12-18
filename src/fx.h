@@ -299,6 +299,7 @@ static std::unordered_map<unsigned long long, std::string> g_water;  // fingerpr
 struct SeaTex { int a, b; };
 static std::unordered_map<unsigned long long, SeaTex> g_sea;  // open sea: indices of its two wave textures (b < 0: unconditional)
 static bool g_waterReady;
+static int (*g_waterZoneOf)(Dev *), g_waterZone;  // seamless harbor: the scene a water draw belongs to (0 elsewhere)
 // Census: every shader that looks like water, replaced or not. "water" in cmd.txt writes it to the log and resets it.
 struct WaterSeen { unsigned draws, tris, done; DWORD blend; const char *why; };
 static std::unordered_map<unsigned long long, WaterSeen> g_waterSeen;
@@ -503,7 +504,12 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
         // Caves and the harbor panoramas can have water without a preceding sun pass.
         memcpy(g_wet.view, view, sizeof view);
         memcpy(g_wet.camera, c[1], sizeof g_wet.camera);
-        if (sea == g_sea.end() && !g_waterReady) {  // once per view: copy of the scene and the depth
+        // Once per view: copy of the scene and the depth. The merged harbor draws three scenes one after the other, each
+        // with its own water: the copy is taken again when the water of another scene comes, or it would lack the sea
+        // bed of the scenes drawn since, and their water would show nothing under it.
+        int zone = g_waterZoneOf ? g_waterZoneOf(d) : 0;
+        if (sea == g_sea.end() && (!g_waterReady || zone != g_waterZone)) {
+            g_waterZone = zone;
             Target S = RT(d, 4, w, hh, D3DFMT_A16B16G16R16F), Z = RT(d, 5, w, hh, D3DFMT_R32F);
             g_waterReady = true;
             o_SR(d, rt, nullptr, S.s, nullptr, D3DTEXF_NONE);
