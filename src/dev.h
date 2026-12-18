@@ -71,13 +71,32 @@ static void HudClear(DWORD); static void HudComposed(Dev *);
 static bool g_pendingDown;
 static void FinishView(Dev *);
 template<class Draw> static bool MotionDraw(Dev *, Draw);
+// Inspector (inspect.h): told about each draw of the game right after it, with a way to draw it again.
+namespace Inspect {
+#ifdef RELEASE
+static void Start() {}
+template <class F> static void Drawn(Dev *, const char *, UINT, INT, UINT, UINT, F) {}
+template <class F> static void Rest(Dev *, const char *, UINT, INT, UINT, UINT, F) {}
+#else
+static bool seen;           // the current draw was reported with the state it was really drawn with
+static std::string print;   // model print applied to the current draw (animals.h)
+static void Start() { seen = false; print.clear(); }
+template <class F> static void Drawn(Dev *, const char *, UINT, INT, UINT, UINT, F);
+template <class F> static void Rest(Dev *d, const char *kind, UINT prims, INT base, UINT verts, UINT start, F again) { if (!seen) Drawn(d, kind, prims, base, verts, start, again); }
+static void Frame(Dev *, bool, bool);
+#endif
+}
 static HRESULT STDMETHODCALLTYPE H_DP(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     if (g_pendingDown) FinishView(d);
     TraceDraw(d, "DP", n);
     if (Skip()) return S_OK;
     if (FxDraw(d, t, s, n)) { if (!g_pendingDown) HudComposed(d); return S_OK; }
-    if (HudDraw(d, s, n, t == D3DPT_TRIANGLELIST, [&] { o_DP(d, t, s, n); })) return S_OK;
-    return o_DP(d, t, s, n);
+    Inspect::Start();
+    auto again = [&] { o_DP(d, t, s, n); };
+    if (HudDraw(d, s, n, t == D3DPT_TRIANGLELIST, [&] { o_DP(d, t, s, n); Inspect::Drawn(d, "DP", n, 0, 0, s, again); })) return S_OK;
+    HRESULT hr = o_DP(d, t, s, n);
+    Inspect::Rest(d, "DP", n, 0, 0, s, again);
+    return hr;
 }
 namespace Animals { static bool Draw(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT, HRESULT &); }
 namespace Canvas { static bool Draw(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT, HRESULT &); }
@@ -88,20 +107,31 @@ static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m
     TraceDraw(d, "DIP", n);
     WaterCount(d, n);
     if (Skip()) return S_OK;
-    auto draw = [&] { o_DIP(d, t, b, m, v, s, n); };
+    Inspect::Start();
+    auto again = [&] { o_DIP(d, t, b, m, v, s, n); };
+    auto draw = [&] { o_DIP(d, t, b, m, v, s, n); Inspect::Drawn(d, "DIP", n, b, v, s, again); };
     if (g_pendingDown) {
         if (MotionDraw(d, draw)) return S_OK;
         FinishView(d);
     }
-    if (WaterPass(d, draw) || HudDraw(d, b + m, n, false, draw)) return S_OK;
-    return ThinSurface(d, [&] {
+    if (WaterPass(d, draw)) { Inspect::Rest(d, "DIP", n, b, v, s, again); return S_OK; }  // water drawn by our own shader
+    if (HudDraw(d, b + m, n, false, draw)) return S_OK;
+    HRESULT result = ThinSurface(d, [&] {
         HRESULT hr;
         if (Animals::Draw(d, t, b, m, v, s, n, hr)) return hr;
         if (Canvas::Draw(d, t, b, m, v, s, n, hr)) return hr;
         return Wind::Apply(d, [&] { return DrawFigure(d, t, b, m, v, s, n); });
     });
+    Inspect::Rest(d, "DIP", n, b, v, s, again);  // drawn with our own shaders or vertices: probed with the game's
+    return result;
 }
-static HRESULT STDMETHODCALLTYPE H_DPUP(Dev *d, D3DPRIMITIVETYPE t, UINT n, const void *v, UINT s) { if (g_pendingDown) FinishView(d); TraceDraw(d, "DPUP", n); return o_DPUP(d, t, n, v, s); }
+static HRESULT STDMETHODCALLTYPE H_DPUP(Dev *d, D3DPRIMITIVETYPE t, UINT n, const void *v, UINT s) {
+    if (g_pendingDown) FinishView(d);
+    TraceDraw(d, "DPUP", n);
+    HRESULT hr = o_DPUP(d, t, n, v, s);
+    Inspect::Start(); Inspect::Rest(d, "DPUP", n, 0, 0, 0, [&] { o_DPUP(d, t, n, v, s); });
+    return hr;
+}
 static HRESULT STDMETHODCALLTYPE H_SR(Dev *d, IDirect3DSurface9 *a, const RECT *ar, IDirect3DSurface9 *b, const RECT *br, D3DTEXTUREFILTERTYPE f) {
     if (g_pendingDown) FinishView(d);
     if (g_tr) {
@@ -150,12 +180,16 @@ static bool DevCommand(const std::string &s) {
 static void DevFrame(Dev *d) {  // called right before Present
     if (g_padFrames && !--g_padFrames) { g_pad = {}; g_padPacket++; }
     if (g_pad2Frames && !--g_pad2Frames) { g_pad2 = {}; g_padPacket++; }
+    bool traced = g_tr != nullptr, tracing = g_wantTrace;
     if (g_tr) { fclose(g_tr); g_tr = nullptr; Log("trace: %d events", g_draw); }
     if (g_wantTrace) {
         g_wantTrace = false; g_draw = 0;
         Hook(d, 81, H_DP, o_DP); Hook(d, 82, H_DIP, o_DIP); Hook(d, 83, H_DPUP, o_DPUP); Hook(d, 34, H_SR, o_SR); Hook(d, 43, H_Clear, o_Clear);
         g_tr = fopen((g_root + "trace.txt").c_str(), "w");
     }
+#ifndef RELEASE
+    Inspect::Frame(d, traced, tracing);
+#endif
 }
 
 // --- direct access to a level: moves the "start_level" line in levels.txt when it is read (same size, nothing on disk)

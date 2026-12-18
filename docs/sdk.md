@@ -23,7 +23,8 @@ the first time. Commands that write files run through `python tools/guard.py <co
 
 | Task | Tool | Check |
 |---|---|---|
-| Find a draw call | `bash tools/dev.sh cmd trace`, then `$GAME/remaster/trace.txt` | the shader hash hides the object: `cache <hash>` |
+| Find the draw call of an object | `bash tools/dev.sh cmd "pick <x> <y>"`, or F8 with `inspect=1` | `pick tint` paints the picked draw pink |
+| List every draw of a frame | `bash tools/dev.sh cmd trace`, then `$GAME/remaster/trace.txt` | the shader hash hides the object: `cache <hash>` |
 | Get the game's shader sources | `tools/dev.sh clean`, then `start dump=1`: `remaster/dump/` | `.src.hlsl` per entry point, `.txt` per variant |
 | Replace or wrap a shader | `shaders/ps_<hash>.hlsl` or `shaders/<entry>.post.hlsl` | `bash tools/dev.sh fx` prints compile errors |
 | Tune a value | edit the shader, `bash tools/dev.sh fx` | `bash tools/ab.sh <name>`, open `captures/<name>_ab.jpg` |
@@ -40,18 +41,28 @@ the first time. Commands that write files run through `python tools/guard.py <co
 
 ## Recipe: a new rendering effect
 
-1. **Find the draw call.** With the object on screen, `bash tools/dev.sh cmd trace` writes the next frame to
+1. **Point at the object.** `bash tools/dev.sh cmd "pick 0.5 0.47"` picks what is drawn at that point of the image
+   (fractions from the top left corner; `pick` alone uses the mouse, or the center when the mouse is outside the
+   window). With `inspect=1` in the `[dev]` section (`python tools/game.py start inspect=1`), F8 does the same. A panel
+   on screen and `remaster.log` give the draw number, its target, the pixel and vertex shader hashes and whether we
+   replace them, the textures the shader reads (size, format, start of the SHA-256, HD pack file) and the print key
+   `<base> <vertices> <primitives>` with its rows in the print indexes. An object is often drawn twice: the "earlier
+   pass" lines are the same vertices with another shader, usually the one that reads the color texture; "behind it"
+   is what the object covers. `pick tint` (or F8 again without moving the mouse) paints the picked draw pink to confirm
+   it, `pick off` clears. The camera drifts: `clock 0` first for a still view. The inspector is `src/inspect.h`.
+2. **Read the whole frame.** A pick also traces its frame, with the same draw numbers. Alone,
+   `bash tools/dev.sh cmd trace` writes the next frame to
    `remaster/trace.txt`: one line per draw, copy or clear, with the render targets, the viewport, the blend state, the
    pixel shader hash (`ps=`) and the bound textures (`s0=<pointer>:<width>x<height>/<format>`, `*` for a render
    target). Draws of 64 primitives or fewer, and water, also list their pixel shader constants.
    `grep -o "ps=[0-9a-f]*" trace.txt | sort | uniq -c` gives the shaders of the frame. The trace is `TraceDraw` in
    `src/dev.h`; the draw hooks it installs stay in place for the session.
-2. **Confirm the hash.** `bash tools/dev.sh cmd "cache <hash>"` stops drawing that shader: the object disappears.
+3. **Confirm the hash.** `bash tools/dev.sh cmd "cache <hash>"` stops drawing that shader: the object disappears.
    `cache 0` draws everything again.
-3. **Read the original.** `[dev] dump=1` writes each compiled shader to `remaster/dump/<hash>.pso`. The game only
+4. **Read the original.** `[dev] dump=1` writes each compiled shader to `remaster/dump/<hash>.pso`. The game only
    compiles what its cache lacks: run `bash tools/dev.sh clean` first to also get `<entry>.src.hlsl` and, per variant,
    `<hash>.txt` with its `#define` list.
-4. **Write the replacement.** Three ways, from the lightest:
+5. **Write the replacement.** Three ways, from the lightest:
    - `shaders/<entry>.post.hlsl` wraps a game ubershader: the original entry point is renamed `original_<entry>` and
      ours takes its name, for every variant (`H_Compile` in `src/d3d9.cpp`, see `fragmentProgram.post.hlsl`).
    - `shaders/ps_<hash>.hlsl` replaces one precompiled shader, identified by the FNV-1a hash of its bytecode
@@ -59,15 +70,15 @@ the first time. Commands that write files run through `python tools/guard.py <co
    - A header in `src/` when the effect needs its own pass, render target, vertex data or game memory. Follow a small
      one: `src/dive.h` (a pass), `src/lod.h` (a memory patch). Give it an `on`/`off` command under `#ifndef RELEASE`
      to isolate it in captures, as `dive`, `ambient` and `clouds` do in `Command` (`src/d3d9.cpp`).
-5. **Iterate.** After a shader-only change, `bash tools/dev.sh fx` copies the shaders and reloads them in the running
+6. **Iterate.** After a shader-only change, `bash tools/dev.sh fx` copies the shaders and reloads them in the running
    game; it prints nothing when they compile. After a C++ change, `python tools/game.py stop`, `bash tools/dev.sh build`
    and start again.
-6. **Look.** `bash tools/ab.sh <name>` captures original and remaster at the same instant, then **open**
+7. **Look.** `bash tools/ab.sh <name>` captures original and remaster at the same instant, then **open**
    `captures/<name>_ab.jpg`. For a refactor, capture before and after with the clock stopped (`clock 0`) and
    `stillcamera=1`: the two images must be identical.
-7. **Measure** with `bench <name> <seconds>` when the effect adds a pass: the line in `remaster.log` gives frames per
+8. **Measure** with `bench <name> <seconds>` when the effect adds a pass: the line in `remaster.log` gives frames per
    second, GPU time and memory.
-8. **Deliver.** A line in `CHANGELOG.md` under "In progress", moved up once the capture was looked at; the "Features"
+9. **Deliver.** A line in `CHANGELOG.md` under "In progress", moved up once the capture was looked at; the "Features"
    list of the README if a player would look for it first. Rules in `AGENTS.md`.
 
 A character is about 0.3 units tall: distances in shaders are in hundredths.

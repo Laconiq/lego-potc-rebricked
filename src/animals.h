@@ -490,6 +490,9 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
             SUCCEEDED(d->SetVertexShader(bind)) && SUCCEEDED(o_SetPS(d, ink))) {
             hr = o_DIP(d, t, b, m, v, s, n);
             drawn = SUCCEEDED(hr);
+#ifndef RELEASE
+            if (drawn) Inspect::print = art->name;
+#endif
         }
         o_SetPS(d, ps);
         d->SetVertexShader(vs);

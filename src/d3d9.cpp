@@ -161,6 +161,7 @@ static void Pass(Dev *, IDirect3DTexture9 *, IDirect3DSurface9 *, IDirect3DBaseT
 #include "wind.h"
 #include "canvas.h"
 #include "animals.h"
+#include "inspect.h"
 #include "profile.h"
 #include "padsearch.h"
 #include "input.h"
@@ -317,6 +318,7 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     auto d = g_dev;
 #ifndef RELEASE
     if (s == "animals on" || s == "animals off") { Animals::enabled = s == "animals on"; return true; }
+    if (Inspect::Command(s)) return true;
 #ifdef PRINT_STAGE
     if (Animals::PrintStage::Command(s)) return true;
 #endif
@@ -406,6 +408,9 @@ static HRESULT STDMETHODCALLTYPE H_Reset(Dev *d, D3DPRESENT_PARAMETERS *p) {
     Canvas::Reset();
     Ui::Reset(d);
     Bench::Free(); FrameRate::Release();
+#ifndef RELEASE
+    Inspect::Release();
+#endif
     FxRelease(false);
     HRESULT hr = o_Reset(d, p);
     if (SUCCEEDED(hr)) { InstallDevice(d); g_onBack = true; if (p) WideSize(p->BackBufferWidth, p->BackBufferHeight); }
@@ -489,6 +494,8 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         g_devpad = GetPrivateProfileIntA("dev", "pad", 0, ini.c_str());
 #ifndef RELEASE
         Menu::still = GetPrivateProfileIntA("dev", "stillcamera", 0, ini.c_str()) != 0;
+        Inspect::key = GetPrivateProfileIntA("dev", "inspect", 0, ini.c_str());  // 1: F8, or a virtual key code
+        if (Inspect::key == 1) Inspect::key = VK_F8;
 #endif
         g_winW = GetPrivateProfileIntA("dev", "window", 0, ini.c_str());
         g_prevFg = GetForegroundWindow();
