@@ -591,6 +591,9 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
   controller, costume and HD pack tests, the pack count, and the rules (every setting translated, `symbols.tsv`
   readable, no game content in git). A check whose prerequisite is missing is skipped and says what to install.
   `--fast` keeps what takes a few seconds; `python tools/check.py texts` runs one. Run it before every delivery.
+  In a worktree it takes what it only reads from the main folder, without writing there: `extracted/` and the SDL3
+  kit through junctions removed at the end, the generated HD packs as copies in the worktree's `build/ui` (1.7 GB).
+  A `ui` or `pack` failure there can mean the main folder's pack and the branch are not at the same commit.
 - `pick <x> <y>` in `remaster/cmd.txt` (fractions of the image), or F8 with `inspect=1` under `[dev]`: the development
   inspector shows which draw covers that point, its shaders, textures and print key. `pick tint` paints it pink,
   `pick off` clears. Details in [the SDK guide](docs/sdk.md). Absent from the release build.

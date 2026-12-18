@@ -4,6 +4,7 @@
 
 ok, FAILED (with the end of its output) or skipped (with what is missing). Exit code 1 when a check failed.
 --fast skips anything slower than a few seconds: the build and the tests that compile. A name runs only that check.
+In a worktree, what the checks only read comes from the main folder (README, "Development").
 """
 import guard
 guard.limit(gb=6, space=12, minutes=20)  # ui rewrites the 1.7 GB pack in build/ui
@@ -11,6 +12,8 @@ import os
 import re
 import subprocess
 import sys
+import atexit
+import shutil
 import time
 from pathlib import Path
 
@@ -40,6 +43,56 @@ def run(command):
 def need(path, hint):
     if not (ROOT / path).exists():
         raise Skip(f'{path} missing ({hint})')
+
+
+def main_folder():
+    """The main folder of the repository: this one, unless it is a worktree."""
+    listed = subprocess.run(['git', 'worktree', 'list', '--porcelain'], cwd=ROOT, capture_output=True, text=True).stdout
+    first = next((line[9:] for line in listed.splitlines() if line.startswith('worktree ')), None)
+    return Path(first).resolve() if first else ROOT
+
+
+MAIN = main_folder()
+BORROWED = []  # junctions to the main folder, removed when the checks end
+
+
+def borrow(path, hint):
+    """A prerequisite the checks only read. A worktree takes the main folder's: a junction for a folder, removed at
+    the end, a copy for a file. Nothing is written in the main folder."""
+    here, there = ROOT / path, MAIN / path
+    if here.exists():
+        return
+    if MAIN == ROOT or not there.exists():
+        raise Skip(f'{path} missing ({hint})')
+    here.parent.mkdir(parents=True, exist_ok=True)
+    if there.is_dir():
+        subprocess.run(['cmd', '/c', 'mklink', '/J', str(here), str(there)], check=True, capture_output=True, env=ENV)
+        BORROWED.append(here)
+    else:
+        shutil.copyfile(there, here)
+
+
+def give_back():
+    while BORROWED:
+        os.rmdir(BORROWED.pop())  # removes the junction, not what it points to
+
+
+def side_packs():
+    """In a worktree, copies what the generators added to the main folder's HD pack, so that the ui test and the pack
+    check cover the same textures as there. Copies, not links: a generator run here later must not write there."""
+    source, dest, record = MAIN / 'build/ui', ROOT / 'build/ui', ROOT / 'build/ui-borrowed.txt'
+    if MAIN == ROOT or not source.is_dir():
+        return
+    borrowed = set(record.read_text(encoding='utf-8').splitlines()) if record.exists() else set()
+    for file in source.rglob('*'):
+        name = file.relative_to(source).as_posix()
+        target = dest / name
+        # A file built here is kept. One copied earlier follows the main folder, unless it was rebuilt here since.
+        if file.is_file() and (not target.exists() or (name in borrowed and file.stat().st_mtime > target.stat().st_mtime)):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, target)
+            borrowed.add(name)
+    record.write_text('\n'.join(sorted(borrowed)), encoding='utf-8')
 
 
 def compiler():
@@ -161,11 +214,12 @@ def effects():
 # --- tools that run without the game
 
 def pack():
-    need('build/ui/index.txt', 'python -B tools/ui_pack.py')
     sides = ['scenery.txt', 'foliage.txt', 'sails.txt', 'animals/index.txt']
-    if not any((ROOT / 'build/ui' / side).exists() for side in sides):  # what the ui test alone prepares, in a worktree
-        raise Skip('build/ui holds the base pack only (generators: README, "HD texture pack in game")')
-    return run('python -B tools/pack_check.py')
+    for folder in dict.fromkeys([ROOT / 'build/ui', MAIN / 'build/ui']):  # a worktree without its own reads the main folder's
+        if (folder / 'index.txt').exists() and any((folder / side).exists() for side in sides):
+            return run(f'python -B tools/pack_check.py "{folder}"')
+    need('build/ui/index.txt', 'python -B tools/ui_pack.py')
+    raise Skip('build/ui holds the base pack only (generators: README, "HD texture pack in game")')
 
 
 def build():
@@ -195,15 +249,23 @@ def saves():
 
 def pads():
     compiler()
-    need('build/SDL3-3.4.22', './tools/setup_pads.ps1')
-    need('build/SDL3.dll', './tools/setup_pads.ps1')
+    borrow('build/SDL3-3.4.22', './tools/setup_pads.ps1')
+    borrow('build/SDL3.dll', './tools/setup_pads.ps1')
     return run(r'tools\test_pads.bat')
 
 
 def ui():
     compiler()
-    need('extracted/ui', 'python -B tools/ui_hd.py; in a worktree, link the main folder\'s extracted/')
-    return run(r'tools\test_ui.bat')
+    borrow('extracted', 'python -B tools/ui_hd.py')
+    need('extracted/ui', 'python -B tools/ui_hd.py')
+    run('python -B tools/ui_pack.py')  # the base pack first: what is copied next never replaces a file built here
+    side_packs()
+    try:
+        return run(r'tools\test_ui.bat')
+    except AssertionError as e:
+        if MAIN != ROOT:  # the usual cause here: the main folder holds textures this branch does not know yet, or the reverse
+            raise AssertionError(f'{e}\n(the generated packs are copied from {MAIN}: rebase this branch, or rebuild the pack there)') from None
+        raise
 
 
 CHECKS = [('tracked', tracked, False), ('symbols', symbols, False), ('settings', settings, False), ('tune', tune, False), ('effects', effects, False),
@@ -218,6 +280,7 @@ def main():
     if unknown or set(args) - set(wanted) - {'--fast'}:
         sys.exit(__doc__)
     failed = 0
+    atexit.register(give_back)
     for name, check, slow in CHECKS:
         if wanted and name not in wanted:
             continue
