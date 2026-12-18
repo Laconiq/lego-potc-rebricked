@@ -2,7 +2,6 @@
 #pragma once
 static const GUID kTwin = {0x6c65676f, 0x7274, 0x4d31, {1, 2, 3, 4, 5, 6, 7, 8}};
 static const D3DFORMAT kINTZ = (D3DFORMAT)MAKEFOURCC('I', 'N', 'T', 'Z'), kNULL = (D3DFORMAT)MAKEFOURCC('N', 'U', 'L', 'L');
-static const unsigned long long kSun = 0xadcb50f37115df66ull;
 static int kShadowScale = 4;                     // 1, 2 or 4 ("Shadow definition" setting)
 static void OptConstants(Dev *);
 static float SunRays();
@@ -470,7 +469,7 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
     g_probe.Capture(d, h->second);
     // Rain sheets in Maelstrom. Check the streak texture as well as the shader.
-    if (!g_wet.rain && h->second == 0x36c4def10112a29full && g_bound[5] && g_bound[5]->GetType() == D3DRTYPE_TEXTURE) {
+    if (!g_wet.rain && Rules::NameOf(h->second) == Rules::rain_sheet && g_bound[5] && g_bound[5]->GetType() == D3DRTYPE_TEXTURE) {
         D3DSURFACE_DESC q{};
         if (SUCCEEDED(static_cast<IDirect3DTexture9 *>(g_bound[5])->GetLevelDesc(0, &q)))
             g_wet.rain = q.Width == 128 && q.Height == 64 && q.Format == D3DFMT_DXT5;
@@ -538,7 +537,6 @@ template <class F> static bool WaterPass(Dev *d, F draw) {
 // remaster its extraction renders black (bloom_cut.hlsl, by a rule of effects.def) and ours starts from the final HDR image: a pyramid of 6
 // half-size reductions, then back up. Only what exceeds white glows: it runs in every level, as long as the game's
 // "Bloom" setting is On, with the tint the level gives its own if it has one.
-static const unsigned long long kBloomCut = 0xc096e9990c669669ull;
 static const int kBloomLevels = 6;
 static unsigned g_bloomFrame = ~0u;                 // last frame where the game extracted its bloom
 static float g_bloomTint[4] = {1, 1, 1, 1};         // tint the level gives its bloom
@@ -576,7 +574,8 @@ static IDirect3DTexture9 *BloomPass(Dev *d, IDirect3DBaseTexture9 *scene, UINT w
 // Keep this pass at scene resolution and blur the graded image (s1).
 template<class Draw> static bool MotionDraw(Dev *d, Draw draw) {
     auto h = g_hash.find(g_cur);
-    if (h == g_hash.end() || (h->second != 0x3a251c60fd75ea3aull && h->second != 0x8a4e83f0976ffcb5ull)) return false;
+    int name = h == g_hash.end() ? -1 : Rules::NameOf(h->second);
+    if (name != Rules::figure_color && name != Rules::moving_object) return false;
     if (Photo::Active()) return true;  // a still scene: the objects are already in it, and this pass would skip the photo's filters
     IDirect3DBaseTexture9 *prev = nullptr;
     d->GetTexture(1, &prev);
@@ -727,7 +726,6 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
 // Auto exposure: the game counts, with an occlusion query, the bright pixels of a 256 x 256 square at the center of the
 // image. The square grows with the internal resolution: without correction, the image darkens as it rises. The mod's
 // grading is tuned at 150 %: so the count is always brought back to that scale.
-static const unsigned long long kMeter = 0xdf774eb6986346f0ull;
 static const float kMeterScale = 1.5f;
 static IDirect3DQuery9 *g_query;                                  // query in progress
 static std::unordered_map<IDirect3DQuery9 *, float> g_meter;      // exposure queries -> count factor
@@ -850,15 +848,16 @@ static bool g_posted;
 static bool FxDraw(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {  // true if the game's draw is replaced
     if (!g_enabled || g_inner || !g_cur) return false;
     auto h = g_hash.find(g_cur); if (h == g_hash.end()) return false;
-    if (h->second == 0x203e4808fb4e70dfull && !g_onBack) return ParticlePass(d, t, s, n);
-    if (h->second == 0x8e5aa83352357cb1ull && !g_onBack && t == D3DPT_TRIANGLELIST && n == 2) {
+    int name = Rules::NameOf(h->second);  // NAME rules of shaders\effects.def
+    if (name == Rules::particle && !g_onBack) return ParticlePass(d, t, s, n);
+    if (name == Rules::sprite && !g_onBack && t == D3DPT_TRIANGLELIST && n == 2) {
         LanternPass(d, s);
         return false;  // still draw the original flame
     }
-    if (h->second == kSun) return SunPass(d, t, s, n);
-    if (h->second == 0xc94478dd97149914ull && !g_onBack && n == 2) return StudPass(d, t, s);
-    if (h->second == kBloomCut) { g_bloomFrame = g_frame; d->GetPixelShaderConstantF(30, g_bloomTint, 1); return false; }
-    if (h->second == kMeter) { if (g_query) g_meter[g_query] = kMeterScale * kMeterScale / (g_vs * g_vs); return false; }
+    if (name == Rules::sun) return SunPass(d, t, s, n);
+    if (name == Rules::stud && !g_onBack && n == 2) return StudPass(d, t, s);
+    if (name == Rules::bloom_cut) { g_bloomFrame = g_frame; d->GetPixelShaderConstantF(30, g_bloomTint, 1); return false; }
+    if (name == Rules::meter) { if (g_query) g_meter[g_query] = kMeterScale * kMeterScale / (g_vs * g_vs); return false; }
     // Composition of a view: one big triangle, or in split screen one mesh per player, with the same shader.
     static IDirect3DPixelShader9 *composer;
     if (n > 2 && !g_onBack) return false;

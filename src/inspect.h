@@ -200,6 +200,8 @@ static void Resolve(Dev *d) {  // the probed frame is drawn: read the counts
         std::vector<std::string> lines = {Line(*top) + (top->blend ? ", blended" : "")};
         lines.push_back("ps " + (top->ps ? Hex(ps) : std::string("none")) + (g_enabled && g_water.count(ps) ? "  drawn by our water shader" : !top->ours ? "  original" :
                         file ? "  replaced by " + std::string(rule.shader) + ".hlsl (effects.def)" : "  remaster variant (.post.hlsl)"));
+        Rules::Rule known;
+        if (Rules::Get(Rules::kName, ps, known)) lines.back() += std::string("  named ") + known.shader;
         lines.push_back("vs " + (top->vs ? Hex(vs) : std::string("none (fixed pipeline)")));
         auto textures = [&](const Rec &r) {
             unsigned used = Samplers(r.ps);

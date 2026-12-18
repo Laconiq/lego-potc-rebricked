@@ -107,8 +107,9 @@ static HRESULT DrawFigure(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UIN
     auto shader = g_hash.find(g_cur);
     if (shader == g_hash.end()) return draw();
     DWORD stage;
-    if (shader->second == 0x6e97599c92b2090eull) stage = 5;      // pre-pass
-    else if (shader->second == 0x3a251c60fd75ea3aull) stage = 0; // color
+    int name = Rules::NameOf(shader->second);
+    if (name == Rules::figure_prepass) stage = 5;
+    else if (name == Rules::figure_color) stage = 0;
     else return draw();
     auto part = parts.find(g_bound[stage]);
     if (part == parts.end()) return draw();

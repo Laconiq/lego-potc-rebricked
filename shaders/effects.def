@@ -10,6 +10,8 @@
 // WIND(vertex shader, uv, stage)  foliage that bends in the wind: the input register holding the leaf UV in that
 //                                 shader (v<uv>), and the texture stage where the leaf texture is bound (5: colour,
 //                                 0: depth, shadow and motion passes). Applies to shaders the game creates afterwards.
+// NAME(shader, name)              a shader the code handles itself: the code asks for it as Rules::<name>. A new name
+//                                 needs a build; the hash behind a name can change while the game runs.
 
 REPLACE(c096e9990c669669, bloom_cut)	// the game's bloom extraction: black, our bloom starts from the final image
 REPLACE(bd5ec76c350b0c3e, depth_copy)	// downsized copy for the depth blur: clamped, flames no longer bleed into halos
@@ -34,3 +36,18 @@ WIND(447b35cb28337313, 3, 5)	// blends two layers, like the next three
 WIND(a2203c633434dfd2, 2, 5)	// unfogged foliage, including the port shrubs
 WIND(aad494eb069b9926, 2, 5)
 WIND(8f2311105e39d40c, 2, 5)
+
+NAME(adcb50f37115df66, sun)	// the game's sun and shadow pass: replaced by ours (SunPass)
+NAME(c096e9990c669669, bloom_cut)	// the game's bloom extraction: tells that the level wants bloom, and its tint
+NAME(df774eb6986346f0, meter)	// exposure meter: the game counts the pixels it draws
+NAME(203e4808fb4e70df, particle)	// particles: drawn by ours, lit (ParticlePass)
+NAME(8e5aa83352357cb1, sprite)	// textured quad: HUD icons, and lantern flames in the scene (LanternPass)
+NAME(c94478dd97149914, stud)	// studs to collect (StudPass)
+NAME(36c4def10112a29f, rain_sheet)	// sheets of rain in the Maelstrom
+NAME(d1b2baffef3dfb78, text)	// font letters and portraits of the interface
+NAME(6e97599c92b2090e, figure_prepass)	// characters and props: the pass that reads the colour texture, on stage 5
+NAME(3a251c60fd75ea3a, figure_color)	// characters redrawn after composition: colour on stage 0
+NAME(8a4e83f0976ffcb5, moving_object)	// second shader of that redraw of moving objects (MotionDraw)
+NAME(14e85f607f6ca818, prop_glass)	// printed props: glass, opacity written separately
+NAME(a9571699c4804f5b, prop_steel)	// printed props: blade, base and highlight from material constants
+NAME(a598e648be799997, shadow_map)	// "shadowMap" of the print code (src/animals.h)

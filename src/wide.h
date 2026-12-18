@@ -135,11 +135,10 @@ static bool HudText(Dev *d, UINT first, UINT prims) {
     b->Release();
     return ok;
 }
-static const unsigned long long kTextPs = 0xd1b2baffef3dfb78ull;  // font letters
 // Photo mode: the letter photo.h writes before and after its panel, alone in the top right corner of the 16/9 area.
 static bool PanelMarker(Dev *d, UINT first, UINT prims) {
     auto h = g_cur ? g_hash.find(g_cur) : g_hash.end();
-    if (prims != 2 || h == g_hash.end() || h->second != kTextPs) return false;
+    if (prims != 2 || h == g_hash.end() || Rules::NameOf(h->second) != Rules::text) return false;
     IDirect3DVertexBuffer9 *b = nullptr; UINT off = 0, st = 0; void *p; bool all = false;
     d->GetStreamSource(0, &b, &off, &st); if (!b) return false;
     if (st >= 8 && SUCCEEDED(b->Lock(off + first * st, 6 * st, &p, D3DLOCK_READONLY | D3DLOCK_NOOVERWRITE))) {
@@ -179,7 +178,7 @@ template <class F> static bool HudDraw(Dev *d, UINT first, UINT prims, bool list
         // anchor: narrowed when stretched; when squeezed, the layout still spans the width, so they are made shorter instead.
         auto h = g_cur ? g_hash.find(g_cur) : g_hash.end();
         float f = 1, fy = 1;
-        if (g_wideOk && list && h != g_hash.end() && h->second == kTextPs) {
+        if (g_wideOk && list && h != g_hash.end() && Rules::NameOf(h->second) == Rules::text) {
             D3DVIEWPORT9 vp; o_GetVP(d, &vp);  // a split-screen view is half the image
             float vw = (float)vp.Width, vh = (float)vp.Height, sx = hypotf(c[0][0] * vw, c[1][0] * vh), sy = hypotf(c[0][1] * vw, c[1][1] * vh);
             if (sx > 0 && sy > 0 && fabsf(sy / sx - 1) > .01f) f = sy / sx;

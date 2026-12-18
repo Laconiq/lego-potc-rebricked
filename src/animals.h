@@ -240,9 +240,10 @@ static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured, b
     if (code.size() < 4 || code[0] != (vs ? D3DVS_VERSION(3,0) : D3DPS_VERSION(3,0))) return false;
     // The glass pass writes opacity separately. The blade takes its base
     // and highlight from material constants instead of vertex color.
-    bool glass = prop && g_hash[g_cur] == 0x14e85f607f6ca818ULL;
-    bool steel = prop && g_hash[g_cur] == 0xa9571699c4804f5bULL;
-    bool shadowMap = !vs && textured && g_hash[g_cur] == 0xa598e648be799997ULL;
+    int name = prop || (!vs && textured) ? Rules::NameOf(g_hash[g_cur]) : -1;
+    bool glass = prop && name == Rules::prop_glass;
+    bool steel = prop && name == Rules::prop_steel;
+    bool shadowMap = !vs && textured && name == Rules::shadow_map;
     size_t at = 0, afterTint = 0;
     int base = -1;
     int color = -1;
@@ -436,7 +437,8 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
     Print *art = p ? Resolve(d, p->art, v) : nullptr;
     if (!art) return false;
     auto shader = g_hash.find(g_cur);
-    bool prop = art->prop || (art->accessory && shader != g_hash.end() && shader->second == 0xa9571699c4804f5bULL);
+    int name = shader != g_hash.end() ? Rules::NameOf(shader->second) : -1;
+    bool prop = art->prop || (art->accessory && name == Rules::prop_steel);
 #if defined(PRINT_STAGE) && !defined(RELEASE)
     static std::set<std::string> seen;
     if (shader != g_hash.end() && seen.insert(art->name + Hex(shader->second) + Hex(p->hash)).second)
@@ -451,9 +453,9 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
     PS *ps = nullptr;
     d->GetPixelShader(&ps);
     if (!ps) return false;
-    bool textured = art->accessory && shader != g_hash.end() && shader->second == 0x6e97599c92b2090eull;
+    bool textured = art->accessory && name == Rules::figure_prepass;
     int samplers = 2;
-    if (art->name == "apple" && shader != g_hash.end() && shader->second == 0xa598e648be799997ULL) {
+    if (art->name == "apple" && name == Rules::shadow_map) {
         samplers = 1;
         textured = true;
     }
