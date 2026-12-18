@@ -16,6 +16,7 @@ Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
 - hub_a_tech.giz: B's and C's gizmos (obstacles, breakables, ledges, ladders, pickups, spell-its, doors...) join A's;
   the doors between the three zones (and their Freeplay twins) are moved 1000 units away, so walking through the gate
   or the path no longer loads another level. B's and C's doors to the rest of the game (Hub_D...) stay;
+- hub_a_tech.git: B's and C's level logic (what starts hidden, what a build or a switch shows) joins A's;
 - hub_a/tech/legosets.txt: the prefab sets and critters B and C load, so their gizmos can be built.
 - hub_a_tech.txt also gets B's `Cannon` lines and C's `Spyglass` line, and spellitcontrollers.txt the gold brick
   prices of B's and C's builds.
@@ -485,7 +486,41 @@ def gizmos():
     back = (b'Hub_A', b'Hub_A_Freeplay')
     zone = lambda z: dat.load(f'levels/hub/hub_{z}/tech/hub_{z}_tech.giz')
     return merge_giz(close_doors(zone('a'))[0], [(close_doors(zone('b'), back)[0], '_B', B_LIFT),
-                                                 (close_doors(zone('c'), back)[0], '_C', 0)], skip=())[0]
+                                                 (close_doors(zone('c'), back)[0], '_C', 0)], skip=())
+
+
+def merge_git(base, others):
+    """A's level logic (hub_a_tech.git) with that of others = [(file, {gizmo: new name})].
+
+    The file is text: `GitOptions { }`, then boxes, `FlowBox { }` (BoxID from 0) and `Collapse { }` (the editor's
+    groups, BoxID from -1 down), each with `Parent <box> <slot>` and `Child <box>` lines, a `Name`, and for a FlowBox
+    its gizmos (`Gizmo { Type "..." Name "..." [StartInvisible] }`), actions and conditions (`SetGizmoVisibility
+    "name=..." "TRUE"`, `TurnOnFlowBox "name=<box name>" ...`). A zone's boxes are appended with their numbers moved past
+    the ones already there, its gizmos take the names the gizmo merge gave them, and a box name already in use gets the
+    zone's suffix, with the `TurnOnFlowBox` lines of that zone that name it."""
+    blocks = lambda t: re.findall(r'(?ms)^(\w+) \{\n(.*?)^\}\n', t)
+    eol = lambda t: t.replace('\r\n', '\n')
+    out = eol(base.decode('latin1'))
+    ids = lambda t: [int(i) for i in re.findall(r'(?m)^\tBoxID (-?\d+)', t)]
+    boxnames = {n.lower() for n in re.findall(r'(?m)^\tName "([^"]*)"', out)}
+    for data, gizmos in others:
+        theirs = eol(data.decode('latin1'))
+        up, down = max(ids(out)) + 1, min(ids(out))
+        move = lambda i: i + up if i >= 0 else i + down
+        mine = {n for n in re.findall(r'(?m)^\tName "([^"]*)"', theirs) if n.lower() in boxnames}
+        suffix = next(iter(gizmos.values()))[-2:] if gizmos else '_Z'
+        for kind, body in blocks(theirs):
+            if kind == 'GitOptions': continue
+            body = re.sub(r'(?m)^(\tBoxID |\tParent |\tChild )(-?\d+)', lambda m: m.group(1) + str(move(int(m.group(2)))), body)
+            body = re.sub(r'(?m)^(\t\tName ")([^"]*)(")', lambda m: m.group(1) + gizmos.get(m.group(2), m.group(2)) + m.group(3), body)
+            def named(m):
+                if m.group(1) == 'TurnOnFlowBox': return m.group(0) if m.group(2) not in mine else f'{m.group(1)} "name={m.group(2)}{suffix}"'
+                return f'{m.group(1)} "name={gizmos.get(m.group(2), m.group(2))}"'
+            body = re.sub(r'(\w+) "name=([^"]*)"', named, body)
+            body = re.sub(r'(?m)^(\tName ")([^"]*)(")', lambda m: m.group(1) + m.group(2) + (suffix if m.group(2) in mine else '') + m.group(3), body)
+            out += '\n' + kind + ' {\n' + body + '}\n'
+        boxnames |= {n.lower() for n in re.findall(r'(?m)^\tName "([^"]*)"', out)}
+    return out.replace('\n', '\r\n' if b'\r\n' in base else '\n').encode('latin1')
 
 
 def legosets():
@@ -731,7 +766,9 @@ def build_files():
         'levels/hub/hub_c/tech/hub_c_tech_terr.dno': cut_ground(slope_ground(dat.load('levels/hub/hub_c/tech/hub_c_tech_terr.dno')),
             lambda x, z: not in_area(C_AREA, x, z, -GROUND_MARGIN) or west_of_gate(x, z))[0],
         'levels/hub/hub_c/hub_c_nxg.gsc': slope_scene(dat.load('levels/hub/hub_c/hub_c_nxg.gsc')),
-        'levels/hub/hub_a/tech/hub_a_tech.giz': gizmos(),
+        'levels/hub/hub_a/tech/hub_a_tech.giz': gizmos()[0],
+        'levels/hub/hub_a/tech/hub_a_tech.git': merge_git(dat.load('levels/hub/hub_a/tech/hub_a_tech.git'), [
+            (dat.load(f'levels/hub/hub_{z}/tech/hub_{z}_tech.git'), gizmos()[1][suffix]) for z, suffix in (('b', '_B'), ('c', '_C'))]),
         'levels/hub/hub_a/tech/legosets.txt': legosets(),
         'levels/hub/hub_a/tech/spellitcontrollers.txt': merge_lines('spellitcontrollers.txt'),
     }

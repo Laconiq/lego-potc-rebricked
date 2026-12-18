@@ -14,7 +14,7 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | 0 | Replace any game file from the mod (`remaster/PATCH.DAT`) | done, checked in game |
 | 1 | Geometry: B and C loaded inside A's level, each cut to its own ground | done: A's tech `.led` lists B's and C's scenes |
 | 2 | Collision: one ground (`*_terr.dno`) | done: B's and C's ground scenes are listed too, the player stands on both |
-| 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | doors done: the player walks from A into B and C; the rest to check |
+| 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | done |
 | 3b | Camera: one rail set for the three zones | done |
 | 4 | Scripts, AI, characters (`.scp`, `*_ai.led`) | characters, creatures and rooms of B and C merged; Freeplay to do |
 | 5 | The same for the Freeplay variants, then the release patcher | to do |
@@ -498,6 +498,26 @@ which `cut_ground` keeps), B's and C's only their deep floor at -0.99.
 A board of the pier (film boards, level map) opens when the player is put next to it with `game.py tp`, and stays
 open in every later capture: keep test points away from them, and look at each capture.
 
+## Level logic: `<zone>_tech.git`
+
+Five red flowers stood in C's gate in the merge and not in the original, and pushed the player into a pillar. They are
+C's own gizmos (`iFLOWER_SLAM1..5`, grown where Jack's compass ends), and what hides them is C's level logic, which
+the merged level did not have.
+
+`tech\<zone>_tech.git` is the logic editor's file, in text: `GitOptions { }`, then boxes. A `FlowBox { }` has a
+`BoxID` (from 0), `Parent <box> <slot>` and `Child <box>` lines, a `Name`, then its gizmos (`Gizmo { Type "Blowup"
+Name "iFlower1_Bl1" [StartInvisible] }`), actions (`SetGizmoVisibility "name=..." "TRUE"`, `SetAIMessage`,
+`PlayObstacle`, `TurnOnFlowBox "name=<box name>"`) and conditions. A `Collapse { }` is an editor group, numbered from
+-1 down. `merge_git()` appends B's and C's boxes with their numbers moved past A's (617 boxes and 86 groups in all),
+gives their gizmos the names the gizmo merge gave them (`merge_giz` returns the renames), and suffixes a box name
+already in use along with the `TurnOnFlowBox` lines of its zone.
+
+Checked in game: the flowers are hidden again, C's and B's points match the original.
+
+Walked after that, both ways: pier to B's plaza through the gate (opening around z -3.9, between two pillars), back,
+along the pier to C's hill (opening z -3.8 to -4.4) and back. The stops met on the way were the pillars and A's own
+large crate on the pier at (1.3, -3.7), as in the original.
+
 ## What a level looks up
 
 `seam file` lines in the log (development build) list every harbor file the game looks up, in order. For `Hub_A`,
@@ -513,7 +533,7 @@ exist and are skipped. Not merged yet, per zone B and C:
 | placed objects | `hub_b.led`, `hub_b_lighting.led`, `hub_b_audio.led`, `tech\*_anim.led`, `_flow.led`, `_ai.led` | append their objects to A's (`tools/led.py`), adding class definitions A lacks |
 | characters and their paths | `hub_b_ai.led`, `hub_b_ai_graph.led`, `ai\*.scp`, `ai\script.txt` | merged (see "AI") |
 | gizmos | `tech\hub_b_tech.giz`: obstacles, blowups, spell-it, ledges, teleport, ladders, pickups, doors | merge section by section (each: u32 name length, name, u32 size, payload starting with version and count) |
-| level logic | `tech\hub_b_tech.git` | to study |
+| level logic | `tech\hub_b_tech.git` | merged (see "Level logic") |
 | settings | `tech\hub_b_tech.txt` (B's cannons, C's spyglass), `legosets.txt`, `spellitcontrollers.txt`: and `hub_b.txt`, `hub_c.txt` (residents, surfaces) | merged |
 
 B and C have their geometry, ground, camera, dyno objects (`*_tech.dno`), gizmos, cannons, spyglass and characters.
