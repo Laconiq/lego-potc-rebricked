@@ -4,6 +4,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ## Unreleased
 
+### Image
+
+- **Animal prints** in the HD pack give seagulls fine pearl-gray feathers, bright eyes and a thin line along
+  the bill. The markings follow the birds as they turn their heads and take flight.
+
 ## 0.10.0 (2026-12-17)
 
 ![Underwater in the harbor: original game on the left, Rebricked on the right](media/underwater.jpg)

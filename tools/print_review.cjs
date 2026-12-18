@@ -4,6 +4,9 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const out = path.resolve(__dirname, '../captures/atelier-objets')
 const groups = {
+    'Animaux': [
+        ['seagull','Mouette','Plumes gris perle, pointes ardoise et œil cerclé d’or. Une impression commune aux trois niveaux de détail PC.'],
+    ],
     'À bord': [
         ['hipflask','Flasque de navigateur','Cuir fauve, couture sellier et rose des vents sur émail vert.'],
         ['telescope','Longue-vue','Tube gradué, bagues en laiton et manchon de cuir.'],

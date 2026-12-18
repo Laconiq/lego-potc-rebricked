@@ -1,4 +1,4 @@
-# Rigid object prints on PC
+# Model prints on PC
 
 The [exporter](../tools/print_lab.py), [artwork](../tools/print_art.cjs) and
 [Blender scene](../tools/print_render.py) prepare the source artwork. The [game rig](../tools/print_game.py) captures the actual PC draw calls. Open `captures/atelier-objets/index.html`
@@ -25,7 +25,8 @@ The [approval manifest](../assets/print-lab/approved.json) maps each accepted na
 SHA-256 revision. The corresponding original RGBA plates live in `assets/print-lab/approved/`.
 Run `python -B tools/animals.py` to rebuild both print groups and `python -B tools/pack_check.py` to
 verify the full pack. The builder reads the original archives, recalculates geometry and depth, verifies
-the revision and writes 55 accessory rows, including the eight earlier designs. No local captures, Blender
+the revision and writes 58 accessory rows, including eight earlier designs and three meshes for the
+[seagull print](#animated-seagulls). No local captures, Blender
 installation or Node process are required for this step. The approved files remain independent of new studies.
 
 When revising a piece, leave the accepted artwork and manifest unchanged until approval. A changed
@@ -216,6 +217,28 @@ showroom can link those files, while this rig needs to write its own private ind
   reaches (310, 769) in the pre-rotation grid. Extending the brown area to (321, 796) removes a red stripe.
   The large pirate hat's original continuous trim reached the crown. The new arc ends in brass buttons
   at (347, 166) and (685, 153), inside the folded brim.
+
+## Animated seagulls
+
+The birds on the harbor map board and posts take off using the same mesh. Each PC file in
+`GAME0.DAT` under `levels/krawlies/krawly_seagull/` has a single batch (0) for Fly, Fly2 and Idle.
+`levels/krawlies/krawly_seagull.txt` reserves VeryLo and UltraLo for Wii.
+
+| File | Poses | Base, vertices, triangles and stream 2 hash |
+| --- | ---: | --- |
+| `krawly_seagull_hi_nxg.gsc` | 123 | `0 768 868 c6eace7b70b31f1d` |
+| `krawly_seagull_med_nxg.gsc` | 81 | `0 504 558 5cf4a769c1fdcdf0` |
+| `krawly_seagull_lo_nxg.gsc` | 61 | `0 264 254 30b729f58a7b485f` |
+
+The game interpolates half4 positions in streams 0 and 1. Hash all eight bytes of the fixed packed
+normal and BGRA in stream 2 per vertex. All three models matched the colour pass `df0b151574dbb6b7`
+at StartIndex 0 in the Port Royal rig. Only Hi was identified at close range in Hub_A.
+
+The lab uses one revision for the three archive hashes, UV sets and shared artwork. The Blender
+views show Idle and the private Port Royal rig shows the first flight pose. The profile uses Z and Y
+from the last pose. The wings use absolute X and Z from the first pose. Their UVs stay on the same
+vertices throughout the animation. Each `seagull-<vertex count>.uv` in the accessory folder holds
+one little-endian float32 pair per vertex for stream 3. The depth mask accepts both faces.
 
 ## Measured PC batches
 

@@ -13,6 +13,7 @@ import re
 import shutil
 import time
 import showroom as s
+import print_lab
 from showroom import dat, game
 
 SLOTS = ["PlayerItems3", "PlayerItems2", "Cakes", "Hanging", "Lights_Sm2", "Compass"]
@@ -79,6 +80,10 @@ def setup(names):
     for name in names:
         for ext in (".png", "-depth.png"):
             shutil.copyfile(ROOT / "prints" / (name + ext), hats / (name + ext))
+        if name == "seagull":
+            # Use the UVs covered by the review digest, including both lower LODs.
+            model = json.loads((ROOT / "models/seagull.json").read_bytes())
+            print_lab.write_uv(model, hats)
     rows = (ROOT / "candidates.txt").read_text().splitlines()
     (hats / "index.txt").write_text("".join(l + "\n" for l in rows if l.split()[4] in names))
 
@@ -118,6 +123,8 @@ def position(name, angle, tilt, size, center=(-6.928, 1.265, 13.87)):
 
 
 def angles(name):
+    if name == "seagull":
+        return [(-52, -10, .46), (-24, -60, .46)]
     if name.startswith("table"):
         return [(0, 57, 0.365), (-28, 27, 0.355)]
     if name == "hatnorrington":

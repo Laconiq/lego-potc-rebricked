@@ -37,7 +37,9 @@ struct Print {
 struct Piece { Key hash; Print *art; float constants[8][4]; };
 static std::unordered_map<std::string, Print> prints;
 static std::unordered_map<Key, std::vector<Piece>> pieces;
-static std::unordered_map<VS *, VS *> vertex;
+static std::unordered_map<VS *, VS *> vertex, morphVertex;
+static std::unordered_map<UINT, IDirect3DVertexBuffer9 *> morphUV;
+static std::unordered_map<IDirect3DVertexDeclaration9 *, IDirect3DVertexDeclaration9 *> morphDecl;
 static std::unordered_map<PS *, PS *> pixel, propPixel, diffuse;
 static Key Id(UINT b, UINT v, UINT n) { return (Key(b) << 32) | (v << 16) | n; }
 static void ReadIndex(bool accessory) {
@@ -79,6 +81,10 @@ static void Sweep() {
 static void Reset() {
     for (auto &a : prints) { a.second.Clear(); a.second.failed = false; }
     for (auto &s : vertex) { s.first->Release(); if (s.second) s.second->Release(); }
+    for (auto &s : morphVertex) { s.first->Release(); if (s.second) s.second->Release(); }
+    for (auto &s : morphDecl) { s.first->Release(); if (s.second) s.second->Release(); }
+    for (auto &s : morphUV) if (s.second) s.second->Release();
+    morphVertex.clear(); morphDecl.clear(); morphUV.clear();
     for (auto &s : pixel) { s.first->Release(); if (s.second) s.second->Release(); }
     for (auto &s : propPixel) { s.first->Release(); if (s.second) s.second->Release(); }
     for (auto &s : diffuse) { s.first->Release(); if (s.second) s.second->Release(); }
@@ -100,10 +106,13 @@ static Piece *Match(IDirect3DVertexBuffer9 *src, UINT b, UINT v, UINT n, UINT st
         if (FAILED(src->Lock(b * stride, v * stride, &data, D3DLOCK_READONLY))) return nullptr;
         Key hash = 14695981039346656037ull;
         auto p = (const unsigned char *)data;
-        int pos = group.front().art->accessory && (stride == 20 || stride == 24) ? 12 : 8;
+        // The seagull morph mesh has a fixed stream of packed normal and BGRA.
+        int prefix = group.front().art->accessory && (stride == 20 || stride == 24) ? 12 : 8;
+        if (stride == 8) prefix = 4;
+        int color = stride == 8 ? 4 : prefix + 4;
         for (UINT i = 0; i < v; ++i, p += stride) {
-            for (int j = 0; j < pos; ++j) hash = (hash ^ p[j]) * 1099511628211ull;
-            for (int j = pos + 4; j < pos + 8; ++j) hash = (hash ^ p[j]) * 1099511628211ull;
+            for (int j = 0; j < prefix; ++j) hash = (hash ^ p[j]) * 1099511628211ull;
+            for (int j = color; j < color + 4; ++j) hash = (hash ^ p[j]) * 1099511628211ull;
         }
         src->Unlock();
         for (UINT i = 0; i < group.size(); ++i) if (group[i].hash == hash) { index = i + 1; break; }
@@ -163,9 +172,71 @@ static Piece *SplitMatch(Dev *d, IDirect3DVertexBuffer9 *src, UINT b, UINT v, UI
     return match;
 }
 
+// Streams 0 and 1 interpolate two different half4 poses. Identify the fixed
+// attributes in stream 2 and supply a separate UV pair for each vertex.
+static Piece *MorphMatch(Dev *d, UINT v, UINT n, std::vector<Piece> &group) {
+    IDirect3DVertexBuffer9 *attr = nullptr;
+    UINT offset, stride;
+    if (FAILED(d->GetStreamSource(2, &attr, &offset, &stride)) || !attr) return nullptr;
+    Piece *p = !offset && stride == 8 ? Match(attr, 0, v, n, stride, group) : nullptr;
+    attr->Release();
+    return p && p->art->name == "seagull" ? p : nullptr;
+}
+
+struct MorphStream {
+    IDirect3DVertexDeclaration9 *saved = nullptr;
+    IDirect3DVertexBuffer9 *previous = nullptr;
+    UINT offset = 0, stride = 0;
+    Dev *device = nullptr;
+    bool Bind(Dev *d, UINT v) {
+        if (FAILED(d->GetVertexDeclaration(&saved)) || !saved) return false;
+        auto decl = morphDecl.try_emplace(saved, nullptr);
+        auto &extended = decl.first->second;
+        if (decl.second) {
+            saved->AddRef();
+            D3DVERTEXELEMENT9 elements[MAXD3DDECLLENGTH + 1];
+            UINT size = 0;
+            if (FAILED(saved->GetDeclaration(elements, &size)) || !size || size > MAXD3DDECLLENGTH) return false;
+            for (UINT i = 0; i + 1 < size; ++i)
+                if (elements[i].Stream >= 3 || (elements[i].Usage == D3DDECLUSAGE_TEXCOORD && elements[i].UsageIndex == 7))
+                    return false;
+            elements[size] = elements[size - 1];
+            elements[size - 1] = {3, 0, D3DDECLTYPE_FLOAT2, D3DDECLMETHOD_DEFAULT, D3DDECLUSAGE_TEXCOORD, 7};
+            d->CreateVertexDeclaration(elements, &extended);
+        }
+        if (!extended) return false;
+        auto buffer = morphUV.try_emplace(v, nullptr);
+        auto &uv = buffer.first->second;
+        if (buffer.second) {
+            std::string path = g_root + "ui\\hats\\seagull-" + std::to_string(v) + ".uv";
+            FILE *file = fopen(path.c_str(), "rb");
+            if (!file) return false;
+            std::vector<float> coords(v * 2);
+            bool ok = fread(coords.data(), 8, v, file) == v && fgetc(file) == EOF;
+            fclose(file);
+            if (!ok || FAILED(d->CreateVertexBuffer(v*8, 0, 0, D3DPOOL_MANAGED, &uv, nullptr))) return false;
+            void *data;
+            if (FAILED(uv->Lock(0, v*8, &data, 0))) { uv->Release(); uv = nullptr; return false; }
+            memcpy(data, coords.data(), v*8);
+            uv->Unlock();
+        }
+        if (!uv || FAILED(d->GetStreamSource(3, &previous, &offset, &stride))) return false;
+        device = d;
+        return SUCCEEDED(d->SetStreamSource(3, uv, 0, 8)) && SUCCEEDED(d->SetVertexDeclaration(extended));
+    }
+    ~MorphStream() {
+        if (device) {
+            device->SetVertexDeclaration(saved);
+            device->SetStreamSource(3, previous, offset, stride);
+        }
+        if (saved) saved->Release();
+        if (previous) previous->Release();
+    }
+};
+
 // Splice a short SM3 fragment into the live program. Reject other passes
 // and any variant that already uses a register needed by the fragment.
-static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
+static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured, bool morph) {
     if (code.size() < 4 || code[0] != (vs ? D3DVS_VERSION(3,0) : D3DPS_VERSION(3,0))) return false;
     // The glass pass writes opacity separately. The blade takes its base
     // and highlight from material constants instead of vertex color.
@@ -188,6 +259,7 @@ static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
                 DWORD &x = code[j];
                 int reg = x & 2047, type = ((x >> 28) & 7) | ((x >> 8) & 24);
                 if (vs && type == D3DSPR_OUTPUT && reg == 10) return false;
+                if (morph && type == D3DSPR_INPUT && reg == 15) return false;
                 if (!vs && ((type == D3DSPR_INPUT && reg == 9) ||
                     (type == D3DSPR_SAMPLER && reg >= 14 && !(shadowMap && reg == 15)) ||
                     (type == D3DSPR_TEMP && reg >= (prop ? 27 : 28)) || (type == D3DSPR_CONST && reg >= 216))) return false;
@@ -220,6 +292,7 @@ static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
     if (!at || (vs && !position)) return false;
     if (!vs && !steel && (color < 0 || (!output && !glass))) return false;
     std::string source = "vs_3_0\ndcl_texcoord7 o10\nmov o10, v0\n";
+    if (morph) source = "vs_3_0\ndcl_texcoord7 v15\ndcl_texcoord7 o10\nmov o10, v15\n";
     if (!vs) {
         // c216..218: piece -> model. c219..221: model -> ink UV and
         // depth. Fold side views at the middle plane, then reject hidden faces.
@@ -293,7 +366,7 @@ static bool Patch(std::vector<DWORD> &code, bool vs, bool prop, bool textured) {
     return ok;
 }
 template<class T> static T *Variant(Dev *d, T *original, std::unordered_map<T *, T *> &cache,
-                                    bool vs, bool prop = false, bool textured = false) {
+                                    bool vs, bool prop = false, bool textured = false, bool morph = false) {
     auto entry = cache.try_emplace(original, nullptr);
     T *&out = entry.first->second;
     if (entry.second) {
@@ -301,7 +374,7 @@ template<class T> static T *Variant(Dev *d, T *original, std::unordered_map<T *,
         UINT bytes = 0;
         original->GetFunction(nullptr, &bytes);
         std::vector<DWORD> code(bytes/4);
-        if (bytes && SUCCEEDED(original->GetFunction(code.data(), &bytes)) && Patch(code, vs, prop, textured)) {
+        if (bytes && SUCCEEDED(original->GetFunction(code.data(), &bytes)) && Patch(code, vs, prop, textured, morph)) {
             if (vs) d->CreateVertexShader(code.data(), (VS **)&out);
             else o_CreatePS(d, code.data(), (PS **)&out);
         }
@@ -358,6 +431,7 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
     if (FAILED(d->GetStreamSource(0, &src, &offset, &stride)) || !src) return false;
     Piece *p = !offset && stride >= 16 && stride <= 64 ? Match(src, b, v, n, stride, it->second) : nullptr;
     if (!offset && stride == 12) p = SplitMatch(d, src, b, v, n, it->second);
+    if (!offset && stride == 8 && !b && !s) p = MorphMatch(d, v, n, it->second);
     src->Release();
     Print *art = p ? Resolve(d, p->art, v) : nullptr;
     if (!art) return false;
@@ -365,8 +439,9 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
     bool prop = art->prop || (art->accessory && shader != g_hash.end() && shader->second == 0xa9571699c4804f5bULL);
 #if defined(PRINT_STAGE) && !defined(RELEASE)
     static std::set<std::string> seen;
-    if (shader != g_hash.end() && seen.insert(art->name + Hex(shader->second)).second)
-        Log("proof %s ps=%s stride=%u index=%u", art->name.c_str(), Hex(shader->second).c_str(), stride, s);
+    if (shader != g_hash.end() && seen.insert(art->name + Hex(shader->second) + Hex(p->hash)).second)
+        Log("proof %s ps=%s stride=%u index=%u key=%u %u %u %s", art->name.c_str(),
+            Hex(shader->second).c_str(), stride, s, UINT(b), v, n, Hex(p->hash).c_str());
     PrintStage::Move moved(d, art->name);
     if (!enabled || (!PrintStage::selected.empty() && PrintStage::selected != art->name)) {
         hr = o_DIP(d, t, b, m, v, s, n);
@@ -386,9 +461,11 @@ static bool Draw(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT
     PS *ink = Variant(d, ps, cache, false, prop, textured);
     VS *vs = nullptr;
     if (ink) d->GetVertexShader(&vs);
-    VS *bind = vs ? Variant(d, vs, vertex, true) : nullptr;
+    bool morph = stride == 8;
+    VS *bind = vs ? Variant(d, vs, morph ? morphVertex : vertex, true, false, false, morph) : nullptr;
+    MorphStream stream;
     bool drawn = false;
-    if (bind && art->Ready(d)) {
+    if (bind && art->Ready(d) && (!morph || stream.Bind(d, v))) {
         const D3DSAMPLERSTATETYPE ss[] = {D3DSAMP_MINFILTER, D3DSAMP_MAGFILTER, D3DSAMP_MIPFILTER, D3DSAMP_ADDRESSU, D3DSAMP_ADDRESSV, D3DSAMP_SRGBTEXTURE};
         DWORD old[2][6];
         IDirect3DBaseTexture9 *ot[2] = {};

@@ -96,6 +96,33 @@ function blossom(x,y,r,c) {
 }
 function plates() {
     switch (this.name) {
+    case 'seagull': {
+        // Idle profile above, paired Fly wing islands below.
+        const pearl='#b1c2cd91', silver='#879babac', grey='#495f72cc', white='#f9fbfdcf'
+        ratio=1
+        pathInk('M0 50H137L145 84L137 118H0Z','#f3ba4c88')
+        pathInk('M24 82Q83 85 138 88Q91 93 24 82Z','#b5682abb')
+        pathInk('M32 79Q42 95 56 93L52 100H31Z','#df7031bb')
+        disc(202,83,15,'#cb963c')
+        disc(202,83,12,'#1c2633')
+        disc(198,79,3.8,'#fff')
+        pathInk('M411 179Q525 222 644 174L949 184V252Q823 216 692 240Q511 279 411 179Z',pearl)
+        for(let i=0;i<4;i++) {
+            const x=526+i*69
+            pathInk(`M${x} 208q41 25 103 20q-58 15 -103 -20Z`,silver)
+        }
+        // Keep the leading edge and the roots white. Taper the markings into the primaries.
+        pathInk('M172 707Q304 814 404 767Q533 825 659 763Q766 801 818 735L899 814V945H497Q265 899 172 707Z',pearl)
+        for(let i=0;i<7;i++) {
+            const x=210+i*81, y=764+i*4
+            pathInk(`M${x} ${y}q51 108 148 174q-89 -38 -148 -174Z`,i>4?grey:silver)
+            pathInk(`M${x-32} ${y-30}q25 36 67 44q-39 2 -67 -44Z`,pearl)
+            pathInk(`M${x-13} ${y+44}q35 73 97 117q-51 -24 -97 -117Z`,white)
+        }
+        pathInk('M764 718Q837 788 850 879Q847 827 785 797L886 946H920V716Z',grey)
+        disc(840,898,16,white)
+        break
+    }
     case 'hipflask':
         base('#48251c',2,.52)
         disc(500,567,404,dark);disc(500,567,393,'#8e4226')

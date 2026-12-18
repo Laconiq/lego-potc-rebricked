@@ -195,9 +195,10 @@ Refresh an existing batch with `python -B tools/ui_hd.py --missing`. The prop re
 For a custom batch, pass the model name to `node tools/prop_art.cjs <model>` and `--model <model>` to both pack scripts.
 
 `tools/animals.py` projects 32 animal designs and five prop prints onto full-detail PC models. It also runs
-`tools/hats.py` for the eight designs in `assets/hats/` and the 47 [approved object prints](docs/print-lab.md)
+`tools/hats.py` for the eight designs in `assets/hats/` and the [47 object prints and seagull print](docs/print-lab.md)
 in `assets/print-lab/approved/`. Use NumPy, Pillow and the original archives available to `tools/dat.py`.
-Ship both `build/ui/animals/` and `build/ui/hats/` with their indexes and depth maps.
+Ship both `build/ui/animals/` and `build/ui/hats/` with their indexes, depth maps and the three seagull
+`.uv` files. These keep the print aligned as the game interpolates between poses at each detail level.
 
 The indexes match parts by draw range and a hash of vertex data. Blackbeard and Davy Jones share the same hat mesh.
 The diffuse texture selects their respective designs. Depth maps keep ink off hidden surfaces, while the sword

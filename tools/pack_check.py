@@ -62,17 +62,25 @@ def check(ui):
         hats = entries(ui / 'hats/index.txt', {30})
         expected = {'sparrow', 'barbossa', 'blackbeard', 'davyjones', 'braids', 'redcoat', 'blade', 'hilt'}
         approved = json.loads((ROOT / 'assets/print-lab/approved.json').read_bytes())
-        if len(approved) != 47 or set(approved) & (expected | prints):
-            errors.append('expected 47 distinct approved object prints')
+        if len(approved) != 48 or 'seagull' not in approved or set(approved) & (expected | prints):
+            errors.append('expected 47 distinct approved rigid object prints and the seagull')
         expected.update(approved)
         if {tuple(row[:4]) for row in hats} & {tuple(row[:4]) for row in parts}:
             errors.append('hats/index.txt: object key conflicts with animals/index.txt')
-        if sorted(row[4] for row in hats) != sorted(expected):
+        gulls = [row for row in hats if row[4] == 'seagull']
+        if sorted(row[1:3] for row in gulls) != [['264', '254'], ['504', '558'], ['768', '868']]:
+            errors.append('hats/index.txt: expected all three PC seagull meshes')
+        for vertices in (264, 504, 768):
+            uv = f'hats/seagull-{vertices}.uv'
+            listed.add(uv)
+            if (ui / uv).is_file() and (ui / uv).stat().st_size != vertices * 8:
+                errors.append(f'{uv}: expected one float2 per vertex')
+        if sorted(row[4] for row in hats) != sorted([*expected, 'seagull', 'seagull']):
             errors.append('hats/index.txt: expected one entry per hat and accessory')
         else:
             # Only the two pirate captains share a mesh and its projection.
             shared = [row[:4] + row[5:] for row in hats if row[4] in ('blackbeard', 'davyjones')]
-            if shared[0] != shared[1] or len({tuple(row[:4]) for row in hats}) != len(expected) - 1:
+            if shared[0] != shared[1] or len({tuple(row[:4]) for row in hats}) != len(hats) - 1:
                 errors.append('hats/index.txt: inconsistent shared tricorn')
         listed.update(f'hats/{name}{suffix}.png' for name in expected for suffix in ('', '-depth'))
         for side, want in SIDES.items():
