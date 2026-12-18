@@ -1,0 +1,204 @@
+// Seamless harbor: the neighboring harbor zone, that the game keeps loaded in its second world, is drawn in place, and
+// each zone's scenery is cut to its own ground, so that the harbor looks like one place. Development build only for now.
+// Addresses in LEGOPirates.exe (Steam), docs/memory/symbols.tsv:
+//   0xf766f0 the two worlds (0x580 each): +4 flags (3 loaded, 15 played), +8 level number, +0x560 its scene; 0xf76554 the one played
+//   0xf76548 level being loaded, -1 when none
+//   [0xf67a14]+0x10 the scenes drawn: 0x66cf90 adds one, 0x66ac70 removes one, 0x66ad00 tells if one is there
+//   0x7c7fe0 frees a world
+#pragma once
+#ifndef RELEASE
+#include <mutex>
+namespace Seam {
+static bool on;
+static DWORD linked;                       // scene we added to the list, 0 when none
+static int filmLeft, filmFrame;  // "seam film <frames>": one capture per frame, shots/film_000.png...
+static bool drawn[3];                      // harbor zones drawn this frame: A, B, C
+static std::unordered_map<void *, int> owner;  // geometry buffer -> level loaded when it was created
+static std::mutex lock;
+
+static DWORD W(DWORD a) { return (DWORD)Menu::I(a); }
+static DWORD List() { DWORD r = W(0xf67a14); return r ? r + 0x10 : 0; }
+static int Zone(int level) { return level >= 2 && level <= 7 ? (level - 2) / 2 : -1; }  // 0 A, 1 B, 2 C, with their Freeplay versions
+static bool Known() {
+    static const bool ok = Menu::Same(0x66cf90, "\x6a\xff\x68\x48\x9c\xa1\x00", 7) && Menu::Same(0x66ac70, "\x53\x56\x8b\x74\x24\x0c\x57\x8b\xf9", 9) &&
+                           Menu::Same(0x66ad00, "\x8b\x41\x24\x85\xc0", 5) && Menu::Same(0x7c7fe0, "\x6a\xff\x68\x90\xf2\xa1\x00", 7);
+    return ok;
+}
+
+static bool Listed(DWORD scene) { DWORD l = List(); return l && scene && ((bool(__thiscall *)(DWORD, DWORD))0x66ad00)(l, scene); }
+// Adding a scene to the list (0x66cf90) sets +0x30 and +0x31 and, on each of its 256 parts (+0x44), clears +0x14 and
+// +0x15; removing it (0x66ac70) does the opposite. The neighbor's scene stays drawn (+0x30, parts' +0x15 clear) but is
+// kept out of the game's update (+0x31 clear, parts' +0x14 set): its level scripts are not the ones played.
+static DWORD wanted;  // scene of the neighboring zone to draw
+static void Quiet(DWORD s) {
+    *(BYTE *)(s + 0x31) = 0;
+    for (int i = 0; i < 256; i++) if (DWORD c = W(s + 0x44 + 4 * i)) *(BYTE *)(c + 0x14) = 1;
+}
+static void Unlink() {
+    if (!linked) return;
+    if (DWORD l = List()) ((void(__thiscall *)(DWORD, DWORD))0x66ac70)(l, linked);
+    Log("seam: scene %lx no longer drawn", linked); linked = 0;
+}
+static void __cdecl OnFree(DWORD world) { DWORD s = W(world + 0x560); if (s == wanted) wanted = 0; if (s == linked) Unlink(); }  // a world about to be freed
+static __declspec(naked) void H_Free() { __asm {
+    pushad
+    push dword ptr [esp + 0x24]
+    call OnFree
+    add esp, 4
+    popad
+    push -1
+    push 0xa1f290
+    push 0x7c7fe7
+    ret } }
+static void Patch(DWORD at, const BYTE *code, size_t n) {
+    DWORD o; VirtualProtect((void *)at, n, PAGE_EXECUTE_READWRITE, &o); memcpy((void *)at, code, n); VirtualProtect((void *)at, n, o, &o);
+    FlushInstructionCache(GetCurrentProcess(), (void *)at, n);
+}
+
+// Each frame, on the game's thread: the other world is drawn when it is a neighboring harbor zone, fully loaded.
+static void Tick() {
+    if (!Known()) return;
+    static bool hooked;
+    if (!hooked) {
+        hooked = true;
+        BYTE j[7] = {0xe9}; *(DWORD *)(j + 1) = (DWORD)H_Free - (0x7c7fe0 + 5); j[5] = j[6] = 0x90; Patch(0x7c7fe0, j, 7);
+    }
+    DWORD worlds = W(0xf766f0), cur = W(0xf76554);
+    DWORD other = !worlds || !cur ? 0 : cur == worlds ? worlds + 0x580 : worlds;
+    int a = cur ? Zone((int)W(cur + 8)) : -1, b = other ? Zone((int)W(other + 8)) : -1;
+    bool want = on && List() && a >= 0 && b >= 0 && a != b && (W(other + 4) & 3) == 3 && (int)W(0xf76548) == -1;
+    DWORD scene = want ? W(other + 0x560) : 0;
+    if (scene != wanted) Log("seam: %s scene %lx of level %d", scene ? "drawing" : "no longer drawing", scene ? scene : wanted, other ? (int)W(other + 8) : -1);
+    wanted = scene;
+    if (linked && cur && linked == W(cur + 0x560)) linked = 0;  // the zone we drew is now the one played: the game owns its scene
+    if (linked && linked != wanted) Unlink();
+    if (wanted && !linked) {
+        if (!Listed(wanted)) ((void(__thiscall *)(DWORD, DWORD, int))0x66cf90)(List(), wanted, 1);
+        linked = wanted;
+    }
+    if (linked) Quiet(linked);
+    drawn[0] = drawn[1] = drawn[2] = false; if (want) drawn[a] = drawn[b] = true;
+}
+
+// Geometry buffers: which level they belong to.
+static HRESULT(STDMETHODCALLTYPE *o_CreateVB)(Dev *, UINT, DWORD, DWORD, D3DPOOL, IDirect3DVertexBuffer9 **, HANDLE *);
+static HRESULT(STDMETHODCALLTYPE *o_CreateIB)(Dev *, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DIndexBuffer9 **, HANDLE *);
+static void Own(void *b) { std::lock_guard<std::mutex> g(lock); owner[b] = (int)W(0xf76548); }
+static HRESULT STDMETHODCALLTYPE H_CreateVB(Dev *d, UINT n, DWORD u, DWORD f, D3DPOOL p, IDirect3DVertexBuffer9 **b, HANDLE *s) {
+    HRESULT hr = o_CreateVB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b); return hr;
+}
+static HRESULT STDMETHODCALLTYPE H_CreateIB(Dev *d, UINT n, DWORD u, D3DFORMAT f, D3DPOOL p, IDirect3DIndexBuffer9 **b, HANDLE *s) {
+    HRESULT hr = o_CreateIB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b); return hr;
+}
+// A crash of the game while working on this: its address and the game functions on the stack, in remaster.log.
+static LONG CALLBACK Crash(EXCEPTION_POINTERS *e) {
+    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
+    static bool once; if (once) return EXCEPTION_CONTINUE_SEARCH; once = true;
+    auto c = e->ContextRecord; char s[1024]; int n = sprintf(s, "seam crash at %lx eax=%lx ecx=%lx edx=%lx esi=%lx edi=%lx, from", c->Eip, c->Eax, c->Ecx, c->Edx, c->Esi, c->Edi);
+    auto sp = (DWORD *)c->Esp; auto top = (DWORD *)((NT_TIB *)NtCurrentTeb())->StackBase;
+    for (DWORD *q = sp; q < top && q < sp + 0x800 && n < 1000; q++) {
+        DWORD a = *q; if (a < 0x401006 || a >= 0xa32000) continue;
+        auto b = (BYTE *)a; if (b[-5] == 0xe8 || (b[-6] == 0xff && (b[-5] & 0x38) == 0x10) || (b[-2] == 0xff && (b[-1] & 0xf8) == 0xd0) || (b[-3] == 0xff && (b[-2] & 0x38) == 0x10)) n += sprintf(s + n, " %lx", a);
+    }
+    Log("%s", s); return EXCEPTION_CONTINUE_SEARCH;
+}
+static void Install(Dev *d) { Hook(d, 26, H_CreateVB, o_CreateVB); Hook(d, 27, H_CreateIB, o_CreateIB); static bool v; if (!v) v = true, AddVectoredExceptionHandler(1, Crash); }
+
+// Inverse of a 4x4 matrix (rows), false if it has none.
+static bool Inverse(const float m[4][4], float r[4][4]) {
+    float a[4][8];
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 8; j++) a[i][j] = j < 4 ? m[i][j] : (j - 4 == i);
+    for (int c = 0; c < 4; c++) {
+        int p = c; for (int i = c + 1; i < 4; i++) if (fabsf(a[i][c]) > fabsf(a[p][c])) p = i;
+        if (fabsf(a[p][c]) < 1e-12f) return false;
+        if (p != c) for (int j = 0; j < 8; j++) std::swap(a[p][j], a[c][j]);
+        float k = 1 / a[c][c]; for (int j = 0; j < 8; j++) a[c][j] *= k;
+        for (int i = 0; i < 4; i++) if (i != c) { float f = a[i][c]; for (int j = 0; j < 8; j++) a[i][j] -= f * a[c][j]; }
+    }
+    for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) r[i][j] = a[i][j + 4];
+    return true;
+}
+// The ground of a neighboring zone, where it replaces the stand-in that Hub_A draws of it: a convex area of the map seen
+// from above, planes a x + c z + d >= 0. Outside it, Hub_A's stand-in stays, so that no ground is missing.
+struct Area { int n; float p[4][3]; };
+static Area areas[3] = {
+    {},
+    {2, {{-1, 0, -13.5f}, {8.5f, 27.5f, 8.5f * 13 + 27.5f * 7.8f}}},  // Hub_B, west: up to the gate of the pier, south edge of its shore
+    {1, {{1, 0, -3.4f}}},                                            // Hub_C, east
+};
+static float passes[4][4][4], passInv[4][4]; static int passPlanes[4], passCount;  // the draw in progress: clip planes of each pass
+// A draw of a harbor zone's scenery while two zones are drawn: how many passes it takes, each cut by Pass. 0: as it is.
+// The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
+static int Passes(Dev *d) {
+    passCount = 0;
+    if (!linked) return 0;
+    IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return 0;
+    int level; { std::lock_guard<std::mutex> g(lock); auto it = owner.find(b); level = it == owner.end() ? -1 : it->second; }
+    b->Release();
+    int z = Zone(level); if (z < 0) return 0;
+    int n = drawn[1] && drawn[0] ? 1 : drawn[2] && drawn[0] ? 2 : 0;  // the neighbor of Hub_A drawn
+    if (!n || (z != 0 && z != n)) return 0;
+    const Area &a = areas[n];
+    float vp[4][4]; d->GetVertexShaderConstantF(0, vp[0], 4);  // read before the first pass: drawing may change it
+    if (!Inverse(vp, passInv)) return 0;
+    auto set = [](float *q, const float *p, float s) { q[0] = s * p[0]; q[1] = 0; q[2] = s * p[1]; q[3] = s * p[2]; };
+    if (z == n) { for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1); passPlanes[0] = a.n; passCount = 1; }
+    else for (int i = 0; i < a.n; i++) {
+        for (int k = 0; k < i; k++) set(passes[i][k], a.p[k], 1);
+        set(passes[i][i], a.p[i], -1); passPlanes[i] = i + 1; passCount++;
+    }
+    return passCount;
+}
+// The driver takes new clip planes only when a vertex shader is bound: bind the current one again.
+static void Rebind(Dev *d) {
+    IDirect3DVertexShader9 *vs = nullptr; d->GetVertexShader(&vs);
+    d->SetVertexShader(nullptr); d->SetVertexShader(vs);
+    if (vs) vs->Release();
+}
+static void Pass(Dev *d, int i) {
+    const auto &inv = passInv;
+    for (int k = 0; k < passPlanes[i]; k++) {  // clip = world * VP (rows): a plane p of the world is inv * p in clip space
+        const float *p = passes[i][k]; float c[4];
+        for (int r = 0; r < 4; r++) c[r] = inv[r][0] * p[0] + inv[r][1] * p[1] + inv[r][2] * p[2] + inv[r][3] * p[3];
+        d->SetClipPlane(k, c);
+    }
+    d->SetRenderState(D3DRS_CLIPPLANEENABLE, (1u << passPlanes[i]) - 1);
+    Rebind(d);
+}
+static void Film() {
+    if (filmLeft <= 0 || !g_shot.empty()) return;
+    char n[32]; sprintf(n, "film_%03d", filmFrame++); g_shot = n; filmLeft--;
+    DWORD w = W(0xf76554); Log("seam film %s level=%d", n, w ? (int)W(w + 8) : -1);
+}
+static void GameTick() {
+    Film();
+    Drive::OnGameThread();
+    static const DWORD window = GetWindowThreadProcessId(g_wnd, nullptr);
+    if (g_wnd && GetCurrentThreadId() == window) Tick();
+}
+// Free camera for development, "seam cam x y z yaw pitch" (degrees, yaw 0 looks toward +z, 90 toward +x), "seam cam off".
+static bool camOn; static float camAt[3], camYaw, camPitch;
+static void __cdecl FreeCamera(void *, BYTE *cam) {
+    if (!camOn || !cam) return;
+    float y = camYaw * 0.0174533f, p = camPitch * 0.0174533f, *m = (float *)(cam + 0xc0);
+    float f[3] = {cosf(p) * sinf(y), -sinf(p), cosf(p) * cosf(y)}, r[3] = {cosf(y), 0, -sinf(y)};
+    float u[3] = {f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]};
+    float rows[16] = {r[0], r[1], r[2], 0, u[0], u[1], u[2], 0, f[0], f[1], f[2], 0, camAt[0], camAt[1], camAt[2], 1};
+    memcpy(m, rows, sizeof rows);
+}
+static bool Command(const std::string &s) {
+    float x;
+    if (s == "seam cam off") { camOn = false; Menu::I(0xf7f630) = 0; return true; }
+    if (sscanf(s.c_str(), "seam cam %f %f %f %f %f", camAt, camAt + 1, camAt + 2, &camYaw, &camPitch) == 5) {
+        camOn = true; Menu::I(0xf7f630) = (int)(DWORD)FreeCamera; return true;
+    }
+    if (sscanf(s.c_str(), "seam film %d", &filmLeft) == 1) { filmFrame = 0; return true; }
+    if (s == "seam on" || s == "seam off") { on = s == "seam on"; Log("seam=%d", on); return true; }
+    {   // "seam area <1 B|2 C> a c d [a c d...]": the area of a neighboring zone, planes a x + c z + d >= 0
+        int z, used; float v[12]; int n = sscanf(s.c_str(), "seam area %d %f %f %f %f %f %f %f %f %f %f %f %f%n", &z, v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, v + 9, v + 10, v + 11, &used);
+        if (n >= 4 && z >= 1 && z <= 2) { areas[z].n = (n - 1) / 3; memcpy(areas[z].p, v, sizeof v); return true; }
+    }
+    return false;
+}
+}  // namespace Seam
+#endif
