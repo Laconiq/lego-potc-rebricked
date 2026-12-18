@@ -88,6 +88,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
   original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
 - **A lighter HUD**: smaller and closer to the edges, with adjustable size and opacity, and it can hide itself while playing.
+- **Photo mode** from the pause menu: frozen world, no HUD, color filters, background blur and full-resolution pictures.
 - **Comfort**: skip any cutscene, even the first time; skip the startup logos; a camera that can stay still; a copy of the
   save at each launch; DualSense light bar in the player's color.
 - **Settings in the game's own menu**, in its 13 languages.

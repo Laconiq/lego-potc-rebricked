@@ -247,3 +247,34 @@ static constexpr Tx tBorderless{"Borderless window", "Fenêtre sans bordure", "R
 static constexpr Tx tCameraSway{"Camera sway", "Flottement de la caméra", "Kameraschwanken", "Balanceo de la cámara", "Oscillazione telecamera",
                                 "Svajende kamera", "Покачивание камеры", "Pohupování kamery", "Kołysanie kamery", "Gungande kamera", "Svaiende kamera",
                                 "Balanço da câmera", "Deinende camera"};
+
+// Photo mode (pause menu, then its own panel over the still scene)
+static constexpr Tx tPhotoMode{"Photo mode", "Mode photo", "Fotomodus", "Modo foto", "Modalità foto", "Fototilstand", "Фоторежим", "Režim focení",
+                               "Tryb fotograficzny", "Fotoläge", "Fotomodus", "Modo foto", "Fotomodus"};
+static constexpr Tx tFilter{"Filter", "Filtre", "Filter", "Filtro", "Filtro", "Filter", "Фильтр", "Filtr", "Filtr", "Filter", "Filter", "Filtro", "Filter"};
+static constexpr Tx tVignette{"Vignette", "Vignettage", "Vignette", "Viñeta", "Vignettatura", "Vignettering", "Виньетка", "Vinětace", "Winieta",
+                              "Vinjettering", "Vignettering", "Vinheta", "Vignettering"};
+static constexpr Tx tNoFilter{"None", "Aucun", "Keiner", "Ninguno", "Nessuno", "Intet", "Нет", "Žádný", "Brak", "Inget", "Ingen", "Nenhum", "Geen"};
+static constexpr Tx tMono{"Black and white", "Noir et blanc", "Schwarzweiß", "Blanco y negro", "Bianco e nero", "Sort-hvid", "Черно-белый", "Černobílý",
+                          "Czarno-biały", "Svartvitt", "Svart-hvitt", "Preto e branco", "Zwart-wit"};
+static constexpr Tx tSepia{"Sepia", "Sépia", "Sepia", "Sepia", "Seppia", "Sepia", "Сепия", "Sépie", "Sepia", "Sepia", "Sepia", "Sépia", "Sepia"};
+static constexpr Tx tWarm{"Warm", "Chaud", "Warm", "Cálido", "Caldo", "Varm", "Теплый", "Teplý", "Ciepły", "Varm", "Varm", "Quente", "Warm"};
+static constexpr Tx tCool{"Cool", "Froid", "Kühl", "Frío", "Freddo", "Kold", "Холодный", "Studený", "Chłodny", "Kall", "Kald", "Frio", "Koel"};
+static constexpr Tx tVivid{"Vivid", "Éclatant", "Lebhaft", "Vívido", "Vivace", "Levende", "Яркий", "Živý", "Żywy", "Livfull", "Levende", "Vívido",
+                           "Levendig"};
+static constexpr Tx tFaded{"Faded", "Délavé", "Verblasst", "Desvaído", "Sbiadito", "Falmet", "Выцветший", "Vybledlý", "Wyblakły", "Blekt", "Falmet",
+                           "Desbotado", "Vervaagd"};
+static constexpr Tx tTakePhoto{"Take photo", "Prendre la photo", "Foto aufnehmen", "Hacer foto", "Scatta foto", "Tag foto", "Сделать снимок", "Vyfotit",
+                               "Zrób zdjęcie", "Ta foto", "Ta bilde", "Tirar foto", "Foto maken", nullptr, nullptr, "Tomar foto"};
+static constexpr Tx tHideHelp{"Hide", "Masquer", "Ausblenden", "Ocultar", "Nascondi", "Skjul", "Скрыть", "Skrýt", "Ukryj", "Dölj", "Skjul", "Ocultar",
+                              "Verbergen"};
+static constexpr Tx tPhotoSaved{"Photo saved", "Photo enregistrée", "Foto gespeichert", "Foto guardada", "Foto salvata", "Foto gemt", "Снимок сохранен",
+                                "Fotka uložena", "Zdjęcie zapisane", "Foto sparat", "Bilde lagret", "Foto salva", "Foto opgeslagen"};
+static constexpr Tx tPhotoFailed{"Photo not saved", "Photo non enregistrée", "Foto nicht gespeichert", "No se pudo guardar la foto", "Foto non salvata",
+                                 "Foto ikke gemt", "Снимок не сохранен", "Fotku nelze uložit", "Nie zapisano zdjęcia", "Fotot sparades inte",
+                                 "Bildet ble ikke lagret", "Foto não salva", "Foto niet opgeslagen"};
+// The folder as Windows Explorer names it in each language; the folder on disk keeps its English name.
+static constexpr Tx tPictures{"Pictures", "Images", "Bilder", "Imágenes", "Immagini", "Billeder", "Изображения", "Obrázky", "Obrazy", "Bilder", "Bilder",
+                              "Imagens", "Afbeeldingen"};
+static constexpr Tx tKeyEnter{"Enter", "Entrée", "Eingabe", "Intro", "Invio", "Enter", "Enter", "Enter", "Enter", "Enter", "Enter", "Enter", "Enter"};
+static constexpr Tx tKeyEsc{"Esc", "Échap", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc", "Esc"};

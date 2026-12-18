@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <d3d9.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -147,6 +148,10 @@ struct WaterSeen; static WaterSeen *WaterCount(Dev *, UINT); static void WaterRe
 static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
 static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // settings, defined after menu.h
+namespace Photo {  // photo.h
+static bool Active(); static bool Filtering(); static void Overlay();
+static void Pass(Dev *, IDirect3DTexture9 *, IDirect3DSurface9 *, IDirect3DBaseTexture9 *, bool, UINT, UINT); static void Capture(Dev *, IDirect3DTexture9 *, UINT, UINT);
+}
 #include "version.h"
 #include "memory.h"
 #include "bench.h"
@@ -306,6 +311,7 @@ static std::string g_shot;
 #include "clock.h"
 #include "pair.h"
 #include "film.h"
+#include "photo.h"
 static Dev *g_dev;  // device of the frame being presented
 static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask.txt (drive.h); false: unknown
     auto d = g_dev;
@@ -375,6 +381,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     g_wet = {};
     InstallDevice(d);
     DevFrame(d);
+    Photo::Frame(d, pid == GetCurrentProcessId());
     FrameRate::Draw(d, Opt(O_FPS) != 0);  // before the screenshot, which shows it
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
 #ifndef RELEASE

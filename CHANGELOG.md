@@ -16,6 +16,13 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Ripples** gently bend the view of submerged objects. In sunlit shallows, brighter moving lines of light
   stand out against the darker patches of sand between them.
 
+### Photo mode
+
+- **Photo mode**, from the pause menu: the world freezes and the HUD disappears. Pick a color filter (black and white,
+  sepia, warm, cool, vivid or faded), adjust brightness, background blur around the nearest character and a vignette,
+  then take the shot with a controller or the keyboard. Pictures are saved without the menu, at the full rendering
+  resolution, in Pictures, LEGO Pirates Rebricked. Leaving puts you back in the pause menu, the game exactly where it was.
+
 ## 0.10.0 (2026-12-17)
 
 ![Underwater in the harbor: original game on the left, Rebricked on the right](media/underwater.jpg)

@@ -160,7 +160,7 @@ static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3
 #include "particles.h"
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
-static Target g_rt[16];                          // 6..11: bloom, 12..14: sky source and shafts, 15: cloud noise
+static Target g_rt[18];                          // 6..11: bloom, 12..14: sky source and shafts, 15: cloud noise, 16..17: photo mode
 static struct WetView {
     bool water, rain;
     float view[4][4];
@@ -542,6 +542,7 @@ static IDirect3DTexture9 *BloomPass(Dev *d, IDirect3DBaseTexture9 *scene, UINT w
 template<class Draw> static bool MotionDraw(Dev *d, Draw draw) {
     auto h = g_hash.find(g_cur);
     if (h == g_hash.end() || (h->second != 0x3a251c60fd75ea3aull && h->second != 0x8a4e83f0976ffcb5ull)) return false;
+    if (Photo::Active()) return true;  // a still scene: the objects are already in it, and this pass would skip the photo's filters
     IDirect3DBaseTexture9 *prev = nullptr;
     d->GetTexture(1, &prev);
     o_SetTex(d, 1, g_rt[2].t);
@@ -663,7 +664,11 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     o_SetRT(d, 0, L.s); Samp(d, 0, input, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);
     o_SetTex(d, 2, nullptr);
     o_SetTex(d, 0, nullptr);
-    o_SetRT(d, 0, T.s); Samp(d, 0, L.t, D3DTEXF_LINEAR); o_SetPS(d, aa); Quad(d, w, h);
+    // Photo mode: anti-aliasing into a target of its own, the filters from there back into T.
+    Target P = Photo::Filtering() ? RT(d, 16, w, h, D3DFMT_A8R8G8B8) : Target{};
+    o_SetRT(d, 0, P.s ? P.s : T.s); Samp(d, 0, L.t, D3DTEXF_LINEAR); o_SetPS(d, aa); Quad(d, w, h);
+    if (P.s) Photo::Pass(d, P.t, T.s, depth, g_waterReady, w, h);
+    Photo::Capture(d, T.t, w, h);
     if (n <= 2) {
         o_SetDS(d, ds); g_sb->Apply();
         g_vs = ScaleOf(T.s);

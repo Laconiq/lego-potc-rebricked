@@ -70,6 +70,11 @@ ui.draw	0x5a8bb0	code	draws the interface, called from 0x9458c1 every frame
 ui.text	0x5a8510	code	cdecl(text, x, y, size, r, g, b, align, r, g, b, a), see src/title.h
 menu.add_line	0x5b4520	code	cdecl(menu, text, alpha)
 menu.video_page	0xdff220	table	{id, open, draw, input} of the Video Settings page
+menu.pause_page	0xdff2ac	table	row 2 of the page table: {2, open 0x7e5ed0, draw 0x9351a0, input 0x934f20}, filled once the game runs
+menu.pause_draw	0x9351a0	code	cdecl(menu): adds the pause lines, see src/photo.h
+menu.pause_input	0x934f20	code	cdecl(menu): acts on the line at menu+0x34 when menu+0x64 (ok) is set
+menu.add_text_line	0x7e0b60	code	cdecl(menu, text): adds a line at menu+0x8c (next index), drawn only up to menu+0x12 (last shown line)
+menu.stack	0xf56780	table	open menus, 0xe0 bytes each, indexed by pause.depth; +0x14 is the page index
 menu.back_label	0xf67998	ptr	"Back", in the game's language
 hud.opacity	0x7cc110	code	opacity of a player's panel
 hud.draw	0x946e50	code	loop over the players' panels

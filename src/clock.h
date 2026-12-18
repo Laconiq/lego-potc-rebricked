@@ -1,8 +1,7 @@
-// The game's clock, slowed down or stopped ("clock 0", "clock 1" to go back): both captures of a before / after
-// pair show the same instant, and a film advances image by image. Development build only. The mod's own timings keep the real time.
-// The game reads its time in a single function (0x46fb10), through its import of QueryPerformanceCounter.
+// The game's clock, slowed down or stopped: photo mode stops it (photo.h). In development, "clock 0" and "clock 1" to go
+// back: both captures of a before / after pair show the same instant, and a film advances image by image. The mod's own
+// timings keep the real time. The game reads its time in a single function (0x46fb10), through its import of QueryPerformanceCounter.
 #pragma once
-#ifndef RELEASE
 namespace Clock {
 typedef BOOL(WINAPI *CounterFn)(LARGE_INTEGER *);
 static CounterFn real; static CRITICAL_SECTION lock;
@@ -13,8 +12,7 @@ static BOOL WINAPI H_Counter(LARGE_INTEGER *t) {
     if (!rate) shown++;  // a tenth of a microsecond per reading: on sea levels, the game freezes when no time at all has passed
     t->QuadPart = At(t->QuadPart); LeaveCriticalSection(&lock); return ok;
 }
-static bool Command(const std::string &s) {
-    double want; if (sscanf(s.c_str(), "clock %lf", &want) != 1 || want < 0 || want > 10) return false;
+static bool Set(double want) {
     auto slot = (CounterFn *)0xa321f4;
     if (!real) {
         DWORD o; if (!Menu::Same(0x46fb19, "\xff\x15\xf4\x21\xa3\x00", 6) || !VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &o)) { Log("clock: unknown game version"); return false; }
@@ -25,9 +23,11 @@ static bool Command(const std::string &s) {
     EnterCriticalSection(&lock); shown = At(t.QuadPart); from = t.QuadPart; rate = want; LeaveCriticalSection(&lock);
     Log("clock: %g", want); return true;
 }
+static bool Command(const std::string &s) {
+    double want; return sscanf(s.c_str(), "clock %lf", &want) == 1 && want >= 0 && want <= 10 && Set(want);
+}
 // With the clock stopped: moves it on by that many seconds at once.
 static void Advance(double seconds) {
     LARGE_INTEGER f; QueryPerformanceFrequency(&f); EnterCriticalSection(&lock); shown += (LONGLONG)(f.QuadPart * seconds); LeaveCriticalSection(&lock);
 }
 }  // namespace Clock
-#endif

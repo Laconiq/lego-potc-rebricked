@@ -6,6 +6,7 @@
 namespace Title {
 static void __cdecl Draw() {
     ((void(__cdecl *)())0x5a8bb0)();
+    Photo::Overlay();
     DWORD menus = Menu::I(0xf67788), page = menus ? Menu::I(menus + 0x310 + 4 * Menu::I(menus + 0x418)) : 0;
     if (!g_enabled || !page || Menu::I(page) != 0xbd7314) return;
     // text, position (-1 to 1 in the 16/9 area), size, alignment (2: left), color and opacity

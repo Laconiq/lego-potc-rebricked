@@ -1,6 +1,7 @@
 // The PC game only asks for XInput state and capabilities. SDL stays optional.
 // Only the render thread touches SDL, except End() at shutdown. The game reads one snapshot per frame.
 #pragma once
+#include <atomic>
 #include <xinput.h>
 
 namespace Pads {
@@ -86,6 +87,9 @@ static SRWLOCK sdl = SRWLOCK_INIT;
 static bool ended;
 
 static void (*tick)();  // dev: called each time the game reads the pads, on its own thread (drive.h)
+// Photo mode: the game sees released controls. Each read keeps the real ones for the mod: buttons, then the left stick.
+static std::atomic<bool> mute;
+static std::atomic<unsigned long long> held[4];
 static DWORD WINAPI State(DWORD i, XINPUT_STATE *s) {
     if (i >= 4 || !s) return ERROR_BAD_ARGUMENTS;
     if (tick) tick();
@@ -96,6 +100,9 @@ static DWORD WINAPI State(DWORD i, XINPUT_STATE *s) {
     ReleaseSRWLockShared(&lock);
     DWORD r = fn ? fn(i, s) : ok ? ERROR_SUCCESS : ERROR_DEVICE_NOT_CONNECTED;
     if (r) _InterlockedAnd(&present, ~(1L << i)); else _InterlockedOr(&present, 1L << i);
+    auto &g = s->Gamepad;
+    held[i] = r ? 0 : g.wButtons | (unsigned long long)(WORD)g.sThumbLX << 16 | (unsigned long long)(WORD)g.sThumbLY << 32;
+    if (!r && mute) g = {};
     return r;
 }
 static DWORD WINAPI Caps(DWORD i, DWORD flags, XINPUT_CAPABILITIES *c) {

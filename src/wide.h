@@ -82,6 +82,7 @@ static bool FullWidth(Dev *d, UINT first, UINT n) {
 }
 // Order of a frame: composition, world markers (to leave in place), depth clear, interface.
 static int g_step, g_lastStep = 2;  // 0: before composition, 1: markers, 2: interface
+static int g_panel;  // photo mode: markers of its panel seen in this frame (1: the panel is being drawn)
 static void HudClear(DWORD flags) { if (g_step == 1 && g_onBack && (flags & D3DCLEAR_ZBUFFER)) g_step = 2; }
 static void HudComposed(Dev *d) {
     if (!g_onBack) return;
@@ -92,7 +93,7 @@ static void HudComposed(Dev *d) {
 }
 static std::vector<std::pair<float, float>> g_marks;  // markers already seen: the game redraws them with the interface
 static int g_calm;  // consecutive frames with a 3D scene: no loading in progress
-static void HudFrame() { g_calm = g_step ? g_calm + 1 : 0; g_lastStep = g_step; g_step = 0; if (g_film) g_film--; g_marks.clear(); }
+static void HudFrame() { g_panel = 0; g_calm = g_step ? g_calm + 1 : 0; g_lastStep = g_step; g_step = 0; if (g_film) g_film--; g_marks.clear(); }
 // Remaster HUD and hints: smaller and pushed toward the edges of the 16/9 area. Each corner is shrunk as one block, so its
 // gaps too. The game says whether it draws the player panels (join.h): without them, it is a menu or a loading screen, left intact.
 static float g_hudSize = .80f, g_hudMargin = .04f;  // size; margin, as a fraction of the image height
@@ -135,10 +136,29 @@ static bool HudText(Dev *d, UINT first, UINT prims) {
     return ok;
 }
 static const unsigned long long kTextPs = 0xd1b2baffef3dfb78ull;  // font letters
+// Photo mode: the letter photo.h writes before and after its panel, alone in the top right corner of the 16/9 area.
+static bool PanelMarker(Dev *d, UINT first, UINT prims) {
+    auto h = g_cur ? g_hash.find(g_cur) : g_hash.end();
+    if (prims != 2 || h == g_hash.end() || h->second != kTextPs) return false;
+    IDirect3DVertexBuffer9 *b = nullptr; UINT off = 0, st = 0; void *p; bool all = false;
+    d->GetStreamSource(0, &b, &off, &st); if (!b) return false;
+    if (st >= 8 && SUCCEEDED(b->Lock(off + first * st, 6 * st, &p, D3DLOCK_READONLY | D3DLOCK_NOOVERWRITE))) {
+        all = true;
+        for (UINT i = 0; i < 6; i++) { auto v = (float *)((char *)p + i * st); all &= v[0] > .975f && v[1] > .93f; }
+        b->Unlock();
+    }
+    b->Release();
+    return all;
+}
 template <class F> static bool HudDraw(Dev *d, UINT first, UINT prims, bool list, F draw) {
     if (g_inner || !g_onBack) return false;
     if (prims == 1 && !g_step) { draw(); HudComposed(d); return true; }  // composition: one big triangle
-    if (g_noHud && g_step == 2 && (!IsPaused() || g_photo)) return true;
+    if (g_noHud && g_step == 2 && (!IsPaused() || g_photo)) {
+        // Photo mode: the game draws the texts queued by photo.h first, between two markers; only they show.
+        if (!Photo::Active()) return true;
+        if (list && PanelMarker(d, first, prims)) { g_panel++; return true; }
+        return g_panel != 1;
+    }
     IDirect3DVertexShader9 *v = nullptr; d->GetVertexShader(&v); if (!v) return false;
     int kind = VsKind(v); v->Release();
     bool mark = g_step == 1 && g_lastStep == 2;
