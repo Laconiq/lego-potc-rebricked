@@ -23,6 +23,7 @@ SIDES = {'scenery.txt': 182, 'foliage.txt': 35, 'sails.txt': 22, 'costumes/index
 
 # Approved DDS files include their own mipmaps. Pin the entire file reviewed in game.
 APPROVED_SCENERY = {
+    'scenery-ai_interceptormastwood_diff-08fd9688.dds': '36c20c8acbca942fcf08d88f9f07cf512366371cc39f8788139642e6181af87e',
     'scenery-ai_plank_diff-3c1d5233.dds': 'c9f2c5cd13a925223e35f6eebabce77516c98d80601052fec113477bcb93682f',
     'scenery-ai_plankclean03_diff-24f73537.dds': 'c09127982f94d3d1012ebecad6f36d3d401be737c7b3c597adae40f445770fd0',
 }

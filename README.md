@@ -289,7 +289,7 @@ reduced level.
 
 #### Ship timbers
 
-The Interceptor's deck and the Black Pearl's hull use the approved color textures in `assets/scenery/` at every
+The Interceptor's deck and mast and the Black Pearl's hull use approved color textures from `assets/scenery/` at every
 mip level. This keeps the iron nails, worn joints and grain visible at gameplay distance. The pack check verifies
 each complete DDS by SHA-256.
 

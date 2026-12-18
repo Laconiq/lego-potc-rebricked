@@ -7,7 +7,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 ### Image
 
 - **The Black Pearl’s hull** in the HD pack shows the grain of tarred oak, with salt marks along the worn edges.
-- **The Interceptor’s deck** in the HD pack shows wood knots, worn plank edges and iron nails at the joints.
+- **The Interceptor** in the HD pack has worn deck planks with iron nails at the joints. On the mast, long
+  strands of lighter wood curve around knots between the coils of rope.
 - **Moving skies** bring sunlit cloud tops and shaded billows to the islands. Distant banks drift more slowly,
   storm clouds race ahead and their reflections move across the sea.
 - **Animal prints** in the HD pack give seagulls fine pearl-gray feathers, bright eyes and a thin line along
