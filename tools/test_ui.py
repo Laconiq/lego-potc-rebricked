@@ -12,6 +12,7 @@ import subprocess
 from PIL import Image
 
 import dat
+from pack_check import APPROVED_SCENERY
 from ui_pack import ROOT, SOURCE
 
 TEST = ROOT / 'build/ui-test'
@@ -65,8 +66,7 @@ def seabed_cases(out, folder, lines):
 
 def dds_cases(out, supplement, lines):
     total = 0
-    # Level 1 of the DDS is the original PC texture. Check its
-    # digest, then submit it to the driver as the game would.
+    # Most DDS files reuse the original PC texture at level 1.
     for line in lines:
         w, h, fmt, sha, file = line.split()
         w, h = int(w), int(h)
@@ -75,7 +75,13 @@ def dds_cases(out, supplement, lines):
         assert struct.unpack_from('<II', data, 12) == (2*h, 2*w)
         size = w*h // (2 if fmt == 'DXT1' else 1)
         start = 128 + 4*size
-        blocks = data[start:start+size]
+        mip = blocks = data[start:start+size]
+        if file in APPROVED_SCENERY:
+            import scenery
+            assert hashlib.sha256(data).hexdigest() == APPROVED_SCENERY[file]
+            name = file.removeprefix('scenery-').rsplit('-', 1)[0]
+            scene = next(s for s, pairs in scenery.SURFACES.items() if any(color == name for color, _ in pairs))
+            blocks = scenery.textures(scene, {name})[name][128:128+size]
         assert hashlib.sha256(blocks).hexdigest() == sha
         if supplement.name == 'sails.txt':
             # Decode both levels independently, including one-bit BC1 tears.
@@ -86,8 +92,10 @@ def dds_cases(out, supplement, lines):
             threshold = [0]*128 + [255]*128
             original = mask.resize(hd.size, Image.Resampling.NEAREST)
             assert hd.point(threshold).tobytes() == original.point(threshold).tobytes(), file
-        out.write(struct.pack('<II4sIIII', w, h, fmt.encode(), size, 0, 2, 1))
+        out.write(struct.pack('<II4sIIII', w, h, fmt.encode(), size, 0, 2, 2 if file in APPROVED_SCENERY else 1))
         out.write(blocks)
+        if file in APPROVED_SCENERY:
+            out.write(mip)
         total += 1
     return total
 

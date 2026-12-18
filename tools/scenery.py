@@ -1,5 +1,6 @@
 """Prepares the scenery supplement of the HD pack from the PC archives."""
 import argparse
+import hashlib
 import io
 from pathlib import Path, PurePosixPath
 import re
@@ -13,6 +14,7 @@ from PIL import Image
 
 import dat
 import seabed
+from pack_check import APPROVED_SCENERY
 from ui_hd import ENGINE, ROOT, dds_digest, texture_names
 
 
@@ -241,7 +243,7 @@ def weather(name, color, normal):
     color += (wear * (3 + .06 * light))[:, :, None]
     color += salt[:, :, None] * (10, 13, 16)
     if name == 'ai_plankclean02_diff':
-        # On the pale Interceptor deck, sharpening can turn small pits
+        # On the pale Interceptor bulwarks, sharpening can turn small pits
         # into black flecks. Limit their contrast against the local board.
         color += np.maximum(.60 * board - light, 0)[:, :, None]
 
@@ -310,7 +312,14 @@ def build(dest, gpu):
                     top.save(dest / file)
                 else:
                     file = f'scenery-{name}-{sha[:8]}.dds'
-                    (dest / file).write_bytes(encode(raw, top))
+                    if file in APPROVED_SCENERY:
+                        # The paired relief still uses the original grain from weather().
+                        data = (ROOT / 'assets/scenery' / file).read_bytes()
+                        if hashlib.sha256(data).hexdigest() != APPROVED_SCENERY[file]:
+                            raise ValueError(f'Unexpected revision of {file}')
+                    else:
+                        data = encode(raw, top)
+                    (dest / file).write_bytes(data)
                 index[sha] = f'{w} {h} {fmt} {sha} {file}\n'
 
             for color, normal in pairs:

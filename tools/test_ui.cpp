@@ -9,6 +9,7 @@
 using Dev = IDirect3DDevice9;
 using Tex = IDirect3DTexture9;
 struct Header { UINT w, h; D3DFORMAT fmt; UINT size, controller, scale, dds; };
+struct Case : Header { const BYTE *approvedMip = nullptr; };
 
 // HD textures are in D3DPOOL_DEFAULT, so LockRect cannot read them: draw them 1:1 into a render target surface
 // (which the mod does not twin), the requested level acting as the most detailed one, then read that surface back.
@@ -67,7 +68,7 @@ static unsigned signature(Dev *device, Tex *src) {
     return h;
 }
 
-static void checkBound(Dev *device, Tex *src, Header q, bool hd) {
+static void checkBound(Dev *device, Tex *src, Case q, bool hd) {
     IDirect3DBaseTexture9 *tex = nullptr;
     CHECK(SUCCEEDED(device->GetTexture(0, &tex)) && tex);
     if ((tex != src) != hd) fprintf(stderr, "Expected HD=%d, texture=%p, source=%p\n", hd, tex, src);
@@ -81,14 +82,15 @@ static void checkBound(Dev *device, Tex *src, Header q, bool hd) {
         UINT levels = 0;
         for (UINT n = max(desc.Width, desc.Height); n; n >>= 1) ++levels;
         CHECK(tex->GetLevelCount() == levels);
-        // Level 1 of the HD version reuses the game's blocks: decoded, it gives the same pixels as the original.
-        // The original goes through a dynamic copy, which the mod does not replace.
+        // Compare level 1 with the expected blocks through a dynamic copy, which the mod does not replace.
         Tex *plain = nullptr;
         D3DLOCKED_RECT a, b;
         CHECK(SUCCEEDED(device->CreateTexture(q.w, q.h, 1, D3DUSAGE_DYNAMIC, q.fmt, D3DPOOL_DEFAULT, &plain, nullptr)));
         CHECK(SUCCEEDED(src->LockRect(0, &a, nullptr, D3DLOCK_READONLY)));
         CHECK(SUCCEEDED(plain->LockRect(0, &b, nullptr, D3DLOCK_DISCARD)));
-        for (UINT y = 0; y < q.h/4; ++y) memcpy((BYTE *)b.pBits + b.Pitch*y, (BYTE *)a.pBits + a.Pitch*y, q.size/(q.h/4));
+        UINT stride = q.size/(q.h/4);
+        for (UINT y = 0; y < q.h/4; ++y)
+            memcpy((BYTE *)b.pBits + b.Pitch*y, q.approvedMip ? q.approvedMip + stride*y : (BYTE *)a.pBits + a.Pitch*y, stride);
         plain->UnlockRect(0);
         src->UnlockRect(0);
         CHECK(pixels(device, tex, q.w, q.h, 1, src) == pixels(device, plain, q.w, q.h, 0, src));
@@ -151,10 +153,17 @@ int main(int argc, char **argv) {
     Dev *d = nullptr;
     CHECK(SUCCEEDED(api->CreateDevice(0, D3DDEVTYPE_HAL, wnd, D3DCREATE_HARDWARE_VERTEXPROCESSING, &pp, &d)));
     FILE *cases = fopen("cases.bin", "rb"); CHECK(cases);
-    Header q; int total = 0, controllers = 0;
-    while (fread(&q, sizeof q, 1, cases)) {
+    Header header; int total = 0, controllers = 0;
+    while (fread(&header, sizeof header, 1, cases)) {
+        Case q{header};
         std::vector<BYTE> bytes(q.size);
         CHECK(fread(bytes.data(), 1, q.size, cases) == q.size);
+        std::vector<BYTE> mip;
+        if (q.dds == 2) {
+            mip.resize(q.size);
+            CHECK(fread(mip.data(), 1, q.size, cases) == q.size);
+            q.approvedMip = mip.data();
+        }
         auto t = make(d, q, bytes.data());
         checkBound(d, t, q, true);
         if (q.controller) {

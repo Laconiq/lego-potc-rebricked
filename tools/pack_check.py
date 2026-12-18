@@ -6,6 +6,7 @@ The 0.9.0 pack went out without its skies, loading artwork, logos, flames and pa
 partial extraction and nothing compared it with what the generators produce. The counts below are that reference.
 When a generator deliberately adds or removes textures, update its count here in the same commit.
 """
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -19,6 +20,11 @@ INDEX = {
 }
 # Side indexes written by their own generators, in lines.
 SIDES = {'scenery.txt': 182, 'foliage.txt': 35, 'sails.txt': 22, 'costumes/index.txt': 83}
+
+# Approved DDS files include their own mipmaps. Pin the entire file reviewed in game.
+APPROVED_SCENERY = {
+    'scenery-ai_plankclean03_diff-24f73537.dds': 'c09127982f94d3d1012ebecad6f36d3d401be737c7b3c597adae40f445770fd0',
+}
 
 
 def entries(path, columns):
@@ -91,6 +97,9 @@ def check(ui):
                 listed.update(f'costumes/{row[0]}-{piece}.png' for row in rows for piece in ('leg', 'hips'))
             else:
                 listed.update(row[4] for row in rows)
+        for name, revision in APPROVED_SCENERY.items():
+            if name not in listed or not (ui / name).is_file() or hashlib.sha256((ui / name).read_bytes()).hexdigest() != revision:
+                errors.append(f'{name}: missing or outdated approved scenery')
         codes = {row[1] for row in entries(ui / 'guides.txt', {2})}
         if not codes:
             errors.append('guides.txt: no language guide')

@@ -282,12 +282,15 @@ fades under cool moonlight and respects cast shadows. Opacity, silhouettes and d
 benefit automatically. Generation for scenery and sails uses the same dependencies as the PNGs, with a DXT1 and
 DXT5 DDS encoder (tested with Pillow 12.1.1).
 
-For DDS files, only the most detailed level is added, at double resolution. The following levels reuse the game's compressed blocks
+For most DDS files, only the most detailed level is added, at double resolution. The following levels reuse the game's compressed blocks
 unchanged. The photo model refines colors with a 16-pixel margin taken from the opposite edges. Normal maps are
-interpolated separately. The Direct3D test also checks the format, the level count and the original blocks of the first
+interpolated separately. The Direct3D test also checks the format, the level count and the expected pixels of the first
 reduced level.
 
 #### Ship timbers
+
+The Interceptor's deck uses the approved color texture in `assets/scenery/` at every mip level. This keeps the
+iron nails and worn joints visible at gameplay distance. The pack check verifies the entire DDS by SHA-256.
 
 On selected ship timbers, the generator follows the grain to pick out fibers and worn edges. It uses the same detail
 to adjust the normal map at its own resolution. Salt lightens the edges of exposed planks. The Pearl's hold shares a
