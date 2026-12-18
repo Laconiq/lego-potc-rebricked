@@ -94,7 +94,11 @@ static void HookPads() {
     if (g_devpad) Pads::testPad = {H_PadState, H_PadCaps};
     Pads::Backend legacy{(Pads::StateFn)GetProcAddress(x, (char *)2), (Pads::CapsFn)GetProcAddress(x, (char *)4)};
     if (!legacy.state || !legacy.caps) return;
-    Pads::Init(legacy, GetPrivateProfileIntA("remaster", "pads", 1, ini.c_str()), g_root + "SDL3.dll");
+    int pads = GetPrivateProfileIntA("remaster", "pads", 1, ini.c_str());
+#ifndef RELEASE
+    pads = GetPrivateProfileIntA("dev", "pads", pads, ini.c_str());  // what dev.sh and game.py write: "start pads=0"
+#endif
+    Pads::Init(legacy, pads, g_root + "SDL3.dll");
     auto base = (BYTE *)GetModuleHandleA(nullptr); auto nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
     for (auto imp = (IMAGE_IMPORT_DESCRIPTOR *)(base + nt->OptionalHeader.DataDirectory[1].VirtualAddress); imp->Name; imp++)
         for (auto t = (void **)(base + imp->FirstThunk); *t; t++)

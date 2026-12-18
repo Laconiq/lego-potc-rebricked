@@ -412,7 +412,8 @@ asks for the controller's buttons, axes and capabilities. DualSense adaptive tri
 3. Copy `build/SDL3.dll` and `build/SDL3-LICENSE.txt` into the game's `remaster/` folder and install the mod DLL as
    described above. No Windows driver to install. Without SDL, XInput remains available.
 
-In `remaster/remaster.ini`, section `[remaster]`, the `pads` setting is read at startup.
+In `remaster/remaster.ini`, section `[remaster]`, the `pads` setting is read at startup. In a development build,
+`pads` under `[dev]` takes precedence: it is where `tools/dev.sh start pads=0` and `tools/game.py start` write it.
 
 | Setting | Effect |
 |---|---|
