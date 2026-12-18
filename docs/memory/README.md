@@ -50,6 +50,15 @@ a player rides something (barrel, animal), **the mount takes the player's slot**
 The game keeps two worlds loaded and plays one: use `world.current`, never the first of `worlds`. `level.goto` loads the other
 world and switches; `titles` and the story levels are accepted too. The word at `0xf79190` still says `titles` in the harbor.
 
+The harbor streams a neighbor (observed 2026-12-18, `level.goto` timed with the character ready): in `Hub_A` the other
+world holds `Hub_B` with flags 3, loaded in the background, so `Hub_A` to `Hub_B` takes 0.7 s; `Hub_A` to `Hub_C` loads into
+that world and takes 1.7 s, and back in `Hub_A` the game loads `Hub_B` there again by itself. Several `level.goto` in a row
+once crashed the game at `0x4a4cf8`.
+
+`Hub_A`, `Hub_B` and `Hub_C` share one coordinate system: the doors face each other (in `*_tech.giz`, A to B near
+x -12.5, B to A near x -13.8, A to C near x 2.8, C to A near x 3.9, all at z -4). B lies west of A, C east; `Hub_D` (interior)
+opens from B.
+
 ## Save being played (`save`)
 
 | Offset | Size | Content |

@@ -16,7 +16,7 @@ players.pad	0xc93a10	i16	controller number of each player, -1 for none
 #
 # --- levels and worlds
 world.current	0xf76554	ptr	world being played
-worlds	0xf766f0	ptr	the two loaded worlds, 0x580 apart: +4 flags (2: in use), +8 level number, +0x14 level row
+worlds	0xf766f0	ptr	the two loaded worlds, 0x580 apart: +4 flags (2: in use; seen 15 played or just left, 3 loaded in the background), +8 level number, +0x14 level row
 level.name	0xf76554+14+48+0	str	name of the level being played
 levels	0xf79178	ptr	level rows of 0x98: +0x48 name, +0x5c number, +0x88 and +0x8c flags, +0x90 flags
 levels.count	0xf79184	i32	467
