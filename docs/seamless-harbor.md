@@ -322,6 +322,13 @@ What the game needs, each found by a crash or a missing object:
 - **Instances are read in groups by type**, in the order `GizObstacle`, `Blowup`, `GizSpellIt`, `ComplexGizmo`, `GizItem`,
   `GizSwitch`, `GizDig`. Appended after A's list, B's second `ComplexGizmo` group was ignored: no palm, cage or poletree
   of B was built. The merge keeps one group per type (`INSTANCE_TYPES`).
+- **One zero byte ends the instance list.** A record ends with 10 bytes, a u32 size and that many bytes (the first four
+  are the type's version: 19 for `GizSwitch`, 24 for `GizDig`); after the last record of the file comes a single zero
+  byte. Kept in the middle of a merged list, A's end byte hid every `GizSwitch` and `GizDig` of B and C: B's two
+  cannons, C's spyglass and dig spots, the toggle switches.
+- **A `GizSwitch` cannon also needs its line in the tech `.txt`** (`Cannon "iCANNON1_"`), and C's spyglass its
+  `Spyglass "iSpyGlass" camera ... aitarget ...` line: `merge_socks()` copies B's and C's single-line settings, and
+  `spellitcontrollers.txt` (how many gold bricks each gold build costs) is merged line by line.
 - **Names the editor generates** (`ledge12`, `ladder`, `grapple1`, `g_pup`, `techno1`, `door3`...) repeat between zones,
   and ledges name their neighbours with them: B's and C's get a `_B` / `_C` suffix (`GENERATED`). Instance names that
   A already uses get the suffix too. Names with capitals (`TwirlChain1_Ledge`, `Winch`, `Clock_Cut`) point to scene
