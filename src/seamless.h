@@ -12,6 +12,7 @@ namespace Seam {
 static bool on;
 static DWORD linked;                       // scene we added to the list, 0 when none
 static int filmLeft, filmFrame;  // "seam film <frames>": one capture per frame, shots/film_000.png...
+static int why;                            // "seam why": the next frame's cut draws in remaster.log
 static bool drawn[3];                      // harbor zones drawn this frame: A, B, C
 static std::unordered_map<void *, int> owner;  // geometry buffer -> level loaded when it was created
 static std::mutex lock;
@@ -57,6 +58,7 @@ static void Patch(DWORD at, const BYTE *code, size_t n) {
 
 // Each frame, on the game's thread: the other world is drawn when it is a neighboring harbor zone, fully loaded.
 static void Tick() {
+    if (why) why--;
     if (!Known()) return;
     static bool hooked;
     if (!hooked) {
@@ -83,12 +85,13 @@ static void Tick() {
 // Geometry buffers: which level they belong to.
 static HRESULT(STDMETHODCALLTYPE *o_CreateVB)(Dev *, UINT, DWORD, DWORD, D3DPOOL, IDirect3DVertexBuffer9 **, HANDLE *);
 static HRESULT(STDMETHODCALLTYPE *o_CreateIB)(Dev *, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DIndexBuffer9 **, HANDLE *);
-static void Own(void *b) { std::lock_guard<std::mutex> g(lock); owner[b] = (int)W(0xf76548); }
+static std::unordered_map<void *, DWORD> usage;  // creation flags of each tagged buffer, for "seam why"
+static void Own(void *b, DWORD u = 0) { std::lock_guard<std::mutex> g(lock); owner[b] = (int)W(0xf76548); usage[b] = u; }
 static HRESULT STDMETHODCALLTYPE H_CreateVB(Dev *d, UINT n, DWORD u, DWORD f, D3DPOOL p, IDirect3DVertexBuffer9 **b, HANDLE *s) {
-    HRESULT hr = o_CreateVB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b); return hr;
+    HRESULT hr = o_CreateVB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b, u); return hr;
 }
 static HRESULT STDMETHODCALLTYPE H_CreateIB(Dev *d, UINT n, DWORD u, D3DFORMAT f, D3DPOOL p, IDirect3DIndexBuffer9 **b, HANDLE *s) {
-    HRESULT hr = o_CreateIB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b); return hr;
+    HRESULT hr = o_CreateIB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b, u); return hr;
 }
 // A crash of the game while working on this: its address and the game functions on the stack, in remaster.log.
 static LONG CALLBACK Crash(EXCEPTION_POINTERS *e) {
@@ -134,8 +137,16 @@ static int Passes(Dev *d) {
     if (!linked) return 0;
     IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return 0;
     int level; { std::lock_guard<std::mutex> g(lock); auto it = owner.find(b); level = it == owner.end() ? -1 : it->second; }
+    int z = Zone(level); if (z < 0) { b->Release(); return 0; }
+    if (why) {
+        float w[4][4]; d->GetVertexShaderConstantF(48, w[0], 4);
+        IDirect3DVertexDeclaration9 *vd = nullptr; D3DVERTEXELEMENT9 e[65]; UINT ne = 0; char el[256] = ""; int k = 0;
+        if (SUCCEEDED(d->GetVertexDeclaration(&vd)) && vd) { vd->GetDeclaration(e, &ne); vd->Release(); }
+        for (UINT i = 0; i + 1 < ne && k < 240; i++) k += sprintf(el + k, "%d.%d ", e[i].Usage, e[i].UsageIndex);
+        auto h = g_hash.find(g_cur);
+        Log("seam why vb=%p level=%d usage=%lx stride=%u at %.2f %.2f %.2f shader=%s decl=%s", (void *)b, level, usage[b], st, w[3][0], w[3][1], w[3][2], h == g_hash.end() ? "?" : Hex(h->second).c_str(), el);
+    }
     b->Release();
-    int z = Zone(level); if (z < 0) return 0;
     int n = drawn[1] && drawn[0] ? 1 : drawn[2] && drawn[0] ? 2 : 0;  // the neighbor of Hub_A drawn
     if (!n || (z != 0 && z != n)) return 0;
     const Area &a = areas[n];
@@ -192,6 +203,7 @@ static bool Command(const std::string &s) {
     if (sscanf(s.c_str(), "seam cam %f %f %f %f %f", camAt, camAt + 1, camAt + 2, &camYaw, &camPitch) == 5) {
         camOn = true; Menu::I(0xf7f630) = (int)(DWORD)FreeCamera; return true;
     }
+    if (s == "seam why") { why = 2; return true; }
     if (sscanf(s.c_str(), "seam film %d", &filmLeft) == 1) { filmFrame = 0; return true; }
     if (s == "seam on" || s == "seam off") { on = s == "seam on"; Log("seam=%d", on); return true; }
     {   // "seam area <1 B|2 C> a c d [a c d...]": the area of a neighboring zone, planes a x + c z + d >= 0
