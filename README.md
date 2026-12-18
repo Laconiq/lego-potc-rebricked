@@ -591,6 +591,8 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
 - `pick <x> <y>` in `remaster/cmd.txt` (fractions of the image), or F8 with `inspect=1` under `[dev]`: the development
   inspector shows which draw covers that point, its shaders, textures and print key. `pick tint` paints it pink,
   `pick off` clears. Details in [the SDK guide](docs/sdk.md). Absent from the release build.
+- `tools/dev.sh tune [<name> <value>|reset|save]`: tries a value of a shader parameter declared in `shaders/tune.hlsl`
+  while the game runs, then saves it as the new default ([SDK guide](docs/sdk.md)). Development build only.
 - `tools/dev.sh`: build, start (game muted; `start sound` to hear it), stop, `fx` (hot-reloads shaders), shot, log.
 - With `pad=1`, `pad <buttons> <lx> <ly> <rx> <ry> <frames>` in `remaster/cmd.txt` drives the virtual controller.
   `pad2 <buttons> <frames>` plugs in a second one, for player 2, and `pad2 off` unplugs it. Hold a button 25 frames: a

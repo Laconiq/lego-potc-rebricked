@@ -1,18 +1,17 @@
 // Bloom: half-size downsample with 13 taps. First downsample: conversion to linear, soft threshold, average weighted by
 // brightness (a one-pixel highlight does not flicker from frame to frame).
+#include "tune.hlsl"	// bloom_threshold, bloom_ceiling
 float4 gSrc : register(c221);	// 1/w, 1/h of the source; z = first downsample
-static const float kThreshold = 2.0;	// in linear light: only what exceeds white glows
-static const float kCeiling = 2.0;	// maximum energy of a pixel in the bloom
 float4 gTint : register(c222);	// bloom tint wanted by the level
 sampler2D sSrc : register(s0);
 float3 S(float2 uv) { return tex2Dlod(sSrc, float4(uv, 0, 0)).rgb; }
 float3 Pre(float3 c)
 {
 	float3 l = pow(clamp(c, 0, 8), 2.2);
-	float m = max(l.r, max(l.g, l.b)), k = kThreshold * 0.5;
-	float s = clamp(m - kThreshold + k, 0, 2 * k); s = s * s / (4 * k + 1e-4);	// knee: the transition is not visible
-	float e = max(s, m - kThreshold);
-	return l / max(m, 1e-4) * (e / (1 + e / kCeiling)) * clamp(gTint.rgb, 0, 1.5);	// beyond that, compressed: a very bright object does not become a sun
+	float m = max(l.r, max(l.g, l.b)), k = bloom_threshold * 0.5;
+	float s = clamp(m - bloom_threshold + k, 0, 2 * k); s = s * s / (4 * k + 1e-4);	// knee: the transition is not visible
+	float e = max(s, m - bloom_threshold);
+	return l / max(m, 1e-4) * (e / (1 + e / bloom_ceiling)) * clamp(gTint.rgb, 0, 1.5);	// beyond that, compressed: a very bright object does not become a sun
 }
 float W(float3 c) { return 1 / (1 + max(c.r, max(c.g, c.b))); }
 float4 main(float2 uv : TEXCOORD0) : COLOR

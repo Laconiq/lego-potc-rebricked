@@ -146,11 +146,17 @@ static IUnknown *Fx(Dev *d, const char *name, const char *profile) {
     if (gen != g_fxSrc.end()) src.assign(gen->second.begin(), gen->second.end());
     if (!src.empty() || ReadAll(g_root + "shaders\\" + name + ".hlsl", src)) {
         Include inc; inc.base = nullptr; ID3DXBuffer *b = nullptr, *e = nullptr;
+#ifndef RELEASE
+        Tune::compiling = name;
+#endif
         HRESULT hr = o_Compile(src.data(), (UINT)src.size(), nullptr, &inc, "main", profile, 0, &b, &e, nullptr);
+#ifndef RELEASE
+        Tune::compiling = nullptr;
+#endif
         if (SUCCEEDED(hr) && b) {
             if (profile[0] == 'v') d->CreateVertexShader((const DWORD *)b->GetBufferPointer(), (IDirect3DVertexShader9 **)&r);
             else o_CreatePS(d, (const DWORD *)b->GetBufferPointer(), (IDirect3DPixelShader9 **)&r);
-            Log("shader %s ok (%lu bytes)", name, b->GetBufferSize());
+            Log("shader %s ok (%lu bytes, %s)", name, b->GetBufferSize(), Hex(Hash(b->GetBufferPointer(), b->GetBufferSize())).c_str());
         } else Log("shader %s ERROR: %s", name, e ? (const char *)e->GetBufferPointer() : "?");
         if (b) b->Release(); if (e) e->Release();
     }

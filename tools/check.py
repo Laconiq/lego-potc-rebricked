@@ -114,6 +114,14 @@ def settings():
     return f'{len(rows)} settings'
 
 
+def tune():
+    """shaders/tune.hlsl: every tunable parameter is well formed, inside its range and used by a shader."""
+    import tune as tuning
+    errors, count = tuning.problems()
+    assert not errors, '\n'.join(errors)
+    return f'{count} parameters'
+
+
 # --- tools that run without the game
 
 def pack():
@@ -162,7 +170,7 @@ def ui():
     return run(r'tools\test_ui.bat')
 
 
-CHECKS = [('tracked', tracked, False), ('symbols', symbols, False), ('settings', settings, False),
+CHECKS = [('tracked', tracked, False), ('symbols', symbols, False), ('settings', settings, False), ('tune', tune, False),
           ('build', build, True), ('texts', texts_test, True), ('costumes', costumes, True), ('saves', saves, True),
           ('pads', pads, True), ('ui', ui, True), ('pack', pack, False)]  # ui prepares build/ui, pack counts it
 

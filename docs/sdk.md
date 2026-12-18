@@ -27,7 +27,8 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | List every draw of a frame | `bash tools/dev.sh cmd trace`, then `$GAME/remaster/trace.txt` | the shader hash hides the object: `cache <hash>` |
 | Get the game's shader sources | `tools/dev.sh clean`, then `start dump=1`: `remaster/dump/` | `.src.hlsl` per entry point, `.txt` per variant |
 | Replace or wrap a shader | `shaders/ps_<hash>.hlsl` or `shaders/<entry>.post.hlsl` | `bash tools/dev.sh fx` prints compile errors |
-| Tune a value | edit the shader, `bash tools/dev.sh fx` | `bash tools/ab.sh <name>`, open `captures/<name>_ab.jpg` |
+| Tune a value by eye | `bash tools/dev.sh tune <name> <value>` (a parameter of `shaders/tune.hlsl`) | visible in under a second; `tune save`, then a capture |
+| Change a shader | edit it, `bash tools/dev.sh fx` | `bash tools/ab.sh <name>`, open `captures/<name>_ab.jpg` |
 | Measure the cost | `bash tools/dev.sh cmd "bench <name> 10"` | `bash tools/dev.sh log` |
 | Add or replace a texture | generator in `tools/`, then `python -B tools/ui_pack.py` | `python -B tools/pack_check.py [folder]`, `tools\test_ui.bat` |
 | Print on a model | [print lab](print-lab.md) | `tools/print_game.py`, both in-game angles |
@@ -82,6 +83,33 @@ the first time. Commands that write files run through `python tools/guard.py <co
    list of the README if a player would look for it first. Rules in `AGENTS.md`.
 
 A character is about 0.3 units tall: distances in shaders are in hundredths.
+
+## Recipe: tune a value by eye
+
+A number that will be tuned by eye is declared once in `shaders/tune.hlsl` instead of being written in the shader:
+
+```hlsl
+TUNE(bloom_strength, 0.8, 0.0, 2.0, 0.05)	// name, default, minimum, maximum, step
+```
+
+The shader includes `tune.hlsl` and uses the name as a constant. The default is compiled in, exactly as a literal
+was: the release build reads no tuning file.
+
+```bash
+bash tools/dev.sh tune                      # every parameter, with the value being tried (*)
+bash tools/dev.sh tune bloom_strength 1.2   # the running game shows it in under a second
+bash tools/dev.sh tune reset                # back to the defaults; "reset <name>" for one
+bash tools/dev.sh tune save                 # the tried values become the defaults in shaders/tune.hlsl
+```
+
+The values being tried live in `$GAME/remaster/tune.ini`, which the game watches (`src/tune.h`); `tune <name>
+<value>` in `cmd.txt` does the same from inside. Only our shaders that include `tune.hlsl` are compiled again. A
+wrapper compiled with the game's own shaders (`.post.hlsl`, `ps_<hash>.hlsl`) takes a new value at the next launch.
+After `tune save`, capture with `tools/ab.sh` and commit `shaders/tune.hlsl`.
+
+To make an existing number tunable, move it to `tune.hlsl` with its current value. `remaster.log` gives the hash of
+each compiled shader (`shader bloom_down ok (4096 bytes, 73e0…)`): the same hash before and after proves the move
+changed nothing. `python tools/check.py tune` checks the declarations.
 
 ## Recipe: a new or replaced texture
 

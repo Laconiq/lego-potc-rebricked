@@ -1,7 +1,7 @@
 // Grading: recovered highlights, readable shadows, rich colors that are never garish.
 float4 oC : register(c210);	// settings: saturation, contrast, brightness
 float4 oBloom : register(c223);	// x: bloom active, y: sky rays active
-static const float kHalo = 0.8;
+#include "tune.hlsl"	// bloom_strength
 sampler2D sScene : register(s0);
 sampler2D sBloom : register(s1);	// bloom, already in linear light
 sampler2D sShafts : register(s2);
@@ -9,7 +9,7 @@ float4 main(float2 uv : TEXCOORD0) : COLOR
 {
 	float3 x = clamp(tex2D(sScene, uv).rgb, 0, 16);
 	if (oBloom.y) x += tex2D(sShafts, uv).rgb;
-	float3 l = pow(x, 2.2) * 1.02 + tex2D(sBloom, uv).rgb * (oBloom.x * kHalo);
+	float3 l = pow(x, 2.2) * 1.02 + tex2D(sBloom, uv).rgb * (oBloom.x * bloom_strength);
 	// Filmic shoulder: half per channel (softness), half on the maximum (the sky hue holds).
 	const float a = 0.32, r = 0.62;
 	float3 pc = l < a ? l : a + r * (1 - exp(-(l - a) / (r * 1.35)));

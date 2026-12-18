@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Game control: dev.sh build|start [sound] [key=value...]|set <key=value...>|stop|cmd <command>|shot <name>|clean
+# Game control: dev.sh build|start [sound] [key=value...]|set <key=value...>|stop|cmd <command>|shot <name>|clean|tune [<name> <value>|reset|save]
 # Tests read remaster/dev.ini; remaster.ini is the player's and stays in normal mode.
 P="$(cd "$(dirname "$0")/.." && pwd)"; G="${GAME:-$(ls -d /s/SteamLibrary/steamapps/common/LEGO*Pirates*)}"; X="$(cd "$G" && ls LEGOPirates*.exe | head -1)"; R="$G/remaster/profile/DisneyInteractiveStudios/LEGOPirates"
 send(){ while [ -f "$G/remaster/cmd.txt" ] && [ $((++n)) -lt 40 ]; do sleep .1; done; echo -n "$1" > "$G/remaster/c.tmp"; mv "$G/remaster/c.tmp" "$G/remaster/cmd.txt"; }
@@ -21,4 +21,5 @@ fx) cp $P/shaders/* "$G/remaster/shaders/"; send reload; sleep 1.5; tail -12 "$G
 cmd) send "$2";;
 shot) rm -f "$G/remaster/shots/$2.png"; send "shot $2"; for i in $(seq 60); do sleep .5; [ -s "$G/remaster/shots/$2.png" ] && break; done; sleep 1; mkdir -p $P/captures; ffmpeg -v error -y -i "$G/remaster/shots/$2.png" -vf "scale=${3:-1280}:-1" -q:v 3 $P/captures/$2.jpg;;
 log) tail -${2:-8} "$G/remaster/remaster.log";;
+tune) GAME="$G" python -B "$P/tools/tune.py" "${@:2}";;  # shader parameters, tried live (docs/sdk.md)
 esac

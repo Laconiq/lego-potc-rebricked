@@ -76,11 +76,20 @@ static size_t CodeSize(const DWORD *p) {  // length of a D3D9 bytecode, up to th
 }
 
 // ---------------------------------------------------------------- compilation
+#ifndef RELEASE
+namespace Tune {  // tune.h: values being tried replace the defaults of tune.hlsl
+static void Apply(const char *, Blob &);
+static const char *compiling;  // our shader being compiled, to know which ones read tune.hlsl
+}
+#endif
 struct Include : ID3DXInclude {
     ID3DXInclude *base; std::set<const void *> mine;
     HRESULT STDMETHODCALLTYPE Open(int t, const char *name, const void *parent, const void **data, UINT *n) override {
         Blob b;
         if (ReadAll(g_root + "shaders\\" + name, b)) {
+#ifndef RELEASE
+            Tune::Apply(name, b);
+#endif
             char *p = new char[b.size() + 1]; memcpy(p, b.data(), b.size());
             *data = p; *n = (UINT)b.size(); mine.insert(p);
             return S_OK;
@@ -162,6 +171,7 @@ static void Pass(Dev *, IDirect3DTexture9 *, IDirect3DSurface9 *, IDirect3DBaseT
 #include "canvas.h"
 #include "animals.h"
 #include "inspect.h"
+#include "tune.h"
 #include "profile.h"
 #include "padsearch.h"
 #include "input.h"
@@ -318,7 +328,7 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     auto d = g_dev;
 #ifndef RELEASE
     if (s == "animals on" || s == "animals off") { Animals::enabled = s == "animals on"; return true; }
-    if (Inspect::Command(s)) return true;
+    if (Inspect::Command(s) || Tune::Command(s)) return true;
 #ifdef PRINT_STAGE
     if (Animals::PrintStage::Command(s)) return true;
 #endif
@@ -387,6 +397,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     FrameRate::Draw(d, Opt(O_FPS) != 0);  // before the screenshot, which shows it
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
 #ifndef RELEASE
+    Tune::Frame();
     Drive::Frame();
     Pair::Frame(d);
     Film::Frame(d);
