@@ -12,7 +12,7 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | Step | What | Status |
 |---|---|---|
 | 0 | Replace any game file from the mod (`remaster/PATCH.DAT`) | done, checked in game |
-| 1 | Geometry: one scene (`.gsc`) holding A, B and C | format being decoded |
+| 1 | Geometry: B and C loaded inside A's level, each cut to its own ground | C works (scene slot), B: looking for a drawn slot |
 | 2 | Collision: one ground (`*_terr.dno`) | to do |
 | 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | to do |
 | 4 | Scripts, AI, characters (`ai.pak`, `.scp`, `*_ai.led`) | to do |
@@ -90,6 +90,37 @@ with backslashes, each character sign-extended: `LEVELS\HUB\HUB_A\HUB_A.TXT`. Ch
 (INFO), `LBTN` (NTBL, names: `default_string`...), author and date (`ukewhittak`, `Mon Apr 04 18:46:42 2011`).
 BrickBench (github.com/BrickBench/BrickBench) reads NU20 of LEGO Star Wars: The Complete Saga, an older version.
 Being decoded.
+
+## Loading B and C inside A's level
+
+Rewriting a `.gsc` is a long job (see below). Instead, A's level is made to load B's and C's scenes as extra scenes.
+While loading a level, the game looks up these scene files (`[dev] files=1`, or `seam file` lines in the log), in order:
+
+| File looked up for `Hub_A` | Exists | Loaded by, kept in the world | Role |
+|---|---|---|---|
+| `tech\hub_a_tech_tex_nxg.gsc` | no | `0x493930`, world `+0x44` | textures; **not drawn** |
+| `hub_a_nxg.gsc`, `hub_a.dno` | gsc only | resources, world `+0x560` | the zone's scene |
+| `tech\hub_a_tech_nxg.gsc`, `.dno` | yes | resources, world `+0x34` / `+0x40` | tech geometry |
+| `tech\hub_a_tech_terr_nxg.gsc`, `.dno` | yes, the gsc is **empty** | | gsc: drawn; dno: ground collision |
+| `tech\hub_a_tech_cam_nxg.gsc`, `.dno` | gsc only | `0x493930`, world `+0x38` | **camera rails** (`Sock_A_01`...); drawn |
+| `hub_a_cam_nxg.gsc` | no | | a camera scene too |
+| `hub_a.giz`, `tech\hub_a_tech.giz` | tech only | | logic objects |
+
+Results, all through `remaster/PATCH.DAT`:
+
+- C's `hub_c_nxg.gsc` as `hub_a_tech_terr_nxg.gsc`: **C is drawn in place**, nothing else breaks. Kept.
+- B's `hub_b_nxg.gsc` as `hub_a_tech_cam_nxg.gsc`: B is drawn, but A loses its camera rails: the follow camera
+  ends at water level under the pier. Rejected.
+- B as `hub_a_cam_nxg.gsc`: the same camera problem, and B badly drawn. Rejected.
+- B as `hub_a_tech_tex_nxg.gsc`: loaded, the camera is fine, but B is not drawn. Current state.
+- B loaded by the mod with `0x493930("levels\hub\hub_b\hub_b.gsc")` (265 ms, synchronous): loaded but not drawn,
+  and adding the object it returns to `scenes.drawn` crashes the game: it is not a zone scene (vtable 0).
+
+Each zone's scene also holds stand-ins of its neighbors (B's scene has a green hill over A's pier). The mod tags every
+geometry buffer with the scene file being read when it is created (hook on `0x472400`, the archive lookup) and cuts each
+zone to its own ground with clip planes (`seam on`): B inside its area, C east of x 3.4, A outside both.
+
+Next: find the function that draws the `_cam` / `terr` scenes (trace the callers of C's draws), and call it for B.
 
 ## Prototype: two worlds drawn together
 
