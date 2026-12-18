@@ -243,7 +243,9 @@ the game.
 ### HD foliage and wind
 
 Run `python -B tools/foliage.py` to add the foliage supplement to `build/ui/`. Ship `foliage.txt` and the
-`foliage-*.png` files together. The photo model refines 35 cutouts at 4× per side (2× for those 1024 pixels wide).
+`foliage-*.png` files together. Four of the 35 cutouts use approved artwork from `assets/foliage/` for the
+coconut fronds, amber leaves, lobed leaves and red-veined leaves. The photo model refines the remaining
+cutouts at 4× per side (2× for those 1024 pixels wide).
 Color is extended under transparent pixels before processing. The alpha mask is handled separately to keep the
 gaps between blades and leaflets.
 

@@ -12,7 +12,7 @@ import subprocess
 from PIL import Image
 
 import dat
-from pack_check import APPROVED_SCENERY
+from pack_check import APPROVED_FOLIAGE, APPROVED_SCENERY
 from ui_pack import ROOT, SOURCE
 
 TEST = ROOT / 'build/ui-test'
@@ -26,13 +26,18 @@ def source_data(key):
 def foliage_cases(out, index):
     import foliage
     expected = []
+    checked = set()
     for entry, raw in foliage.textures():
         w, h, fmt, sha, file = (entry[key] for key in ('w', 'h', 'format', 'sha256', 'file'))
         expected.append(f'{w} {h} {fmt} {sha} {file}')
         blocks = raw[128:]
         assert hashlib.sha256(blocks).hexdigest() == sha
+        if file in APPROVED_FOLIAGE:
+            assert hashlib.sha256((index.parent / file).read_bytes()).hexdigest() == APPROVED_FOLIAGE[file]
+            checked.add(file)
         out.write(struct.pack('<II4sIIII', w, h, fmt.encode(), len(blocks), 0, entry['scale'], 0))
         out.write(blocks)
+    assert checked == APPROVED_FOLIAGE.keys()
     assert sorted(expected) == index.read_text(encoding='ascii').splitlines()
     return len(expected)
 

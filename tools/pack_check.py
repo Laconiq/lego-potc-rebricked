@@ -23,7 +23,14 @@ INDEX = {
 # Side indexes written by their own generators, in lines.
 SIDES = {'scenery.txt': 182, 'foliage.txt': 35, 'sails.txt': 22, 'costumes/index.txt': 83}
 
-# Approved DDS files include their own mipmaps. Pin the entire file reviewed in game.
+# Pin the entire file reviewed in game, including mipmaps for DDS files.
+APPROVED_FOLIAGE = {
+    'foliage-left-lw_palmleaf512x256_diff-faaf1b1c.png': '83d65441f83f6ebbeef26b02ddce5a045bbf064909547f7362e8a9b7496492b0',
+    'foliage-left-lw_tallleafplant1_diff-75e90489.png': 'ebe8badd59615a84eaf6152c184469decad3eb060b752b72bdea4cb6094a9e2c',
+    'foliage-right-nd_newleaf1_diff-4060e2af.png': 'c411c37bbf10fcda734f84505cb67fe13273d996ada1c4ead7bbf59e317cd947',
+    'foliage-center-nd_tropicalleaf7_diff-9f048e48.png': '17cbb55c68bdb1032c943e73a37a08e68b933f2871c2fdca29b69754eb2c7789',
+}
+
 APPROVED_SCENERY = {
     'scenery-ai_interceptormastwood_diff-08fd9688.dds': '36c20c8acbca942fcf08d88f9f07cf512366371cc39f8788139642e6181af87e',
     'scenery-ai_plank_diff-3c1d5233.dds': 'c9f2c5cd13a925223e35f6eebabce77516c98d80601052fec113477bcb93682f',
@@ -109,9 +116,11 @@ def check(ui):
                 listed.update(f'costumes/{row[0]}-{piece}.png' for row in rows for piece in ('leg', 'hips'))
             else:
                 listed.update(row[4] for row in rows)
-        for name, revision in APPROVED_SCENERY.items():
-            if name not in listed or not (ui / name).is_file() or hashlib.sha256((ui / name).read_bytes()).hexdigest() != revision:
-                errors.append(f'{name}: missing or outdated approved scenery')
+        for group, revisions in [('foliage', APPROVED_FOLIAGE), ('scenery', APPROVED_SCENERY)]:
+            for name, revision in revisions.items():
+                path = ui / name
+                if name not in listed or not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != revision:
+                    errors.append(f'{name}: missing or outdated approved {group}')
         codes = {row[1] for row in entries(ui / 'guides.txt', {2})}
         if not codes:
             errors.append('guides.txt: no language guide')

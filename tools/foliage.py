@@ -1,5 +1,6 @@
 """Build the optional HD foliage supplement from the PC archives."""
 import argparse
+import hashlib
 import io
 from pathlib import Path
 import re
@@ -9,6 +10,7 @@ import tempfile
 from PIL import Image
 
 import dat
+from pack_check import APPROVED_FOLIAGE
 from ui_hd import OUT, ROOT, dds_digest, texture_names, upscale_batch
 from ui_pack import copy_texture
 
@@ -88,12 +90,19 @@ def extract():
 def build(dest, gpu):
     dest.mkdir(parents=True, exist_ok=True)
     entries = extract()
+    art = ROOT / 'assets/foliage'
+    for file, revision in APPROVED_FOLIAGE.items():
+        if hashlib.sha256((art / file).read_bytes()).hexdigest() != revision:
+            raise ValueError(f'Unexpected revision of {file}')
+    remaining = [entry for entry in entries if entry['file'] not in APPROVED_FOLIAGE]
     lines = []
     with tempfile.TemporaryDirectory(dir=ROOT / 'build') as temp, (ROOT / 'build/foliage.log').open('wb') as log:
-        upscale_batch(entries, 'realesrgan-x4plus', gpu, Path(temp), log)
+        if remaining:
+            upscale_batch(remaining, 'realesrgan-x4plus', gpu, Path(temp), log)
         for entry in entries:
             w, h, file = entry['w'], entry['h'], entry['file']
-            copy_texture(Path(temp) / file, dest / file, w, h, entry['scale'])
+            source = art if file in APPROVED_FOLIAGE else Path(temp)
+            copy_texture(source / file, dest / file, w, h, entry['scale'])
             lines.append(f"{w} {h} {entry['format']} {entry['sha256']} {file}\n")
     index = dest / 'foliage.tmp'
     index.write_text(''.join(sorted(lines)), encoding='ascii')
