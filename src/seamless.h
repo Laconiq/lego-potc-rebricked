@@ -197,6 +197,7 @@ static float world[4][4]; static bool lifted;  // the world matrix of the draw i
 static float overlap = 0.15f;  // how far each zone is drawn past a cut
 static bool whole = true;       // "seam whole 0": placed objects cut by the planes like the ground
 static int inside = 0;          // "seam inside <bits>": Hub_A's ground also drawn inside B's (2) and C's (4) areas
+static int oneSea = -1;                      // "seam sea <zone>": the zone whose sea is drawn over the whole harbor (-1: each its own)
 static int hide = -1000;        // "seam hide <tag>": the draws of that buffer tag skipped (100-102 scenes, 201-202 tech scenes, 2-7 level numbers)
 static bool noclip[3];          // "seam noclip <zone> 1": that zone drawn whole, to see what its cut removes
 static float passes[6][4][4], passInv[4][4], passLift[6]; static int passPlanes[6], passCount;  // the draw in progress: clip planes of each pass
@@ -223,13 +224,18 @@ static int Passes(Dev *d, UINT start, UINT count) {
     auto set = [](float *q, const float *p, float s) { q[0] = s * p[0]; q[1] = 0; q[2] = s * p[1]; q[3] = s * p[2]; };
     // The two grounds never meet exactly at a cut: each zone is drawn a little past it (overlap, world units), so the
     // higher surface hides the gap instead of a line of sky showing through. Partitions of A between themselves stay exact.
-    auto wide = [](float *q) { q[3] += overlap * sqrtf(q[0] * q[0] + q[2] * q[2]); };
+    // The sea is the exception: three sheets of the same water at the same height meet exactly, and drawn twice in the
+    // overlap or lowered with B they show as a lighter band along every cut.
+    bool sea = false;
+    auto wide = [&](float *q) { if (!sea) q[3] += overlap * sqrtf(q[0] * q[0] + q[2] * q[2]); };
     if (level >= 100) {  // merged harbor: B and C inside their areas, A outside both (C's area is one plane)
         if (!merged || !Inverse(vp, passInv)) return 0;
         int m = level >= 200 ? level - 200 : level - 100;
         d->GetVertexShaderConstantF(48, world[0], 4);  // world matrix rows: the translation is the last one
-        for (int i = 0; i < 6; i++) passLift[i] = lift[m];
+        if (level < 200) { auto h = g_hash.find(g_cur); sea = h != g_hash.end() && IsWater(h->second); }
+        for (int i = 0; i < 6; i++) passLift[i] = sea ? 0 : lift[m];
         if (level >= 200 || (m && noclip[m])) { passPlanes[0] = 0; return passCount = 1; }
+        if (sea && oneSea >= 0) { if (m != oneSea) return -1; passPlanes[0] = 0; return passCount = 1; }  // "seam sea <zone>"
         if (!m && noclip[0]) return 0;
         // A placed object (a tree, a bush, a crate: its own world matrix) is drawn whole or not at all, by where it
         // stands: cut by a plane, a tree leaves its crown floating on the other side. Only what is modelled in place
@@ -325,6 +331,7 @@ static bool Command(const std::string &s) {
     if (s == "seam load") { loadAsk = true; return true; }
     if (s == "seam why") { why = 2; return true; }
     if (sscanf(s.c_str(), "seam hide %d", &hide) == 1) return true;
+    if (sscanf(s.c_str(), "seam sea %d", &oneSea) == 1) return true;
     { int v; if (sscanf(s.c_str(), "seam whole %d", &v) == 1) { whole = v != 0; return true; } }
     if (sscanf(s.c_str(), "seam inside %d", &inside) == 1) return true;
     if (sscanf(s.c_str(), "seam overlap %f", &overlap) == 1) return true;
