@@ -111,6 +111,19 @@ last released version.
   `tools/dev.sh stop` only closes its own.
 - A player setting is a row of the `g_opts` table (`src/menu.h`): it is displayed, read and saved.
 
+## Work folders: clean up after yourself
+
+- **One folder per task, never loose files.** Throwaway scripts, dumps and test copies go in `build/<task>/` (issue
+  number or short name), not at the root of `build/` nor in the repository root.
+- **An isolated game copy links the big files**: hard links (`mklink /H`, `os.link`) for `GAME*.DAT`, never a full
+  copy (12 GB each). Only a file the test really modifies is copied.
+- **When the task ends** (commit on `dev`, issue closed, branch abandoned), the session that created them deletes its
+  `build/<task>/` folder, its isolated game copy, its worktree (`git worktree remove`) and its merged branch. Keep only
+  what a commit or a document needs; proposals waiting for a vote stay in `captures/`.
+- **Never delete what another session uses**: a worktree touched in the last hours, a game still running, a folder
+  you did not create. Long-lived exceptions: the print lab worktree (`docs/print-lab.md`), `build/ui`,
+  `build/ui-test`, `build/pads-game` and the downloaded tools (`build/SDL3-*`, `build/realesrgan`).
+
 ## Good to know
 
 - **A test must never be able to fill the disk** (290 GB written by mistake on 2026-12-16). Every Python test script
