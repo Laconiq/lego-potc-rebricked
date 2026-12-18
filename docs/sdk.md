@@ -146,6 +146,8 @@ code. The shader is named by the hash of its bytecode, as the inspector and `tra
 | `REPLACE(<pixel shader>, <file>)` | the shader is replaced by `shaders/<file>.hlsl`, compiled as `ps_2_0`; the file may include `tune.hlsl` |
 | `THIN(<pixel shader>)` | material of HD leaves and sails: its draws are tagged so that light passes through them |
 | `WIND(<vertex shader>, <uv>, <stage>)` | foliage that bends in the wind: input register of the leaf UV (`v<uv>`), stage of the leaf texture |
+| `MIST(<water shader>, <r>, <g>, <b>, <height>, <density>)` | mist over the water of a level, told by its water shader and its sun colour; height of the water plane, density |
+| `NAME(<shader>, <name>)` | a shader the code handles itself: the code asks for `Rules::<name>`, the hash is written once, the inspector prints the name |
 
 1. Find the hash: `pick <x> <y>` on the object, or `trace.txt`.
 2. Add the line, with a comment saying what the shader draws. `bash tools/dev.sh fx` reads the file again in the
@@ -157,6 +159,9 @@ code. The shader is named by the hash of its bytecode, as the inspector and `tra
    was there.
 4. `python tools/check.py effects`, then a capture as for any effect.
 
+A new `NAME` needs a build, since the code must ask for it; the hash behind an existing name can change live. Never
+compare a shader hash in the code: add a `NAME` rule and ask for `Rules::NameOf(hash) == Rules::<name>`.
+
 The file is compiled into the DLL (`src/rules.h`): rebuild before delivering, and the release build reads no rules
 file. Only a pure mapping belongs there. An effect that needs its own pass, a render target, vertex data or game
 memory stays a header in `src/`. A new kind of rule is a macro and its use in `src/rules.h`, a line in its parser
@@ -164,7 +169,8 @@ and in `tools/check.py`.
 
 To move an existing table of hashes into the file, count first: `rules` gives the draws caught per frame, and with
 `[dev] stillcamera=1` and `clock 0` those counts are the same from one launch to the next. The same counts before
-and after prove the move, where two captures always differ by the moving clouds and water.
+and after prove the move, where two captures always differ by the moving clouds and water. In a level with moving
+characters or particles a few counts vary by one or two from one launch to the next: run each side twice.
 
 ## Recipe: a new or replaced texture
 

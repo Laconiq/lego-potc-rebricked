@@ -10,6 +10,10 @@
 // WIND(vertex shader, uv, stage)  foliage that bends in the wind: the input register holding the leaf UV in that
 //                                 shader (v<uv>), and the texture stage where the leaf texture is bound (5: colour,
 //                                 0: depth, shadow and motion passes). Applies to shaders the game creates afterwards.
+// MIST(water shader, r, g, b, height, density)
+//                                 mist over the water of a level: its water shader and the sun colour of the level
+//                                 tell the place (the same shader serves other levels), then the height of the
+//                                 water plane in world units and the density of the mist.
 // NAME(shader, name)              a shader the code handles itself: the code asks for it as Rules::<name>. A new name
 //                                 needs a build; the hash behind a name can change while the game runs.
 
@@ -51,3 +55,7 @@ NAME(8a4e83f0976ffcb5, moving_object)	// second shader of that redraw of moving 
 NAME(14e85f607f6ca818, prop_glass)	// printed props: glass, opacity written separately
 NAME(a9571699c4804f5b, prop_steel)	// printed props: blade, base and highlight from material constants
 NAME(a598e648be799997, shadow_map)	// "shadowMap" of the print code (src/animals.h)
+
+MIST(32aef7ce09bffb2c, .45, .49, .84, .211, .33)	// Upriver
+MIST(8e1a64007ba22820, .22, .53, .73, -.020, .22)	// Singapore
+MIST(1c02fa2a13911f04, .90, .88, .75, 1.178, .21)	// fountain jungle

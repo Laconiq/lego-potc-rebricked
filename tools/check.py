@@ -125,7 +125,10 @@ def tune():
 def effects():
     """shaders/effects.def: every rule is well formed, names a shader once per kind, and its replacement file exists."""
     import re
-    kinds = {'REPLACE': r'(\w+)', 'THIN': None, 'WIND': r'(\d+)\s*,\s*(\d+)'}
+    number = r'-?(?:\d+\.?\d*|\.\d+)'
+    kinds = {'REPLACE': r'(\w+)', 'THIN': None, 'WIND': r'(\d+)\s*,\s*(\d+)', 'NAME': r'([a-z_][a-z0-9_]*)',
+             'MIST': r'\s*,\s*'.join([number] * 5)}
+    code = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for p in sorted((ROOT / 'src').glob('*.h')))
     errors, seen = [], set()
     for n, line in enumerate((ROOT / 'shaders/effects.def').read_text(encoding='utf-8').splitlines(), 1):
         line = line.split('//')[0].strip()
@@ -141,12 +144,18 @@ def effects():
             errors.append(f'line {n}: wrong arguments for {kind}')
         elif kind == 'REPLACE' and not (ROOT / f'shaders/{rest}.hlsl').is_file():
             errors.append(f'line {n}: shaders/{rest}.hlsl does not exist')
-        if (kind, shader) in seen:
+        elif kind == 'NAME' and f'Rules::{rest}' not in code:
+            errors.append(f'line {n}: no Rules::{rest} in src/: the name is not used')
+        if kind == 'NAME' and ('name', rest) in seen:
+            errors.append(f'line {n}: the name {rest} appears twice')
+        if (kind, shader) in seen and kind != 'MIST':  # one water shader serves several levels, told apart by the sun
             errors.append(f'line {n}: {kind} {shader} appears twice')
         seen.add((kind, shader))
+        if kind == 'NAME':
+            seen.add(('name', rest))
     errors += [f'{p.name}: a replaced shader is now a REPLACE rule of shaders/effects.def' for p in (ROOT / 'shaders').glob('ps_*.hlsl')]
     assert not errors, '\n'.join(errors)
-    return f'{len(seen)} rules'
+    return f'{sum(1 for k, _ in seen if k != "name")} rules'
 
 
 # --- tools that run without the game

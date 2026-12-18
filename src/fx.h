@@ -417,25 +417,20 @@ template <class F> static void WaterHeight(Dev *d, F draw, IDirect3DSurface9 *rt
 // Water shader plus level lighting distinguishes the jungle from the sunny
 // Pelegosto beach. Heights are the measured water planes in world coordinates.
 static void CaptureMist(unsigned long long shader, const float view[4][4]) {
-    static const struct { unsigned long long shader; float r, g, b, height, density; } sites[] = {
-        {0x32aef7ce09bffb2cull, .45f, .49f, .84f,  .211f, .33f}, // Upriver
-        {0x8e1a64007ba22820ull, .22f, .53f, .73f, -.020f, .22f}, // Singapore
-        {0x1c02fa2a13911f04ull, .90f, .88f, .75f, 1.178f, .21f}, // Fountain jungle
-    };
-    for (auto &site : sites) {
-        if (site.shader != shader || fabsf(g_sunCol[0] - site.r) > .015f ||
-            fabsf(g_sunCol[1] - site.g) > .015f || fabsf(g_sunCol[2] - site.b) > .015f) continue;
+    Rules::Each(Rules::kMist, [&](const Rules::Rule &site) {  // MIST rules of shaders\effects.def
+        if (site.hash != shader || fabsf(g_sunCol[0] - site.v[0]) > .015f ||
+            fabsf(g_sunCol[1] - site.v[1]) > .015f || fabsf(g_sunCol[2] - site.v[2]) > .015f) return false;
         const float strength[] = {0, .55f, 1, 1.65f};
         auto &m = g_wet.mist;
         memcpy(m[0], g_sunCol, sizeof g_sunCol);
-        m[0][3] = site.density * strength[g_mist];
+        m[0][3] = site.v[4] * strength[g_mist];
         memcpy(m[1], view[0], sizeof m[1]);
         memcpy(m[2], view[2], sizeof m[2]);
         memcpy(m[3], view[3], sizeof m[3]);
-        m[1][3] = site.height;
+        m[1][3] = site.v[3];
         m[2][3] = (Ticks() % 42000) * (6.2831853f / 42000);
-        break;
-    }
+        return true;
+    });
 }
 // Calm water: lakes, ponds, rivers, swamps, canals and cave pools have no swell rolling to the shore. The fingerprint
 // alone does not tell them apart (the same shader draws the Fountain jungle and the Shipwreck Cove bay): the level
