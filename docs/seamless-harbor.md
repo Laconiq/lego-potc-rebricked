@@ -157,8 +157,16 @@ development build only; the release needs them removed from the data or cut the 
 
 ## Walking between the zones
 
-Checked by walking (`tools/walkto.py`, which steers the virtual pad toward waypoints and corrects the camera-relative
-stick from the measured motion; with `pads=0` in the copy's `dev.ini`, or a real controller masks it).
+Checked by walking (`tools/walkto.py`, which steers the virtual pad toward waypoints; with `pads=0` in the copy's
+`dev.ini`, or a real controller masks it).
+
+**Steering.** The stick is relative to the camera, which turns along its rails. Before each short press `walkto.py` reads
+the camera (`camera` in `docs/memory/symbols.tsv`: position at +0xf0, point looked at +0x130): for a camera looking
+along (fx, fz), stick right moves the player along (fz, -fx). Measured from standstill, a pure-axis press lands within
+1 degree; while walking the player drifts 7 to 12 degrees, in the original game too. The first version learned the
+angle from the motion and was fooled: a player rubbing a wall moves along the wall. To find a wall, compare the same
+straight lines in the merged level and in the original zone, in both directions (a wall can be one-sided), and plot
+where the tracks end: stops that line up draw the wall.
 
 **The doors.** With B and C in A's level, the gate to B still loaded `Hub_B` the old way (a full loading screen). The doors
 are records of the `Door` section of `hub_a_tech.giz` (u32 4, `Door`, u32 size, u32 9, u32 count 9). Layout of one record,
@@ -182,15 +190,62 @@ The level logic (`hub_a_tech.git`) names `BSTART_Day` and `Bstart_Night`, which 
 **The ground edges.** Each zone's ground was made for that zone alone: where two meet, the player can be stuck.
 
 - **A to B**: passes; B's ground rises by 4 cm steps. The gate to B is 0.56 wide (pillars at z -4.16 and -3.60).
-- **A to C**: C's ground starts with a 45 degree ramp (0.52 to 0.60 over 5 cm) at x 3.24, which the player cannot
-  climb; from C to A he walks down it freely. `seamless_patch.py` moves the two vertices at its foot to x 3.0, y 0.49
-  (about 20 degrees). Then the player walks from A into C. Removing the collision of the beam over that gate was tried
-  and is not needed.
+- **A to C**: the passage between the pillars (x 3.24 to 3.46) is 0.59 wide, z -4.06 to -3.47. A's bridge deck is flat at
+  y 0.44 and A's floor behind the gate at 0.42. C's ground there is a slab at 0.607 whose rim drops to 0.52 over 5 cm
+  (a 45 degree kerb the player cannot climb; from C to A he walks down it freely), in front of C's own copy of the
+  bridge, at 0.50 with bumps up to 0.59. Merged, that made a slab floating 17 cm over A's floor (seen from A, where the
+  original shows flat ground through the gate) and a player standing on C's copy of the bridge. Now:
+  - C's faces west of the gate are cut (`west_of_gate`), so the player stays on A's deck;
+  - between the pillars the slab becomes a slope, from A's floor at x 3.24 up to the slab's height at x 3.82 (19
+    degrees), in the collision (`slope_ground`) and in the drawing (`slope_scene`, which edits `hub_c_nxg.gsc`). Only
+    the y of existing vertices changes. An earlier fix moved the two vertices at the kerb's foot onto the deck (x 2.9):
+    walkable, but the player climbed an invisible ramp in front of the floating slab.
 
-**Ground collision format** (`*_tech_terr.dno`, inside a `SERIALISED` / `pDynoEntity` / `TERRAIN` stream, big-endian):
-five u32 counts (vertices, boxes, faces, ?, ?), the vertices (x y z floats, sorted by x), the faces (four u16 vertex
-indices, a u16 of flags; a triangle repeats an index), then boxes of faces (min x y z + u32, max x y z + u32). In A: 2897
-vertices, 2489 faces, at 0x18d. `seamless_patch.ground()` finds them in any zone; `move_vertices()` edits them.
+**Three kinds of leftovers blocked or lifted the player at the gates**, none of them visible:
+
+1. **B's invisible walls reach C's gate.** `hub_b_tech_terr.dno` holds a second mesh, `TERRAIN_WALL`: 125 vertical
+   faces from y -5.16 to 10.08. Eight of them fence a corridor along A's pier, as B saw it: one runs from
+   (-1.34, -4.61) to (3.66, -3.60), across the bridge to C. It is one-sided: walking east on the north half of the
+   bridge the player slid along it into the north pillar and stopped at (3.30, -3.57); walking west he passed.
+   `cut_ground(walls=...)` removes the walls that stand wholly outside B's area (29 faces).
+2. **A's stand-in floor and funnel behind each gate.** Behind the gate of C, A has a flat floor at y 0.43 from x 3.25
+   to 7.03 and z -22.6 to 2.1, and two walls from the pillars to (5.80, -3.20) and (5.59, -4.43) that funnel the player
+   to the door. Behind B's gate the same: a flat floor at 0.43 (x -12.89 to -16.55), walls to (-17.30, -3.99) and
+   (-16.77, -5.71), then a floor rising like B's road, 0.13 above B's real ground. `cut_ground(faces=reaching(...))`
+   removes from A the faces that start at a gate and reach into the neighbor's area; the pillars and the beam stay.
+3. **C's copy of A's bridge** (above).
+
+What was ruled out for the block at C's gate, each by a test in game: the open leaves of the golden gate (dyno
+objects `GoldGate1a` / `GoldGate1b` of `hub_a_tech.dno`: moving their matrices or shrinking their boxes in the file
+changes nothing, neither the drawing nor the collision), the gizmos near the gate (`iGoldGate_pop`,
+`iCannonPopBase_Ob1`, `iGoldCannon_Build1`, each moved 50 down), the merged `.giz` as a whole, A's closed doors, and
+the unsorted vertices of the first ramp fix. The method that found it: the same straight lines walked in the original
+(free) and in the merge (blocked), then scenes dropped from the `.led` one at a time until the block went (without
+`HUB_B_TECH_TERR_NXG` it did).
+
+**Ground collision format** (`*_tech_terr.dno`, a `SERIALISED` stream, big-endian). The file names its entities
+(`pDynoEntity`, `TERRAIN`; B also `TERRAIN_WALL`) and holds one mesh per terrain entity. A mesh:
+
+| Part | Size |
+|---|---|
+| five u32 counts: vertices, tree nodes, faces, leaves, surface types | 20 |
+| vertices: x y z floats, sorted by x | 12 each |
+| faces: four u16 vertex indices, a u16 of flags; a triangle repeats an index | 10 each |
+| leaves: min x y z, u32 number of faces, max x y z, u32 first face; they cover every face once, in order | 32 each |
+| per face, two u16 with the top bit set (not understood) | 4 per face |
+| per face, a u8: its surface type, below the fifth count | 1 per face |
+| tree nodes, 2 x leaves - 1 of them: two floats along the node's axis, a u16, a u8 axis (0 x, 1 y, 2 z; 3 marks a leaf, whose u16 is its number) | 11 each |
+
+A: 2897 vertices, 707 nodes, 2489 faces, 354 leaves, 7 surface types, at 0x18d. B: 6442, 1535, 5268, 768, 11, then the
+walls at 0x30632: 206, 31, 125, 16, 2. C: 6168, 1465, 5154, 733, 9. `seamless_patch.meshes()` finds every mesh of a
+file. A cut face keeps its leaf and takes the indices of the mesh's lowest face, so nothing else needs rebuilding;
+`lift_ground()` moves the vertices, the leaves' boxes and the tree nodes split along y.
+
+**Scene vertices by value.** A NU20 scene (`hub_c_nxg.gsc`) holds each vertex position as three big-endian floats, at
+any byte alignment, and twice: once in a list of bare positions (12 bytes a vertex) and once in the vertex buffer that
+is drawn (56 bytes a vertex for the ground). Scanning the file for float triples inside a small box finds both, with
+no knowledge of the format; changing a y in both moves the drawn ground. That is how the slope at C's gate is drawn.
+The patch then carries the whole scene (33 MB).
 
 ## Camera
 
@@ -246,9 +301,8 @@ both sides: the two grounds are not parallel at the cut. **Overlap** closes it: 
 (`overlap` in `src/seamless.h`, `seam overlap <d>`), so the higher surface covers the gap. At 0.30 too much of A's copy
 of B's plaza shows in B. The partitions of A between themselves stay exact (no double drawing).
 
-Checked by walking A to B to A (ground y 0.44, 0.45, 0.51, 0.55: no step) and through C's gate both ways. C's ground
-had a second steep ramp on the gate's north side (0.49 to 0.60 over 12 cm), softened like the first (`C_RAMP`). In
-C's narrow gate the open leaves of the golden gate collide: walking along a pillar, the player stops against a leaf.
+Checked by walking A to B to A (ground y 0.44, 0.45, 0.51, 0.55: no step) and through C's gate both ways, on every
+lane from z -3.58 to -3.96.
 
 ## Gizmos: one .giz for the three zones
 
@@ -310,14 +364,13 @@ B lowered with B (B was built 0.14 above A, so that its plaza covers A's flat co
 (`*_tech_terr.dno`), and a background level adds none. With the three grounds loaded, the player stood on A's copy of
 C's hill (y 1.56 at (9.4, -3.4), where C's ground is at 0.14). `seamless_patch.cut_ground()` removes from A's ground the
 faces lying wholly inside B's or C's area, and from B's and C's grounds the faces lying wholly outside their own, with a
-margin of 0.5 so that both grounds stay at the gates (A 109 faces, B 1894, C 328). Each removed face takes the
+margin of 0.5 so that both grounds stay at the gates. Each removed face takes the
 indices of the lowest face of its file (a duplicate, deep under the sea and far from that face's box). Collapsing a
 face to a point (four times the same index) makes it a wall: the player could not walk back from C to A.
 
 Checked in game after the cut: the heights match the original zones (C at (8.5, -2.5): 0.995 in both; B at (-20, -3):
-0.757, B's ground lowered by 0.14); A to B and back, C to A and back walk through. At the C gate only the middle and
-south half of the passage are free (lanes z -3.9 and -4.0); at -3.7 and -3.8 the player stops at x 3.30 against
-the open gold gate's leaf, with A's invisible wall (along z -3.45) just north.
+0.757, B's ground lowered by 0.14); A to B and back, C to A and back walk through. The cut by area is not enough at
+the gates: see "Three kinds of leftovers" in "Walking between the zones".
 
 The gizmos are a separate matter: the prefab sets of B and C (`levels\builder\*`: balance posts, cannons, fire)
 come from their own `legosets.txt`, which A's did not list (`legosets()` in `tools/seamless_patch.py`).

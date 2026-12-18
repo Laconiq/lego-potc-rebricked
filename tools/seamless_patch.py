@@ -5,8 +5,10 @@ Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
   in its second world: B and C are already in A's level, and loading C twice crashes the game;
 - hub_a_tech.led: B's and C's scenes, their tech scenes and their ground (the *_tech_terr scene, whose .dno is the ground
   collision) are declared next to A's own, so the game loads them with A;
-- hub_c_tech_terr.dno: the foot of the 45 degree ramp where C's ground starts, at the gate from A, is moved back so the
-  ramp is gentle: the player could not climb it from A's side;
+- hub_c_tech_terr.dno and hub_c_nxg.gsc: C's ground at the gate from A, a slab 17 cm above A's floor that the player
+  could not climb, becomes a slope between the pillars, in the collision and in the drawing;
+- the three *_tech_terr.dno: each zone's ground loses its rough copy of the neighbors, and B's its invisible walls
+  outside B;
 - hub_a_tech_cam_nxg.gsc and hub_a_tech.txt: the camera rails ("socks") of B and C join A's, numbered from 21 and 41,
   with their settings, since the game keeps one camera scene per level;
 - B is lowered by 0.14 (B_LIFT): it was built 0.12-0.16 higher than A and C. Here its ground collision and camera
@@ -45,33 +47,41 @@ def row(m):
     return r if b'no_background_levels' in r else r.replace(b'level_end', b'no_background_levels' + nl + b'level_end')
 
 
+def meshes(dno):
+    """Every collision mesh of a *_tech_terr.dno: [(offset of the vertices, vertices, tree nodes, faces, leaves)].
+
+    Ground collision, big-endian. A mesh is five u32 counts (vertices, tree nodes, faces, leaves, surface types), then:
+    - the vertices (x y z floats, sorted by x);
+    - the faces: four u16 vertex indices and a u16 of flags (a triangle repeats an index);
+    - the leaves, 32 bytes each: min x y z, u32 number of faces, max x y z, u32 first face. They cover every face once;
+    - per face, two u16 (top bit set; not understood), then per face a u8, its surface type;
+    - the tree, 11 bytes a node, 2 * leaves - 1 of them: two floats along the node's axis, a u16 and a u8 axis
+      (0 x, 1 y, 2 z; 3 for a leaf, whose u16 is its number and whose floats are 0).
+    A file holds one mesh per entity it names: Hub_B's has TERRAIN and TERRAIN_WALL (125 invisible walls)."""
+    out, o = [], 0x30
+    while o < len(dno) - 20:
+        nv, nn, nf, nl, _ = struct.unpack_from('>5I', dno, o)
+        at = o + 20
+        end = at + nv * 12 + nf * 10 + nl * 32 + nf * 5 + nn * 11
+        if not (2 < nv < 100000 and 0 < nf < 100000 and 0 < nl <= nf and nn == 2 * nl - 1 and end <= len(dno)):
+            o += 1; continue
+        faces, leaves = at + nv * 12, at + nv * 12 + nf * 10
+        first = 0
+        for i in range(nl):  # the leaves list the faces in order
+            n, start = struct.unpack_from('>I', dno, leaves + i * 32 + 12)[0], struct.unpack_from('>I', dno, leaves + i * 32 + 28)[0]
+            if start != first: break
+            first += n
+        if first != nf or max(max(struct.unpack_from('>4H', dno, faces + i * 10)) for i in range(nf)) >= nv:
+            o += 1; continue
+        out.append((at, nv, nn, nf, nl))
+        o = end
+    if not out: raise ValueError('no ground found')
+    return out
+
+
 def ground(dno):
-    """(offset of the vertices, vertex count) of a *_tech_terr.dno: the first place where five big-endian u32 counts
-    (vertices, boxes, faces, ...) are followed by vertices sorted by x and faces whose indices fit.
-
-    Ground collision: big-endian floats; after the counts, the vertices (x y z, sorted by x), then the faces (four u16
-    vertex indices and a u16 of flags), then boxes of faces (min x y z + u32, max x y z + u32)."""
-    for o in range(0x30, len(dno) - 20):
-        nv, nb, nf = struct.unpack_from('>3I', dno, o)
-        if not (10 < nv < 100000 and 10 < nf < 100000 and nb < 100000 and o + 20 + nv * 12 + nf * 10 <= len(dno)): continue
-        xs = [struct.unpack_from('>f', dno, o + 20 + i * 12)[0] for i in range(0, nv, max(1, nv // 50))]
-        if any(not -1e4 < x < 1e4 for x in xs) or xs != sorted(xs): continue
-        f = o + 20 + nv * 12
-        if max(max(struct.unpack_from('>4H', dno, f + i * 10)) for i in range(nf)) >= nv: continue
-        return o + 20, nv
-    raise ValueError('no ground found')
-
-
-def move_vertices(dno, moves, near=0.01):
-    """moves = [((x, y, z) as found, (x, y, z) wanted)]: every vertex within near of a found point is moved."""
-    b = bytearray(dno)
-    at, n = ground(dno)
-    for old, new in moves:
-        hits = [at + i * 12 for i in range(n)
-                if max(abs(a - c) for a, c in zip(struct.unpack_from('>3f', b, at + i * 12), old)) < near]
-        if len(hits) != 1: raise ValueError(f'{len(hits)} vertices at {old}')
-        struct.pack_into('>3f', b, hits[0], *new)
-    return bytes(b)
+    """(offset of the vertices, vertex count) of the first mesh of a *_tech_terr.dno (see meshes)."""
+    return meshes(dno)[0][:2]
 
 
 # B was built 0.12 (near A's pier) to 0.16 (at the cut) higher than A and C (tools/ground_offset.py): B goes down by 0.14.
@@ -79,17 +89,21 @@ B_LIFT = -0.14
 
 
 def lift_ground(dno, dy):
-    """The ground collision moved by dy: its vertices and the boxes of faces (min and max) after them."""
+    """The ground collision moved by dy: in every mesh, its vertices, its leaves' boxes and the tree nodes split along y."""
     b = bytearray(dno)
-    at, n = ground(dno)
-    nb, nf = struct.unpack_from('>II', b, at - 16)
-    for i in range(n):
-        struct.pack_into('>f', b, at + i * 12 + 4, struct.unpack_from('>f', b, at + i * 12 + 4)[0] + dy)
-    boxes = at + n * 12 + nf * 10
-    for i in range(nb):
-        for k in (4, 20):  # y of the min corner, y of the max corner
-            o = boxes + i * 32 + k
-            struct.pack_into('>f', b, o, struct.unpack_from('>f', b, o)[0] + dy)
+
+    def add(o):
+        struct.pack_into('>f', b, o, struct.unpack_from('>f', b, o)[0] + dy)
+
+    for at, nv, nn, nf, nl in meshes(dno):
+        for i in range(nv): add(at + i * 12 + 4)
+        leaves = at + nv * 12 + nf * 10
+        for i in range(nl):
+            add(leaves + i * 32 + 4); add(leaves + i * 32 + 20)  # y of the min corner, y of the max corner
+        tree = leaves + nl * 32 + nf * 5
+        for i in range(nn):
+            if b[tree + i * 11 + 10] == 1:
+                add(tree + i * 11); add(tree + i * 11 + 4)
     return bytes(b)
 
 
@@ -107,9 +121,60 @@ def lift_cam(gsc, dy):
     return bytes(b)
 
 
-# C's ground meets A's floor (y 0.43) at the gate with a 45 degree ramp (0.52 to 0.60 over 5 cm); its foot moves to x 3.0.
-C_RAMP = [((3.239, 0.520, -4.064), (3.0, 0.49, -4.064)), ((3.266, 0.519, -3.606), (3.0, 0.49, -3.606)),
-          ((3.309, 0.494, -3.197), (3.0, 0.49, -3.197))]  # the north side of the gate: a second ramp, 0.49 to 0.60 over 12 cm
+# C's ground at the gate is a slab at y 0.607 whose rim comes down to 0.52 over 5 cm (a 45 degree kerb the player
+# cannot climb), in front of C's own copy of A's bridge at 0.50. A's bridge deck is at 0.44 and A's floor behind the gate
+# at 0.42: in the merged level the slab was a 17 cm step floating over A's floor. Between the pillars the slab becomes
+# a slope: from A's floor at the pillars' west face up to the slab's own height, 0.58 further.
+C_SLOPE = (3.24, 0.41, 3.82, 0.607, -4.10, -3.36)  # x and y at the foot, x and y at the top, z from, z to
+
+
+def slope(x, y, z):
+    """The height of a point of C's slab at the gate from A: no higher than the slope."""
+    x0, y0, x1, y1, z0, z1 = C_SLOPE
+    if not (z0 <= z <= z1 and x0 - 0.1 <= x <= x1 and 0.45 <= y <= y1 + 0.01): return y
+    return min(y, y0 + (y1 - y0) * max(0.0, x - x0) / (x1 - x0))
+
+
+def slope_ground(dno):
+    """C's ground collision with the slope at the gate (see C_SLOPE)."""
+    b = bytearray(dno)
+    for at, nv, _, _, _ in meshes(dno):
+        for i in range(nv):
+            x, y, z = struct.unpack_from('>3f', b, at + i * 12)
+            struct.pack_into('>f', b, at + i * 12 + 4, slope(x, y, z))
+    return bytes(b)
+
+
+def slope_scene(gsc):
+    """C's scene with the slope at the gate (see C_SLOPE). A NU20 scene keeps each vertex position as three big-endian
+    floats, at any byte alignment, and twice: in a position-only list (12 bytes a vertex) and in the vertex buffer that
+    is drawn (56 bytes a vertex for the ground). Both are found by value: every float triple that is a point of the slab."""
+    import numpy as np
+    x0, y0, x1, y1, z0, z1 = C_SLOPE
+    b = bytearray(gsc)
+    count = 0
+    for off in range(4):
+        a = np.frombuffer(gsc, dtype='>f4', offset=off, count=(len(gsc) - off) // 4)
+        x, y, z = a[:-2], a[1:-1], a[2:]
+        for i in np.nonzero((x >= x0 - 0.1) & (x <= x1) & (y >= 0.45) & (y <= y1 + 0.01) & (z >= z0) & (z <= z1))[0]:
+            new = slope(float(x[i]), float(y[i]), float(z[i]))
+            if new != float(y[i]):
+                struct.pack_into('>f', b, off + int(i) * 4 + 4, new); count += 1
+    if count < 40: raise ValueError(f'only {count} slab vertices found in the scene')
+    return bytes(b)
+
+
+# The gate between A and C: the pillars are at x 3.24 to 3.46, the passage between them from z -4.06 to -3.47.
+C_GATE = (3.2, 3.45, -4.07, -3.46)
+
+
+def west_of_gate(x, z):
+    """C's own copy of A's bridge, west of the gate: its deck is at 0.50 with bumps up to 0.59 where A's is flat at 0.44.
+    Left under the player, he climbs on it and stops against its edges. Everything up to the foot of the slope goes, and beside
+    the passage everything up to the pillars' east faces."""
+    x0, x1, z0, z1 = C_GATE
+    return x <= x0 or (x <= x1 and not z0 <= z <= z1)
+
 
 # Where each zone is drawn in the merged level (src/seamless.h, areas): a*x + b*z + c >= 0 for every plane of the zone.
 B_AREA = [(-1, 0, -13.5), (8.5, 27.5, 8.5 * 13 + 27.5 * 7.8)]
@@ -117,30 +182,49 @@ C_AREA = [(1, 0, -3.4)]
 
 
 def in_area(planes, x, z, margin=0.0):
-    return all(a * x + b * z + c >= margin for a, b, c in planes)
+    return all(a * x + b * z + c >= margin * (a * a + b * b) ** 0.5 for a, b, c in planes)
 
 
-def cut_ground(dno, drop, dy=0.0):
-    """The ground collision without the faces whose vertices all satisfy drop(x, z): each takes the vertex indices of
-    the lowest face of the file (deep under the sea, far from that face's box), so the counts, the vertex order and
-    the face boxes stay as they are. A face reduced to a point instead (four times the same index) is a wall: the
+def cut_ground(dno, drop, walls=None, faces=None):
+    """The ground collision without the faces whose vertices all satisfy drop(x, z), in every mesh of the file: each
+    takes the vertex indices of the mesh's lowest face (deep under the sea, far from that face's leaf), so the counts,
+    the vertex order, the leaves and the tree stay as they are. A face reduced to a point instead (four times the same index) is a wall: the
     player could not walk through where it was.
 
     Each zone holds a rough copy of its neighbors' ground, made to be seen from afar; in the original game a neighbor
     loaded as background level is drawn but adds no collision. In the merged level all three grounds are loaded, so
-    the player would walk on A's copy of C's hill or on B's copy of A's plaza. dy: the zone's lift, as the vertices are
-    stored."""
+    the player would walk on A's copy of C's hill or on B's copy of A's plaza.
+
+    walls: the test for the meshes after the first (Hub_B's TERRAIN_WALL). B's invisible walls also fence a corridor
+    along A's pier, up to the gate of C: one of them, from (-1.34, -4.61) to (3.66, -3.60), cut the bridge to C in two.
+    They have no reason to keep a margin: a wall that stands wholly outside its zone goes.
+
+    faces: one more test for the first mesh, on a face's points [(x, y, z)] (see reaching)."""
     b = bytearray(dno)
-    at, n = ground(dno)
-    nf = struct.unpack_from('>I', b, at - 12)[0]
-    v = [struct.unpack_from('>3f', b, at + i * 12) for i in range(n)]
-    quads = [struct.unpack_from('>4H', b, at + n * 12 + i * 10) for i in range(nf)]
-    deep = min(quads, key=lambda q: max(v[k][1] for k in q))
     cut = 0
-    for i, q in enumerate(quads):
-        if q != deep and all(drop(v[k][0], v[k][2]) for k in q):
-            struct.pack_into('>4H', b, at + n * 12 + i * 10, *deep); cut += 1
+    for m, (at, n, _, nf, _) in enumerate(meshes(dno)):
+        v = [struct.unpack_from('>3f', b, at + i * 12) for i in range(n)]
+        quads = [struct.unpack_from('>4H', b, at + n * 12 + i * 10) for i in range(nf)]
+        test = walls if m and walls else drop
+        gone = [all(test(v[k][0], v[k][2]) for k in q) or bool(faces and not m and faces([v[k] for k in q])) for q in quads]
+        kept = [q for q, g in zip(quads, gone) if not g] or quads
+        deep = min(kept if any(max(v[k][1] for k in q) < -1 for q in kept) else quads, key=lambda q: max(v[k][1] for k in q))
+        for i, q in enumerate(quads):
+            if q != deep and gone[i]:
+                struct.pack_into('>4H', b, at + n * 12 + i * 10, *deep); cut += 1
     return bytes(b), cut
+
+
+def reaching(area, start, deep=0.3):
+    """Test for A's ground: a face that starts at a gate (no point more than start before the area) and reaches deep
+    into the neighbor's area. Behind each gate A has a flat floor at y 0.43 as wide as the neighbor's zone (seen through
+    the gate in the original) and two invisible walls that funnel the player to the door: in the merged level the
+    player in B or C would walk on that floor over the beach and stop against those walls. The gate's pillars and the
+    small faces at their feet stay. A's faces beyond z 20 are another place and stay too. "Before the area" is measured
+    on the area's first plane, the gate's: behind B's gate the stand-in runs on south of B's shore, rising like B's road
+    0.13 above B's real ground."""
+    return lambda points: (all(in_area(area[:1], x, z, -start) and z < 20 for x, _, z in points)
+                           and any(in_area(area, x, z, deep) for x, _, z in points))
 
 
 GROUND_MARGIN = 0.5  # a face is cut only when all its vertices are this far into the other zone: the gates keep both
@@ -386,8 +470,9 @@ def legosets():
     return ('\r\n'.join(out) + '\r\n').encode('latin1')
 
 
-def build():
-    files = {
+def build_files():
+    """{archive path: content} of every file the patch replaces."""
+    return {
         'levels/levels.txt': levels_txt(dat.load('levels/levels.txt')),
         'levels/hub/hub_a/tech/hub_a_tech.led': led.add_scenes(dat.load('levels/hub/hub_a/tech/hub_a_tech.led'), scenes()),
         'levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc': merge_cams(dat.load('levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc'), [
@@ -395,15 +480,20 @@ def build():
         'levels/hub/hub_a/tech/hub_a_tech.txt': merge_socks(dat.load('levels/hub/hub_a/tech/hub_a_tech.txt'), [
             (dat.load('levels/hub/hub_b/tech/hub_b_tech.txt'), 20), (dat.load('levels/hub/hub_c/tech/hub_c_tech.txt'), 40)]),
         'levels/hub/hub_a/tech/hub_a_tech_terr.dno': cut_ground(dat.load('levels/hub/hub_a/tech/hub_a_tech_terr.dno'),
-            lambda x, z: in_area(B_AREA, x, z, GROUND_MARGIN) or in_area(C_AREA, x, z, GROUND_MARGIN))[0],
+            lambda x, z: in_area(B_AREA, x, z, GROUND_MARGIN) or in_area(C_AREA, x, z, GROUND_MARGIN),
+            faces=lambda p: reaching(B_AREA, 0.7)(p) or reaching(C_AREA, 0.2)(p))[0],
         'levels/hub/hub_b/tech/hub_b_tech_terr.dno': lift_ground(cut_ground(dat.load('levels/hub/hub_b/tech/hub_b_tech_terr.dno'),
-            lambda x, z: not in_area(B_AREA, x, z, -GROUND_MARGIN))[0], B_LIFT),
-        'levels/hub/hub_c/tech/hub_c_tech_terr.dno': cut_ground(move_vertices(dat.load('levels/hub/hub_c/tech/hub_c_tech_terr.dno'), C_RAMP),
-            lambda x, z: not in_area(C_AREA, x, z, -GROUND_MARGIN))[0],
+            lambda x, z: not in_area(B_AREA, x, z, -GROUND_MARGIN), walls=lambda x, z: not in_area(B_AREA, x, z))[0], B_LIFT),
+        'levels/hub/hub_c/tech/hub_c_tech_terr.dno': cut_ground(slope_ground(dat.load('levels/hub/hub_c/tech/hub_c_tech_terr.dno')),
+            lambda x, z: not in_area(C_AREA, x, z, -GROUND_MARGIN) or west_of_gate(x, z))[0],
+        'levels/hub/hub_c/hub_c_nxg.gsc': slope_scene(dat.load('levels/hub/hub_c/hub_c_nxg.gsc')),
         'levels/hub/hub_a/tech/hub_a_tech.giz': gizmos(),
         'levels/hub/hub_a/tech/legosets.txt': legosets(),
     }
-    return patchdat.build(files)
+
+
+def build():
+    return patchdat.build(build_files())
 
 
 if __name__ == '__main__':

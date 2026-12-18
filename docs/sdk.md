@@ -244,10 +244,13 @@ Lessons from the harbor that apply to any level merged or edited the same way (d
   `no_background_levels` in `levels.txt` draws its neighbor as background level (no collision, no gizmos).
 - **Each zone's ground (`*_tech_terr.dno`) holds rough copies of its neighbors.** Merged, the player walks on the
   highest one; `seamless_patch.cut_ground()` removes faces by area. A collision face reduced to a point is a wall.
+  A ground file can hold several meshes (Hub_B's has a second one of invisible walls), and a zone's walls and stand-in
+  floors reach far into its neighbors: after a merge, walk the same straight lines in the original and in the merged
+  level, both ways, and look for the stops that line up.
 - **Prefab objects come from `levels\builder\*` sets** listed in the zone's `tech/legosets.txt`: a gizmo whose set is
   not loaded is not built.
 - **Live checks in game** (development build): `seam on|off`, `seam noclip <zone> 1` (a zone drawn uncut),
   `seam lift <zone> <dy>`, `seam overlap <d>`, `seam cam x y z yaw pitch` / `seam cam off`, `seam why` (each draw's
-  zone and position in `remaster.log`). `tools/walkto.py` walks through waypoints and says where the player is stuck.
+  zone and position in `remaster.log`). `tools/walkto.py` walks through waypoints, steering from the camera read in memory, and says where the player is stuck.
 
 The file formats known so far are listed in "Files in the archives" of [docs/memory](memory/README.md).
