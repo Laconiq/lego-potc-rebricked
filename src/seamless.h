@@ -89,7 +89,7 @@ static void Tick() {
         }
     }
     bool wasMerged = merged;
-    merged = on && cur && (int)W(cur + 8) == 2 && counts[1] > 0;
+    merged = on && cur && ((int)W(cur + 8) == 2 || (int)W(cur + 8) == 3) && counts[1] > 0;  // Hub_A or its night version
     if (merged != wasMerged) Log("seam: merged harbor %s, buffers A %d B %d C %d", merged ? "on" : "off", counts[0], counts[1], counts[2]);
     bool want = !merged && on && List() && a >= 0 && b >= 0 && a != b && (W(other + 4) & 3) == 3 && (int)W(0xf76548) == -1;
     DWORD scene = want ? W(other + 0x560) : 0;
@@ -115,8 +115,8 @@ static int made;                    // buffers created since the last file looku
 static void __cdecl Looked(const char *path) {
     char u[MAX_PATH]; int i = 0; for (; path && path[i] && i < MAX_PATH - 1; i++) u[i] = (char)toupper((unsigned char)path[i]); u[i] = 0;
     int z = -1;
-    if (strstr(u, "HUB\\HUB_B\\HUB_B_NXG.GSC")) z = 1;
-    else if (strstr(u, "HUB\\HUB_C\\HUB_C_NXG.GSC")) z = 2;
+    if (strstr(u, "HUB\\HUB_B\\HUB_B_NXG.GSC") || strstr(u, "HUB\\HUB_B\\FREEPLAY\\HUB_B_FREEPLAY_NXG.GSC")) z = 1;  // day, night
+    else if (strstr(u, "HUB\\HUB_C\\HUB_C_NXG.GSC") || strstr(u, "HUB\\HUB_C\\FREEPLAY\\HUB_C_FREEPLAY_NXG.GSC")) z = 2;
     else if (strstr(u, "HUB\\HUB_A\\") && strstr(u, ".GSC")) z = 0;
     else if (strstr(u, "HUB\\HUB_B\\TECH\\HUB_B_TECH_NXG.GSC")) z = 11;  // 10 + zone: tech objects, moved with their zone, not cut
     else if (strstr(u, "HUB\\HUB_C\\TECH\\HUB_C_TECH_NXG.GSC")) z = 12;

@@ -4,6 +4,8 @@ Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
 - levels/levels.txt: the six harbor rows get `no_background_levels`, so the game stops loading the zone behind a door
   in its second world: B and C are already in A's level, and loading C twice crashes the game;
 - hub_d, hub_sunrise and hub_sunset .giz: their doors to Hub_B lead to Hub_A (retarget_doors);
+- hub_a_nite.*: the night level (Hub_A_Freeplay) gets its own copy of the tech files, whose .led loads B's and C's
+  night scenes (night_files; levels.txt gives it that common_file);
 - hub_a_tech.led: B's and C's scenes, their tech scenes and their ground (the *_tech_terr scene, whose .dno is the ground
   collision) are declared next to A's own, so the game loads them with A;
 - hub_c_tech_terr.dno and hub_c_nxg.gsc: C's ground at the gate from A, a slab 17 cm above A's floor that the player
@@ -33,12 +35,18 @@ import guard, dat, patchdat, led
 ZONES = ('B', 'C')
 
 
-def scenes():
+NIGHT = 'hub_a_nite'   # the night harbor's own set of tech files: levels.txt, common_file of Hub_A_Freeplay
+
+
+def scenes(night=False):
+    """B's and C's scenes for A's tech .led: main scene (the day's, or the night's from the Freeplay folder), tech
+    scene and ground."""
     out = []
     for z in ZONES:
         h = f'Hub_{z}'
-        out += [(f'HUB_{z}_scene', f'levels\\Hub\\{h}\\{h}_nxg.gsc'),
-                (f'{h}_TECH_scene', f'levels\\Hub\\{h}\\TECH\\{h}_TECH_nxg.gsc'),
+        main = (f'{h}_Freeplay_scene', f'levels\\Hub\\{h}\\Freeplay\\{h}_Freeplay_nxg.gsc') if night else \
+               (f'HUB_{z}_scene', f'levels\\Hub\\{h}\\{h}_nxg.gsc')
+        out += [main, (f'{h}_TECH_scene', f'levels\\Hub\\{h}\\TECH\\{h}_TECH_nxg.gsc'),
                 (f'HUB_{z}_TECH_TERR_NXG_scene', f'Levels\\Hub\\{h}\\Tech\\HUB_{z}_TECH_TERR_nxg.gsc')]
     return out
 
@@ -49,7 +57,31 @@ def levels_txt(t):
     patch: with Hub_A, which now holds their own scenes, as background level, leaving them for Hub_A crashed the game."""
     t2, n = re.subn(rb'level_start\s+name HUB\s+dir "Hub\\Hub_[ABC](?:\\Freeplay)?"[^\0]*?level_end', row, t)
     if n != 6: raise ValueError(f'{n} harbor rows found in levels.txt, expected 6')
-    return t2
+    # The day and the night level share their tech files (common_file), and only a tech .led loads scenes: the night
+    # level gets its own set, whose .led names the night scenes of B and C (night_files).
+    t3, n = re.subn(rb'(dir "Hub\\Hub_A\\Freeplay"\s+file "Hub_A_Freeplay"\s+common_dir "Hub\\Hub_A\\TECH"\s+common_file ")Hub_A_TECH(")',
+                    lambda m: m.group(1) + NIGHT.encode() + m.group(2), t2)
+    if n != 1: raise ValueError('Hub_A_Freeplay row not found in levels.txt')
+    return t3
+
+
+def night_files(files):
+    """The night level's tech files, under the name levels.txt gives it (as long as `hub_a_tech`, so that it can be
+    swapped inside a file). The game finds by that name the settings (.dno, .git, .giz, .sfx, .txt, _lighting.led) and
+    also the tech scene and the camera scene (<name>_nxg.gsc, <name>_cam_nxg.gsc and their _lr twins), whatever the
+    .led says: all are copies, from the patch when it changes them, from the game otherwise. The .led names the copies
+    (the same scene loaded under two names would be there twice) and B's and C's night scenes."""
+    folder = 'levels/hub/hub_a/tech/'
+    out = {}
+    for name in ('.dno', '.git', '.giz', '.sfx', '.txt', '_lighting.led', '_nxg.gsc', '_lr.gsc', '_cam_nxg.gsc', '_cam_lr.gsc'):
+        path = folder + 'hub_a_tech' + name
+        out[folder + NIGHT + name] = files[path] if path in files else dat.load(path)
+    night = led.add_scenes(dat.load(folder + 'hub_a_tech.led'), scenes(night=True))
+    for old in (b'Hub_A_TECH_nxg.gsc', b'HUB_A_TECH_CAM_nxg.gsc'):
+        if night.count(old) != 1: raise ValueError(f'{old} not found once in the tech .led')
+        night = night.replace(old, re.sub(b'(?i)_tech', NIGHT[5:].upper().encode(), old))
+    out[folder + NIGHT + '.led'] = night
+    return out
 
 
 def row(m):
@@ -699,7 +731,7 @@ def merge_ai_graph(base, others):
     return out.write()
 
 
-def merge_ai(zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
+def merge_ai(night=False, zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
     """A's characters and animals with those of B and C: {archive path: content}.
 
     - hub_a_ai.led: their locators, sets, areas, creatures, links and wander paths (merge_ai_led);
@@ -710,10 +742,12 @@ def merge_ai(zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
     - hub_a_ai_graph.led: their walking graphs (merge_ai_graph);
     - ai/party.scp and ai/playercontrol.scp: A's, with C's bonus board (Level.StartBoard 5) and B's extra party states.
     The game reads these scripts as text: ai.pak, which holds them compiled, is not needed for them."""
-    folder = 'levels/hub/hub_%s/ai/'
+    home = 'levels/hub/hub_%s/' + ('freeplay/' if night else '')   # the night level is the zone's Freeplay folder
+    stem = home + 'hub_%s' + ('_freeplay' if night else '')
+    folder = home + 'ai/'
     read = lambda path: dat.load(path).decode('latin1')
-    led_file, renamed = merge_ai_led(dat.load('levels/hub/hub_a/hub_a_ai.led'),
-                                     [(dat.load(f'levels/hub/hub_{z}/hub_{z}_ai.led'), suffix, dy) for z, suffix, dy in zones])
+    led_file, renamed = merge_ai_led(dat.load(stem % ('a', 'a') + '_ai.led'),
+                                     [(dat.load(stem % (z, z) + '_ai.led'), suffix, dy) for z, suffix, dy in zones])
     level = read(folder % 'a' + 'level.scp')
     listed = read(folder % 'a' + 'script.txt').split()
     have = {n.lower() for n in listed}
@@ -743,6 +777,12 @@ def merge_ai(zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
             if folder % z + name.lower() + '.scp' in dat.A:   # B lists `pig`, which it does not have
                 files[folder % 'a' + name.lower() + '.scp'] = scp_rename(read(folder % z + name.lower() + '.scp'), names)
             listed.append(name); have.add(name.lower())
+        # a script the zone has without listing it (B's night `hubsleeping`, named by a creature of its .led)
+        for path in sorted(dat.A):
+            name = path[len(folder % z):-4]
+            if path.startswith(folder % z) and path.endswith('.scp') and '/' not in name and name not in have:
+                files[folder % 'a' + name + '.scp'] = scp_rename(read(path), names)
+                listed.append(name); have.add(name)
         # the boards: A's scripts move the players away from the four film boards, C's from the bonus board
         for mine, their_name in ((0, 'party.scp'), (1, 'playercontrol.scp')):
             theirs = scp_rename(read(folder % z + their_name), names) if folder % z + their_name in dat.A else ''
@@ -759,9 +799,10 @@ def merge_ai(zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
             ours = ''.join(l + '\r\n' for l in consts) + ours
             if mine == 0: party = ours
             else: control = ours
-    graph = 'levels/hub/hub_%s/hub_%s_ai_graph.led'
+    graph = stem + '_ai_graph.led'
     files[graph % ('a', 'a')] = merge_ai_graph(dat.load(graph % ('a', 'a')), [(dat.load(graph % (z, z)), dy) for z, _, dy in zones])
-    files.update({'levels/hub/hub_a/hub_a_ai.led': led_file, folder % 'a' + 'level.scp': level,
+    files[stem % ('a', 'a') + '.txt'] = level_settings(dat.load(stem % ('a', 'a') + '.txt'), [dat.load(stem % (z, z) + '.txt') for z, _, _ in zones])
+    files.update({stem % ('a', 'a') + '_ai.led': led_file, folder % 'a' + 'level.scp': level,
                   folder % 'a' + 'script.txt': '\r\n'.join(listed) + '\r\n',
                   folder % 'a' + 'party.scp': party, folder % 'a' + 'playercontrol.scp': control})
     return {k: v if isinstance(v, bytes) else v.encode('latin1') for k, v in files.items()}
@@ -784,9 +825,8 @@ def level_settings(base, others):
 
 def build_files():
     """{archive path: content} of every file the patch replaces."""
-    return merge_ai() | {
+    files = merge_ai() | merge_ai(night=True) | {
         'levels/levels.txt': levels_txt(dat.load('levels/levels.txt')),
-        'levels/hub/hub_a/hub_a.txt': level_settings(dat.load('levels/hub/hub_a/hub_a.txt'), [dat.load('levels/hub/hub_b/hub_b.txt'), dat.load('levels/hub/hub_c/hub_c.txt')]),
         'levels/hub/hub_a/tech/hub_a_tech.led': led.add_scenes(dat.load('levels/hub/hub_a/tech/hub_a_tech.led'), scenes()),
         'levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc': merge_cams(dat.load('levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc'), [
             (lift_cam(dat.load('levels/hub/hub_b/tech/hub_b_tech_cam_nxg.gsc'), B_LIFT), 20), (dat.load('levels/hub/hub_c/tech/hub_c_tech_cam_nxg.gsc'), 40)]),
@@ -809,6 +849,7 @@ def build_files():
         'levels/hub/hub_a/tech/legosets.txt': legosets(),
         'levels/hub/hub_a/tech/spellitcontrollers.txt': merge_lines('spellitcontrollers.txt'),
     }
+    return files | night_files(files)
 
 
 def build():

@@ -55,10 +55,12 @@ def insert(b, at, data, count_of=None):
     return bytes(b[:at] + data + b[at:])
 
 
-def add_scenes(b, scenes):
-    """Adds SceneResource objects next to the tech scene of a level's tech .led: scenes = [(name, path), ...]."""
-    first = find(b, 'HUB_A_TECH_TERR_NXG_scene') if b'HUB_A_TECH_TERR_NXG_scene' in b else None
-    if first is None: raise ValueError('no ground scene to add after')
+def add_scenes(b, scenes, before='HUB_A_TECH_TERR_NXG_scene'):
+    """Adds SceneResource objects to a level's .led, in front of the scene named before: scenes = [(name, path), ...].
+    A level's tech .led lists its tech, ground and camera scenes; its own .led (hub_a.led, hub_a_freeplay.led) lists its
+    main scene, the one that differs between the day and the night version of a level."""
+    first = find(b, before) if before.encode() + b'\0' in b else None
+    if first is None: raise ValueError(f'no scene {before} to add next to')
     olst = max(o for o, s, n in chunks(b) if n == 'OLST' and o < first < o + s)
     for name, path in scenes:
         b = insert(b, first, scene(name, path), count_of=olst)

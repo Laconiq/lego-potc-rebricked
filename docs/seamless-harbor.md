@@ -16,8 +16,9 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | 2 | Collision: one ground (`*_terr.dno`) | done: B's and C's ground scenes are listed too, the player stands on both |
 | 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | done |
 | 3b | Camera: one rail set for the three zones | done |
-| 4 | Scripts, AI, characters (`.scp`, `*_ai.led`) | characters, creatures and rooms of B and C merged; Freeplay to do |
-| 5 | The same for the Freeplay variants, then the release patcher | to do |
+| 4 | Scripts, AI, characters (`.scp`, `*_ai.led`) | characters, creatures and rooms of B and C merged; done |
+| 5 | The same for the Freeplay variants (the night harbor) | done |
+| 6 | Release: clipping and lift out of the dev-only code, patcher | to do |
 
 Each step is checked in game before the next one. Record every finding here as it comes, and dead ends too.
 
@@ -513,6 +514,31 @@ open in every later capture: keep test points away from them, and look at each c
 - **The old `Hub_B` and `Hub_C` levels stay**, for a save made there. They get `no_background_levels` too: with
   `Hub_A`, which now holds their scenes, loaded behind them, going from `Hub_B` to `Hub_A` crashed the game (at
   0x98e9ba, or in data). Their gate still leads to `Hub_A`, where the player arrives at the gate.
+
+## The night harbor: the Freeplay levels
+
+`Hub_A_Freeplay`, `Hub_B_Freeplay` and `Hub_C_Freeplay` are the harbor by night, not a free-play mode: the clock
+rooms `Hub_Sunrise` and `Hub_Sunset` lead to one or the other. A night level has its own folder (`hub_a\freeplay\`:
+main scene, lighting, AI files and scripts, settings) and shares the day level's tech files, through `common_dir` and
+`common_file` of its row in `levels.txt`.
+
+- **Only a tech `.led` loads scenes.** `SceneResource` objects added to the level's own `.led` (`hub_a.led`, next to
+  `Hub_A_scene`) load nothing: the main scene is read by the level's name before that file is even looked up. And the
+  tech `.led` is shared, so it cannot name B's day scene for the day and its night scene for the night.
+- **So the night level gets its own tech set.** Its row in `levels.txt` gets `common_file "hub_a_nite"` (same folder;
+  the name is as long as `hub_a_tech`, so it can be swapped inside a file). `night_files()` puts under that name what
+  the game finds by the common name: `.dno`, `.git`, `.giz`, `.sfx`, `.txt`, `_lighting.led`, and also the tech scene
+  and the camera scene (`_nxg.gsc`, `_cam_nxg.gsc`, with their `_lr` twins), which the game reads by name whatever
+  the `.led` says. Without the last two the night level had no pier objects and no camera rails, and a teleport
+  anywhere brought the player back to the start. The night `.led` names those copies and B's and C's night scenes.
+  The ground scenes and collision are shared with the day. The patch grows by 17 MB (the tech scene's copy).
+- **Characters and settings**: `merge_ai(night=True)` does for `hub_x\freeplay\` what it does for the day. A zone
+  can have scripts it does not list in `script.txt` (B's night `hubsleeping`, `sleepingpiggies`): every `.scp` of the
+  zone's folder that A lacks is copied.
+- **In the mod**: the merged drawing is on for level 2 (`Hub_A`) and 3 (`Hub_A_Freeplay`), and the buffers of the
+  Freeplay scenes are tagged like the day ones.
+
+Checked in game: day and night, the pier, B's plaza and C's hill at the same points, with their walkers.
 
 ## Level logic: `<zone>_tech.git`
 
