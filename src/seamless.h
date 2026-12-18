@@ -117,17 +117,7 @@ static void __cdecl Looked(const char *path) {
     if (strstr(u, "HUB\\HUB_B\\HUB_B_NXG.GSC")) z = 1;
     else if (strstr(u, "HUB\\HUB_C\\HUB_C_NXG.GSC")) z = 2;
     else if (strstr(u, "HUB\\HUB_A\\") && strstr(u, ".GSC")) z = 0;
-    if (strstr(u, ".GSC") || strstr(u, ".GHG") || strstr(u, ".GIZ") || strstr(u, ".DNO")) {
-        char s[400] = ""; int n = 0;
-        if (strstr(u, "HUB_A")) {  // who asks: return addresses on the stack, right after a call
-            DWORD *sp = (DWORD *)_AddressOfReturnAddress(), *top = (DWORD *)((NT_TIB *)NtCurrentTeb())->StackBase;
-            for (DWORD *q = sp; q < top && q < sp + 0x2000 && n < 380; q++) {
-                DWORD a = *q; if (a < 0x401006 || a >= 0xa32000) continue;
-                auto c = (BYTE *)a; if (c[-5] == 0xe8 || (c[-6] == 0xff && (c[-5] & 0x38) == 0x10) || (c[-2] == 0xff && (c[-1] & 0xf8) == 0xd0) || (c[-3] == 0xff && (c[-2] & 0x38) == 0x10)) n += sprintf(s + n, " %lx", a);
-            }
-        }
-        Log("seam file %s%s", path, s);
-    }
+    if (strstr(u, "LEVELS\\HUB\\")) Log("seam file %s", path);  // every harbor file the game looks up, in order
     reading = z;
 }
 static __declspec(naked) void H_Find() { __asm {
