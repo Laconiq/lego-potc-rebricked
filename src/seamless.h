@@ -1,15 +1,18 @@
-// Seamless harbor: the neighboring harbor zone, that the game keeps loaded in its second world, is drawn in place, and
-// each zone's scenery is cut to its own ground, so that the harbor looks like one place. Development build only for now.
+// Seamless harbor. The pier, the mansion and the fort are one level (remaster/PATCH.DAT, tools/seamless_patch.py): the
+// three sceneries are loaded together, and here each one is cut to its own ground and the mansion's is lowered to the
+// pier's height. Without that archive nothing is tagged and nothing here changes a draw.
+// Development build only: the commands ("seam ..."), the free camera, and the first approach, where the neighboring
+// zone that the game keeps loaded in its second world is drawn in place.
 // Addresses in LEGOPirates.exe (Steam), docs/memory/symbols.tsv:
 //   0xf766f0 the two worlds (0x580 each): +4 flags (3 loaded, 15 played), +8 level number, +0x560 its scene; 0xf76554 the one played
 //   0xf76548 level being loaded, -1 when none
 //   [0xf67a14]+0x10 the scenes drawn: 0x66cf90 adds one, 0x66ac70 removes one, 0x66ad00 tells if one is there
 //   0x7c7fe0 frees a world
 #pragma once
-#ifndef RELEASE
 #include <mutex>
 namespace Seam {
-static bool on;
+static bool cut = true;                    // merged harbor: each zone cut to its own ground ("seam off": drawn whole)
+static bool on;                            // dev, "seam on": the neighboring zone of the second world drawn in place
 static DWORD linked;                       // scene we added to the list, 0 when none
 static int filmLeft, filmFrame;  // "seam film <frames>": one capture per frame, shots/film_000.png...
 static int forced = -1;                    // zone of the scene the mod loads itself
@@ -25,6 +28,7 @@ static std::mutex lock;
 static DWORD W(DWORD a) { return (DWORD)Menu::I(a); }
 static DWORD List() { DWORD r = W(0xf67a14); return r ? r + 0x10 : 0; }
 static int Zone(int level) { return level >= 2 && level <= 7 ? (level - 2) / 2 : -1; }  // 0 A, 1 B, 2 C, with their Freeplay versions
+#ifndef RELEASE
 static bool Known() {
     static const bool ok = Menu::Same(0x66cf90, "\x6a\xff\x68\x48\x9c\xa1\x00", 7) && Menu::Same(0x66ac70, "\x53\x56\x8b\x74\x24\x0c\x57\x8b\xf9", 9) &&
                            Menu::Same(0x66ad00, "\x8b\x41\x24\x85\xc0", 5) && Menu::Same(0x7c7fe0, "\x6a\xff\x68\x90\xf2\xa1\x00", 7);
@@ -56,12 +60,24 @@ static __declspec(naked) void H_Free() { __asm {
     push 0xa1f290
     push 0x7c7fe7
     ret } }
+#endif
 static void H_Find();
 static void Patch(DWORD at, const BYTE *code, size_t n) {
     DWORD o; VirtualProtect((void *)at, n, PAGE_EXECUTE_READWRITE, &o); memcpy((void *)at, code, n); VirtualProtect((void *)at, n, o, &o);
     FlushInstructionCache(GetCurrentProcess(), (void *)at, n);
 }
 
+// The merged harbor is the level played when it is Hub_A or its night version and B's scenery was loaded with it.
+// Checked once a frame, from the first draw.
+static void Refresh() {
+    static unsigned frame = ~0u; if (frame == g_nSwap) return; frame = g_nSwap;
+    DWORD cur = counts[1] > 0 ? W(0xf76554) : 0; int level = cur ? (int)W(cur + 8) : -1;  // buffers are only tagged on a known exe
+    bool now = cut && (level == 2 || level == 3);
+    if (now != merged) Log("seam: merged harbor %s, buffers A %d B %d C %d", now ? "on" : "off", counts[0], counts[1], counts[2]);
+    merged = now;
+}
+
+#ifndef RELEASE
 // Each frame, on the game's thread: the other world is drawn when it is a neighboring harbor zone, fully loaded.
 static void Tick() {
     if (why) why--;
@@ -70,9 +86,6 @@ static void Tick() {
     if (!hooked) {
         hooked = true;
         BYTE j[7] = {0xe9}; *(DWORD *)(j + 1) = (DWORD)H_Free - (0x7c7fe0 + 5); j[5] = j[6] = 0x90; Patch(0x7c7fe0, j, 7);
-        if (Menu::Same(0x472400, "\x8b\x54\x24\x04\x8a\x02\x53\x55", 8)) {
-            BYTE f[6] = {0xe9}; *(DWORD *)(f + 1) = (DWORD)H_Find - (0x472400 + 5); f[5] = 0x90; Patch(0x472400, f, 6);
-        }
     }
     DWORD worlds = W(0xf766f0), cur = W(0xf76554);
     DWORD other = !worlds || !cur ? 0 : cur == worlds ? worlds + 0x580 : worlds;
@@ -88,9 +101,6 @@ static void Tick() {
             Log("seam: loaded %s: scene %lx (vtable %lx) in %lu ms, %d buffers", path[z], extra[z], extra[z] ? W(extra[z]) : 0, GetTickCount() - t0, counts[z]);
         }
     }
-    bool wasMerged = merged;
-    merged = on && cur && ((int)W(cur + 8) == 2 || (int)W(cur + 8) == 3) && counts[1] > 0;  // Hub_A or its night version
-    if (merged != wasMerged) Log("seam: merged harbor %s, buffers A %d B %d C %d", merged ? "on" : "off", counts[0], counts[1], counts[2]);
     bool want = !merged && on && List() && a >= 0 && b >= 0 && a != b && (W(other + 4) & 3) == 3 && (int)W(0xf76548) == -1;
     DWORD scene = want ? W(other + 0x560) : 0;
     if (scene != wanted) Log("seam: %s scene %lx of level %d", scene ? "drawing" : "no longer drawing", scene ? scene : wanted, other ? (int)W(other + 8) : -1);
@@ -104,12 +114,15 @@ static void Tick() {
     if (linked) Quiet(linked);
     drawn[0] = drawn[1] = drawn[2] = false; if (want) drawn[a] = drawn[b] = true;
 }
+#endif
 
 // Geometry buffers: which level they belong to.
 static HRESULT(STDMETHODCALLTYPE *o_CreateVB)(Dev *, UINT, DWORD, DWORD, D3DPOOL, IDirect3DVertexBuffer9 **, HANDLE *);
 static HRESULT(STDMETHODCALLTYPE *o_CreateIB)(Dev *, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DIndexBuffer9 **, HANDLE *);
 static std::unordered_map<void *, DWORD> usage;  // creation flags of each tagged buffer, for "seam why"
-// Merged harbor: Hub_A's tech .led declares B's and C's scenes too (remaster/PATCH.DAT, tools/led.py). The buffers they create are tagged with the zone of the file read.
+// Merged harbor: Hub_A's tech .led declares B's and C's scenes too (remaster/PATCH.DAT, tools/led.py). The buffers they
+// create are tagged with the zone of the file read: the game looks a file up by the hash of its path (0x472400), which
+// gets the path.
 static volatile int reading = -1;  // zone of the scene file being read: 0 A, 1 B, 2 C, -1 another file
 static int made;                    // buffers created since the last file lookup, for the log
 static void __cdecl Looked(const char *path) {
@@ -120,7 +133,9 @@ static void __cdecl Looked(const char *path) {
     else if (strstr(u, "HUB\\HUB_A\\") && strstr(u, ".GSC")) z = 0;
     else if (strstr(u, "HUB\\HUB_B\\TECH\\HUB_B_TECH_NXG.GSC")) z = 11;  // 10 + zone: tech objects, moved with their zone, not cut
     else if (strstr(u, "HUB\\HUB_C\\TECH\\HUB_C_TECH_NXG.GSC")) z = 12;
+#ifndef RELEASE
     if (strstr(u, "LEVELS\\HUB\\") || made) Log("seam file %s (%d buffers made before, as %d)", path, made, reading);  // every harbor file the game looks up, in order
+#endif
     made = 0;
     reading = z;
 }
@@ -136,9 +151,12 @@ static __declspec(naked) void H_Find() { __asm {
     ret } }
 static void Own(void *b, DWORD u = 0) {
     std::lock_guard<std::mutex> g(lock);
-    int z = forced >= 0 ? forced : reading;
+    int z = forced >= 0 ? forced : reading, loading = (int)W(0xf76548);
+    // B's and C's sceneries are part of the merged harbor only when Hub_A (2) or its night (3) loads them: without the
+    // archive they are the levels Hub_B and Hub_C, and nothing must be cut
+    if (z > 0 && forced < 0 && loading != 2 && loading != 3) z = -1;
     if (z >= 10) owner[b] = 190 + z;  // 200 + zone
-    else if (z >= 0) { owner[b] = 100 + z; counts[z]++; } else owner[b] = (int)W(0xf76548);  // 100 + zone: a scene of the merged harbor
+    else if (z >= 0) { owner[b] = 100 + z; counts[z]++; } else owner[b] = loading;  // 100 + zone: a scene of the merged harbor
     usage[b] = u; made++;
 }
 static HRESULT STDMETHODCALLTYPE H_CreateVB(Dev *d, UINT n, DWORD u, DWORD f, D3DPOOL p, IDirect3DVertexBuffer9 **b, HANDLE *s) {
@@ -147,6 +165,7 @@ static HRESULT STDMETHODCALLTYPE H_CreateVB(Dev *d, UINT n, DWORD u, DWORD f, D3
 static HRESULT STDMETHODCALLTYPE H_CreateIB(Dev *d, UINT n, DWORD u, D3DFORMAT f, D3DPOOL p, IDirect3DIndexBuffer9 **b, HANDLE *s) {
     HRESULT hr = o_CreateIB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b, u); return hr;
 }
+#ifndef RELEASE
 // A crash of the game while working on this: its address and the game functions on the stack, in remaster.log.
 static LONG CALLBACK Crash(EXCEPTION_POINTERS *e) {
     if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION) return EXCEPTION_CONTINUE_SEARCH;
@@ -159,6 +178,7 @@ static LONG CALLBACK Crash(EXCEPTION_POINTERS *e) {
     }
     Log("%s", s); return EXCEPTION_CONTINUE_SEARCH;
 }
+#endif
 // The scene of the merged harbor that the draw in progress belongs to, for the water (src/fx.h): 0 outside the merge.
 static int WaterZone(Dev *d) {
     if (!merged) return 0;
@@ -166,7 +186,20 @@ static int WaterZone(Dev *d) {
     int level; { std::lock_guard<std::mutex> g(lock); auto it = owner.find(b); level = it == owner.end() ? 0 : it->second; }
     b->Release(); return level;
 }
-static void Install(Dev *d) { g_waterZoneOf = WaterZone; Hook(d, 26, H_CreateVB, o_CreateVB); Hook(d, 27, H_CreateIB, o_CreateIB); static bool v; if (!v) v = true, AddVectoredExceptionHandler(1, Crash); }
+static void Install(Dev *d) {
+    static bool once, known;
+    if (!once) {  // before any level is loaded; another exe than the one these addresses come from is left alone
+        once = true;
+        if ((known = Menu::Same(0x472400, "\x8b\x54\x24\x04\x8a\x02\x53\x55", 8))) {
+            BYTE f[6] = {0xe9}; *(DWORD *)(f + 1) = (DWORD)H_Find - (0x472400 + 5); f[5] = 0x90; Patch(0x472400, f, 6);
+        }
+#ifndef RELEASE
+        AddVectoredExceptionHandler(1, Crash);
+#endif
+    }
+    if (!known) return;
+    g_waterZoneOf = WaterZone; Hook(d, 26, H_CreateVB, o_CreateVB); Hook(d, 27, H_CreateIB, o_CreateIB);
+}
 
 // Inverse of a 4x4 matrix (rows), false if it has none.
 static bool Inverse(const float m[4][4], float r[4][4]) {
@@ -205,11 +238,13 @@ static float passes[6][4][4], passInv[4][4], passLift[6]; static int passPlanes[
 // The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
 static int Passes(Dev *d, UINT start, UINT count) {
     passCount = 0;
+    Refresh();
     if (!linked && !merged && !why) return 0;
     IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return 0;
     int level; { std::lock_guard<std::mutex> g(lock); auto it = owner.find(b); level = it == owner.end() ? -1 : it->second; }
     if (level == hide) { b->Release(); return -1; }
     int z = level >= 100 ? level - 100 : Zone(level); if (z < 0) { b->Release(); return 0; }
+#ifndef RELEASE
     if (why) {
         float w[4][4]; d->GetVertexShaderConstantF(48, w[0], 4);
         IDirect3DVertexDeclaration9 *vd = nullptr; D3DVERTEXELEMENT9 e[65]; UINT ne = 0; char el[256] = ""; int k = 0;
@@ -218,6 +253,7 @@ static int Passes(Dev *d, UINT start, UINT count) {
         auto h = g_hash.find(g_cur);
         Log("seam why vb=%p level=%d usage=%lx stride=%u at %.2f %.2f %.2f draw=%u+%u shader=%s decl=%s", (void *)b, level, usage[b], st, w[3][0], w[3][1], w[3][2], start, count, h == g_hash.end() ? "?" : Hex(h->second).c_str(), el);
     }
+#endif
     b->Release();
     if (!linked && !merged) return 0;
     float vp[4][4]; d->GetVertexShaderConstantF(0, vp[0], 4);  // read before the first pass: drawing may change it
@@ -302,6 +338,7 @@ static void Pass(Dev *d, int i) {
     d->SetRenderState(D3DRS_CLIPPLANEENABLE, clipGame | (((1u << passPlanes[i]) - 1) << clipFirst));
     Rebind(d);
 }
+#ifndef RELEASE
 static void Film() {
     if (filmLeft <= 0 || !g_shot.empty()) return;
     char n[32]; sprintf(n, "film_%03d", filmFrame++); g_shot = n; filmLeft--;
@@ -338,12 +375,12 @@ static bool Command(const std::string &s) {
     { int z, v; if (sscanf(s.c_str(), "seam noclip %d %d", &z, &v) == 2 && z >= 0 && z < 3) { noclip[z] = v != 0; return true; } }
     { int z; float y; if (sscanf(s.c_str(), "seam lift %d %f", &z, &y) == 2 && z >= 0 && z <= 2) { lift[z] = y; return true; } }  // drawing only
     if (sscanf(s.c_str(), "seam film %d", &filmLeft) == 1) { filmFrame = 0; return true; }
-    if (s == "seam on" || s == "seam off") { on = s == "seam on"; Log("seam=%d", on); return true; }
+    if (s == "seam on" || s == "seam off") { cut = on = s == "seam on"; Log("seam=%d", on); return true; }
     {   // "seam area <1 B|2 C> a c d [a c d...]": the area of a neighboring zone, planes a x + c z + d >= 0
         int z, used; float v[12]; int n = sscanf(s.c_str(), "seam area %d %f %f %f %f %f %f %f %f %f %f %f %f%n", &z, v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, v + 9, v + 10, v + 11, &used);
         if (n >= 4 && z >= 1 && z <= 2) { areas[z].n = (n - 1) / 3; memcpy(areas[z].p, v, sizeof v); return true; }
     }
     return false;
 }
-}  // namespace Seam
 #endif
+}  // namespace Seam

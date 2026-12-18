@@ -249,7 +249,7 @@ Lessons from the harbor that apply to any level merged or edited the same way (d
   level, both ways, and look for the stops that line up.
 - **Prefab objects come from `levels\builder\*` sets** listed in the zone's `tech/legosets.txt`: a gizmo whose set is
   not loaded is not built.
-- **Live checks in game** (development build): `seam on|off`, `seam noclip <zone> 1` (a zone drawn uncut),
+- **Live checks in game** (development build): `seam off|on` (the cut is on by itself), `seam noclip <zone> 1` (a zone drawn uncut),
   `seam lift <zone> <dy>`, `seam overlap <d>`, `seam cam x y z yaw pitch` / `seam cam off`, `seam why` (each draw's
   zone and position in `remaster.log`), `seam hide <tag>` (one family of draws not drawn), `seam whole 0|1` and
   `seam inside <bits>`, `seam sea <zone>` (one zone's sea drawn over the whole harbor). `tools/walkto.py` walks through waypoints, steering from the camera read in memory, and says where the player is stuck.

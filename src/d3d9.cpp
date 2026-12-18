@@ -255,13 +255,13 @@ static void Shot(Dev *d, const std::string &name) {
     s->Release();
     Log("capture %s hr=%08lx remaster=%d swaps=%u", name.c_str(), hr, g_enabled, g_nSwap);
 }
+namespace Seam { static void Install(Dev *);
 #ifndef RELEASE
-namespace Seam { static void Install(Dev *); static bool Command(const std::string &); }
+static bool Command(const std::string &);
 #endif
+}
 static void InstallDevice(Dev *d) {
-#ifndef RELEASE
     Seam::Install(d);
-#endif
     if (Ui::hasFoliage) Hook(d, 91, Wind::Created, Wind::create);
     Hook(d, 106, H_CreatePS, o_CreatePS);
     Hook(d, 107, H_SetPS, o_SetPS);
