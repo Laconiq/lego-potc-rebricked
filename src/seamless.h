@@ -12,6 +12,11 @@ namespace Seam {
 static bool on;
 static DWORD linked;                       // scene we added to the list, 0 when none
 static int filmLeft, filmFrame;  // "seam film <frames>": one capture per frame, shots/film_000.png...
+static int forced = -1;                    // zone of the scene the mod loads itself
+static int counts[3];                      // merged harbor: buffers tagged per zone
+static bool loadAsk;                       // "seam load": load B and C into the level played, on the game's thread
+static DWORD extra[3];                     // scenes of B and C loaded by the mod
+static bool merged;                        // Hub_A played with B and C loaded in it, and "seam on"
 static int why;                            // "seam why": the next frame's cut draws in remaster.log
 static bool drawn[3];                      // harbor zones drawn this frame: A, B, C
 static std::unordered_map<void *, int> owner;  // geometry buffer -> level loaded when it was created
@@ -51,6 +56,7 @@ static __declspec(naked) void H_Free() { __asm {
     push 0xa1f290
     push 0x7c7fe7
     ret } }
+static void H_Find();
 static void Patch(DWORD at, const BYTE *code, size_t n) {
     DWORD o; VirtualProtect((void *)at, n, PAGE_EXECUTE_READWRITE, &o); memcpy((void *)at, code, n); VirtualProtect((void *)at, n, o, &o);
     FlushInstructionCache(GetCurrentProcess(), (void *)at, n);
@@ -64,11 +70,28 @@ static void Tick() {
     if (!hooked) {
         hooked = true;
         BYTE j[7] = {0xe9}; *(DWORD *)(j + 1) = (DWORD)H_Free - (0x7c7fe0 + 5); j[5] = j[6] = 0x90; Patch(0x7c7fe0, j, 7);
+        if (Menu::Same(0x472400, "\x8b\x54\x24\x04\x8a\x02\x53\x55", 8)) {
+            BYTE f[6] = {0xe9}; *(DWORD *)(f + 1) = (DWORD)H_Find - (0x472400 + 5); f[5] = 0x90; Patch(0x472400, f, 6);
+        }
     }
     DWORD worlds = W(0xf766f0), cur = W(0xf76554);
     DWORD other = !worlds || !cur ? 0 : cur == worlds ? worlds + 0x580 : worlds;
     int a = cur ? Zone((int)W(cur + 8)) : -1, b = other ? Zone((int)W(other + 8)) : -1;
-    bool want = on && List() && a >= 0 && b >= 0 && a != b && (W(other + 4) & 3) == 3 && (int)W(0xf76548) == -1;
+    if (loadAsk) {  // B and C into the level played: the game's loader of the _cam and _TEX scenes (0x493930)
+        loadAsk = false;
+        static const char *path[3] = {nullptr, "levels\\hub\\hub_b\\hub_b.gsc", "levels\\hub\\hub_c\\hub_c.gsc"};
+        for (int z = 1; z <= 2; z++) {
+            if (extra[z]) continue;
+            forced = z; DWORD t0 = GetTickCount();
+            extra[z] = ((DWORD(__cdecl *)(const char *))0x493930)(path[z]);
+            forced = -1;
+            Log("seam: loaded %s: scene %lx (vtable %lx) in %lu ms, %d buffers", path[z], extra[z], extra[z] ? W(extra[z]) : 0, GetTickCount() - t0, counts[z]);
+        }
+    }
+    bool wasMerged = merged;
+    merged = on && cur && (int)W(cur + 8) == 2 && counts[1] > 0;
+    if (merged != wasMerged) Log("seam: merged harbor %s, buffers A %d B %d C %d", merged ? "on" : "off", counts[0], counts[1], counts[2]);
+    bool want = !merged && on && List() && a >= 0 && b >= 0 && a != b && (W(other + 4) & 3) == 3 && (int)W(0xf76548) == -1;
     DWORD scene = want ? W(other + 0x560) : 0;
     if (scene != wanted) Log("seam: %s scene %lx of level %d", scene ? "drawing" : "no longer drawing", scene ? scene : wanted, other ? (int)W(other + 8) : -1);
     wanted = scene;
@@ -86,7 +109,34 @@ static void Tick() {
 static HRESULT(STDMETHODCALLTYPE *o_CreateVB)(Dev *, UINT, DWORD, DWORD, D3DPOOL, IDirect3DVertexBuffer9 **, HANDLE *);
 static HRESULT(STDMETHODCALLTYPE *o_CreateIB)(Dev *, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DIndexBuffer9 **, HANDLE *);
 static std::unordered_map<void *, DWORD> usage;  // creation flags of each tagged buffer, for "seam why"
-static void Own(void *b, DWORD u = 0) { std::lock_guard<std::mutex> g(lock); owner[b] = (int)W(0xf76548); usage[b] = u; }
+// Merged harbor: Hub_A's level loads B's scene in place of hub_a_tech_cam_nxg.gsc and C's in place of
+// hub_a_tech_terr_nxg.gsc (remaster/PATCH.DAT). The buffers they create are tagged with the zone of the file read.
+static volatile int reading = -1;  // zone of the scene file being read: 0 A, 1 B, 2 C, -1 another file
+static void __cdecl Looked(const char *path) {
+    char u[MAX_PATH]; int i = 0; for (; path && path[i] && i < MAX_PATH - 1; i++) u[i] = (char)toupper((unsigned char)path[i]); u[i] = 0;
+    int z = -1;
+    if (strstr(u, "HUB_A_TECH_TEX_")) z = 1;
+    else if (strstr(u, "HUB_A_TECH_TERR_")) z = 2;
+    else if (strstr(u, "HUB\\HUB_A\\") && strstr(u, ".GSC")) z = 0;
+    if (strstr(u, ".GSC") || strstr(u, ".GHG") || strstr(u, ".GIZ") || strstr(u, ".DNO")) Log("seam file %s", path);
+    reading = z;
+}
+static __declspec(naked) void H_Find() { __asm {
+    pushad
+    push dword ptr [esp + 0x24]
+    call Looked
+    add esp, 4
+    popad
+    mov edx, dword ptr [esp + 4]
+    mov al, byte ptr [edx]
+    push 0x472406
+    ret } }
+static void Own(void *b, DWORD u = 0) {
+    std::lock_guard<std::mutex> g(lock);
+    int z = forced >= 0 ? forced : reading;
+    if (z >= 0) { owner[b] = 100 + z; counts[z]++; } else owner[b] = (int)W(0xf76548);  // 100 + zone: a scene of the merged harbor
+    usage[b] = u;
+}
 static HRESULT STDMETHODCALLTYPE H_CreateVB(Dev *d, UINT n, DWORD u, DWORD f, D3DPOOL p, IDirect3DVertexBuffer9 **b, HANDLE *s) {
     HRESULT hr = o_CreateVB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b, u); return hr;
 }
@@ -134,10 +184,10 @@ static float passes[4][4][4], passInv[4][4]; static int passPlanes[4], passCount
 // The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
 static int Passes(Dev *d) {
     passCount = 0;
-    if (!linked) return 0;
+    if (!linked && !merged) return 0;
     IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return 0;
     int level; { std::lock_guard<std::mutex> g(lock); auto it = owner.find(b); level = it == owner.end() ? -1 : it->second; }
-    int z = Zone(level); if (z < 0) { b->Release(); return 0; }
+    int z = level >= 100 ? level - 100 : Zone(level); if (z < 0) { b->Release(); return 0; }
     if (why) {
         float w[4][4]; d->GetVertexShaderConstantF(48, w[0], 4);
         IDirect3DVertexDeclaration9 *vd = nullptr; D3DVERTEXELEMENT9 e[65]; UINT ne = 0; char el[256] = ""; int k = 0;
@@ -147,12 +197,26 @@ static int Passes(Dev *d) {
         Log("seam why vb=%p level=%d usage=%lx stride=%u at %.2f %.2f %.2f shader=%s decl=%s", (void *)b, level, usage[b], st, w[3][0], w[3][1], w[3][2], h == g_hash.end() ? "?" : Hex(h->second).c_str(), el);
     }
     b->Release();
+    float vp[4][4]; d->GetVertexShaderConstantF(0, vp[0], 4);  // read before the first pass: drawing may change it
+    auto set = [](float *q, const float *p, float s) { q[0] = s * p[0]; q[1] = 0; q[2] = s * p[1]; q[3] = s * p[2]; };
+    if (level >= 100) {  // merged harbor: B and C inside their areas, A outside both (C's area is one plane)
+        if (!merged || !Inverse(vp, passInv)) return 0;
+        int m = level - 100;
+        if (m) { const Area &a = areas[m]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1); passPlanes[0] = a.n; return passCount = 1; }
+        const Area &a = areas[1], &c = areas[2];
+        for (int i = 0; i < a.n; i++) {
+            for (int k = 0; k < i; k++) set(passes[i][k], a.p[k], 1);
+            set(passes[i][i], a.p[i], -1);
+            for (int k = 0; k < c.n; k++) set(passes[i][i + 1 + k], c.p[k], -1);
+            passPlanes[i] = i + 1 + c.n; passCount++;
+        }
+        return passCount;
+    }
+    if (!linked) return 0;
     int n = drawn[1] && drawn[0] ? 1 : drawn[2] && drawn[0] ? 2 : 0;  // the neighbor of Hub_A drawn
     if (!n || (z != 0 && z != n)) return 0;
     const Area &a = areas[n];
-    float vp[4][4]; d->GetVertexShaderConstantF(0, vp[0], 4);  // read before the first pass: drawing may change it
     if (!Inverse(vp, passInv)) return 0;
-    auto set = [](float *q, const float *p, float s) { q[0] = s * p[0]; q[1] = 0; q[2] = s * p[1]; q[3] = s * p[2]; };
     if (z == n) { for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1); passPlanes[0] = a.n; passCount = 1; }
     else for (int i = 0; i < a.n; i++) {
         for (int k = 0; k < i; k++) set(passes[i][k], a.p[k], 1);
@@ -203,6 +267,7 @@ static bool Command(const std::string &s) {
     if (sscanf(s.c_str(), "seam cam %f %f %f %f %f", camAt, camAt + 1, camAt + 2, &camYaw, &camPitch) == 5) {
         camOn = true; Menu::I(0xf7f630) = (int)(DWORD)FreeCamera; return true;
     }
+    if (s == "seam load") { loadAsk = true; return true; }
     if (s == "seam why") { why = 2; return true; }
     if (sscanf(s.c_str(), "seam film %d", &filmLeft) == 1) { filmFrame = 0; return true; }
     if (s == "seam on" || s == "seam off") { on = s == "seam on"; Log("seam=%d", on); return true; }
