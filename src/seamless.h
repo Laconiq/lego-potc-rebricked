@@ -189,7 +189,7 @@ static float lift[3] = {0, -0.14f, 0};
 static float world[4][4]; static bool lifted;  // the world matrix of the draw in progress, before the lift
 static float overlap = 0.15f;  // how far each zone is drawn past a cut
 static bool noclip[3];          // "seam noclip <zone> 1": that zone drawn whole, to see what its cut removes
-static float passes[5][4][4], passInv[4][4], passLift[5]; static int passPlanes[5], passCount;  // the draw in progress: clip planes of each pass
+static float passes[6][4][4], passInv[4][4], passLift[6]; static int passPlanes[6], passCount;  // the draw in progress: clip planes of each pass
 // A draw of a harbor zone's scenery while two zones are drawn: how many passes it takes, each cut by Pass. 0: as it is.
 // The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
 static int Passes(Dev *d, UINT start, UINT count) {
@@ -217,7 +217,7 @@ static int Passes(Dev *d, UINT start, UINT count) {
         if (!merged || !Inverse(vp, passInv)) return 0;
         int m = level >= 200 ? level - 200 : level - 100;
         d->GetVertexShaderConstantF(48, world[0], 4);  // world matrix rows: the translation is the last one
-        for (int i = 0; i < 5; i++) passLift[i] = lift[m];
+        for (int i = 0; i < 6; i++) passLift[i] = lift[m];
         if (level >= 200 || (m && noclip[m])) { passPlanes[0] = 0; return passCount = 1; }
         if (!m && noclip[0]) return 0;
         if (m) { const Area &a = areas[m]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1), wide(passes[0][i]); passPlanes[0] = a.n; return passCount = 1; }
@@ -228,11 +228,13 @@ static int Passes(Dev *d, UINT start, UINT count) {
             for (int k = 0; k < c.n; k++) set(passes[i][i + 1 + k], c.p[k], -1), wide(passes[i][i + 1 + k]);
             passPlanes[i] = i + 1 + c.n; passCount++;
         }
-        // Inside B's area A is drawn too, lowered with B: B was built 0.14 above A so that its plaza covers A's flat copy
-        // of it, while A's flower beds, bushes and trees there show through, as the original Hub_B shows them.
-        if (lift[1] != 0) {
-            for (int k = 0; k < a.n; k++) set(passes[passCount][k], a.p[k], 1);
-            passPlanes[passCount] = a.n; passLift[passCount++] = lift[1];
+        // Inside B's and C's areas A is drawn too: the original Hub_B and Hub_C load Hub_A as their background level (no
+        // no_background_levels in levels.txt), and A's flower beds, bushes, trees and crates there are part of their look.
+        // In B, A is lowered with B: B was built 0.14 above A so that its plaza covers A's flat copy of it.
+        for (int z = 1; z <= 2; z++) {
+            const Area &o = areas[z];
+            for (int k = 0; k < o.n; k++) set(passes[passCount][k], o.p[k], 1);
+            passPlanes[passCount] = o.n; passLift[passCount++] = lift[z];
         }
         return passCount;
     }

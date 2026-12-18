@@ -111,6 +111,41 @@ def lift_cam(gsc, dy):
 C_RAMP = [((3.239, 0.520, -4.064), (3.0, 0.49, -4.064)), ((3.266, 0.519, -3.606), (3.0, 0.49, -3.606)),
           ((3.309, 0.494, -3.197), (3.0, 0.49, -3.197))]  # the north side of the gate: a second ramp, 0.49 to 0.60 over 12 cm
 
+# Where each zone is drawn in the merged level (src/seamless.h, areas): a*x + b*z + c >= 0 for every plane of the zone.
+B_AREA = [(-1, 0, -13.5), (8.5, 27.5, 8.5 * 13 + 27.5 * 7.8)]
+C_AREA = [(1, 0, -3.4)]
+
+
+def in_area(planes, x, z, margin=0.0):
+    return all(a * x + b * z + c >= margin for a, b, c in planes)
+
+
+def cut_ground(dno, drop, dy=0.0):
+    """The ground collision without the faces whose vertices all satisfy drop(x, z): each takes the vertex indices of
+    the lowest face of the file (deep under the sea, far from that face's box), so the counts, the vertex order and
+    the face boxes stay as they are. A face reduced to a point instead (four times the same index) is a wall: the
+    player could not walk through where it was.
+
+    Each zone holds a rough copy of its neighbors' ground, made to be seen from afar; in the original game a neighbor
+    loaded as background level is drawn but adds no collision. In the merged level all three grounds are loaded, so
+    the player would walk on A's copy of C's hill or on B's copy of A's plaza. dy: the zone's lift, as the vertices are
+    stored."""
+    b = bytearray(dno)
+    at, n = ground(dno)
+    nf = struct.unpack_from('>I', b, at - 12)[0]
+    v = [struct.unpack_from('>3f', b, at + i * 12) for i in range(n)]
+    quads = [struct.unpack_from('>4H', b, at + n * 12 + i * 10) for i in range(nf)]
+    deep = min(quads, key=lambda q: max(v[k][1] for k in q))
+    cut = 0
+    for i, q in enumerate(quads):
+        if q != deep and all(drop(v[k][0], v[k][2]) for k in q):
+            struct.pack_into('>4H', b, at + n * 12 + i * 10, *deep); cut += 1
+    return bytes(b), cut
+
+
+GROUND_MARGIN = 0.5  # a face is cut only when all its vertices are this far into the other zone: the gates keep both
+
+
 def splines(gsc):
     """(names, [(name, points bytes)], start, end) of a camera scene: its LBTN name table and its HGXT splines.
 
@@ -359,8 +394,12 @@ def build():
             (lift_cam(dat.load('levels/hub/hub_b/tech/hub_b_tech_cam_nxg.gsc'), B_LIFT), 20), (dat.load('levels/hub/hub_c/tech/hub_c_tech_cam_nxg.gsc'), 40)]),
         'levels/hub/hub_a/tech/hub_a_tech.txt': merge_socks(dat.load('levels/hub/hub_a/tech/hub_a_tech.txt'), [
             (dat.load('levels/hub/hub_b/tech/hub_b_tech.txt'), 20), (dat.load('levels/hub/hub_c/tech/hub_c_tech.txt'), 40)]),
-        'levels/hub/hub_b/tech/hub_b_tech_terr.dno': lift_ground(dat.load('levels/hub/hub_b/tech/hub_b_tech_terr.dno'), B_LIFT),
-        'levels/hub/hub_c/tech/hub_c_tech_terr.dno': move_vertices(dat.load('levels/hub/hub_c/tech/hub_c_tech_terr.dno'), C_RAMP),
+        'levels/hub/hub_a/tech/hub_a_tech_terr.dno': cut_ground(dat.load('levels/hub/hub_a/tech/hub_a_tech_terr.dno'),
+            lambda x, z: in_area(B_AREA, x, z, GROUND_MARGIN) or in_area(C_AREA, x, z, GROUND_MARGIN))[0],
+        'levels/hub/hub_b/tech/hub_b_tech_terr.dno': lift_ground(cut_ground(dat.load('levels/hub/hub_b/tech/hub_b_tech_terr.dno'),
+            lambda x, z: not in_area(B_AREA, x, z, -GROUND_MARGIN))[0], B_LIFT),
+        'levels/hub/hub_c/tech/hub_c_tech_terr.dno': cut_ground(move_vertices(dat.load('levels/hub/hub_c/tech/hub_c_tech_terr.dno'), C_RAMP),
+            lambda x, z: not in_area(C_AREA, x, z, -GROUND_MARGIN))[0],
         'levels/hub/hub_a/tech/hub_a_tech.giz': gizmos(),
         'levels/hub/hub_a/tech/legosets.txt': legosets(),
     }
