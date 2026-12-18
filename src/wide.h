@@ -93,29 +93,69 @@ static void HudComposed(Dev *d) {
 }
 static std::vector<std::pair<float, float>> g_marks;  // markers already seen: the game redraws them with the interface
 static int g_calm;  // consecutive frames with a 3D scene: no loading in progress
-static void HudFrame() { g_panel = 0; g_calm = g_step ? g_calm + 1 : 0; g_lastStep = g_step; g_step = 0; if (g_film) g_film--; g_marks.clear(); }
+static void HudSpotsFrame();
+static void HudFrame() { HudSpotsFrame(); g_panel = 0; g_calm = g_step ? g_calm + 1 : 0; g_lastStep = g_step; g_step = 0; if (g_film) g_film--; g_marks.clear(); }
 // Remaster HUD and hints: smaller and pushed toward the edges of the 16/9 area. Each corner is shrunk as one block, so its
 // gaps too. The game says whether it draws the player panels (join.h): without them, it is a menu or a loading screen, left intact.
 static float g_hudSize = .80f, g_hudMargin = .04f;  // size; margin, as a fraction of the image height
 static bool g_hudEdges;  // screen wider than 16/9: corners at the image edges, not the 16/9 area's
 static bool HudShown(); static bool IsPaused() { return *(int *)0xdff1c8 > 0; }
-// Character selection, compass wheel: the game also draws them while the panels are there, partly at the center of
-// the screen, where the HUD never goes. As long as such a screen is open, nothing is taken for the hint at the bottom: its grid or wheel
-// goes down there too, and must not come apart.
-static unsigned g_menuAt = ~0u;  // last frame where the interface drew at the center
-static bool HudZone(float x, float y, float &s, float &tx, float &ty, bool tight = true) {  // original place, from -1 to 1 in the 16/9 area
-    static const float kX = .77f, kRing = .1014f, kTop = .842f, kBottom = .80f;  // center and radius of the portrait; original edges
+// Hint at the bottom: its letters, then its icon, are drawn after everything else of the interface. Only they are moved
+// there: the character selection grid and the compass wheel also go down there and must not come apart.
+static unsigned g_hintAt = ~0u;  // frame whose hint letters were moved
+static const unsigned long long kTextPs = 0xd1b2baffef3dfb78ull;  // font letters
+static bool HudCorner(float x, float &s, float &tx, float &ty) {  // shrunk corner of the portrait on that side
+    static const float kX = .77f, kRing = .1014f, kTop = .842f;  // center and radius of the portrait; original top edge
+    float z = g_hudSize, m = 2 * g_hudMargin, r = HudRatio(); s = z;
+    tx = 1 - m / r - z * (kX + kRing / r) + (g_hudEdges ? 1 / g_hudK - 1 : 0); if (x < 0) tx = -tx;
+    ty = 1 - m - z * kTop; return true;
+}
+static bool HudZone(float x, float y, float &s, float &tx, float &ty, bool letters = false) {  // original place, from -1 to 1 in the 16/9 area
+    static const float kTop = .842f, kBottom = .80f;  // original edges
     if (!g_enabled || g_film || !HudShown()) return false;
-    bool menu = g_frame - g_menuAt < 4;
     float z = g_hudSize, m = 2 * g_hudMargin;
-    if (y > .3f && fabsf(x) > .44f) {
-        float r = HudRatio(); s = z; tx = 1 - m / r - z * (kX + kRing / r) + (g_hudEdges ? 1 / g_hudK - 1 : 0); if (x < 0) tx = -tx;
-        ty = 1 - m - z * kTop; return true;
-    }
+    if (y > .3f && fabsf(x) > .44f) return HudCorner(x, s, tx, ty);
     if (y > .5f && !IsPaused()) { s = z; tx = 0; ty = 1 - m - z * kTop; return true; }  // compass items; when paused, coin total
-    if (y < -.4f && !IsPaused() && !menu) { s = z = min(z, 1.1f); tx = 0; ty = z * kBottom + m - 1; return true; }  // hint, which would touch the edges beyond; when paused, the found items are there
-    if (tight && fabsf(x) < .44f && y > -.4f && y < .3f) g_menuAt = g_frame;
+    if (y < -.4f && !IsPaused() && (letters || g_hintAt == g_frame)) {  // hint, which would touch the edges beyond; when paused, the found items are there
+        s = z = min(z, 1.1f); tx = 0; ty = z * kBottom + m - 1;
+        if (letters) g_hintAt = g_frame;
+        return true;
+    }
     return false;
+}
+// Character selection and compass wheel: dozens of pieces the HUD does not have. They fly in from the portrait or from below,
+// through the HUD's zones: each frame, all of them get one move, that of the portrait while their middle is on it, fading
+// to none as it leaves. The HUD's own pieces keep their place from frame to frame and are recognized by it.
+static std::vector<std::pair<float, float>> g_spots, g_spotsNow;  // pieces of the last frame without such a screen, of this one
+static int g_strange, g_strangeBefore;  // pieces at no known place, in this frame and in the previous one if it showed a screen
+static float g_sumX, g_sumY, g_midX, g_midY;  // their middle, summed in this frame, of the previous one
+static float g_runW = -1, g_runX;  // move of the screen's pieces in this frame (-1: not decided yet), side of its portrait
+static bool HudSpot(float x, float y) {
+    for (auto &p : g_spots) if (fabsf(p.first - x) < .003f && fabsf(p.second - y) < .003f) return true;
+    return false;
+}
+static void HudSpotsFrame() {
+    bool screen = g_strange >= 12 && g_spotsNow.size() >= 24;  // the HUD of two players is about 16 pieces, a screen adds 30 or more
+    if (!screen) g_spots.swap(g_spotsNow);
+    if (g_strange) g_midX = g_sumX / g_strange, g_midY = g_sumY / g_strange;
+    g_spotsNow.clear(); g_strangeBefore = screen ? g_strange : 0; g_strange = 0; g_sumX = g_sumY = 0; g_runW = -1;
+}
+static bool HudScreenPiece(float x, float y, float &s, float &tx, float &ty) {  // false: an ordinary HUD piece
+    if (!g_enabled || g_film || !HudShown()) return false;
+    bool known = HudSpot(x, y);
+    g_spotsNow.push_back({x, y});
+    if (!known) g_strange++, g_sumX += x, g_sumY += y;
+    if (known || g_strangeBefore < 12 || g_hintAt == g_frame) return false;
+    auto weight = [](float x, float y, float &side) {  // 1 on the portrait, 0 once out of its corner
+        side = x < 0 ? -1.f : 1.f;
+        float t = 1 - min(1.f, max(0.f, (hypotf(x - .77f * side, y - .741f) - .1f) / .23f)); return t * t * (3 - 2 * t);
+    };
+    if (g_runW < 0) g_runW = weight(g_midX, g_midY, g_runX);  // their middle in the previous frame decides for all
+    float w = g_runW, side = g_runX;
+    if (hypotf(x - g_midX, y - g_midY) > .5f) w = weight(x, y, side);  // apart from them: a portrait flying to the grid
+    HudCorner(side, s, tx, ty);
+    s = 1 + (s - 1) * w; tx *= w; ty *= w;
+    return true;
 }
 // Text: triangles already on screen, redrawn from a moved copy.
 static bool HudText(Dev *d, UINT first, UINT prims) {
@@ -126,7 +166,8 @@ static bool HudText(Dev *d, UINT first, UINT prims) {
     float x0 = 9, x1 = -9, x, y0 = 9, y1 = -9, s, tx, ty;
     for (UINT i = 0; ok && i < n; i++) { auto v = (float *)&c[i * st]; x0 = min(x0, v[0]); x1 = max(x1, v[0]); y0 = min(y0, v[1]); y1 = max(y1, v[1]); }
     x = x1 < 0 ? x0 : x0 > 0 ? x1 : 0;  // outer edge: a long coin counter extends toward the center
-    ok = ok && HudZone(x, (y0 + y1) / 2, s, tx, ty, x1 - x0 < 1 && y1 - y0 < 1);  // a fade or a frame does not open a menu
+    auto h = g_cur ? g_hash.find(g_cur) : g_hash.end();
+    ok = ok && HudZone(x, (y0 + y1) / 2, s, tx, ty, h != g_hash.end() && h->second == kTextPs);
     if (ok) {
         for (UINT i = 0; i < n; i++) { auto v = (float *)&c[i * st]; v[0] = (v[0] * s + tx) * g_hudK; v[1] = v[1] * s + ty; }
         o_DPUP ? o_DPUP(d, D3DPT_TRIANGLELIST, prims, c.data(), st) : d->DrawPrimitiveUP(D3DPT_TRIANGLELIST, prims, c.data(), st);
@@ -172,7 +213,7 @@ template <class F> static bool HudDraw(Dev *d, UINT first, UINT prims, bool list
         float s = 1, tx = 0, ty = 0;
         // Bonus hearts: they move toward the center, each right after the previous one.
         static float lastX; float at = y > .3f && fabsf(x) > .33f && x * lastX > 0 && fabsf(x - lastX) < .08f ? (x < 0 ? -.77f : .77f) : x;
-        bool hud = g_step == 2 && HudZone(at, y, s, tx, ty); lastX = hud ? x : 0;
+        bool hud = g_step == 2 && (HudScreenPiece(x, y, s, tx, ty) || HudZone(at, y, s, tx, ty)); lastX = hud ? x : 0;
         // Menu page texts: the game builds their camera for the image ratio at launch and keeps it after a size change, so
         // a pixel no longer covers as much width as height. Their letters are brought back to square pixels around their
         // anchor: narrowed when stretched; when squeezed, the layout still spans the width, so they are made shorter instead.
