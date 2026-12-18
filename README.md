@@ -484,7 +484,8 @@ through the originals.
 - 16-bit float image, 4096 shadows per cascade (1024 originally), 16x anisotropic filtering.
 - `sun.hlsl` (sun, shadows, reflections), `ao.hlsl` + `blur.hlsl` + `ao_apply.hlsl` (occlusion), `bloom_down.hlsl` + `bloom_up.hlsl` (bloom: HDR
   pyramid on the final image, threshold at 2 in linear light, replacing the game's own), `grade.hlsl` (colors), `fxaa.hlsl` (anti-aliasing).
-- `ps_<hash>.hlsl` replaces one of the game's precompiled shaders, identified by the FNV-1a hash of its bytecode.
+- `shaders/effects.def` lists the game shaders that get a fixed treatment, each identified by the FNV-1a hash of its
+  bytecode: replaced by one of our files, tagged as a thin surface, bent by the wind ([SDK guide](docs/sdk.md)).
 - **Scale**: a character is about 0.3 units tall. A penumbra of a few hundredths is enough to wipe out tree shadows.
 
 ## Level of detail (`src/lod.h`)

@@ -26,7 +26,8 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Find the draw call of an object | `bash tools/dev.sh cmd "pick <x> <y>"`, or F8 with `inspect=1` | `pick tint` paints the picked draw pink |
 | List every draw of a frame | `bash tools/dev.sh cmd trace`, then `$GAME/remaster/trace.txt` | the shader hash hides the object: `cache <hash>` |
 | Get the game's shader sources | `tools/dev.sh clean`, then `start dump=1`: `remaster/dump/` | `.src.hlsl` per entry point, `.txt` per variant |
-| Replace or wrap a shader | `shaders/ps_<hash>.hlsl` or `shaders/<entry>.post.hlsl` | `bash tools/dev.sh fx` prints compile errors |
+| Replace or wrap a shader | a `REPLACE` rule of `shaders/effects.def`, or `shaders/<entry>.post.hlsl` | `bash tools/dev.sh fx` prints compile errors |
+| Give a game shader a known treatment | a rule of `shaders/effects.def` | `bash tools/dev.sh fx`, then `cmd rules`: what each rule caught |
 | Tune a value by eye | `bash tools/dev.sh tune <name> <value>` (a parameter of `shaders/tune.hlsl`) | visible in under a second; `tune save`, then a capture |
 | Change a shader | edit it, `bash tools/dev.sh fx` | `bash tools/ab.sh <name>`, open `captures/<name>_ab.jpg` |
 | Measure the cost | `bash tools/dev.sh cmd "bench <name> 10"` | `bash tools/dev.sh log` |
@@ -66,8 +67,8 @@ the first time. Commands that write files run through `python tools/guard.py <co
 5. **Write the replacement.** Three ways, from the lightest:
    - `shaders/<entry>.post.hlsl` wraps a game ubershader: the original entry point is renamed `original_<entry>` and
      ours takes its name, for every variant (`H_Compile` in `src/d3d9.cpp`, see `fragmentProgram.post.hlsl`).
-   - `shaders/ps_<hash>.hlsl` replaces one precompiled shader, identified by the FNV-1a hash of its bytecode
-     (`H_CreatePS`).
+   - A `REPLACE(<hash>, <file>)` rule of `shaders/effects.def` replaces one precompiled shader, identified by the
+     FNV-1a hash of its bytecode, with `shaders/<file>.hlsl` (see "a rule in `effects.def`" below).
    - A header in `src/` when the effect needs its own pass, render target, vertex data or game memory. Follow a small
      one: `src/dive.h` (a pass), `src/lod.h` (a memory patch). Give it an `on`/`off` command under `#ifndef RELEASE`
      to isolate it in captures, as `dive`, `ambient` and `clouds` do in `Command` (`src/d3d9.cpp`).
@@ -103,13 +104,44 @@ bash tools/dev.sh tune save                 # the tried values become the defaul
 ```
 
 The values being tried live in `$GAME/remaster/tune.ini`, which the game watches (`src/tune.h`); `tune <name>
-<value>` in `cmd.txt` does the same from inside. Only our shaders that include `tune.hlsl` are compiled again. A
-wrapper compiled with the game's own shaders (`.post.hlsl`, `ps_<hash>.hlsl`) takes a new value at the next launch.
+<value>` in `cmd.txt` does the same from inside. Only our shaders that include `tune.hlsl` are compiled again,
+those named by a `REPLACE` rule included. A wrapper compiled with the game's own shaders (`.post.hlsl`) takes a new
+value at the next launch.
 After `tune save`, capture with `tools/ab.sh` and commit `shaders/tune.hlsl`.
 
 To make an existing number tunable, move it to `tune.hlsl` with its current value. `remaster.log` gives the hash of
 each compiled shader (`shader bloom_down ok (4096 bytes, 73e0…)`): the same hash before and after proves the move
 changed nothing. `python tools/check.py tune` checks the declarations.
+
+## Recipe: a rule in `effects.def`
+
+An effect that only says "this shader of the game gets this treatment" is one line of `shaders/effects.def`, not
+code. The shader is named by the hash of its bytecode, as the inspector and `trace.txt` print it.
+
+| Rule | Effect |
+|---|---|
+| `REPLACE(<pixel shader>, <file>)` | the shader is replaced by `shaders/<file>.hlsl`, compiled as `ps_2_0`; the file may include `tune.hlsl` |
+| `THIN(<pixel shader>)` | material of HD leaves and sails: its draws are tagged so that light passes through them |
+| `WIND(<vertex shader>, <uv>, <stage>)` | foliage that bends in the wind: input register of the leaf UV (`v<uv>`), stage of the leaf texture |
+
+1. Find the hash: `pick <x> <y>` on the object, or `trace.txt`.
+2. Add the line, with a comment saying what the shader draws. `bash tools/dev.sh fx` reads the file again in the
+   running game and prints the line it cannot read. `REPLACE` and `THIN` apply at once; `WIND` patches a shader when
+   the game creates it, so it applies from the next level loaded.
+3. `bash tools/dev.sh cmd rules`, then `bash tools/dev.sh log 30`: each rule with the draws it caught in the last
+   frame and since the level started. When a level ends, `remaster.log` lists the rules that caught nothing in it
+   (`rules: 3 of 21 caught nothing in Hub_A`): expected for a shader of another level, a warning for one you thought
+   was there.
+4. `python tools/check.py effects`, then a capture as for any effect.
+
+The file is compiled into the DLL (`src/rules.h`): rebuild before delivering, and the release build reads no rules
+file. Only a pure mapping belongs there. An effect that needs its own pass, a render target, vertex data or game
+memory stays a header in `src/`. A new kind of rule is a macro and its use in `src/rules.h`, a line in its parser
+and in `tools/check.py`.
+
+To move an existing table of hashes into the file, count first: `rules` gives the draws caught per frame, and with
+`[dev] stillcamera=1` and `clock 0` those counts are the same from one launch to the next. The same counts before
+and after prove the move, where two captures always differ by the moving clouds and water.
 
 ## Recipe: a new or replaced texture
 

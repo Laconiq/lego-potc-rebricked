@@ -6,7 +6,7 @@
   python tools/tune.py save             writes the tried values as the new defaults in shaders/tune.hlsl, then resets
 
 GAME=<folder>: isolated copy of the game, as for dev.sh. The values being tried live in <game>/remaster/tune.ini, which the
-game watches. Shaders compiled with the game's own (.post.hlsl, ps_<hash>.hlsl) only take a new value at the next launch.
+game watches. Wrappers compiled with the game's own shaders (.post.hlsl) only take a new value at the next launch.
 """
 import re
 import shutil

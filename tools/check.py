@@ -122,6 +122,33 @@ def tune():
     return f'{count} parameters'
 
 
+def effects():
+    """shaders/effects.def: every rule is well formed, names a shader once per kind, and its replacement file exists."""
+    import re
+    kinds = {'REPLACE': r'(\w+)', 'THIN': None, 'WIND': r'(\d+)\s*,\s*(\d+)'}
+    errors, seen = [], set()
+    for n, line in enumerate((ROOT / 'shaders/effects.def').read_text(encoding='utf-8').splitlines(), 1):
+        line = line.split('//')[0].strip()
+        if not line:
+            continue
+        m = re.fullmatch(r'([A-Z]+)\(\s*([0-9a-f]{16})\s*(?:,\s*(.*?))?\s*\)', line)
+        if not m or m[1] not in kinds:
+            errors.append(f'line {n}: expected KIND(16 lowercase hexadecimal digits, ...) with KIND in {", ".join(kinds)}')
+            continue
+        kind, shader, rest = m.groups()
+        args = re.fullmatch(kinds[kind], rest or '') if kinds[kind] else (not rest)
+        if not args:
+            errors.append(f'line {n}: wrong arguments for {kind}')
+        elif kind == 'REPLACE' and not (ROOT / f'shaders/{rest}.hlsl').is_file():
+            errors.append(f'line {n}: shaders/{rest}.hlsl does not exist')
+        if (kind, shader) in seen:
+            errors.append(f'line {n}: {kind} {shader} appears twice')
+        seen.add((kind, shader))
+    errors += [f'{p.name}: a replaced shader is now a REPLACE rule of shaders/effects.def' for p in (ROOT / 'shaders').glob('ps_*.hlsl')]
+    assert not errors, '\n'.join(errors)
+    return f'{len(seen)} rules'
+
+
 # --- tools that run without the game
 
 def pack():
@@ -170,7 +197,7 @@ def ui():
     return run(r'tools\test_ui.bat')
 
 
-CHECKS = [('tracked', tracked, False), ('symbols', symbols, False), ('settings', settings, False), ('tune', tune, False),
+CHECKS = [('tracked', tracked, False), ('symbols', symbols, False), ('settings', settings, False), ('tune', tune, False), ('effects', effects, False),
           ('build', build, True), ('texts', texts_test, True), ('costumes', costumes, True), ('saves', saves, True),
           ('pads', pads, True), ('ui', ui, True), ('pack', pack, False)]  # ui prepares build/ui, pack counts it
 
