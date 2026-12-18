@@ -92,7 +92,8 @@ float3 EnvDir(float3 n, float3 v) { float3 r = reflect(-v, n); return mEnv0.xyz 
 // seabed coordinates so the pattern stays put when the camera moves.
 float Caustic(float2 p, float t)
 {
-	p += 0.17 * sin(p.yx * 2.8 + float2(t, -t)) + 0.065 * sin(p * 4.3 - t);
+	float2 swell = sin(p.yx * 1.65 + float2(t, -t * 0.81));
+	p += 0.29 * swell + 0.095 * sin(p.yx * 4.3 + swell - t);
 	float2 i = floor(p), f = frac(p);
 	float first = 4, second = 4;
 	[unroll] for (int y = -1; y <= 1; y++) [unroll] for (int x = -1; x <= 1; x++)
@@ -107,7 +108,12 @@ float Caustic(float2 p, float t)
 		first = min(first, d);
 	}
 	float gap = sqrt(second) - sqrt(first);
-	return (1 - smoothstep(0, 0.16, gap)) * smoothstep(0.06, 0.50, first);
+	// Fine bright filaments sit inside a softer band. Leave a little
+	// less light in the gaps as the waves focus it onto their edges.
+	float band = 1 - smoothstep(0, 0.26, gap);
+	float core = 1 - smoothstep(0, 0.095, gap);
+	float focus = smoothstep(0.04, 0.42, first) * (1 + 0.42 * swell.x * swell.y);
+	return (0.48 * band + 0.82 * core) * focus - 0.13;
 }
 
 float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 v2 : TEXCOORD2_centroid, float4 v3 : TEXCOORD3_centroid,
@@ -208,9 +214,11 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	float3 N = normalize(N0 + bend);
 	float3 Nr = normalize(N0 + bend * 0.67);	// calmer, for readable reflections
 
-	// Project the bend through the water column. Limit the displacement so
-	// submerged studs and fish keep their silhouettes.
-	float2 off = (N - N0).xy * float2(1, -1) / gInv.xy * min(0.014, 0.042 * thick / z0);
+	// Project the change in refraction relative to still water. Limit the
+	// travel so the bottom ripples without pulling apart submerged studs.
+	float3 ray = refract(-V, Nr, 0.75) - refract(-V, N0, 0.75);
+	float2 off = (ray.xy + V.xy * ray.z / max(0.2, -V.z)) * float2(0.5, -0.5) / gInv.xy;
+	off *= min(0.14, 0.80 * thick / z0) / (1 + 7 * length(off));
 	float2 ruv = saturate(uv + off); float z1 = Z(ruv);
 	if (z1 < P.z || dot(P - EyePos(ruv, z1), gUp.xyz) < 0) { ruv = uv; z1 = z0; }
 	float3 Q = EyePos(ruv, min(z1, 400));
@@ -220,12 +228,12 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 
 	float depthV = max(0, dot(P - Q, gUp.xyz) + rise);
 	float day = Day();
-	float ca = oB.y * day * smoothstep(0.02, 0.22, depthV) * exp(-depthV * 0.58) * (1 - smoothstep(5, 13, P.z));
+	float ca = oB.y * day * smoothstep(0.02, 0.19, depthV) * exp(-depthV * 0.52) * (1 - smoothstep(6, 15, P.z));
 	[branch] if (ca > 0.001)
 	{
 		float2 sunXZ = float2(dot(gSun.xyz, gAxX.xyz), dot(gSun.xyz, gAxZ.xyz));
-		ca *= Caustic((World(Q).xz - depthV * sunXZ * 0.75) * 5.3, time * 0.85);
-		floorC += ca * gSunC.rgb * (floorC * 0.60 + float3(0.015, 0.035, 0.04));
+		ca *= Caustic((World(Q).xz - depthV * sunXZ * 0.75) * 4.0, time * 0.82);
+		floorC += gSunC.rgb * (ca * floorC + max(0, ca) * float3(0.025, 0.055, 0.06));
 	}
 
 #if defined(IN_TEXCOORD5) && defined(R_fs_fog_color2)

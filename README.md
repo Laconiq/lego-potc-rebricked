@@ -78,7 +78,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
   flickering lantern light and glossy LEGO plastic.
 - **Living skies** with billowing clouds, slower wisps high above them and shifting reflections at sea.
 - **Atmosphere**: dust catches the light in the forge, leaves drift through the jungle and fireflies glow in the marsh.
-- **Clear water** reveals fish and submerged studs. Waves break along the shore and sunlight glitters farther out.
+- **Clear water** reveals fish and submerged studs. Ripples bend the view of the seabed and focus sunlight into
+  shifting lines on the sand. Waves break along the shore and sunlight glitters farther out.
   Below the surface, moving light plays across the seabed and swimmers, and distant colors fade.
 - The **optional HD texture pack** adds detail to minifigures, hats, animals, pirate equipment, the Dead Man's Chest,
   furniture, instruments, scenery, skies and clouds, flames and smoke, sails, ship timbers and the interface.
