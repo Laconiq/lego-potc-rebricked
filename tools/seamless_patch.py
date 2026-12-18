@@ -9,6 +9,8 @@ Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
   ramp is gentle: the player could not climb it from A's side;
 - hub_a_tech_cam_nxg.gsc and hub_a_tech.txt: the camera rails ("socks") of B and C join A's, numbered from 21 and 41,
   with their settings, since the game keeps one camera scene per level;
+- B is lowered by 0.14 (B_LIFT): it was built 0.12-0.16 higher than A and C. Here its ground collision and camera
+  rails; its drawing in the mod (src/seamless.h, lift);
 - hub_a_tech.giz: the doors to B and C (and their Freeplay twins) are moved 1000 units away, so walking through the
   gate or the path no longer loads another level.
 """
@@ -70,8 +72,42 @@ def move_vertices(dno, moves, near=0.01):
     return bytes(b)
 
 
+# B was built 0.12 (near A's pier) to 0.16 (at the cut) higher than A and C (tools/ground_offset.py): B goes down by 0.14.
+B_LIFT = -0.14
+
+
+def lift_ground(dno, dy):
+    """The ground collision moved by dy: its vertices and the boxes of faces (min and max) after them."""
+    b = bytearray(dno)
+    at, n = ground(dno)
+    nb, nf = struct.unpack_from('>II', b, at - 16)
+    for i in range(n):
+        struct.pack_into('>f', b, at + i * 12 + 4, struct.unpack_from('>f', b, at + i * 12 + 4)[0] + dy)
+    boxes = at + n * 12 + nf * 10
+    for i in range(nb):
+        for k in (4, 20):  # y of the min corner, y of the max corner
+            o = boxes + i * 32 + k
+            struct.pack_into('>f', b, o, struct.unpack_from('>f', b, o)[0] + dy)
+    return bytes(b)
+
+
+def lift_cam(gsc, dy):
+    """A camera scene with every spline point moved by dy."""
+    b = bytearray(gsc)
+    _, l, h, end = splines(gsc)
+    o = h + 24
+    for _ in range(struct.unpack_from('>I', b, h + 20)[0]):
+        n = struct.unpack_from('>I', b, o + 4)[0]
+        for j in range(n):
+            q = o + 8 + j * 12 + 4
+            struct.pack_into('>f', b, q, struct.unpack_from('>f', b, q)[0] + dy)
+        o += 8 + n * 12
+    return bytes(b)
+
+
 # C's ground meets A's floor (y 0.43) at the gate with a 45 degree ramp (0.52 to 0.60 over 5 cm); its foot moves to x 3.0.
-C_RAMP = [((3.239, 0.520, -4.064), (3.0, 0.49, -4.064)), ((3.266, 0.519, -3.606), (3.0, 0.49, -3.606))]
+C_RAMP = [((3.239, 0.520, -4.064), (3.0, 0.49, -4.064)), ((3.266, 0.519, -3.606), (3.0, 0.49, -3.606)),
+          ((3.309, 0.494, -3.197), (3.0, 0.49, -3.197))]  # the north side of the gate: a second ramp, 0.49 to 0.60 over 12 cm
 
 def splines(gsc):
     """(names, [(name, points bytes)], start, end) of a camera scene: its LBTN name table and its HGXT splines.
@@ -165,9 +201,10 @@ def build():
         'levels/levels.txt': levels_txt(dat.load('levels/levels.txt')),
         'levels/hub/hub_a/tech/hub_a_tech.led': led.add_scenes(dat.load('levels/hub/hub_a/tech/hub_a_tech.led'), scenes()),
         'levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc': merge_cams(dat.load('levels/hub/hub_a/tech/hub_a_tech_cam_nxg.gsc'), [
-            (dat.load('levels/hub/hub_b/tech/hub_b_tech_cam_nxg.gsc'), 20), (dat.load('levels/hub/hub_c/tech/hub_c_tech_cam_nxg.gsc'), 40)]),
+            (lift_cam(dat.load('levels/hub/hub_b/tech/hub_b_tech_cam_nxg.gsc'), B_LIFT), 20), (dat.load('levels/hub/hub_c/tech/hub_c_tech_cam_nxg.gsc'), 40)]),
         'levels/hub/hub_a/tech/hub_a_tech.txt': merge_socks(dat.load('levels/hub/hub_a/tech/hub_a_tech.txt'), [
             (dat.load('levels/hub/hub_b/tech/hub_b_tech.txt'), 20), (dat.load('levels/hub/hub_c/tech/hub_c_tech.txt'), 40)]),
+        'levels/hub/hub_b/tech/hub_b_tech_terr.dno': lift_ground(dat.load('levels/hub/hub_b/tech/hub_b_tech_terr.dno'), B_LIFT),
         'levels/hub/hub_c/tech/hub_c_tech_terr.dno': move_vertices(dat.load('levels/hub/hub_c/tech/hub_c_tech_terr.dno'), C_RAMP),
         'levels/hub/hub_a/tech/hub_a_tech.giz': close_doors(dat.load('levels/hub/hub_a/tech/hub_a_tech.giz'))[0],
     }

@@ -225,9 +225,30 @@ same ground in B's and C's collision (each zone holds rough copies of its neighb
 
 The other way round agrees: A's flat copy of B's plaza is at y 0.43 where B's real plaza is at 0.55-0.60. All three
 zones share the sea level (`seacut_y` / `sealevel_y` -0.1671 in each `hub_x.txt`), so the frame is common and the
-difference is in B: **B is about 0.12 too high**. The fix is to lower everything of B by that amount: its ground
+difference is in B: **B is about 0.12-0.16 too high** (0.12 near A's pier, 0.16 on the cut line). B goes down by 0.14. The fix is to lower everything of B by that amount: its ground
 collision and camera rails in the data, its geometry where it is drawn (the scene file holds no simple table of
 instance matrices: only ~650 4x4 matrices in `hub_b_nxg.gsc` against 1147 instances in memory).
+
+How B is lowered:
+
+- **Ground and rails, in the data** (`seamless_patch.py`, `B_LIFT = -0.14`): `lift_ground()` moves the vertices of
+  `hub_b_tech_terr.dno` and the y of both corners of its face boxes (after the faces: `nb` boxes of 32 bytes; what
+  follows them is per-face bytes, not coordinates); `lift_cam()` moves B's camera rails before they are merged.
+- **Drawing, in the mod** (`src/seamless.h`, `lift`): the world matrix is in vertex shader registers c48-c51, rows, with
+  the translation in the last row. For a draw of B's scene or B's tech scene (tagged 101 and 211 when their file is
+  read), its y goes down by 0.14 for the draw and is put back after (`Seam::Done`). `seam lift <zone> <dy>` changes it
+  live, for the drawing only.
+- Not lowered yet: the collision of B's dyno objects (`hub_b_tech.dno`), which are drawn lowered.
+
+Choosing the value by eye at the gate (`seam lift`): seen from A, the light-blue line along the cut gets thinner as B
+goes down and is gone at -0.16; seen from B, it is thinnest at -0.12 and widens below. No single offset closes it from
+both sides: the two grounds are not parallel at the cut. **Overlap** closes it: each zone is drawn 0.15 past the cut
+(`overlap` in `src/seamless.h`, `seam overlap <d>`), so the higher surface covers the gap. At 0.30 too much of A's copy
+of B's plaza shows in B. The partitions of A between themselves stay exact (no double drawing).
+
+Checked by walking A to B to A (ground y 0.44, 0.45, 0.51, 0.55: no step) and through C's gate both ways. C's ground
+had a second steep ramp on the gate's north side (0.49 to 0.60 over 12 cm), softened like the first (`C_RAMP`). In
+C's narrow gate the open leaves of the golden gate collide: walking along a pillar, the player stops against a leaf.
 
 ## What a level looks up
 

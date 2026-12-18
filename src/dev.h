@@ -140,7 +140,7 @@ namespace Wind { template<class Draw> static HRESULT Apply(Dev *, Draw); }
 static HRESULT DrawFigure(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
 template<class F> static HRESULT ThinSurface(Dev *, F);
 #ifndef RELEASE
-namespace Seam { static int Passes(Dev *); static void Pass(Dev *, int); static void Rebind(Dev *); }
+namespace Seam { static int Passes(Dev *); static void Pass(Dev *, int); static void Rebind(Dev *); static void Done(Dev *); }
 #endif
 static HRESULT DrawIndexed(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n);
 static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) {
@@ -150,7 +150,7 @@ static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m
     DWORD before; d->GetRenderState(D3DRS_CLIPPLANEENABLE, &before);
     HRESULT hr = S_OK;
     for (int i = 0; i < passes; i++) { Seam::Pass(d, i); hr = DrawIndexed(d, t, b, m, v, s, n); }
-    d->SetRenderState(D3DRS_CLIPPLANEENABLE, before); Seam::Rebind(d);
+    d->SetRenderState(D3DRS_CLIPPLANEENABLE, before); Seam::Done(d); Seam::Rebind(d);
     return hr;
 #else
     return DrawIndexed(d, t, b, m, v, s, n);
