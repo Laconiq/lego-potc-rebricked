@@ -6,6 +6,7 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Image
 
+- **Cobblestones** in the harbor and Port Royal show worn edges, stone chips and moss in the joints with the HD pack.
 - **19 HD portraits** in the HUD and character menus now show the stitches on Jack's hat, Barbossa's buckle,
   Blackbeard's braid rings and hat trim, Davy Jones's shells and the soldiers' cockades.
 - **The Black Pearl’s hull** in the HD pack shows the grain of tarred oak, with salt marks along the worn edges.

@@ -290,11 +290,11 @@ unchanged. The photo model refines colors with a 16-pixel margin taken from the 
 interpolated separately. The Direct3D test also checks the format, the level count and the expected pixels of the first
 reduced level.
 
-#### Ship timbers
+The cobblestones, the Interceptor's deck and mast, and the Black Pearl's hull use approved color textures from
+`assets/scenery/` at every mip level. This keeps the stone chips, iron nails and wood grain visible at gameplay
+distance. The pack check verifies each complete DDS by SHA-256.
 
-The Interceptor's deck and mast and the Black Pearl's hull use approved color textures from `assets/scenery/` at every
-mip level. This keeps the iron nails, worn joints and grain visible at gameplay distance. The pack check verifies
-each complete DDS by SHA-256.
+#### Ship timbers
 
 On selected ship timbers, the generator follows the grain to pick out fibers and worn edges. It uses the same detail
 to adjust the normal map at its own resolution. Salt lightens the edges of exposed planks. The Pearl's hold shares a
