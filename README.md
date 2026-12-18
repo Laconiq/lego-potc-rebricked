@@ -284,7 +284,7 @@ fades under cool moonlight and respects cast shadows. Opacity, silhouettes and d
 
 ### HD pack scenery
 
-`tools/scenery.py` selects 81 surface pairs and the seabed textures below. Scenes that use the same texture blocks
+`tools/scenery.py` selects 82 surface pairs and the seabed textures below. Scenes that use the same texture blocks
 benefit automatically. Generation for scenery and sails uses the same dependencies as the PNGs, with a DXT1 and
 DXT5 DDS encoder (tested with Pillow 12.1.1).
 
@@ -294,9 +294,10 @@ interpolated separately. The Direct3D test also checks the format, the level cou
 reduced level.
 
 Selected surfaces use approved color textures from `assets/scenery/` at every mip level. These include the harbor
-piers and dirt paths, the walls of Port Royal's forge, Tortuga's plaster, the cobblestones, the Interceptor's deck
-and mast, and the Black Pearl's hull. This keeps flaking paint, stone chips, iron nails and wood grain visible at gameplay
-distance. The pack check verifies each complete DDS by SHA-256.
+piers and dirt paths, the walls of Port Royal's forge, Tortuga's plaster and tavern floor, the cobblestones,
+the rocks at Whitecap Bay, the Interceptor's deck and mast, and the Black Pearl's hull. This keeps flaking paint,
+stone chips, iron nails and wood grain visible at gameplay distance. The pack check verifies each complete DDS
+by SHA-256.
 
 #### Ship timbers
 

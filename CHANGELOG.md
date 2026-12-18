@@ -6,6 +6,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Image
 
+- **Whitecap Bay’s rocks** in the HD pack show fine cracks and patches of moss along the cliffs and shoreline.
+- **Tortuga’s tavern floor** in the HD pack shows chipped stone tiles, scuff marks and rings left by mugs.
 - **The harbor paths** in the HD pack show dry leaves, small stones and shell fragments in the packed earth.
 - **The harbor piers** in the HD pack have sun-bleached planks, steps and mooring posts with flecks of faded
   blue-green paint.
@@ -203,7 +205,7 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   in cutscenes.
 - **Printed outfits**: on 83 outfits of the HD pack, jackets, shirts and uniforms now continue onto the hips and legs, which
   used to be plain.
-- **HD scenery**: the pack doubles the resolution of 76 surfaces and their relief. Up close, wood grain, stone joints and
+- **HD scenery** doubles the resolution of 82 surfaces and their relief. Up close, wood grain, stone joints and
   ground texture are sharper.
 
 ### Wide screens and windowed mode

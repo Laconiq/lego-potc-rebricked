@@ -85,8 +85,18 @@ def dds_cases(out, supplement, lines):
             import scenery
             assert hashlib.sha256(data).hexdigest() == APPROVED_SCENERY[file]
             name = file.removeprefix('scenery-').rsplit('-', 1)[0]
-            scene = next(s for s, pairs in scenery.SURFACES.items() if any(color == name for color, _ in pairs))
-            blocks = scenery.textures(scene, {name})[name][128:128+size]
+            # A name can refer to different source textures, even within one level.
+            for scene, pairs in scenery.SURFACES.items():
+                if not any(color == name for color, _ in pairs):
+                    continue
+                raw = scenery.textures(scene, {name})[name]
+                if struct.unpack_from('<II', raw, 12) != (h, w) or raw[84:88] != fmt.encode():
+                    continue
+                blocks = raw[128:128+size]
+                if hashlib.sha256(blocks).hexdigest() == sha:
+                    break
+            else:
+                raise AssertionError(f'No matching PC texture for {file}')
         assert hashlib.sha256(blocks).hexdigest() == sha
         if supplement.name == 'sails.txt':
             # Decode both levels independently, including one-bit BC1 tears.

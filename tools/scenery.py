@@ -57,6 +57,10 @@ SURFACES = {
         ('sn_tortugabarfloor_diff', 'sn_tortugabarfloor_norm'),
         ('sn_crate_diff', 'sn_crate_norm'),
     ),
+    # The tavern interior has its own 512 px floor color and shares the street's normal map.
+    '1-2tortuga_b': (
+        ('sn_tortugabarfloor_diff', 'sn_tortugabarfloor_norm'),
+    ),
     '3-3dutchmanescape_c': (
         ('ai_woodbeam02_diff', 'ai_woodbeam02_norm'),
         ('ai_plankgreen01_diff', 'ai_plankgreen01_norm'),
