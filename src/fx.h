@@ -156,6 +156,7 @@ static IUnknown *Fx(Dev *d, const char *name, const char *profile) {
         if (SUCCEEDED(hr) && b) {
             if (profile[0] == 'v') d->CreateVertexShader((const DWORD *)b->GetBufferPointer(), (IDirect3DVertexShader9 **)&r);
             else o_CreatePS(d, (const DWORD *)b->GetBufferPointer(), (IDirect3DPixelShader9 **)&r);
+            if (g_dump) WriteAll(g_root + "dump\\fx_" + name + ".cso", b->GetBufferPointer(), b->GetBufferSize());  // to disassemble: fxc /dumpbin
             Log("shader %s ok (%lu bytes, %s)", name, b->GetBufferSize(), Hex(Hash(b->GetBufferPointer(), b->GetBufferSize())).c_str());
         } else Log("shader %s ERROR: %s", name, e ? (const char *)e->GetBufferPointer() : "?");
         if (b) b->Release(); if (e) e->Release();

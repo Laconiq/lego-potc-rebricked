@@ -115,9 +115,26 @@ those named by a `REPLACE` rule included. A wrapper compiled with the game's own
 value at the next launch.
 After `tune save`, capture with `tools/ab.sh` and commit `shaders/tune.hlsl`.
 
-To make an existing number tunable, move it to `tune.hlsl` with its current value. `remaster.log` gives the hash of
-each compiled shader (`shader bloom_down ok (4096 bytes, 73e0…)`): the same hash before and after proves the move
-changed nothing. `python tools/check.py tune` checks the declarations.
+The C++ reads the same lines as `Tuned::<name>` (`Tuned::wind_strength` in `src/wind.h`): a constant in the release
+build, a value that follows `tune` in a development build.
+
+What is live: our own passes, the water and sea shaders, the shaders named by a `REPLACE` rule, and `Tuned::`
+values. The wrapper of the game's shaders (`fragmentProgram.post.hlsl`) is not: it would mean compiling every
+variant of the game again, and it only holds two clamps. The lighting itself is `sun.hlsl`, one of our passes.
+
+To make an existing number tunable, move it to `tune.hlsl` with its current value, then prove the move changed
+nothing. `remaster.log` gives the hash of each compiled shader (`shader bloom_down ok (4096 bytes, 73e0…)`): the
+same hash before and after is the proof when the number was already a named constant. A literal that becomes a
+named constant makes the compiler store its constants in another order, and the hash changes although the
+computation does not. Then start the game with `dump=1`, keep `remaster/dump/fx_<name>.cso` before and after, and
+compare them:
+
+```bash
+python tools/shader_diff.py before/fx_sun.cso after/fx_sun.cso   # exit 0: same instructions
+```
+
+When instructions differ, the compiler arranged the computation differently: judge the lines it prints, or leave
+that number where it is. `python tools/check.py tune` checks the declarations.
 
 ## Recipe: a rule in `effects.def`
 

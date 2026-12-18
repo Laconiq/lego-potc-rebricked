@@ -75,6 +75,25 @@ static size_t CodeSize(const DWORD *p) {  // length of a D3D9 bytecode, up to th
     return (i + 1) * 4;
 }
 
+// Values of shaders\tune.hlsl read by the C++: Tuned::<name>. Constants in the release build; a development build
+// changes them with the shaders (tune.h).
+namespace Tuned {
+#ifdef RELEASE
+#define TUNE(name, value, lo, hi, step) static const float name = (float)(value);
+#include "../shaders/tune.hlsl"
+#else
+#define TUNE(name, value, lo, hi, step) static float name = (float)(value);
+#include "../shaders/tune.hlsl"
+#undef TUNE
+#undef TUNE_READ
+#define TUNE(name, value, lo, hi, step) {#name, &name, (float)(value), (float)(lo), (float)(hi)},
+static const struct { const char *name; float *at, def, lo, hi; } all[] = {
+#include "../shaders/tune.hlsl"
+};
+#endif
+#undef TUNE
+#undef TUNE_READ
+}  // namespace Tuned
 // ---------------------------------------------------------------- compilation
 #ifndef RELEASE
 namespace Tune {  // tune.h: values being tried replace the defaults of tune.hlsl

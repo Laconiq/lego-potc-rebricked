@@ -16,6 +16,9 @@ static FILETIME Stamp() {
     WIN32_FILE_ATTRIBUTE_DATA a{};
     return GetFileAttributesExA(Path().c_str(), GetFileExInfoStandard, &a) ? a.ftLastWriteTime : FILETIME{};
 }
+static void Push() {  // the values the C++ reads
+    for (auto &t : Tuned::all) { auto v = tried.find(t.name); *t.at = v == tried.end() ? t.def : min(t.hi, max(t.lo, v->second)); }
+}
 static void Load() {
     loaded = true; stamp = Stamp(); tried.clear();
     Blob b; if (!ReadAll(Path(), b)) return;
@@ -64,6 +67,7 @@ static void Report() {
 static void Reload() {  // compiled again when next used, in this frame or the next
     unsigned n = 0;
     for (auto &name : readers) { auto fx = g_fx.find(name); if (fx != g_fx.end()) { if (fx->second) fx->second->Release(); g_fx.erase(fx); n++; } }
+    Push();
     Rules::rebind = true;  // a replacement shader of effects.def may read a parameter too
     Log("tune: %u values tried, %u shaders to compile again", (unsigned)tried.size(), n);
 }

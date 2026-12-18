@@ -70,7 +70,7 @@ static void Frame(int setting, int parting) {
     double time = Ticks() * .001;
     phase = (float)fmod(time * .31, 1.);
     gust = (float)fmod(time * .73, 1.);
-    strength = setting * .0028f;
+    strength = setting * Tuned::wind_strength;
     static const float level[] = {0, .6f, 1, 1.5f};
     amount = push * level[parting];
     if (Ui::hasFoliage) Walk();

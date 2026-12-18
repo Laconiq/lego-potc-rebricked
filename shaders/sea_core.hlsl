@@ -64,7 +64,7 @@ Out main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 
 	float2 a = Wave(v4.xy) * mSurf.x, b = (tex2D(sSurf2, v4.zw).xy * 2 - 1) * mSurf2.x;
 	float2 fine = Wave(v4.yx * 3.1 + time * float2(0.017, 0.023));
 	float2 swell = Wave(v4.yx * 0.21 + time * float2(0.004, -0.003)), swell2 = Wave(v4.xy * 0.063 - time * float2(0.0015, 0.002));
-	float2 w = (a + b) * 0.65 + (fine * 0.35 * (1 - far_) + swell * 0.70 + swell2 * 0.45) * mSurf.x;
+	float2 w = (a + b) * 0.65 + (fine * sea_ripple * (1 - far_) + swell * sea_swell + swell2 * sea_swell_wide) * mSurf.x;
 	float3 N = normalize(N0 + T * w.x + B * w.y);
 	float3 Nr = normalize(N0 + (T * w.x + B * w.y) * lerp(0.8, 0.45, far_));	// calmer in the distance: no crawling
 
@@ -86,17 +86,17 @@ Out main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, float4 
 
 	// Light path of the sun or the moon. Its wide glow stays low: the reflected sky already holds the halo around them.
 	float3 L = -normalize(gSun.xyz), H = normalize(L + V); float nh = saturate(dot(N, H));
-	c += gSunC.rgb * (pow(nh, 240) * 1.5 + pow(nh, 36) * 0.12) * saturate(dot(N0, L) * 4) * (0.10 + F) * oB.x;
+	c += gSunC.rgb * (pow(nh, 240) * sea_glint + pow(nh, 36) * 0.12) * saturate(dot(N0, L) * 4) * (0.10 + F) * oB.x;
 	// Light passing through the crests
 	float crest = saturate(dot(w, w) * 1.4 / max(mSurf.x * mSurf.x, 0.01));
-	c += body * gSunC.rgb * crest * 0.35;
+	c += body * gSunC.rgb * crest * sea_crest_light;
 
 	// Lace foam on the highest waves
 	float2 wp = World(P).xz + w * 0.05;
 	float lace = Cells(wp * 2.3, time * 0.5) * 0.8 + Cells(wp * 6.1 + 7, time * 0.8) * 0.45;
 	float foam = smoothstep(0.05, 0.35, lace - 0.55) * smoothstep(0.55, 1.0, crest) * saturate(1.3 - P.z * 0.02) * oB.z;
 	float3 lit = dot(gSunC.rgb, 0.3333) * 0.35 + dot(sky, 0.3333) * 0.6;
-	c = lerp(c, lit, saturate(foam * 0.45));
+	c = lerp(c, lit, saturate(foam * sea_foam));
 
 	Out o;
 #ifdef R_fs_fog_color2

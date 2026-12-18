@@ -29,6 +29,7 @@ def problems():
     """What is wrong in shaders/tune.hlsl, for tools/check.py: empty when every line is usable."""
     text, errors, seen = SOURCE.read_text(encoding='utf-8'), [], set()
     shaders = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for p in sorted(SOURCE.parent.glob('*.hlsl')) if p != SOURCE)
+    code = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for p in sorted((ROOT / 'src').glob('*.h')))
     for n, line in enumerate(text.splitlines(), 1):
         if not line.startswith('TUNE('):
             continue
@@ -42,8 +43,8 @@ def problems():
         seen.add(name)
         if not lo <= default <= hi or step <= 0:
             errors.append(f'line {n}: {name} needs minimum <= default <= maximum and a step above 0')
-        if not re.search(rf'\b{name}\b', shaders):
-            errors.append(f'line {n}: {name} is used by no shader')
+        if not re.search(rf'\b{name}\b', shaders) and f'Tuned::{name}' not in code:
+            errors.append(f'line {n}: {name} is used by no shader and no Tuned::{name} in src/')
     return errors, len(seen)
 
 

@@ -280,7 +280,7 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 	// daylight, with stronger red absorption as the light path grows.
 	float path = lerp(max(0, len + rise / max(0.15, dot(V, gUp.xyz))), depthV * 2.2, 0.6);
 	float3 absorb = exp(-path * lerp(float3(1.15, 0.36, 0.30), float3(0.45, 0.135, 0.105), day));
-	deep *= min(1, 0.27 / max(dot(deep, 0.3333), 0.001));		// never milky, whatever the level's hue
+	deep *= min(1, water_clarity / max(dot(deep, 0.3333), 0.001));		// never milky, whatever the level's hue
 	float3 body = lerp(deep, floorC, absorb * (1 - mTint.a * 0.12 * saturate(path)));
 #ifdef POND
 	// Silt and floating leaves of the level, as opaque as in the game. They hide the bottom and dull the reflection.
@@ -302,7 +302,7 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 #endif
 	// Light scattered in the waves facing the sun
 	float3 L = -normalize(gSun.xyz);
-	body += deep * gSunC.rgb * pow(saturate(dot(V, -L) * 0.5 + 0.5), 3) * saturate(dot(N - N0, V) * 2 + 0.2) * 0.6;
+	body += deep * gSunC.rgb * pow(saturate(dot(V, -L) * 0.5 + 0.5), 3) * saturate(dot(N - N0, V) * 2 + 0.2) * water_scatter;
 
 	// Reflection: scenery visible on screen, otherwise the level's sky
 	float3 R = reflect(-V, Nr);
@@ -364,7 +364,7 @@ float4 main(float4 v0 : TEXCOORD0_centroid, float4 v1 : TEXCOORD1_centroid, floa
 
 	// Sun glitter
 	float3 H = normalize(L + V); float nh = saturate(dot(N, H));
-	float spec = pow(nh, 420) * 9.0 + pow(nh, 60) * 0.35;
+	float spec = pow(nh, 420) * water_glitter + pow(nh, 60) * water_glitter_wide;
 	c += gSunC.rgb * spec * saturate(dot(N0, L) * 4) * (0.15 + F);
 
 	// A thin contact line on steep sides, a moving wash on sloping sand.

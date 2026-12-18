@@ -4,6 +4,7 @@ float4 gAxZ : register(c221);	// Z axis; w = y translation
 float4 gSun : register(c222);	// sun direction; w = z translation
 float4 gSunC : register(c223);
 #include "cloud_layers.hlsl"
+#include "tune.hlsl"	// water_*, sea_*
 float3 CloudReflection(float3 sky, float3 direction)
 {
 	// Ripples blur the edges. Keep the two largest scales at the
