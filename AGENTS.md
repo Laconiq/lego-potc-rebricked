@@ -41,6 +41,14 @@ Keep proposals in `captures/` until selected. For every new or revised model pri
 before/after angles with `tools/print_game.py` in the dedicated worktree before rebuilding the gallery.
 Verify both angles visually. Distinguish the Port Royal test rig from the original gameplay or cutscene.
 
+## Character portraits
+
+Use [portrait-sync](.claude/skills/portrait-sync/SKILL.md) whenever a character model, print, face,
+hair, headgear or outfit changes, including changes made through a generator. Check every shared variant
+and alias. Update visible details in the HUD and selection portraits in the same change. Record why a
+change outside the frame needs no update. Open the local comparison for Bastien and wait for approval
+before accepting artwork or merging. The shared Stop hook checks the worktree and commits since session start.
+
 ## Branches
 
 - `dev`: the working branch. Commits go straight there, without a PR.

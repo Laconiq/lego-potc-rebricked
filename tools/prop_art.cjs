@@ -34,6 +34,7 @@ async function build() {
             }, svg)
             fs.writeFileSync(path.join(dest, name), Buffer.from(png, 'base64'))
         }
+        require('./portraits.cjs').build(path.join(source, model), dest)
     } finally {
         await browser.close()
     }

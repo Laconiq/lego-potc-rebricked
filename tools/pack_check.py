@@ -11,6 +11,8 @@ import json
 import sys
 from pathlib import Path
 
+from portrait_check import check_portraits
+
 ROOT = Path(__file__).resolve().parents[1]
 
 # index.txt: distinct textures per file name prefix (tools/ui_hd.py, then tools/ui_pack.py).
@@ -53,6 +55,8 @@ def check(ui):
             want, got = INDEX.get(group, 0), counts.get(group, 0)
             if want != got:
                 errors.append(f'index.txt: {got} {group} textures, {want} expected')
+        if not check_portraits(ui).issubset(listed):
+            errors.append('index.txt: approved portrait missing')
         # The pad pictures have a DualSense twin (ui_pack.replacements).
         for row in index:
             twin = ui / ('dual-' + row[4])

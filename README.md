@@ -84,7 +84,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
   Below the surface, moving light plays across the seabed and swimmers, and distant colors fade.
 - The **optional HD texture pack** adds detail to minifigures, hats, animals, pirate equipment, the Dead Man's Chest,
   furniture, instruments, scenery, skies and clouds, flames and smoke, sails, ship timbers and the interface.
-  Plants sway and part around characters.
+  Character portraits show the new hat and beard details. Plants sway and part around characters.
 - **New printing on 83 outfits**, with the HD pack: jackets, shirts and uniforms continue onto the hips and legs, plain in the
   original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
@@ -194,6 +194,9 @@ if loading fails, the game keeps the originals. The log `remaster/remaster.log` 
 ### Animal, prop and minifigure prints
 
 On the build machine, install Node.js, Edge and Playwright (`npm install --prefix build --no-save playwright`).
+For portrait prints, install `npm install --prefix build/portraits --no-save pngjs@7.0.0`.
+The prop renderer also applies the [approved portrait layouts](.claude/skills/portrait-sync/SKILL.md)
+to the HD batch. The pack checks the source plates and output hashes. Keep local proposals in `captures/portraits/`.
 Refresh an existing batch with `python -B tools/ui_hd.py --missing`. The prop renderer uses the SVGs in
 `assets/props/`, the original compass face and four HD icons to prepare the prints in `extracted/ui/<model>/prints/`.
 For a custom batch, pass the model name to `node tools/prop_art.cjs <model>` and `--model <model>` to both pack scripts.

@@ -1,0 +1,157 @@
+{
+  "portraits-jacksparrow_captain.png": {
+    "revision": "6bda0dc13d54cf1ebd2858827af1ecc66b875006cf0eb0e3abc1444e4206e73e",
+    "base": "d37a4b11632efbd8ec87d6afc956cdea7dd7472570d927349eb8ccbacf8d4a6c",
+    "inputs": {
+      "assets/hats/sparrow.png": "8b0821838349f95054dfcb99ca0d28d647a030a5e4f0234ca2a95b77f9e54ac7"
+    },
+    "png": "611054fd4714eaf285213438470e20f92ee3fb1e78eb31e6e60a07d9a83272fe"
+  },
+  "portraits-jacksparrow_illusion1.png": {
+    "revision": "a708cd46fa81ce48659c4f16d24e78f98161218097d69a4522b0918cd847af98",
+    "base": "5021b3d6efd6b7b51f12033b7d3bb6224511d108b846585b607d06555b4bbcda",
+    "inputs": {
+      "assets/hats/sparrow.png": "8b0821838349f95054dfcb99ca0d28d647a030a5e4f0234ca2a95b77f9e54ac7"
+    },
+    "png": "29f89d800dbdfa93a1875070e88d7d2a5586cd87cc6b0b33656951b2fad895eb"
+  },
+  "portraits-jacksparrow_illusion2.png": {
+    "revision": "60b11eeff9d147f9c9b6e325f17e06c069a5142510a87171b109ac65d7fd5494",
+    "base": "b12556d9658cf341bbfa2f4c0c90d70262228cc02adad312a2ce7c3958eebad1",
+    "inputs": {
+      "assets/hats/sparrow.png": "8b0821838349f95054dfcb99ca0d28d647a030a5e4f0234ca2a95b77f9e54ac7"
+    },
+    "png": "b0e5e9d2f6759fcbdd6addd6d5811ff5a1184b52ebd67233d30ed33b26fe23ca"
+  },
+  "portraits-jacksparrow_illusion4.png": {
+    "revision": "591009733b456411125b4674b8ee0394f5d9cdfaec9f3db4bf3eded27e6a1b27",
+    "base": "a53a310385252cc6c988d77040cd65e7010978f74df5eee1c2c47b5f0a28758a",
+    "inputs": {
+      "assets/hats/sparrow.png": "8b0821838349f95054dfcb99ca0d28d647a030a5e4f0234ca2a95b77f9e54ac7"
+    },
+    "png": "1bffc4cb16c14059fe63c0bcb62d4c463c78ffc1ddf70029f4a4bf05b92d728d"
+  },
+  "portraits-jacksparrow_skeleton.png": {
+    "revision": "6487396afa6782c8f2401254d1564abf6d328447fc63b0d11983a2d999e58c58",
+    "base": "39e874823d6b2aeae71e202437071ddeb4670896cb9e77e9ffcb91775286243d",
+    "inputs": {
+      "assets/hats/sparrow.png": "8b0821838349f95054dfcb99ca0d28d647a030a5e4f0234ca2a95b77f9e54ac7"
+    },
+    "png": "b98c96f3c4042249c4d75bec1fd3e8b99952668ad89fa621781ecafeb7287047"
+  },
+  "portraits-autosave.png": {
+    "revision": "5fd8694df85b5f899592765bfc60fa5bf9668171577badcfa713911292eb6f8e",
+    "base": "791f9341c256c6edabafd99dd8fd48e593d993b51a60591935643c615f14f30d",
+    "inputs": {
+      "assets/hats/sparrow.png": "8b0821838349f95054dfcb99ca0d28d647a030a5e4f0234ca2a95b77f9e54ac7"
+    },
+    "png": "ea61648e061fa80b8a621f77defc60bdb0ccdfcccac2f17c2092010f10d290f0"
+  },
+  "portraits-hector_barbossa.png": {
+    "revision": "c1b7bd41313ca44d1a2f0b3ca37f3094de797006afea2e820972c7ea448ea433",
+    "base": "e13531140aa40a45a0a9b21bfea94f69a4c3e1a7002c00743f8928d59655f6d4",
+    "inputs": {
+      "assets/hats/barbossa.png": "06d4f968b87eda6777997d322db157987eabc504bcaa20f995d7634578d7def7"
+    },
+    "png": "a11feaf7ffec32909cd9e5f7f91c65e006999a971e87eba52ef07c2dc9079190"
+  },
+  "portraits-hector_barbossa_cursed.png": {
+    "revision": "936cf547d487addb716673ebf395bd68e5cec9b0b82493c7d1105ed0ec19f0a3",
+    "base": "920c88897e826c2da07edc3070b93d82629c111aaa588aa2c3adce6268c49373",
+    "inputs": {
+      "assets/hats/barbossa.png": "06d4f968b87eda6777997d322db157987eabc504bcaa20f995d7634578d7def7"
+    },
+    "png": "272e2b777e1f8c559d1e2cbf0962af2a79ec5645a0ca5e4e054ce6d3f3e91b89"
+  },
+  "portraits-icon_hectorbarbossa.png": {
+    "revision": "9063088d1db5444b8e1b3591d2c59f913494f83f3192c9ee1eb9e9689d67ab3b",
+    "base": "7520e42c0995c5ce67998e035b123a3066afb77785e517703140b7b27872e576",
+    "inputs": {
+      "assets/hats/barbossa.png": "06d4f968b87eda6777997d322db157987eabc504bcaa20f995d7634578d7def7"
+    },
+    "png": "7408930a7155b7c87e16cb8771f6616c217b60afe480939c37316ca8c19ed537"
+  },
+  "portraits-blackbeard.png": {
+    "revision": "50993ab0784edd37ac473a27f62936b9d0bc297f14701f51c17febb5aac18090",
+    "base": "c6b0fe1f7b7d6d21894629210d2620902050afdb44990b5f6743005b4b8e5791",
+    "inputs": {
+      "assets/hats/blackbeard.png": "f742a06eef110beffe372f3fe084f70a9b103686a3b166a3b6669ca86b519078",
+      "assets/hats/braids.png": "6fab5ff15623921d93f666d5acb1551087030ad2a17e001e5c451db1eb9e4555"
+    },
+    "png": "ee817bda95807762d9ec0cc2218174d7b910b632abf3a8c36231332c03159532"
+  },
+  "portraits-blackbeard_undead.png": {
+    "revision": "9b3bc17a8b5a4a5b61458482663c78fdb31c32d543ba2aa71e9840cf94d02bc5",
+    "base": "fa85d3eba2f0ab54cb2595841f98edf4a91d94816da687a15721d965d4b2b355",
+    "inputs": {
+      "assets/hats/blackbeard.png": "f742a06eef110beffe372f3fe084f70a9b103686a3b166a3b6669ca86b519078",
+      "assets/hats/braids.png": "6fab5ff15623921d93f666d5acb1551087030ad2a17e001e5c451db1eb9e4555"
+    },
+    "png": "0f5b06951db3acd9a921ccefced774f3d293893f8bff0ca26a30b9182e464734"
+  },
+  "portraits-blackbeard_zombie.png": {
+    "revision": "d4283965aa7b90da5a71dda3e006b5d4e53a4a720dccae934e050955e7a13e98",
+    "base": "9136709d71d2be7533365689e79b0dae87bdbce5fcddebb264c0a3e51af605ef",
+    "inputs": {
+      "assets/hats/blackbeard.png": "f742a06eef110beffe372f3fe084f70a9b103686a3b166a3b6669ca86b519078",
+      "assets/hats/braids.png": "6fab5ff15623921d93f666d5acb1551087030ad2a17e001e5c451db1eb9e4555"
+    },
+    "png": "d71ff4c871549caa5fcbb9bfbbc8254eec8e8f1b186bde4e731281e3dd80bd30"
+  },
+  "portraits-davyjones.png": {
+    "revision": "f8c4711a82e6891a41cf8a3b2ca155d30d5e2b8cb82d413b44d7ab2014aba401",
+    "base": "e83a62d1611d74dba82b1e246a8d1656b9a3a3fa3a1755265a94196fa7069a06",
+    "inputs": {
+      "assets/hats/davyjones.png": "6814cd6bcb2f3566060ca2e1eb0a910a25b3fbad368b2280e05be9a9b8366076"
+    },
+    "png": "2c5f1273dfb8443a8dc797b4397e104c10d1ba853375bb7380ee808b2a25b6a2"
+  },
+  "portraits-redcoat.png": {
+    "revision": "88f6d30220ae20cebd8cb9c251270ed1ba63686cccebe3b01396a4e0395c1bc7",
+    "base": "ae0a5dac8be73fac7fffddea237aba06ae41da3ebcd6ea8974d8def057b38700",
+    "inputs": {
+      "assets/hats/redcoat.png": "089a443169c9f85289fb43e2b106d2b0f644898d430d90769673961f25634174"
+    },
+    "png": "3fcfd2295a8c00ecdb5fca1a1042b079c2100442dc950eecc268baafb8d153de"
+  },
+  "portraits-redcoatofficer.png": {
+    "revision": "ece35faf50ffa375c79192869c30222737563c503534bb86ba0a68f7419a1781",
+    "base": "8efd69ebda8b64aca1dd66a8dd883ed4394b28eec748993bd26e0c693b470e87",
+    "inputs": {
+      "assets/hats/redcoat.png": "089a443169c9f85289fb43e2b106d2b0f644898d430d90769673961f25634174"
+    },
+    "png": "dff959f4cf1990997418e85eb01c6bdd98fbd2025c1e550e2031c79deb4e20e5"
+  },
+  "portraits-kingssoldier.png": {
+    "revision": "c79a6241cac346ba73cbc8c661006da6bdbf49a05812d759365656a86027edb4",
+    "base": "a1f63f2631cb4e2dcc8500ebc12886d608fd9b812b085e26025c06f746070f42",
+    "inputs": {
+      "assets/hats/redcoat.png": "089a443169c9f85289fb43e2b106d2b0f644898d430d90769673961f25634174"
+    },
+    "png": "f414c2b2d2b10b0b038f7d97ca6887091d999da524185fd14350c888580c6ef7"
+  },
+  "portraits-james_commodore.png": {
+    "revision": "c3a9aa234e5916c50ea77a2c58434fa184165a1463c405ea8f273b2738998112",
+    "base": "6625230d7bd15f2bbdffc9580a0725dea852b0078e6de27783a6f2e2e0e606da",
+    "inputs": {
+      "assets/hats/redcoat.png": "089a443169c9f85289fb43e2b106d2b0f644898d430d90769673961f25634174"
+    },
+    "png": "11de8071cecb269559fe6aa001f8ab3b0888bfa2a73adbe06aca3b9fa7cefd4b"
+  },
+  "portraits-james_young.png": {
+    "revision": "3da84b4948bf59ab3f3d307b37aeeaaaf329608a67bd8747159b23f4328920c0",
+    "base": "d3b7defd3148fe5018cbdaaf691992e40df249d19a400b34606d858cdac07292",
+    "inputs": {
+      "assets/hats/redcoat.png": "089a443169c9f85289fb43e2b106d2b0f644898d430d90769673961f25634174"
+    },
+    "png": "8c9a42bab5ba65f8af931012ea066df7c824b9402da4241eb494e07f5c1435db"
+  },
+  "portraits-custom_8.png": {
+    "revision": "e74d5210e0735b1d2962d9d2325330617e90d671b8187b3be3297f2ce8acb6cd",
+    "base": "d3e8d253d2c107a43caec705c530cbfddc0da03b14539876d31646373ed2504e",
+    "inputs": {
+      "assets/hats/redcoat.png": "089a443169c9f85289fb43e2b106d2b0f644898d430d90769673961f25634174"
+    },
+    "png": "126d549d8e5c640de09cf6efa9f4462c11f2b0d453ddf40df372cb4e2b7be105"
+  }
+}

@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atelier des portraits · Rebricked</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#0c2027;--panel:#16343f;--gold:#f2bf75;--paper:#fff6dd;--jade:#76dfbe;--muted:#aec4c9;--line:#34515b}
+body{margin:0;background:var(--base);color:var(--paper);font:15px/1.45 "Segoe UI",sans-serif}
+main{width:min(96%,1600px);margin:auto}
+header,.bar,footer,.actions,nav button,figure div{display:flex;align-items:center;gap:12px}
+header{border-bottom:1px solid var(--line);padding:20px 0}
+svg{width:44px;color:var(--gold)}
+h1,h2{font:normal 30px Georgia,serif;margin:0}
+small,figcaption{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;font-weight:650;color:var(--gold)}
+p{color:var(--muted);margin:7px 0 16px}
+button,input,textarea{font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:5px;padding:9px 14px}
+button{cursor:pointer;font-weight:600}
+button:hover{background:#234651}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--gold)}
+button:disabled{opacity:.35;cursor:default}
+#save{background:var(--gold);color:var(--base)}
+#counter{margin-left:auto;color:var(--muted)}
+section{display:grid;grid-template-columns:212px minmax(0,1fr);gap:30px;margin:24px 0}
+nav{display:flex;flex-direction:column;gap:6px}
+nav button{padding:9px 6px;border-color:transparent;text-align:left;width:100%}
+nav img{width:46px;height:46px;object-fit:contain}
+nav span{display:block;color:var(--muted);font-size:13px;font-weight:400}
+nav button[aria-pressed=true]{background:var(--panel);border-color:var(--gold)}
+#title{font-size:clamp(23px,2.1vw,38px)}
+.bar{justify-content:space-between}
+#variants{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0}
+#variants button{font-size:14px;padding:6px 10px}
+#variants [aria-pressed=true]{color:var(--gold);border-color:currentColor}
+.plates{display:grid;grid-template-columns:1fr 1fr .91fr;gap:12px}
+figure{margin:0;min-width:0}
+figcaption{margin-bottom:8px;color:var(--muted)}
+figure:nth-child(2) figcaption{color:var(--gold)}
+.zoom,dialog button{display:block;width:100%;padding:0;overflow:hidden;border:0;cursor:zoom-in;position:relative;aspect-ratio:1;background:radial-gradient(ellipse at 50% 40%,#476772,#203c46 76%)}
+.zoom:hover{background-color:var(--panel);outline:1px solid var(--gold)}
+.zoom img,dialog img{width:100%;display:block}
+#shot{aspect-ratio:.91}
+#shot img{position:absolute;max-width:none}
+figure div{justify-content:center;min-height:84px;font-size:13px;color:var(--muted);text-align:center}
+.mini{width:64px;height:64px}
+.hud{padding:0;border:0;flex:none;width:88px;height:84px;position:relative;overflow:hidden;cursor:zoom-in}
+.hud img{width:1600px;position:absolute;left:-29px;top:-30px}
+.hud[hidden]{display:none}
+#selection{font-size:13px;border-top:1px solid var(--line);padding:12px 0}
+#selection button{padding:5px 10px;margin-left:6px;color:var(--gold)}
+footer{padding:16px 0;border-block:1px solid var(--line);flex-wrap:wrap}
+textarea{flex:1;min-width:140px;resize:vertical;height:46px}
+[data-vote=yes]{color:var(--jade)}
+[data-vote=no]{color:#ffac98}
+[data-vote=revise]{color:var(--gold)}
+.actions button[aria-pressed=true]{border-color:currentColor;background:var(--panel)}
+#hint,#source{font-size:13px;overflow-wrap:anywhere}
+#hint{margin-top:20px}
+dialog{background:var(--panel);border:1px solid var(--line);padding:6px;max-width:min(94vw,1300px)}
+dialog::backdrop{background:#021113dd}
+dialog button{aspect-ratio:auto;cursor:zoom-out}
+dialog img{max-height:88vh;object-fit:contain}
+@media(min-width:1121px) and (max-height:850px){
+main{max-width:calc(100vh * 1.65)}
+header{padding:9px 0}section{margin:12px 0}#variants{margin:7px 0}footer{padding:9px 0}
+}
+@media(max-width:1120px){
+section{display:block;margin:14px 0}nav{flex-direction:row;overflow:auto;margin-bottom:16px}nav button{width:auto;min-width:max-content}nav img{width:36px;height:36px}
+}
+@media(max-width:740px){
+header{flex-wrap:wrap;gap:8px}h1{font-size:22px}#counter{margin-left:0}#save{margin-left:auto}
+.plates{grid-template-columns:1fr 1fr;gap:6px}figure:last-child{grid-column:span 2;width:65%;margin:auto}
+#shot{aspect-ratio:1.4}figure div{min-height:84px;gap:4px}figcaption{font-size:11px}
+.actions{gap:4px}button{padding:7px}footer{gap:6px}textarea{flex-basis:100%}
+}
+</style>
+<main>
+<header>
+<svg viewBox="0 0 50 50" fill="none" stroke="currentColor" aria-hidden="true">
+<circle cx="25" cy="25" r="19"/><circle cx="25" cy="25" r="15"/>
+<path d="M25 0L30 20L50 25L30 30L25 50L20 30L0 25L20 20Z" fill="#0c2027"/>
+<path d="M25 0V25L20 20ZM50 25H25L30 20ZM25 50V25L30 30ZM0 25H25L20 30Z" fill="currentColor"/>
+</svg>
+<div><small>Rebricked · Pack HD</small><h1>Atelier des portraits</h1></div>
+<span id="counter" aria-live="polite"></span><button id="save">Exporter mes votes</button>
+</header>
+<section>
+<nav aria-label="Personnages"></nav>
+<article>
+<div class="bar"><h2 id="title"></h2>
+<div class="actions"><button id="prev" aria-label="Précédent">←</button><span id="page"></span><button id="next" aria-label="Suivant">→</button></div></div>
+<div id="variants"></div>
+<p id="detail"></p>
+<div class="plates">
+<figure><figcaption>Portrait actuel</figcaption><button class="zoom"><img alt="Portrait HD actuel"></button><div><img class="mini" alt=""><span></span><button class="hud" hidden><img alt="Capture du HUD actuel"></button></div></figure>
+<figure><figcaption>Proposition</figcaption><button class="zoom"><img alt="Portrait proposé"></button><div><img class="mini" alt=""><span></span><button class="hud" hidden><img alt="Capture du HUD proposé"></button></div></figure>
+<figure><figcaption>Modèle en jeu</figcaption><button class="zoom" id="shot"><img alt="Référence du motif à Port Royal"></button><div>Port Royal · Scène de test<br>Référence commune aux variantes</div></figure>
+</div>
+<footer>
+<div class="actions"><button data-vote="yes">✓ Valider</button><button data-vote="revise">À revoir</button><button data-vote="no">✕ Refuser</button></div>
+<textarea id="note" aria-label="Note sur la variante" placeholder="Une précision pour cette variante…" maxlength="1500"></textarea>
+<button id="remaining">Prochain sans vote</button>
+</footer>
+<div id="selection" hidden>Grille de sélection au port
+<button>Avant</button><button>Après</button></div>
+<p id="source"></p>
+<p id="hint">Clique sur une image pour l’agrandir. Vote pour chaque variante puis exporte le fichier JSON. Les choix restent dans ce navigateur. Aucun vote ne modifie le jeu ni ne fusionne la branche.</p>
+</article>
+</section>
+</main>
+<dialog><button aria-label="Fermer"><img alt="Vue agrandie"></button></dialog>
+<script>
+const rows = /*ROWS*/
+const selection = /*SELECTION*/
+const $ = s => document.querySelector(s)
+if (selection) {
+    $('#selection').hidden = false
+    document.querySelectorAll('#selection button').forEach((button, i) => button.onclick = () => {
+        $('dialog img').src = selection[i]
+        $('dialog').showModal()
+    })
+}
+const groups = [...new Set(rows.map(r => r.group))]
+let current = 0
+for (const row of rows) {
+    row.key = 'rebricked:portrait:' + row.revision
+    row.vote = row.approved ? 'yes' : null
+    row.note = ''
+    try {
+        const saved = JSON.parse(localStorage.getItem(row.key))
+        if (saved) { row.vote = saved.vote; row.note = saved.note }
+    } catch {}
+}
+function persist(row) {
+    try { localStorage.setItem(row.key, JSON.stringify({vote: row.vote, note: row.note})) }
+    catch { $('#hint').textContent = 'Stockage indisponible. Exporte tes votes avant de fermer cette page.' }
+}
+function tab(parent, active, target) {
+    const button = document.createElement('button')
+    button.setAttribute('aria-pressed', active)
+    button.onclick = () => show(rows.indexOf(target))
+    $(parent).append(button)
+    return button
+}
+function show(index) {
+    current = (index + rows.length) % rows.length
+    const row = rows[current]
+    $('nav').replaceChildren()
+    $('#variants').replaceChildren()
+    for (const group of groups) {
+        const list = rows.filter(r => r.group === group)
+        const button = tab('nav', group === row.group, list[0])
+        const thumb = new Image()
+        thumb.src = list[0].file
+        thumb.alt = ''
+        const label = document.createElement('div')
+        label.textContent = list[0].title
+        const score = document.createElement('span')
+        score.textContent = list.filter(r => r.vote).length + ' / ' + list.length
+        label.append(score)
+        button.append(thumb, label)
+    }
+    for (const item of rows.filter(r => r.group === row.group)) {
+        const button = tab('#variants', item === row, item)
+        const mark = {yes:'✓ ',revise:'↺ ',no:'✕ '}
+        button.textContent = (mark[item.vote] || '') + item.variant
+    }
+    $('#title').textContent = row.title
+    $('#page').textContent = (current + 1) + ' / ' + rows.length
+    $('#detail').textContent = row.detail
+    $('#source').textContent = row.file + (row.aliases.length ? '  ·  Texture partagée avec ' + row.aliases.join(', ') : '')
+    const count = v => rows.filter(r => r.vote === v).length
+    $('#counter').textContent = count('yes') + ' validés · ' + count('revise') + ' à revoir · ' + count('no') + ' refusés · ' + count(null) + ' sans vote'
+    $('#remaining').disabled = !count(null)
+    document.querySelectorAll('figure').forEach((figure, i) => {
+        if (i > 1) return
+        figure.querySelectorAll('.mini,.zoom img').forEach(img => img.src = (i ? '' : 'before-') + row.file)
+        figure.querySelector('.mini').hidden = !!row.hud
+        figure.querySelector('span').textContent = row.hud ? 'HUD en jeu' : '64 px'
+        figure.querySelector('.hud').hidden = !row.hud
+        if (row.hud) figure.querySelector('.hud img').src = row.hud[i]
+    })
+    const [x,y,width] = row.crop
+    const ref = $('#shot img')
+    ref.src = row.group + '.png'
+    ref.style.width = 100 / width + '%'
+    ref.style.left = ref.style.top = '50%'
+    ref.style.transform = 'translate(-' + x*100 + '%, -' + y*100 + '%)'
+    $('#note').value = row.note
+    for (const button of document.querySelectorAll('[data-vote]')) {
+        const vote = button.dataset.vote
+        button.setAttribute('aria-pressed', vote === row.vote)
+        button.onclick = () => {
+            row.vote = row.vote === vote ? null : vote
+            persist(row)
+            show(current)
+        }
+    }
+}
+$('#note').oninput = e => { rows[current].note = e.target.value; persist(rows[current]) }
+$('#prev').onclick = () => show(current - 1)
+$('#next').onclick = () => show(current + 1)
+$('#remaining').onclick = () => {
+    for (let i = 1; i <= rows.length; i++) if (!rows[(current+i)%rows.length].vote) return show(current+i)
+}
+$('#save').onclick = () => {
+    const data = rows.map(({file, revision, vote, note}) => ({file, revision, vote, note}))
+    const a = document.createElement('a')
+    a.download = 'portraits-votes.json'
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)], {type:'application/json'}))
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+}
+for (const b of document.querySelectorAll('.zoom,.hud')) b.onclick = () => {
+    $('dialog img').src = b.querySelector('img').src
+    $('dialog').showModal()
+}
+$('dialog').onclick = () => $('dialog').close()
+document.onkeydown = e => {
+    if (e.target === $('#note') || $('dialog').open) return
+    if (e.key === 'ArrowRight') show(current + 1)
+    if (e.key === 'ArrowLeft') show(current - 1)
+}
+show(0)
+</script>
+</html>

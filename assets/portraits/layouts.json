@@ -1,0 +1,79 @@
+{
+  "sparrow": {
+    "title": "Jack Sparrow",
+    "detail": "Liseré de cuir et deux coutures croisées sur le tricorne.",
+    "reference": ["Chapeaux-references/jacA_on.png", 0.52, 0.59, 0.19],
+    "plates": [
+      ["hats/sparrow.png", -11, -34, 534, 508, 0, 1.35]
+    ],
+    "variants": {
+      "jacksparrow_captain": "Capitaine",
+      "jacksparrow_illusion1": "Illusion I",
+      "jacksparrow_illusion2": "Illusion II",
+      "jacksparrow_illusion4": "Illusion IV",
+      "jacksparrow_skeleton": "Squelette",
+      "autosave": "Sauvegarde automatique"
+    }
+  },
+  "barbossa": {
+    "title": "Hector Barbossa",
+    "detail": "La boucle et sa lanière suivent la pente du chapeau.",
+    "reference": ["Chapeaux-references/barA_on.png", 0.6, 0.59, 0.19],
+    "plates": [
+      ["hats/barbossa.png", -42, -128, 543, 395, -9, 1.24]
+    ],
+    "variants": {
+      "hector_barbossa": "Capitaine",
+      "hector_barbossa_cursed": "Maudit",
+      "icon_hectorbarbossa": "Icône secondaire"
+    },
+    "offsets": {
+      "icon_hectorbarbossa": [0, 54]
+    }
+  },
+  "blackbeard": {
+    "title": "Barbe Noire",
+    "detail": "Bordure rouge et laiton, losange central et anneaux des tresses.",
+    "reference": ["Chapeaux/bb4_on.png", 0.52, 0.705, 0.238],
+    "plates": [
+      ["hats/blackbeard.png", -8, -44, 528, 372, 0, 0.92],
+      ["hats/braids.png", -14, 122, 572, 438, 0, 0.87]
+    ],
+    "variants": {
+      "blackbeard": "Capitaine",
+      "blackbeard_undead": "Mort-vivant",
+      "blackbeard_zombie": "Zombie"
+    },
+    "offsets": {
+      "blackbeard_undead": [0, -12],
+      "blackbeard_zombie": [0, -12]
+    }
+  },
+  "davyjones": {
+    "title": "Davy Jones",
+    "detail": "Deux groupes de coquillages clairs parmi les incrustations du tricorne.",
+    "reference": ["Chapeaux/sea1_on.png", 0.52, 0.66, 0.21],
+    "plates": [
+      ["hats/davyjones.png", -37, -49, 564, 393, 0, 0.95]
+    ],
+    "variants": {
+      "davyjones": "Capitaine"
+    }
+  },
+  "redcoat": {
+    "title": "Garde royale",
+    "detail": "Cocarde rouge et crème, boutons et double galon sous le bord blanc.",
+    "reference": ["Chapeaux/guard2_on.png", 0.45, 0.64, 0.2],
+    "plates": [
+      ["hats/redcoat.png", -8, 24, 528, 294, 0, 0.85]
+    ],
+    "variants": {
+      "redcoat": "Soldat",
+      "redcoatofficer": "Officier",
+      "kingssoldier": "Soldat du roi",
+      "james_commodore": "Norrington · Commodore",
+      "james_young": "Norrington · Jeune",
+      "custom_8": "Personnage personnalisé 8"
+    }
+  }
+}

@@ -8,6 +8,7 @@ import shutil
 from PIL import Image
 
 import minifigs
+from portrait_check import check_portraits
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'extracted/ui'
@@ -65,6 +66,7 @@ PRINTS = {
 
 def build(model, dest, language='auto'):
     entries = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
+    portraits = check_portraits(SOURCE / model / 'prints', SOURCE / model)
     if not PRINTS.issubset(entry['file'] for entry in entries):
         raise ValueError('Refresh the batch with python -B tools/ui_hd.py --missing')
     if any(not (SOURCE / model / 'prints' / file).is_file() for file in PRINTS):
@@ -93,13 +95,15 @@ def build(model, dest, language='auto'):
         if key in index:
             continue
         path = controls / replacements[file] if file in replacements else SOURCE / model / file
-        if file in PRINTS:
+        if file in PRINTS or file in portraits:
             path = SOURCE / model / 'prints' / file
         copy_texture(path, dest / file, w, h, entry.get('scale', 4))
         if file in replacements and replacements[file] in ('xbox-360.png', 'xbox-onlive.png'):
             alt = replacements[file].replace('xbox-', 'dual-')
             copy_texture(controls / alt, dest / ('dual-' + file), w, h)
         index[key] = file
+    if not portraits.issubset(index.values()):
+        raise ValueError('Approved portrait missing from the HD index')
     # The two index entries are the fallback guides. A fixed selection
     # disables the table, even if old variants are present.
     mapping = {}
