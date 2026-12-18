@@ -14,7 +14,7 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | 0 | Replace any game file from the mod (`remaster/PATCH.DAT`) | done, checked in game |
 | 1 | Geometry: B and C loaded inside A's level, each cut to its own ground | done: A's tech `.led` lists B's and C's scenes |
 | 2 | Collision: one ground (`*_terr.dno`) | done: B's and C's ground scenes are listed too, the player stands on both |
-| 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | to do |
+| 3 | Logic objects (`.giz`, `.git`): doors, bricks, obstacles; drop the A-B and A-C doors | doors done: the player walks from A into B and C; the rest to check |
 | 4 | Scripts, AI, characters (`ai.pak`, `.scp`, `*_ai.led`) | to do |
 | 5 | The same for the Freeplay variants, then the release patcher | to do |
 
@@ -153,6 +153,43 @@ ready, so walking through one now loads it the slow way. Those doors are removed
 
 Still to do in this step: the stand-ins (each zone's scene draws its neighbors roughly) are cut by `seam on` in the
 development build only; the release needs them removed from the data or cut the same way.
+
+## Walking between the zones
+
+Checked by walking (`tools/walkto.py`, which steers the virtual pad toward waypoints and corrects the camera-relative
+stick from the measured motion; with `pads=0` in the copy's `dev.ini`, or a real controller masks it).
+
+**The doors.** With B and C in A's level, the gate to B still loaded `Hub_B` the old way (a full loading screen). The doors
+are records of the `Door` section of `hub_a_tech.giz` (u32 4, `Door`, u32 size, u32 9, u32 count 9). Layout of one record,
+as far as needed:
+
+| Field | Bytes |
+|---|---|
+| 3 floats, 5 bytes of flags | 17 |
+| path: u8 count, 5 zero bytes, per point x y z (LE floats), u16, u16 next index (not after the last) | |
+| target level, zero-terminated (`Hub_B`, `Hub_C`, `Hub_B_Freeplay`, `Hub_C_Freeplay`; empty for the map table's doors) | |
+| three (level, character) pairs, `None` | |
+| 29 bytes, a position, -2.0, a u8 | 46 |
+| the door's name: u8 length with the zero, text (`BSTART_Day`, `CTOA_Day`, `Bstart_Night`, `CtoA_Night`) | |
+| a position, 12 zero bytes | 24 |
+
+How it was found: the target `Hub_B` changed to `Hub_D` made the gate load Hub_D. Moving the path alone (down 50, then
+1000 along x) changed nothing; moving the two positions too stopped the door. The second position is in the gate's
+middle, so it is probably the trigger. `seamless_patch.py` moves all three by +1000 in x for the four doors to B and C.
+The level logic (`hub_a_tech.git`) names `BSTART_Day` and `Bstart_Night`, which it switches on by day and night.
+
+**The ground edges.** Each zone's ground was made for that zone alone: where two meet, the player can be stuck.
+
+- **A to B**: passes; B's ground rises by 4 cm steps. The gate to B is 0.56 wide (pillars at z -4.16 and -3.60).
+- **A to C**: C's ground starts with a 45 degree ramp (0.52 to 0.60 over 5 cm) at x 3.24, which the player cannot
+  climb; from C to A he walks down it freely. `seamless_patch.py` moves the two vertices at its foot to x 3.0, y 0.49
+  (about 20 degrees). Then the player walks from A into C. Removing the collision of the beam over that gate was tried
+  and is not needed.
+
+**Ground collision format** (`*_tech_terr.dno`, inside a `SERIALISED` / `pDynoEntity` / `TERRAIN` stream, big-endian):
+five u32 counts (vertices, boxes, faces, ?, ?), the vertices (x y z floats, sorted by x), the faces (four u16 vertex
+indices, a u16 of flags; a triangle repeats an index), then boxes of faces (min x y z + u32, max x y z + u32). In A: 2897
+vertices, 2489 faces, at 0x18d. `seamless_patch.ground()` finds them in any zone; `move_vertices()` edits them.
 
 ## Prototype: two worlds drawn together
 
