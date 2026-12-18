@@ -17,6 +17,8 @@ Hub_A's level becomes the whole harbor (docs/seamless-harbor.md):
   the doors between the three zones (and their Freeplay twins) are moved 1000 units away, so walking through the gate
   or the path no longer loads another level. B's and C's doors to the rest of the game (Hub_D...) stay;
 - hub_a/tech/legosets.txt: the prefab sets and critters B and C load, so their gizmos can be built.
+- hub_a_tech.txt also gets B's `Cannon` lines and C's `Spyglass` line, and spellitcontrollers.txt the gold brick
+  prices of B's and C's builds.
 """
 import sys, re, struct
 import guard, dat, patchdat, led
@@ -272,13 +274,31 @@ def merge_cams(base, others):
 
 
 def merge_socks(base_txt, others):
-    """base's tech.txt with the sock_start blocks of others = [(txt, number offset)] added, renumbered."""
-    out = base_txt.rstrip(b'\r\n')
+    """base's tech.txt with the sock_start blocks of others = [(txt, number offset)] added, renumbered, and their
+    single-line settings that base lacks: B's `Cannon "<instance>"` (without it a CANNON1_ switch is not built), C's
+    `Spyglass ...`, the `AIMessage` lines. The `area_split_settings` blocks stay A's: they are named, and all `default`."""
     nl = b'\r\n' if b'\r\n' in base_txt else b'\n'
+    have = {line.strip() for line in base_txt.splitlines()}
+    first, out = b'', base_txt.rstrip(b'\r\n')
     for txt, add in others:
+        loose = re.sub(rb'(sock_start.*?sock_end|area_split_settings_start.*?area_split_settings_end)', b'', txt, flags=re.S)
+        for line in loose.splitlines():
+            if line.strip() and line.strip() not in have:
+                have.add(line.strip()); first += line.strip() + nl
         for m in re.finditer(rb'sock_start\s+(\d+)(.*?)sock_end', txt, re.S):
             out += nl + b'sock_start %02d' % (int(m.group(1)) + add) + m.group(2).rstrip(b'\r\n') + nl + b'sock_end'
-    return out + nl
+    return first + out + nl
+
+
+def merge_lines(name):
+    """A's text file tech/<name> with the lines of B's and C's that it lacks, in their order."""
+    out, seen = [], set()
+    for z in 'abc':
+        for line in dat.load(f'levels/hub/hub_{z}/tech/{name}').decode('latin1').splitlines():
+            key = line.split('//')[0].strip().lower()
+            if key and key not in seen:
+                seen.add(key); out.append(line.rstrip())
+    return ('\r\n'.join(out) + '\r\n').encode('latin1')
 
 
 # Gizmo files (.giz), little-endian: u32 17, u32 0, then sections, then the instance list.
@@ -318,7 +338,7 @@ INSTANCE = re.compile(rb'([\x02-\x40])([ -~]+?)\x00([\x03-\x14])([A-Za-z]+)\x00(
 
 
 def giz_sections(giz):
-    """[(name, header bytes, count, templates bytes)], instance records bytes."""
+    """[(name, header bytes, count, templates bytes)], instance records bytes (without the zero byte that ends the list)."""
     o, out = 8, []
     while True:
         n = struct.unpack_from('<I', giz, o)[0]
@@ -333,7 +353,13 @@ def giz_sections(giz):
         out.append((name.decode(), head, count, payload[len(head):]))
         o += 8 + n + size
     if struct.unpack_from('<I', giz, o)[0] != 0: raise ValueError('no instance list')
-    return out, giz[o + 4:]
+    # A record ends with 10 bytes, then a u32 size and that many bytes (the first four: the type's version). After the
+    # last record one zero byte ends the list: left inside a merged list, it hides every record after it.
+    records = giz[o + 4:]
+    last = giz_instances(records)[-1]
+    size = struct.unpack_from('<I', records, last[5] + 12 + 10)[0]
+    if last[5] + 12 + 10 + 4 + size + 1 != len(records) or records[-1]: raise ValueError('instance list: no end byte')
+    return out, records[:-1]
 
 
 def giz_instances(records):
@@ -401,7 +427,7 @@ def merge_giz(base, others, skip=('Door',)):
         payload = head + body
         out += struct.pack('<I', len(name)) + name.encode() + struct.pack('<I', len(payload)) + payload
     order = [t for t in INSTANCE_TYPES if t in groups] + [t for t in groups if t not in INSTANCE_TYPES]
-    return out + struct.pack('<I', 0) + b''.join(r for t in order for r in groups[t]), renamed
+    return out + struct.pack('<I', 0) + b''.join(r for t in order for r in groups[t]) + b'\0', renamed
 
 
 DOORS = (b'Hub_B', b'Hub_C', b'Hub_B_Freeplay', b'Hub_C_Freeplay')
@@ -489,6 +515,7 @@ def build_files():
         'levels/hub/hub_c/hub_c_nxg.gsc': slope_scene(dat.load('levels/hub/hub_c/hub_c_nxg.gsc')),
         'levels/hub/hub_a/tech/hub_a_tech.giz': gizmos(),
         'levels/hub/hub_a/tech/legosets.txt': legosets(),
+        'levels/hub/hub_a/tech/spellitcontrollers.txt': merge_lines('spellitcontrollers.txt'),
     }
 
 
