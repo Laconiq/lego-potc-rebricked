@@ -184,7 +184,9 @@ as far as needed:
 
 How it was found: the target `Hub_B` changed to `Hub_D` made the gate load Hub_D. Moving the path alone (down 50, then
 1000 along x) changed nothing; moving the two positions too stopped the door. The second position is in the gate's
-middle, so it is probably the trigger. `seamless_patch.py` moves all three by +1000 in x for the four doors to B and C.
+middle: it is the trigger, and the first position is where a player coming from the target level arrives.
+`seamless_patch.py` lifts only the trigger, 1000 up, for the four doors to B and C. Moving the whole door 1000 away, as a
+first version did, also moved the arrival: a player coming from the old `Hub_B` level landed at x 987 and fell.
 The level logic (`hub_a_tech.git`) names `BSTART_Day` and `Bstart_Night`, which it switches on by day and night.
 
 **The ground edges.** Each zone's ground was made for that zone alone: where two meet, the player can be stuck.
@@ -340,7 +342,7 @@ What the game needs, each found by a crash or a missing object:
 - **Gizmos are not drawn as their zone's scene**: lowering B's drawing (`seam lift 1 -0.5`) moves its buildings, not its
   ledge poles or studs. So their positions are lowered in the data, never in the drawing.
 - **Doors**: B's and C's doors are kept (B's lead to Hub_D's rooms and to `Hub_Sunrise`); the ones back to `Hub_A` are
-  closed like A's to B and C. A target can have several doors: `close_doors` checks each match by the path before it.
+  closed like A's to B and C (trigger lifted). A target can have several doors: `close_doors` checks each match by the path before it.
 
 Still missing in B after the merge (draws counted against the original `Hub_B`, `seam why`): obstacles whose template
 is not a section record (`BPost1pc_` posts of the flower bed, `Torch_Clip_Ob`), two cages and a poletree, B's cannons,
@@ -497,6 +499,20 @@ which `cut_ground` keeps), B's and C's only their deep floor at -0.99.
 
 A board of the pier (film boards, level map) opens when the player is put next to it with `game.py tp`, and stays
 open in every later capture: keep test points away from them, and look at each capture.
+
+## Coming back to the harbor
+
+- **The game arrives through the door that leads back.** Leaving `Hub_D` (the custom character room) by its door to
+  `Hub_B`, the player appears in `Hub_B` at B's door to `Hub_D`. The doors of `hub_d`, `hub_sunrise` and `hub_sunset`
+  that led to `Hub_B` / `Hub_B_Freeplay` now lead to `Hub_A` / `Hub_A_Freeplay` (`retarget_doors`: the names have the
+  same length, replaced inside the `Door` section), and B's own door to `Hub_D`, now in A's `.giz`, is the arrival
+  point: checked in game, the player comes out in front of the hut at (-34.4, 2.1, 4.9), in the merged harbor.
+  `door_list()` gives each door's name and positions. A door can be several steps up: the player must walk into it.
+- **Nothing else leads to `Hub_B` or `Hub_C`**: of the game's 153 `.giz`, only those three and the harbor's own name
+  them. The levels end with `status_exit_level "Hub_A"`.
+- **The old `Hub_B` and `Hub_C` levels stay**, for a save made there. They get `no_background_levels` too: with
+  `Hub_A`, which now holds their scenes, loaded behind them, going from `Hub_B` to `Hub_A` crashed the game (at
+  0x98e9ba, or in data). Their gate still leads to `Hub_A`, where the player arrives at the gate.
 
 ## Level logic: `<zone>_tech.git`
 
