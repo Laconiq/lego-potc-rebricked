@@ -109,16 +109,25 @@ static void Tick() {
 static HRESULT(STDMETHODCALLTYPE *o_CreateVB)(Dev *, UINT, DWORD, DWORD, D3DPOOL, IDirect3DVertexBuffer9 **, HANDLE *);
 static HRESULT(STDMETHODCALLTYPE *o_CreateIB)(Dev *, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DIndexBuffer9 **, HANDLE *);
 static std::unordered_map<void *, DWORD> usage;  // creation flags of each tagged buffer, for "seam why"
-// Merged harbor: Hub_A's level loads B's scene in place of hub_a_tech_cam_nxg.gsc and C's in place of
-// hub_a_tech_terr_nxg.gsc (remaster/PATCH.DAT). The buffers they create are tagged with the zone of the file read.
+// Merged harbor: Hub_A's tech .led declares B's and C's scenes too (remaster/PATCH.DAT, tools/led.py). The buffers they create are tagged with the zone of the file read.
 static volatile int reading = -1;  // zone of the scene file being read: 0 A, 1 B, 2 C, -1 another file
 static void __cdecl Looked(const char *path) {
     char u[MAX_PATH]; int i = 0; for (; path && path[i] && i < MAX_PATH - 1; i++) u[i] = (char)toupper((unsigned char)path[i]); u[i] = 0;
     int z = -1;
-    if (strstr(u, "HUB_A_TECH_TEX_")) z = 1;
-    else if (strstr(u, "HUB_A_TECH_TERR_")) z = 2;
+    if (strstr(u, "HUB\\HUB_B\\HUB_B_NXG.GSC")) z = 1;
+    else if (strstr(u, "HUB\\HUB_C\\HUB_C_NXG.GSC")) z = 2;
     else if (strstr(u, "HUB\\HUB_A\\") && strstr(u, ".GSC")) z = 0;
-    if (strstr(u, ".GSC") || strstr(u, ".GHG") || strstr(u, ".GIZ") || strstr(u, ".DNO")) Log("seam file %s", path);
+    if (strstr(u, ".GSC") || strstr(u, ".GHG") || strstr(u, ".GIZ") || strstr(u, ".DNO")) {
+        char s[400] = ""; int n = 0;
+        if (strstr(u, "HUB_A")) {  // who asks: return addresses on the stack, right after a call
+            DWORD *sp = (DWORD *)_AddressOfReturnAddress(), *top = (DWORD *)((NT_TIB *)NtCurrentTeb())->StackBase;
+            for (DWORD *q = sp; q < top && q < sp + 0x2000 && n < 380; q++) {
+                DWORD a = *q; if (a < 0x401006 || a >= 0xa32000) continue;
+                auto c = (BYTE *)a; if (c[-5] == 0xe8 || (c[-6] == 0xff && (c[-5] & 0x38) == 0x10) || (c[-2] == 0xff && (c[-1] & 0xf8) == 0xd0) || (c[-3] == 0xff && (c[-2] & 0x38) == 0x10)) n += sprintf(s + n, " %lx", a);
+            }
+        }
+        Log("seam file %s%s", path, s);
+    }
     reading = z;
 }
 static __declspec(naked) void H_Find() { __asm {
