@@ -212,6 +212,23 @@ bytes.
 Checked in game: the camera follows the player in A, B and C, and continuously from the pier through the gate into
 B's plaza (no cut, no fade).
 
+## Heights: B sits 12 cm too high
+
+Bastien noticed, walking with a controller, that A looked a little lower than the others. Measured with
+`tools/ground_offset.py`: it samples A's real ground near each gate every 10 cm and compares it with the copy of the
+same ground in B's and C's collision (each zone holds rough copies of its neighbors).
+
+| Zone | Its copy of A's ground, relative to A | Median | 10-90 % |
+|---|---|---|---|
+| B | higher | +0.123 | +0.05 to +0.25 |
+| C | about the same | +0.028 | -0.004 to +0.058 |
+
+The other way round agrees: A's flat copy of B's plaza is at y 0.43 where B's real plaza is at 0.55-0.60. All three
+zones share the sea level (`seacut_y` / `sealevel_y` -0.1671 in each `hub_x.txt`), so the frame is common and the
+difference is in B: **B is about 0.12 too high**. The fix is to lower everything of B by that amount: its ground
+collision and camera rails in the data, its geometry where it is drawn (the scene file holds no simple table of
+instance matrices: only ~650 4x4 matrices in `hub_b_nxg.gsc` against 1147 instances in memory).
+
 ## What a level looks up
 
 `seam file` lines in the log (development build) list every harbor file the game looks up, in order. For `Hub_A`,
