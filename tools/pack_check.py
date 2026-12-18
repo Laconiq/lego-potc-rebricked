@@ -30,6 +30,7 @@ APPROVED_SCENERY = {
     'scenery-ai_plankclean03_diff-24f73537.dds': 'c09127982f94d3d1012ebecad6f36d3d401be737c7b3c597adae40f445770fd0',
     'scenery-lw_streetcobbles_diff-14dc287f.dds': '0ebbd64670eb611c3289d12b1bd5feafce94598447cf3b7db1ba823d34438735',
     'scenery-sn_tortuga_plasterplain_diff-39bc43bd.dds': '44fb6650f98477c3047e48d67a5ae5a02a1f7ec456ab230bb63dfd99599b3851',
+    'scenery-sn_tortuga_plasterplain_lowerdamage_diff-052723e7.dds': '8a6ce17115c2aacee8d4827fb78d3aab8d3b8a25b9165c1af34b0b95190fdadf',
 }
 
 
