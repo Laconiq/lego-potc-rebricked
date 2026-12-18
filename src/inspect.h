@@ -303,16 +303,29 @@ static void Show(Dev *d) {
 }
 static void Release() { if (sb) { sb->Release(); sb = nullptr; } }  // before a device Reset; the panel is a managed texture
 
+static POINT fake = {LONG_MIN, 0};
 static bool Cursor(POINT &p) {  // false when the mouse is outside the image: a controller picks the center
-    RECT c; if (!GetCursorPos(&p) || !ScreenToClient(g_wnd, &p) || !GetClientRect(g_wnd, &c) || !c.right || !c.bottom) return false;
+    RECT c; if (!GetClientRect(g_wnd, &c) || !c.right || !c.bottom) return false;
+    if (fake.x != LONG_MIN) p = fake;  // "pick mouse <x> <y>": a test stands in for the mouse
+    else if (!GetCursorPos(&p) || !ScreenToClient(g_wnd, &p)) return false;
     if (p.x < 0 || p.y < 0 || p.x >= c.right || p.y >= c.bottom) return false;
     fx = (p.x + .5f) / c.right; fy = (p.y + .5f) / c.bottom; return true;
 }
 static void Pick() { want = true; g_wantTrace = true; }
+static void Key() {  // the key, pressed: picks under the mouse; again at the same place, paints the picked draw
+    POINT p = {-2, -2}; bool inside = Cursor(p);
+    if (!inside) { fx = fy = .5f; p = {-2, -2}; }
+    if (mark.valid && abs(p.x - lastAt.x) < 3 && abs(p.y - lastAt.y) < 3) tinted = !tinted;
+    else { tinted = false; Pick(); }
+    lastAt = p;
+}
 static bool Command(const std::string &s) {
-    float x, y;
+    float x, y; int px, py;
     if (s == "pick") { POINT p; if (!Cursor(p)) fx = fy = .5f; Pick(); }
     else if (sscanf(s.c_str(), "pick %f %f", &x, &y) == 2 && x >= 0 && x < 1 && y >= 0 && y < 1) { fx = x; fy = y; Pick(); }
+    else if (sscanf(s.c_str(), "pick mouse %d %d", &px, &py) == 2) fake = {px, py};  // in pixels of the window; for tests
+    else if (s == "pick mouse") fake = {LONG_MIN, 0};
+    else if (s == "pick key") Key();
     else if (s == "pick tint") { tinted = !tinted; Log("pick tint=%d", tinted); }
     else if (s == "pick off") { tinted = false; mark.valid = false; text.clear(); stale = true; }
     else return false;
@@ -324,13 +337,7 @@ static void Frame(Dev *d, bool traced, bool tracing) {  // from DevFrame: a trac
     static bool down;
     DWORD pid = 0; GetWindowThreadProcessId(GetForegroundWindow(), &pid);
     bool k = key && pid == GetCurrentProcessId() && (GetAsyncKeyState(key) & 0x8000);
-    if (k && !down) {
-        POINT p = {-2, -2}; bool inside = Cursor(p);
-        if (!inside) { fx = fy = .5f; p = {-2, -2}; }
-        if (mark.valid && abs(p.x - lastAt.x) < 3 && abs(p.y - lastAt.y) < 3) tinted = !tinted;
-        else { tinted = false; Pick(); }
-        lastAt = p;
-    }
+    if (k && !down) Key();
     down = k;
     if (!text.empty()) Show(d);
 }
