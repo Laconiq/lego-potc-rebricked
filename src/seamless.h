@@ -117,6 +117,8 @@ static void __cdecl Looked(const char *path) {
     if (strstr(u, "HUB\\HUB_B\\HUB_B_NXG.GSC")) z = 1;
     else if (strstr(u, "HUB\\HUB_C\\HUB_C_NXG.GSC")) z = 2;
     else if (strstr(u, "HUB\\HUB_A\\") && strstr(u, ".GSC")) z = 0;
+    else if (strstr(u, "HUB\\HUB_B\\TECH\\HUB_B_TECH_NXG.GSC")) z = 11;  // 10 + zone: tech objects, moved with their zone, not cut
+    else if (strstr(u, "HUB\\HUB_C\\TECH\\HUB_C_TECH_NXG.GSC")) z = 12;
     if (strstr(u, "LEVELS\\HUB\\")) Log("seam file %s", path);  // every harbor file the game looks up, in order
     reading = z;
 }
@@ -133,7 +135,8 @@ static __declspec(naked) void H_Find() { __asm {
 static void Own(void *b, DWORD u = 0) {
     std::lock_guard<std::mutex> g(lock);
     int z = forced >= 0 ? forced : reading;
-    if (z >= 0) { owner[b] = 100 + z; counts[z]++; } else owner[b] = (int)W(0xf76548);  // 100 + zone: a scene of the merged harbor
+    if (z >= 10) owner[b] = 190 + z;  // 200 + zone
+    else if (z >= 0) { owner[b] = 100 + z; counts[z]++; } else owner[b] = (int)W(0xf76548);  // 100 + zone: a scene of the merged harbor
     usage[b] = u;
 }
 static HRESULT STDMETHODCALLTYPE H_CreateVB(Dev *d, UINT n, DWORD u, DWORD f, D3DPOOL p, IDirect3DVertexBuffer9 **b, HANDLE *s) {
@@ -178,6 +181,11 @@ static Area areas[3] = {
     {2, {{-1, 0, -13.5f}, {8.5f, 27.5f, 8.5f * 13 + 27.5f * 7.8f}}},  // Hub_B, west: up to the gate of the pier, south edge of its shore
     {1, {{1, 0, -3.4f}}},                                            // Hub_C, east
 };
+// Height of each zone in the merged harbor: B was built 0.12-0.16 higher than A and C (docs/seamless-harbor.md, "Heights").
+// Its ground and camera rails are lowered in the data (tools/seamless_patch.py, B_LIFT); its drawing here.
+static float lift[3] = {0, -0.14f, 0};
+static float world[4][4]; static bool lifted;  // the world matrix of the draw in progress, before the lift
+static float overlap = 0.15f;  // how far each zone is drawn past a cut
 static float passes[4][4][4], passInv[4][4]; static int passPlanes[4], passCount;  // the draw in progress: clip planes of each pass
 // A draw of a harbor zone's scenery while two zones are drawn: how many passes it takes, each cut by Pass. 0: as it is.
 // The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
@@ -198,15 +206,23 @@ static int Passes(Dev *d) {
     b->Release();
     float vp[4][4]; d->GetVertexShaderConstantF(0, vp[0], 4);  // read before the first pass: drawing may change it
     auto set = [](float *q, const float *p, float s) { q[0] = s * p[0]; q[1] = 0; q[2] = s * p[1]; q[3] = s * p[2]; };
+    // The two grounds never meet exactly at a cut: each zone is drawn a little past it (overlap, world units), so the
+    // higher surface hides the gap instead of a line of sky showing through. Partitions of A between themselves stay exact.
+    auto wide = [](float *q) { q[3] += overlap * sqrtf(q[0] * q[0] + q[2] * q[2]); };
     if (level >= 100) {  // merged harbor: B and C inside their areas, A outside both (C's area is one plane)
         if (!merged || !Inverse(vp, passInv)) return 0;
-        int m = level - 100;
-        if (m) { const Area &a = areas[m]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1); passPlanes[0] = a.n; return passCount = 1; }
+        int m = level >= 200 ? level - 200 : level - 100;
+        if (lift[m] != 0) {  // world matrix rows: the translation is the last one
+            d->GetVertexShaderConstantF(48, world[0], 4); float w[4][4]; memcpy(w, world, sizeof w);
+            w[3][1] += lift[m]; d->SetVertexShaderConstantF(48, w[0], 4); lifted = true;
+        }
+        if (level >= 200) { passPlanes[0] = 0; return passCount = 1; }
+        if (m) { const Area &a = areas[m]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1), wide(passes[0][i]); passPlanes[0] = a.n; return passCount = 1; }
         const Area &a = areas[1], &c = areas[2];
         for (int i = 0; i < a.n; i++) {
             for (int k = 0; k < i; k++) set(passes[i][k], a.p[k], 1);
-            set(passes[i][i], a.p[i], -1);
-            for (int k = 0; k < c.n; k++) set(passes[i][i + 1 + k], c.p[k], -1);
+            set(passes[i][i], a.p[i], -1); wide(passes[i][i]);
+            for (int k = 0; k < c.n; k++) set(passes[i][i + 1 + k], c.p[k], -1), wide(passes[i][i + 1 + k]);
             passPlanes[i] = i + 1 + c.n; passCount++;
         }
         return passCount;
@@ -224,6 +240,7 @@ static int Passes(Dev *d) {
     return passCount;
 }
 // The driver takes new clip planes only when a vertex shader is bound: bind the current one again.
+static void Done(Dev *d) { if (lifted) d->SetVertexShaderConstantF(48, world[0], 4), lifted = false; }
 static void Rebind(Dev *d) {
     IDirect3DVertexShader9 *vs = nullptr; d->GetVertexShader(&vs);
     d->SetVertexShader(nullptr); d->SetVertexShader(vs);
@@ -268,6 +285,8 @@ static bool Command(const std::string &s) {
     }
     if (s == "seam load") { loadAsk = true; return true; }
     if (s == "seam why") { why = 2; return true; }
+    if (sscanf(s.c_str(), "seam overlap %f", &overlap) == 1) return true;
+    { int z; float y; if (sscanf(s.c_str(), "seam lift %d %f", &z, &y) == 2 && z >= 0 && z <= 2) { lift[z] = y; return true; } }  // drawing only
     if (sscanf(s.c_str(), "seam film %d", &filmLeft) == 1) { filmFrame = 0; return true; }
     if (s == "seam on" || s == "seam off") { on = s == "seam on"; Log("seam=%d", on); return true; }
     {   // "seam area <1 B|2 C> a c d [a c d...]": the area of a neighboring zone, planes a x + c z + d >= 0
