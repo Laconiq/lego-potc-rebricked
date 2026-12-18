@@ -31,6 +31,41 @@ static std::string TexStr(IDirect3DBaseTexture9 *b) {
     return r;
 }
 static bool IsWater(unsigned long long);
+static bool g_trCallers;  // "trace callers": each draw also lists the game functions it comes from
+// "trace callers" also intercepts the game's "current world" getter (0x7c7850: mov eax, [0xf76554]; ret) for that frame,
+// so the trace shows which game functions read the world, in order with the draws.
+static void __cdecl TraceWorldRead(DWORD from) { if (g_tr && g_trCallers) fprintf(g_tr, "#%d WORLD %lx\n", g_draw++, from); }
+static __declspec(naked) void H_WorldGetter() { __asm {
+    pushad
+    pushfd
+    push dword ptr [esp + 0x24]
+    call TraceWorldRead
+    add esp, 4
+    popfd
+    popad
+    mov eax, dword ptr ds:[0xf76554]
+    ret } }
+static void HookWorldGetter() {
+    static bool done; if (done) return; done = true;
+    if (memcmp((void *)0x7c7850, "\xa1\x54\x65\xf7\x00\xc3", 6)) { Log("world getter: unknown game version"); return; }
+    BYTE j[6] = {0xe9}; *(DWORD *)(j + 1) = (DWORD)H_WorldGetter - (0x7c7850 + 5); j[5] = 0xc3;
+    DWORD o; VirtualProtect((void *)0x7c7850, 6, PAGE_EXECUTE_READWRITE, &o); memcpy((void *)0x7c7850, j, 6); VirtualProtect((void *)0x7c7850, 6, o, &o);
+    Log("world getter intercepted");
+}
+static void TraceCallers() {  // return addresses found on the stack, each right after a call of the game's code
+    static DWORD lo, hi;
+    if (!hi) { auto b = (BYTE *)GetModuleHandleA(nullptr); auto nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
+        lo = (DWORD)b + nt->OptionalHeader.BaseOfCode; hi = lo + nt->OptionalHeader.SizeOfCode; }
+    auto sp = (DWORD *)_AddressOfReturnAddress(); auto top = (DWORD *)((NT_TIB *)NtCurrentTeb())->StackBase;
+    int found = 0;
+    for (DWORD *q = sp; q < top && q < sp + 0x1000 && found < 24; q++) {
+        DWORD a = *q; if (a < lo + 6 || a >= hi) continue;
+        auto c = (BYTE *)a;
+        if (c[-5] == 0xe8 || (c[-6] == 0xff && (c[-5] & 0x38) == 0x10) || (c[-2] == 0xff && (c[-1] & 0xf8) == 0xd0) || (c[-3] == 0xff && (c[-2] & 0x38) == 0x10)) {
+            fprintf(g_tr, " %lx", a); found++;
+        }
+    }
+}
 static void TraceDraw(Dev *d, const char *kind, UINT prims) {
     if (!g_tr) return;
     fprintf(g_tr, "#%d %s %u rt=", g_draw++, kind, prims);
@@ -55,6 +90,7 @@ static void TraceDraw(Dev *d, const char *kind, UINT prims) {
         float c[220][4]; d->GetPixelShaderConstantF(0, c[0], 220);
         for (int i = 0; i < 212; i++) if ((i < 50 || (i >= 150 && i < 190)) && (c[i][0] || c[i][1] || c[i][2] || c[i][3])) fprintf(g_tr, " c%d=(%g,%g,%g,%g)", i, c[i][0], c[i][1], c[i][2], c[i][3]);
     }
+    if (g_trCallers) { fputs(" from=", g_tr); TraceCallers(); }
     fputc('\n', g_tr);
 }
 static HRESULT(STDMETHODCALLTYPE *o_DP)(Dev *, D3DPRIMITIVETYPE, UINT, UINT);
@@ -161,7 +197,7 @@ static bool DevCommand(const std::string &s) {
         SetWindowPos(g_wnd, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); WantSize(g_wnd); return true; }
     unsigned b; int lx, ly, rx, ry, n;
     char nm[64]; float sec;
-    if (s == "trace") g_wantTrace = true;
+    if (s == "trace" || s == "trace callers") { g_wantTrace = true; g_trCallers = s == "trace callers"; if (g_trCallers) HookWorldGetter(); }
     else if (s == "nohud" || s == "hud on") { g_noHud = s == "nohud"; Log("interface hidden=%d", g_noHud); }
     else if (s == "photo on" || s == "photo off") { g_photo = g_noHud = s == "photo on"; Log("photo=%d", g_photo); }
     else if (s == "water") WaterReport();
