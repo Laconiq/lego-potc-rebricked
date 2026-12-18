@@ -290,22 +290,40 @@ with the instance's position, a key that stays the same from one load to the nex
 `level=4` (B's level id) marks objects the game builds at level start rather than read from a scene: dyno objects and
 complex gizmos.
 
-## What the original draws in B: A's beds and plants, under B's plaza
+## What the original draws in B and C: A, as their background level
 
-Comparing the original `Hub_B` with the merge at the same spots (the player standing there, the game's camera) showed
-B's plaza bare in the merge: no flower beds, bushes, trees or crates around the mansion. They are **A's** scenery: with
-`seam noclip 1 1` (B drawn whole) nothing came back, with A drawn whole as well everything did, as in the original, and
-lifting B's drawing (`seam lift 1 0.5`) moved B's cobbles, not the hill. So the harbor is built like this: A holds a
-flat copy of B's plaza and, on it, the beds and plants of B's gardens; B is built 0.12-0.16 higher, so its plaza covers
-A's flat copy while A's beds and plants come through it. The cut that removed A inside B's area removed them too.
+In the original `levels.txt` the rows of `Hub_B` and `Hub_C` have no `no_background_levels`: when the player is in B or C
+the game also loads **Hub_A as background level**: drawn whole, with no collision and no gizmos. A's scene was made for
+that. It holds a flat copy of B's plaza, and on it the flower beds, bushes, trees and crates of B's gardens. It also
+holds the bushes, crates and the sand mound of C's hill. B's and C's own scenes do not have them.
 
-Now A is drawn inside B's area as well, lowered by B's own lift (a fifth pass, `passLift`): A's copy stays under B's
-plaza and A's gardens sit on it as they do in the original, while the ground at the gate stays level. A's prefab sets
-matter the same way: B's balance posts, cannons and fire come from `levels\builder\*` sets that only B's
-`legosets.txt` loaded (`legosets()` in `tools/seamless_patch.py`).
+Found by comparing the original zone with the merge at the same spots (player put there, game camera): B's plaza and C's
+hill were bare in the merge. `seam noclip <zone> 1` (that zone drawn whole) brought nothing back; drawing A whole
+brought everything back, as in the original; `seam lift 1 0.5` moved B's cobbles but not the plants. The buffers are
+tagged right (the log `seam file ... (N buffers made before, as Z)` shows each zone's scene creating its own when its
+`_REF_NXG.TEX` is read).
 
-In the original Hub_B, a player put at (-19.9, -5.2) falls out of the world: B's ground stops at z -5.44 for x -20,
-which is where B's area's second plane is (`seam noclip`, `seam lift` and `seam overlap` change the cut live).
+So in the merged level A is drawn inside B's and C's areas as well (`Passes`, one more pass per zone, `passLift`): in
+B lowered with B (B was built 0.14 above A, so that its plaza covers A's flat copy), in C at its own height.
+
+**Collision follows the same rule**, the other way round: each zone's ground holds rough copies of its neighbors
+(`*_tech_terr.dno`), and a background level adds none. With the three grounds loaded, the player stood on A's copy of
+C's hill (y 1.56 at (9.4, -3.4), where C's ground is at 0.14). `seamless_patch.cut_ground()` removes from A's ground the
+faces lying wholly inside B's or C's area, and from B's and C's grounds the faces lying wholly outside their own, with a
+margin of 0.5 so that both grounds stay at the gates (A 109 faces, B 1894, C 328). Each removed face takes the
+indices of the lowest face of its file (a duplicate, deep under the sea and far from that face's box). Collapsing a
+face to a point (four times the same index) makes it a wall: the player could not walk back from C to A.
+
+Checked in game after the cut: the heights match the original zones (C at (8.5, -2.5): 0.995 in both; B at (-20, -3):
+0.757, B's ground lowered by 0.14); A to B and back, C to A and back walk through. At the C gate only the middle and
+south half of the passage are free (lanes z -3.9 and -4.0); at -3.7 and -3.8 the player stops at x 3.30 against
+the open gold gate's leaf, with A's invisible wall (along z -3.45) just north.
+
+The gizmos are a separate matter: the prefab sets of B and C (`levels\builder\*`: balance posts, cannons, fire)
+come from their own `legosets.txt`, which A's did not list (`legosets()` in `tools/seamless_patch.py`).
+
+A teleport right after arriving can show sand where the sea is (the water appears a moment later); wait before
+judging water in a capture.
 
 ## What a level looks up
 
