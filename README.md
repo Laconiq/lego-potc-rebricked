@@ -292,8 +292,8 @@ interpolated separately. The Direct3D test also checks the format, the level cou
 reduced level.
 
 Selected surfaces use approved color textures from `assets/scenery/` at every mip level. These include the harbor
-piers, the walls of Port Royal's forge, Tortuga's plaster, the cobblestones, the Interceptor's deck and mast, and
-the Black Pearl's hull. This keeps flaking paint, stone chips, iron nails and wood grain visible at gameplay
+piers and dirt paths, the walls of Port Royal's forge, Tortuga's plaster, the cobblestones, the Interceptor's deck
+and mast, and the Black Pearl's hull. This keeps flaking paint, stone chips, iron nails and wood grain visible at gameplay
 distance. The pack check verifies each complete DDS by SHA-256.
 
 #### Ship timbers
