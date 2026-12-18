@@ -162,7 +162,7 @@ static std::string KeyName(int k) { int vk = KeyAt(k); return std::string(1, vk 
 
 // --- controls, read at each Present
 static void Leave() {
-    on = false; g_photo = g_noHud = false; Clock::Set(1);  // the menu takes a new copy of the scene (wide.h)
+    on = false; g_photo = g_noHud = false; Clock::Still(false);  // the menu takes a new copy of the scene (wide.h)
     CameraHook(false);
     Log("photo mode: off");
 }
@@ -177,8 +177,9 @@ static void Frame(Dev *d, bool focus) {
         if (bb) bb->Release();
     }
     if (enter.exchange(false)) {
-        // The game's clock stops, the world with it; g_photo has the scene drawn live instead of the menu's still copy.
-        on = true; row = 0; hidden = false; g_photo = g_noHud = true; Pads::mute = Input::mute = muted = true; result = 0; before = ~0; Clock::Set(0);
+        // The game's clock stops, the world and the mod's animations with it, without motion blur (clock.h); g_photo has the
+        // scene drawn live instead of the menu's still copy.
+        on = true; row = 0; hidden = false; g_photo = g_noHud = true; Pads::mute = Input::mute = muted = true; result = 0; before = ~0; Clock::Still(true);
         CameraHook(true);
         Log("photo mode: on");
     }

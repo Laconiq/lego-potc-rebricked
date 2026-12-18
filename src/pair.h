@@ -46,7 +46,7 @@ static void Grab(Dev *d) {
     HRESULT hr = k ? d->GetRenderTargetData(b, k) : E_FAIL; b->Release(); Log("pair %d hr=%08lx", g_enabled, hr);
 }
 static void Save() {
-    Menu::Game(Menu::G_BLUR) = blur; Clock::Command("clock 1");  // before the slow part: writing the files
+    Menu::Game(Menu::G_BLUR) = blur; Clock::Set(g_still ? 0 : 1);  // before the slow part: writing the files; a still scene stays still
     auto save = (SaveSurfaceFn)GetProcAddress(GetModuleHandleA("d3dx9_41.dll"), "D3DXSaveSurfaceToFileA");
     for (int i = 0; i < 2; i++) if (keep[i]) { if (save) save((g_root + "shots\\" + name + (i ? "_1.png" : "_0.png")).c_str(), 3, keep[i], nullptr, nullptr); keep[i]->Release(); keep[i] = nullptr; }
     Log("pair %s ok", name.c_str()); name.clear();

@@ -32,7 +32,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Photo mode
 
-- **Photo mode**, from the pause menu: the world freezes and the HUD disappears. Pick a color filter (black and white,
+- **Photo mode**, from the pause menu: the world freezes, down to the sea, the clouds and the leaves in the wind, without
+  motion blur, and the HUD disappears. Pick a color filter (black and white,
   sepia, warm, cool, vivid or faded), adjust brightness, background blur around the nearest character and a vignette,
   then take the shot with a controller or the keyboard. Pictures are saved without the menu, at the full rendering
   resolution, in Pictures, LEGO Pirates Rebricked. Leaving puts you back in the pause menu, the game exactly where it was.

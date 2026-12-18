@@ -89,7 +89,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
   original game.
 - **Wide screens up to 32:9** and a freely resizable window, cutscenes included, without stretching the image or the HUD.
 - **A lighter HUD**: smaller and closer to the edges, with adjustable size and opacity, and it can hide itself while playing.
-- **Photo mode** from the pause menu: frozen world, no HUD, free camera, color filters, background blur and
+- **Photo mode** from the pause menu: frozen world down to the sea and clouds, no HUD, free camera, color filters, background blur and
   full-resolution pictures.
 - **Comfort**: skip any cutscene, even the first time; skip the startup logos; a camera that can stay still; a copy of the
   save at each launch; DualSense light bar in the player's color.
@@ -608,14 +608,16 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
 - `tools\test_texts.bat`: every text of the mod menu (`src/texts.h`) in every language, each glyph already drawn by the
   game's font for that language, and the `LanguageVal` mapping of `tools/guides.json`.
 - `tools/ab.sh <name>`: original and remaster at the same instant. Each mode first reaches its own exposure, then the
-  game's clock stops for both captures. `clock <speed>` in `remaster/cmd.txt` does it by hand: 0 stops, 1 is normal.
+  scene stops for both captures. **F11** stops it by hand, and F9 then switches between both modes on the same instant:
+  the game, the mod's sea, clouds, wind and dust stand still, without motion blur (the player's blur setting comes back
+  with F11 again). `still on` / `still off` in `remaster/cmd.txt` do the same; `[dev] stillkey=<virtual key>` moves the
+  key, 0 removes it. `clock <speed>` only changes the speed: 0 stops, 1 is normal, the motion blur stays.
   `python -B tools/tour.py [level...]`: the same, scene paused, at the start of each level and at places far from it;
   sheets and `tour.tsv` in `captures/tour/`.
   `GAME=<folder>` before `dev.sh` or `ab.sh` targets an isolated copy of the game, whose exe may be renamed.
 - One before / after image by hand: `nohud` in `remaster/cmd.txt`
-  hides the interface in both modes (`hud on` shows it again). If the camera or the characters move, open the pause menu
-  first (`pad 10 0 0 0 0 6` with `pad=1`), then `photo on`: the game draws the paused scene live, without the menu;
-  `photo off` before leaving the menu. Then `tools/ab.sh <name>` and
+  hides the interface in both modes (`hud on` shows it again). If the camera or the characters move, `still on` (or F11)
+  first. Then `tools/ab.sh <name>` and
   `python -B tools/showcase.py <name> <image> [--split 0.5] [--crop x0 y0 x1 y1]`, and look at `media/<image>.jpg`.
   `stillcamera=1` under `[dev]` removes the game's camera sway in both modes, so that fixed shots line up exactly.
   In the copy's `dev.ini`, keep `window=<width>` under `[dev]`: with `window=0`, the game stops drawing once it loses focus.

@@ -38,7 +38,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the game's code | `python tools/re/exe.py dump`, then `dis`, `strings`, `xref` | add the address to `docs/memory/symbols.tsv` |
 | Search the game's text files | `python -B tools/dat.py grep <word>` | |
 | Reach a place or a state | `python tools/game.py goto`, `tp`, `give`, `var` | `python tools/game.py state` |
-| Before / after image | `bash tools/ab.sh <name>` | open the image |
+| Before / after image | `bash tools/ab.sh <name>`; by hand, F11 stops the scene and F9 switches | open the image |
 | Before any delivery | `python tools/check.py` (`--fast` while iterating) | every line `ok` or `skipped` with a reason |
 
 ## Recipe: a new rendering effect
@@ -51,7 +51,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
    `<base> <vertices> <primitives>` with its rows in the print indexes. An object is often drawn twice: the "earlier
    pass" lines are the same vertices with another shader, usually the one that reads the color texture; "behind it"
    is what the object covers. `pick tint` (or F8 again without moving the mouse) paints the picked draw pink to confirm
-   it, `pick off` clears. The camera drifts: `clock 0` first for a still view. The inspector is `src/inspect.h`.
+   it, `pick off` clears. The camera drifts: `still on` (or F11) first for a still view. The inspector is `src/inspect.h`.
 
    It works in 16:9 and wider formats, where the HUD is re-centered, and in original mode, where the HUD keeps its
    original size and place. Limits: while the game is paused it does not draw the scene again, so only the menu and
@@ -82,7 +82,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
    game; it prints nothing when they compile. After a C++ change, `python tools/game.py stop`, `bash tools/dev.sh build`
    and start again.
 7. **Look.** `bash tools/ab.sh <name>` captures original and remaster at the same instant, then **open**
-   `captures/<name>_ab.jpg`. For a refactor, capture before and after with the clock stopped (`clock 0`) and
+   `captures/<name>_ab.jpg`. For a refactor, capture before and after with the scene stopped (`still on`) and
    `stillcamera=1`: the two images must be identical.
 8. **Measure** with `bench <name> <seconds>` when the effect adds a pass: the line in `remaster.log` gives frames per
    second, GPU time and memory.
@@ -169,7 +169,7 @@ and in `tools/check.py`.
 
 To move an existing table of hashes into the file, count first: `rules` gives the draws caught per frame, and with
 `[dev] stillcamera=1` and `clock 0` those counts are the same from one launch to the next. The same counts before
-and after prove the move, where two captures always differ by the moving clouds and water. In a level with moving
+and after prove the move. In a level with moving
 characters or particles a few counts vary by one or two from one launch to the next: run each side twice.
 
 ## Recipe: a new or replaced texture

@@ -289,7 +289,7 @@ def main():
     if args.pair:
         shots = ROOT / "captures"
         shots.mkdir(exist_ok=True)
-        game.ask("clock 0")
+        game.ask("still on")
         try:
             for mode in ("off", "on"):
                 game.ask("animals " + mode)
@@ -299,7 +299,7 @@ def main():
                 print(shutil.copyfile(game.REMASTER / "shots" / file, shots / file))
         finally:
             game.ask("animals on")
-            game.ask("clock 1")
+            game.ask("still off")
 
 
 if __name__ == "__main__":

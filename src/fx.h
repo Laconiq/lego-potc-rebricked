@@ -571,7 +571,9 @@ template<class Draw> static bool MotionDraw(Dev *d, Draw draw) {
     auto h = g_hash.find(g_cur);
     int name = h == g_hash.end() ? -1 : Rules::NameOf(h->second);
     if (name != Rules::figure_color && name != Rules::moving_object) return false;
-    if (Photo::Active()) return true;  // a still scene: the objects are already in it, and this pass would skip the photo's filters
+    // A still scene (photo mode, clock.h): the objects are already in it. Redrawn over a stopped clock, they smear more and
+    // more, and this pass would skip the photo's filters.
+    if (Photo::Active() || g_still) return true;
     IDirect3DBaseTexture9 *prev = nullptr;
     d->GetTexture(1, &prev);
     o_SetTex(d, 1, g_rt[2].t);

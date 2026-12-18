@@ -1,6 +1,7 @@
 // The game's clock, slowed down or stopped: photo mode stops it (photo.h). In development, "clock 0" and "clock 1" to go
 // back: both captures of a before / after pair show the same instant, and a film advances image by image. The mod's own
-// timings keep the real time. The game reads its time in a single function (0x46fb10), through its import of QueryPerformanceCounter.
+// animations follow it (ticks.h); its menus and fades keep the real time. The game reads its time in a single function
+// (0x46fb10), through its import of QueryPerformanceCounter.
 #pragma once
 namespace Clock {
 typedef BOOL(WINAPI *CounterFn)(LARGE_INTEGER *);
@@ -21,9 +22,21 @@ static bool Set(double want) {
     }
     LARGE_INTEGER t; real(&t);
     EnterCriticalSection(&lock); shown = At(t.QuadPart); from = t.QuadPart; rate = want; LeaveCriticalSection(&lock);
+    TickTime::Rate(want);
     Log("clock: %g", want); return true;
 }
+// A still scene, for photo mode and before / after captures: the clock stopped, the mod's animations with it, and the
+// game's motion blur off, since a stopped clock can leave moving objects smeared. The player's blur setting comes back
+// when the scene moves again.
+static int keptBlur;
+static void Still(bool on) {
+    if (on == g_still) return;
+    if (on) { keptBlur = Menu::Game(Menu::G_BLUR); Menu::Game(Menu::G_BLUR) = 0; }
+    else Menu::Game(Menu::G_BLUR) = keptBlur;
+    g_still = on; Set(on ? 0 : 1);
+}
 static bool Command(const std::string &s) {
+    if (s == "still on" || s == "still off") { Still(s == "still on"); return true; }
     double want; return sscanf(s.c_str(), "clock %lf", &want) == 1 && want >= 0 && want <= 10 && Set(want);
 }
 // With the clock stopped: moves it on by that many seconds at once.

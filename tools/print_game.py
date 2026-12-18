@@ -95,7 +95,7 @@ def start():
     game.ask("nohud")
     game.ask("tp -6.84 .84 15.10")
     time.sleep(1.7)
-    game.ask("clock 0")
+    game.ask("still on")  # the game, the sea, the wind and the clouds stopped, without motion blur
 
 
 def pair(name):

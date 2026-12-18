@@ -35,6 +35,7 @@ static std::recursive_mutex g_mx;
 static bool g_enabled = true, g_dump, g_windowed, g_borderless;
 static HWND g_wnd;
 static int g_key = VK_F9;
+static int g_stillKey = VK_F11;  // development: stops the whole scene, F9 still switches (clock.h)
 static CompileFn o_Compile;
 static std::unordered_map<unsigned long long, Blob> g_mods;                       // original bytecode hash -> remaster bytecode
 static std::unordered_map<IDirect3DPixelShader9 *, IDirect3DPixelShader9 *> g_ps;  // original shader -> remaster shader
@@ -176,6 +177,7 @@ struct WaterSeen; static WaterSeen *WaterCount(Dev *, UINT); static void WaterRe
 static const RECT *ScRect(const RECT *, IDirect3DSurface9 *, RECT &);
 static IDirect3DPixelShader9 *Pick(IDirect3DPixelShader9 *);
 static void WindowFormat(); static float FormatRatio(); static bool CineBars();  // settings, defined after menu.h
+static bool g_still;  // the whole scene stopped (clock.h)
 namespace Photo {  // photo.h
 static bool Active(); static bool Filtering(); static void Overlay();
 static void Pass(Dev *, IDirect3DTexture9 *, IDirect3DSurface9 *, IDirect3DBaseTexture9 *, bool, UINT, UINT); static void Capture(Dev *, IDirect3DTexture9 *, UINT, UINT);
@@ -374,6 +376,11 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
 #endif
     if (k && !down) Toggle(d, !g_enabled);
     down = k;
+#ifndef RELEASE
+    static bool stillDown; bool sk = g_stillKey && pid == GetCurrentProcessId() && (GetAsyncKeyState(g_stillKey) & 0x8000);
+    if (sk && !stillDown && !Photo::Active()) Clock::Still(!g_still);
+    stillDown = sk;
+#endif
     Menu::Frame(d, pid == GetCurrentProcessId());
     GameConfig::Apply();
     if (Ui::hasFoliage || Ui::hasSails) Wind::Frame(Opt(O_WIND), Opt(O_PARTING));
@@ -519,6 +526,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
         Menu::still = GetPrivateProfileIntA("dev", "stillcamera", 0, ini.c_str()) != 0;
         Inspect::key = GetPrivateProfileIntA("dev", "inspect", 0, ini.c_str());  // 1: F8, or a virtual key code
         if (Inspect::key == 1) Inspect::key = VK_F8;
+        g_stillKey = GetPrivateProfileIntA("dev", "stillkey", VK_F11, ini.c_str());  // 0: none
 #endif
         g_winW = GetPrivateProfileIntA("dev", "window", 0, ini.c_str());
         g_prevFg = GetForegroundWindow();

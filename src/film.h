@@ -13,7 +13,8 @@ static void End(const char *why) {
     if (copy) { copy->Release(); copy = nullptr; }
     if (pipe != INVALID_HANDLE_VALUE) { CancelIo(pipe); if (done == total) FlushFileBuffers(pipe); DisconnectNamedPipe(pipe); CloseHandle(pipe); pipe = INVALID_HANDLE_VALUE; }
     if (io.hEvent) { CloseHandle(io.hEvent); io = {}; }
-    Clock::Command("clock 1"); g_filmMs = -1;
+    if (g_filmMs >= 0) { TickTime::Now(); TickTime::at = g_filmMs; }  // the mod's animations resume from the last image
+    Clock::Set(g_still ? 0 : 1); g_filmMs = -1;
     Log("film %s %s: %d of %d images", name.c_str(), why, done, total); name.clear();
 }
 static bool Command(const std::string &s) {
@@ -47,7 +48,7 @@ static void Frame(Dev *d) {  // just before Present
     if (name.empty()) return;
     if (g_filmMs < 0) {  // until the encoder listens
         if (WaitForSingleObject(io.hEvent, 0) != WAIT_OBJECT_0) { if (GetTickCount() - t0 > 20000) End("FAILED, nobody listens"); return; }
-        Clock::Command("clock 0"); ms = (double)GetTickCount64();
+        Clock::Command("clock 0"); ms = TickTime::Now();
     } else if (!Image(d)) return End("FAILED");
     else if (++done == total) return End("ok");
     Clock::Advance(1. / fps); g_filmMs = ms += 1000. / fps;
