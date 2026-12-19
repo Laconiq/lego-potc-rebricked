@@ -34,6 +34,10 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 ### Comfort
 
+- **One slot per character in the selection grid**: Jack Sparrow, Elizabeth, Barbossa, Norrington and Angelica each
+  take a single slot, their outfits behind it. On a slot, LB and RB (L1 and R1) go through the
+  outfits owned, counted under the name; the slot opens on the outfit being played. The shop still sells each outfit on its
+  own.
 - **Hints can be turned off**: in the effects settings, HUD category, "Hints" hides the sentences shown at the bottom
   of the screen with a skull. Saving messages, dialogs and menus still appear.
 

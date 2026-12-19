@@ -290,6 +290,7 @@ template<class F> static HRESULT ThinSurface(Dev *d, F draw) {
 #include "startup.h"
 #include "cutscenes.h"
 #include "join.h"
+#include "outfits.h"
 #include "title.h"
 #include "lod.h"
 static bool WaterOn() { return Opt(O_WATER) != 0; }
@@ -387,6 +388,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     Startup::Frame();
     Cutscenes::Frame();
     Lod::Frame();
+    Outfits::Frame();
     if (++g_frame % 30 == 0) {  // dev control: remaster\cmd.txt contains on | off | shot <name>
         Blob c; std::string p = g_root + "cmd.txt";
         if (GetFileAttributesA(p.c_str()) != INVALID_FILE_ATTRIBUTES && ReadAll(p, c)) {
@@ -542,7 +544,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookCompile();
     WideInit();
     HookRead();
-    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); Menu::HookHints(); GameConfig::Hook(); Join::Init(); Title::Init(); Lod::Init();
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); Menu::HookHints(); GameConfig::Hook(); Join::Init(); Title::Init(); Lod::Init(); Outfits::Init();
 #ifndef RELEASE
         Pads::tick = Drive::OnGameThread;
 #endif

@@ -74,6 +74,12 @@ format, sorted by name, aligned to 4); the sheet's `icon` line plays no part. It
 `name` label. The save has room for 704 characters (`+0xad58`, 88 bytes of "for sale" bits; the "owned" bytes run up to
 at least `+0xb070`), so about 300 new numbers.
 
+The selection grid does not read the roster: it reads its own copy, built at load (`grid.characters`; `grid.withcats`
+when `0xe13fe8` is set; an area can give its own, `0x8afa80`). Eight places of the grid class pick one of the two lists
+(`mov reg, 0xe1401c` or `0xe1d704`); `src/outfits.h` points them at lists of its own, one slot per character, so the
+shop and the completion count still see every outfit. The grid reads its list every frame: changing a slot's character,
+and the hovered character (`0xf778a4`), changes the icon, the portrait and the name shown at once.
+
 Not tried: buying a new character in the shop, and a fresh save (a character put on sale by an area already completed
 before the change is not on sale: the game does it when the area is completed).
 

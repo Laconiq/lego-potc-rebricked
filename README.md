@@ -91,6 +91,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **A lighter HUD**: smaller and closer to the edges, with adjustable size and opacity, and it can hide itself while playing.
 - **Photo mode** from the pause menu: frozen world down to the sea and clouds, no HUD, free camera, color filters, background blur and
   full-resolution pictures.
+- **One slot per character** in the selection grid, with LB / RB to pick the outfit.
 - **Comfort**: skip any cutscene, even the first time; skip the startup logos; a camera that can stay still; a copy of the
   save at each launch; DualSense light bar in the player's color.
 - **Settings in the game's own menu**, in its 13 languages.
