@@ -9,7 +9,10 @@ regular grid cannot follow them and showed a dark band over the wet sand. Overla
 same water with the same values, so they draw the same pixels.
 "seam ownsea 1" draws the file at A's sea draw, with A's shader and constants, and skips B's and C's sheets.
 
-    python tools/seamless/ownsea.py [GAME]
+It also writes remaster/ownfloor.bin, one sea floor for the whole harbor (see floor() below; needs
+"seam seadump 779016e45dcd82d3" first), drawn by "seam ownbed 1".
+
+    python tools/seamless/ownsea.py [GAME] [floor depth, default -0.80]
 """
 import glob, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -82,5 +85,46 @@ def main():
         f.write(struct.pack('<II', ib.size, 2)); f.write(ib.astype('<u2').tobytes())
     print('%s: %d vertices, %d triangles; per sheet (own, hole fill): %s' % (path, len(vb), len(ib), kept))
 
+def floor(game, shots, depth=-0.80, south=-1.25):
+    """remaster/ownfloor.bin: a sea floor under the whole harbor in the vertex format and look of C's shelf (shader
+    779016e45dcd82d3, stride 40: the sand with its light pattern around the fort, flat at y -0.76). Flat at y -0.80,
+    just under that shelf, over x -45..45 and z -16..45, then sloping down to -3 over 25 units so it fades into the
+    open sea. Normal, colours, tangent and the light-map texel are those of the shelf's open water; the sand
+    coordinates follow the plane fitted on it."""
+    best = None
+    for p in glob.glob(os.path.join(shots, 'sea_102_*.bin')):
+        st, v, idx = load(p)
+        if st == 40 and len(v) == 377: best = v
+    if best is None: sys.exit('no dump of C\'s shelf: run "seam seadump 779016e45dcd82d3" first')
+    v = best; pos = v[:, :12].copy().view('<f4').reshape(-1, 3); uv = v[:, 24:32].copy().view('<f2').astype(np.float64).reshape(-1, 4)
+    flat = np.abs(pos[:, 1] + 0.76) < 0.03
+    M = np.c_[pos[flat, 0], pos[flat, 2], np.ones(flat.sum())]
+    cu = np.linalg.lstsq(M, uv[flat, 0], rcond=None)[0]; cv = np.linalg.lstsq(M, uv[flat, 1], rcond=None)[0]
+    pick = lambda a, b: np.median(v[flat][:, a:b], axis=0).round().astype(np.uint8)
+    xs = np.arange(-70, 70.5, 1.0); zs = np.arange(-16, 70.5, 1.0)
+    gx, gz = np.meshgrid(xs, zs, indexing='ij'); x, z = gx.ravel(), gz.ravel(); n = len(x)
+    out_ = np.maximum(np.maximum(np.abs(x) - 45, z - 45), 0)
+    # deeper toward the southern beaches (z -5 to -8): A's floor rises there to the shore, and the drop toward it is
+    # what draws the foam; at -0.80 all the way the foam was thin
+    y = depth + np.clip((z + 5) / 3, -1, 0) * (south - depth) * -1 - np.minimum(out_ / 25, 1) * 2.2
+    o = np.zeros((n, 40), np.uint8)
+    o[:, 0:12] = np.c_[x, y, z].astype('<f4').view(np.uint8).reshape(n, 12)
+    o[:, 12:16] = [127, 254, 127, 254]; o[:, 16:20] = pick(16, 20); o[:, 20:24] = [253, 127, 127, 255]
+    u = cu[0] * x + cu[1] * z + cu[2]; w = cv[0] * x + cv[1] * z + cv[2]
+    lm = np.median(uv[flat][:, 2:4], axis=0)
+    o[:, 24:32] = np.c_[u, w, np.full(n, lm[0]), np.full(n, lm[1])].astype('<f2').view(np.uint8).reshape(n, 8)
+    o[:, 32:36] = pick(32, 36); o[:, 36:40] = pick(36, 40)
+    W, H = len(xs), len(zs); i, j = np.meshgrid(np.arange(W - 1), np.arange(H - 1), indexing='ij'); i, j = i.ravel(), j.ravel()
+    q = [i * H + j, (i + 1) * H + j, (i + 1) * H + j + 1, i * H + j + 1]
+    tri = np.concatenate([np.c_[q[0], q[3], q[1]], np.c_[q[1], q[3], q[2]]])
+    path = os.path.join(game, 'remaster', 'ownfloor.bin')
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<II', n, 40)); f.write(o.tobytes())
+        f.write(struct.pack('<II', tri.size, 2)); f.write(tri.astype('<u2').tobytes())
+    print('%s: %d vertices, %d triangles; sand u %.4f x %+.4f z, v %.4f x %+.4f z; colour %s' % (path, n, len(tri), cu[0], cu[1], cv[0], cv[1], o[0, 16:20].tolist()))
+
 if __name__ == '__main__':
     main()
+    floor(sys.argv[1] if len(sys.argv) > 1 else os.environ.get('GAME', 'S:/Git/lego-potc-seamless-game'),
+          os.path.join(sys.argv[1] if len(sys.argv) > 1 else os.environ.get('GAME', 'S:/Git/lego-potc-seamless-game'), 'remaster', 'shots'),
+          float(sys.argv[2]) if len(sys.argv) > 2 else -0.80)

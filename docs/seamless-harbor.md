@@ -520,6 +520,34 @@ geometry, which no tool here reads or writes yet. The DLL route works without to
   differ in depth and texture), not from the sheet. Removing it needs one sea floor too: a bed of our own, or one
   scene's bed under the whole harbor with the foam along C's rocks moved to it.
 
+**One sea floor too (prototype, same branch).** The tint of the water is the floor seen through it, and the depth of
+that floor: the deeper, the darker. What each scene has under its water (found with `seam why` and `cache <shader>`,
+dumped with `seam seadump <shader>`):
+- C: a shelf of sand with its light pattern around the fort (shader `779016e45dcd82d3`, stride 40, light-mapped; two
+  pieces, x -9.3 to 26.8, flat at y -0.76 and sloping to -1.3 at its edges), and deep floors further out (`8e5aa83352357cb1`,
+  down to -2.3). The shelf gives the fort's water its darker tint. Its edge, cut at C's sea line, was the #159 wedge.
+- A: one deep floor (`8e5aa83352357cb1`, x -26.8 to 15.4, z -11.8 to 7.2) that rises to the southern beaches, and
+  almost nothing under the harbor north of the pier: the light water there is water over no floor at all.
+- Drawing C's floors whole only moves the edges further into A's harbor; drawing none leaves C's other bits as dark
+  patches. Neither gives one tint.
+
+`tools/seamless/ownsea.py` also writes `remaster/ownfloor.bin`: a grid 1 apart over x -70..70, z -16..70 in the vertex
+format of C's shelf, with its normal, colours, light-map texel and the plane fitted on its sand coordinates. Flat at
+y -0.80 (just under the shelf, which stays on top around the fort, so the two meet without a step), deeper toward the
+southern beaches (to -1.25 between z -5 and -8) and down to -3 beyond 45 units, into the open sea. `seam ownbed 1`
+draws it right after the shelf's western piece, with the shelf's shader, textures and constants. It also draws the
+shelf whole, and leaves out the deep floors except A's south of z -6.
+- Result (`captures/seabed_*.jpg`: game as on dev | one sea | one sea and one floor): one tint from the harbor to the
+  fort, no line from the pier by board 4, around the islet or from above. The fort's shelf and the foam along its
+  rocks are C's own and unchanged.
+- The foam of the southern beaches and of the bay comes from A's deep floor rising to the shore, and from the drop
+  toward it. Left at -0.80 all the way, our floor made the drop too small and the foam thin; that is why it is
+  deeper there. A's deep floor kept further north showed as pale patches on ours.
+- The harbor's water is now the fort's darker, sandy water everywhere: A's light water is gone. The depth of the
+  floor is the knob for the tint (-1.25 everywhere brought the wedge back along the edge of C's shelf).
+- Left: a small sandy patch north-west of the islet (there before too), and the foam of the bay is a little thinner
+  than before.
+
 ## AI: characters, creatures and their rooms
 
 **The game reads the text scripts.** `ai\script.txt` lists script names; for each the game looks up `<name>.sf`, then
