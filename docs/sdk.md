@@ -235,8 +235,10 @@ No game file is modified on disk. In order of preference:
   (`[dev] level=`), and `Studio::Replace` swaps three tables of Jack's Island after checking their full hash
   (`tools/studio.py`). `tools/showroom.py` stages actors through a private copy of one archive.
 - **`PATCH.DAT`**: a whole level rebuilt and read by the game in place of the original. The seamless harbor does this
-  (`tools/seamless_patch.py`, `docs/seamless-harbor.md`); both live on the `feature/seamless-harbor` branch until it
-  is delivered. Read that document before touching a level format, and add every format finding to it.
+  (`tools/seamless_patch.py`, `docs/seamless-harbor.md`); `tools/package.py` ships it built from the installed game.
+  Read that document before touching a level format, and add every format finding to it. Its sections "Finding what
+  is wrong" (tools in `tools/seamless/`, live `seam` commands, method) and "Doing it again" (the steps for another
+  set of zones) are the starting point for any other level.
 
 Lessons from the harbor that apply to any level merged or edited the same way (details and formats in
 `docs/seamless-harbor.md`):

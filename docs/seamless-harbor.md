@@ -18,9 +18,20 @@ Bastien allowed replacing game files for this (2026-12-18). The mod does it with
 | 3b | Camera: one rail set for the three zones | done |
 | 4 | Scripts, AI, characters (`.scp`, `*_ai.led`) | characters, creatures and rooms of B and C merged; done |
 | 5 | The same for the Freeplay variants (the night harbor) | done |
-| 6 | Release: clipping and lift in every build | done; shipping `PATCH.DAT` with the mod is still to decide |
+| 6 | Release: clipping and lift in every build; `PATCH.DAT` in the zip and the installer | done |
 
 Each step is checked in game before the next one. Record every finding here as it comes, and dead ends too.
+
+**Left to do** (issues of `Laconiq/lego-potc-rebricked`):
+- #147: the collision of B's moving objects (the drawbridge over the crocodile pond) is not lowered with B: the player
+  stands 0.14 above its planks. See "Not lowered yet" below.
+- #159: the sea's tint changes along C's cut, seen from the pier by film board 4. See "Water".
+- Seen only with the free camera: a thin blue sliver and the hill's dead-end path south of the mansion's gate, and C's
+  ground collision north of its gate, which keeps the straight cut while the drawing leans west (no one walks there).
+
+**Where to start** when something looks wrong in the harbor: [Finding what is wrong](#finding-what-is-wrong) (the
+tools and the method), then the section of the matter (ground, water, AI, doors...). For another level, read
+[Doing it again](#doing-it-again) first.
 
 ## How a harbor zone is made
 
@@ -394,7 +405,7 @@ comparison had missed came from objects not merged yet, not from A. So:
 - B's area follows its real shore: a second, diagonal plane keeps A's wooded hill south of the mansion as the backdrop
   it is in the original. With the single straight plane the sea there is flat and empty and B's interior rooms float.
   Where that plane meets B's hedge a thin blue sliver of sea shows, and the hill's path ends at the cut: seen only
-  with the free camera from above the pier (`build/seamless/south.sh`). The game's camera, walking B's gate both
+  with the free camera from above the pier (`tools/seamless/gates.sh`, views `pierSW` and `beachW`). The game's camera, walking B's gate both
   ways by day and by night, never looks there, and shows no fire or anything else the original does not.
 - C's area is the union of its planes (B's is their intersection): east of x 3.4, or east of a line through the gate
   (3.4, -3.8) leaning west to (2.2, 4). The straight cut alone went through the rock north of the gate and left it
@@ -460,7 +471,15 @@ drawn one over the other, and a step at B's. A draw with a water shader is now c
 
 One sheet for the whole harbor does not work (`seam sea <zone>` draws that zone's sea uncut and hides the others, to
 see it): C's leaves the bay south of the pier dry, A's has no shore line around C's islet and is drawn before C's sea
-bed. Seen from far above with the free camera a slight change of tint remains at C's cut; not from the game's camera.
+bed.
+
+**The seam at C's gate (#159).** From the pier by film board 4 the cut runs away from the camera to the horizon and
+showed as a bright band. Found by elimination (`seam hide 102` kept it, `seam sea 2` removed it): A's sea sheet gets
+lighter toward its rough copy of the fort's rock. C's sea now has its own area (`areas[3]`, see "What the original draws"
+below), from further west; the band is gone. Left: C's water is a little lighter than A's over the same sea bed, a soft
+slanted wedge from the horizon to the pier. Ideas in #159. Two more findings from that search: the sea's tint step at a
+cut is mostly the sea bed (C's is shallower and lighter), not the sheet; and with no ground overlap (`seam overlap 0`)
+a crack opens along the cut and flickers as the camera moves, so the 0.15 overlap must stay.
 
 ## AI: characters, creatures and their rooms
 
@@ -490,7 +509,7 @@ disappears. So the merge is done on text (`merge_ai()` in `tools/seamless_patch.
   (the "tag" of the engine). Each zone puts some at its gates, reaching past the gate into its neighbor, where the
   original could not go. Merged, C's covered the pier by the film boards 2 to 4, B's the pier by board 1, and A's
   B's plaza and C's hill. `gate_no_tag` drops every one outside its own zone; B's two in its rooms stay. Checked by
-  walking on the pier (`build/seamless/tagwalk.py`): Y swapped 0 times in 5 before, 4 in 4 after, as in the original.
+  walking on the pier (`tools/seamless/tagwalk.py`): Y swapped 0 times in 5 before, 4 in 4 after, as in the original.
 
 **`<zone>_ai.led`** holds the objects the scripts name, in the generic `.led` format (`tools/led.py` reads and writes
 it; `python tools/led.py objects <file.led> [class]` lists them and checks the bytes written back are the same):
@@ -680,6 +699,85 @@ exist and are skipped. Not merged yet, per zone B and C:
 | settings | `tech\hub_b_tech.txt` (B's cannons, C's spyglass), `legosets.txt`, `spellitcontrollers.txt`: and `hub_b.txt`, `hub_c.txt` (residents, surfaces) | merged |
 
 B and C have their geometry, ground, camera, dyno objects (`*_tech.dno`), gizmos, cannons, spyglass and characters.
+
+## Finding what is wrong
+
+Everything below runs on an isolated copy of the game (`GAME=<folder>`, renamed exe, separate saves) with a
+development build: the `seam` commands do not exist in the released DLL.
+
+**Tools** (`tools/seamless/`, each says its arguments in its first lines):
+
+| Tool | What for |
+|---|---|
+| `loop.sh [nobuild]` | rebuild `PATCH.DAT` (and the DLL), start with the virtual pad, load the saved game |
+| `orig.sh [level]` | the same copy without the archive: the original zones, to compare |
+| `pts.sh <prefix> a b c` + `grid.py` | nine game-camera captures at fixed points, before / after: the regression check |
+| `view.sh` | one free-camera capture from a given pose |
+| `gates.sh <prefix>` | the gates, C's rock and sea, south of B's gate, from above: run merged and with `orig.sh` |
+| `sheet.py`, `diff.py` | images side by side; pixels that differ, in red |
+| `zfight.sh`, `flicker.py` | surfaces fighting for depth or cracks along a cut; frames that flicker (`seam film <n>`) |
+| `tagwalk.py` | whether Y takes over a character at a spot (no-tag areas) |
+| `crowd.py` | characters alive and near the player (walker counts against the original) |
+
+Also: `tools/game.py` (start, load, tp, goto, press, shot, vars), `tools/walkto.py` (walks the virtual pad to
+waypoints), `tools/dat.py` (the game's files), `tools/led.py` (reads and rewrites `.led`), `tools/re/live.py`
+(memory).
+
+**Live commands** (`bash tools/dev.sh cmd "<command>"`, or `remaster/cmd.txt`): `seam cam x y z yaw pitch` / `seam cam
+off` (free camera), `seam hide <tag>` (100-102 the scenes of A, B, C; 201, 202 the tech scenes of B, C; 2-7 the level
+numbers), `seam noclip <zone> 1` (a zone drawn uncut), `seam sea <zone>` (one zone's sea everywhere), `seam area
+<1|2|3> a c d ...` (move a cut, live), `seam overlap <d>`, `seam lift <zone> <dy>`, `seam why` (the next frame's cut
+draws in the log), `seam film <n>` (n frames to `remaster/shots`), `cache <hash>` (stop drawing one shader).
+
+**Method, as it worked every time.**
+1. Reproduce with the game's camera, where Bastien saw it. Read the camera's pose (`camera` in
+   `docs/memory/symbols.tsv`: position at +0xf0, point looked at +0x130) to reuse it with `seam cam`.
+2. Same pose on the original zone (`orig.sh`, then `goto Hub_B` / `Hub_C`): is it ours or the game's? The original
+   level of the pier never shows the other zones for real (only a rough copy), so "not in the original" often means
+   "never seen in the original", like the fort's rock cut into an arch.
+3. `seam hide <tag>` one family at a time: which scene draws the fault. Then `seam noclip`, `seam sea`, `seam area` to
+   try a fix live before writing it.
+4. A flicker: `zfight.sh` (still camera, two poses 1 mm apart), `seam film` + `flicker.py`.
+5. Before committing: `pts.sh` + `grid.py` against the last good run, day and night.
+
+**Traps met.**
+- `goto` does not set the time of day (`CurrentDayNight`): reach the night through `Hub_Sunset`. In the original a
+  `goto Hub_A_Freeplay` from a loaded save closes the game.
+- `game.py tp` can leave the player under the pier or stuck, with the companion far away: walk (`walkto.py`) for
+  anything involving the companion or the ground.
+- A real controller masks the virtual pad: tests run with `pads=0 pad=1`; `game.py load` cannot get past the title
+  screen with `pads=1`. Give the game back to Bastien with `game.py start level= pads=1 pad=0`.
+- The log must start with `separate saves` before any save.
+
+## Doing it again
+
+What the harbor taught, in the order to do it for another set of zones (another hub, or two levels to join):
+
+1. **Look up what each level loads** (`seam file` in the log, [What a level looks up](#what-a-level-looks-up)).
+   Every file is replaced through `remaster/PATCH.DAT` (`tools/patchdat.py`), never in `GAME*.DAT`.
+2. **Scenes**: list the neighbors' scenes, tech scenes and ground scenes in the host level's tech `.led`; set
+   `no_background_levels` in `levels.txt` or the game streams the neighbor a second time and crashes.
+3. **Ground**: cut each zone's collision (`*_tech_terr.dno`) to its area, with a margin, and remove each zone's
+   invisible walls outside it; at each gate check the two grounds meet (a 17 cm slab had to become a slope).
+4. **Heights**: measure each zone against the host (B was 0.12-0.16 too high) and lower it everywhere: ground and
+   camera rails in the data, drawing in the DLL, placed things (`merge_placed`, `merge_crawlies`) and AI by the same dy.
+5. **Doors**: lift only the trigger of the doors between merged zones (moving the whole door moved the arrival point
+   and the player fell); retarget the doors of other levels that led to a merged zone.
+6. **Logic**: gizmos (`.giz`), level logic (`.git`), camera rails (renumbered), `legosets.txt`, the zone `.txt` lines.
+7. **AI**: merge `*_ai.led` with suffixed colliding names, the walking graphs (drop the stand-in nodes, bridge the
+   gates), the text scripts. Drop what a zone placed outside itself: stand-ins, and `NoTagArea`s at its gates.
+8. **Far-away rooms**: a zone can model rooms far from its area (B's bar and film room near x -50 and -74). Keep
+   their ground, walls, nodes and drawing, or the door drops the player into the void.
+9. **Sounds, lights, critters**: `.led` files round-trip byte for byte with `tools/led.py` (701 of 787); merge the
+   placed objects, not the scene resources.
+10. **Night or other variants**: a level row has one tech set; a variant needs its own copy (`common_file`).
+11. **Drawing** (`src/seamless.h`): each zone inside its area, the host outside. A convex area is an intersection of
+    planes (B), a union works too (C). Overlap 0.15 on the ground (no cracks), none on water; water may need its own
+    area; a placed object is drawn whole by where its mesh's middle stands, never cut.
+12. **Check list in game**: every door both ways, day and night; the companion through each gate; rooms; walker
+    counts (`crowd.py`); taking over characters (`tagwalk.py`); story levels entered and left; water seen from the
+    host's pier; flicker along each cut; `pts.sh` for regressions.
+13. **Ship**: `tools/package.py` builds the archive from the installed game and puts it in the zip and installer.
 
 ## Prototype: two worlds drawn together
 
