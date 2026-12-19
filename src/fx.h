@@ -448,6 +448,10 @@ static const Calm g_calmWater[] = {
     {"2-2Upriver_C", 0},              // Tia Dalma's shack
     {"3-1Singapore_A", 0},            // canals
     {"3-1Singapore_B", 0},
+    {"Hub_A", 0xc0675de2},            // crocodile pond of the mansion's garden, in the merged harbor; the sea stays sea
+    {"Hub_A_Freeplay", 0xc0675de2},
+    {"Hub_B", 0xc0675de2},
+    {"Hub_B_Freeplay", 0xc0675de2},
     {"4-5Fountain_A", 0},             // jungle streams and the pools of the fountain
     {"4-5Fountain_B", 0},
     {"4-5Fountain_D", 0},
