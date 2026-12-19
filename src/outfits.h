@@ -48,6 +48,10 @@ static std::unordered_map<int, int> groupOf;  // character number -> group
 static bool active;
 static BYTE *tramp;
 static WORD down[2];
+// The hovered name: 0x5af6b0 (text, x, y, size, ... 17 words in all) from 0x44fe74, at (0, .2) in a frame that follows the
+// board, which moves with the camera. Drawn right after it, in the same frame, the hint stays around the portrait.
+typedef void(__cdecl *Text17)(const char *, float, float, float, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
+static const float kPortrait = .23f, kSide = .17f, kCount = .42f;  // from the name: portrait centre, its sides, above it
 static int hintAt, hintOf; static DWORD shownAt;  // player 1's hovered slot: place of the outfit shown among those owned, and how many; 0 for no hint
 static short Character(const BYTE *slot) { return *(const short *)slot; }
 static bool Owned(const BYTE *slot) { return !(slot[8] & 0x40); }
@@ -127,14 +131,15 @@ static void Sync(BYTE *grid) {
     }
     shownAt = GetTickCount();
 }
-// Under the name of the hovered character, with the game's font, after its interface (title.h): only for a character
-// with several outfits owned, and only while the grid updates (it stops when closed).
-static void Overlay() {
+static void __cdecl Name(const char *t, float x, float y, float size, DWORD a, DWORD b, DWORD c, DWORD d, DWORD e, DWORD f, DWORD g, DWORD h, DWORD i, DWORD j, DWORD k, DWORD l, DWORD m) {
+    auto text = (Text17)0x5af6b0;
+    text(t, x, y, size, a, b, c, d, e, f, g, h, i, j, k, l, m);
     if (!active || !hintOf || GetTickCount() - shownAt > 200) return;
-    bool sony = Ui::dualSense;
-    std::string s = std::string(sony ? "L1" : "LB") + "   <   " + std::to_string(hintAt) + " / " + std::to_string(hintOf) + "   >   " + (sony ? "R1" : "RB");
-    ((void(__cdecl *)(const char *, float, float, float, float, float, float, int, int, int, int, int))0x5a8510)(
-        s.c_str(), 0, .06f, .8f, .4f, .4f, .4f, 0, 0xff, 0xe0, 0x66, 0xff);
+    // A shoulder button on each side of the portrait, the count above it: clear of the name, which can take two lines.
+    bool sony = Ui::dualSense; std::string n = std::to_string(hintAt) + " / " + std::to_string(hintOf);
+    text((std::string(sony ? "L1" : "LB") + " <").c_str(), x - kSide, y + kPortrait, size * .8f, a, b, c, d, e, f, g, h, i, j, k, l, m);
+    text((std::string("> ") + (sony ? "R1" : "RB")).c_str(), x + kSide, y + kPortrait, size * .8f, a, b, c, d, e, f, g, h, i, j, k, l, m);
+    text(n.c_str(), x, y + kCount, size * .7f, a, b, c, d, e, f, g, h, i, j, k, l, m);
 }
 static void Frame() { if (active) Follow(); }  // each Present: our lists exist before any part of the grid reads them
 static void __fastcall Update(BYTE *grid, void *) {
@@ -152,6 +157,8 @@ static void Init() {  // when Direct3D is created: the exe's code is readable, t
         DWORD ours = (DWORD)lists[k].desc;
         for (DWORD a : kSites[k]) Code(a, (const char *)&kLists[k], &ours, 4);
     }
+    BYTE name[5] = {0xe8}, was[5] = {0xe8}; *(int *)(name + 1) = (int)&Name - (0x44fe74 + 5); *(int *)(was + 1) = 0x5af6b0 - (0x44fe74 + 5);
+    if (!Code(0x44fe74, (const char *)was, name, 5)) Log("outfits: name of the grid not found, no hint");
     BYTE jump[5] = {0xe9}; *(int *)(jump + 1) = (int)&Update - 0x419565;
     if (!Code(0x419560, (const char *)start, jump, 5)) { Log("outfits: grid update not hooked"); return; }
     active = true; Log("outfits: grid hooked");

@@ -79,6 +79,8 @@ hats.is_shown	0x821ab0	code	cdecl(number)
 grid.characters	0xe1401c	data	list of the selection grid ("Characters"), 0x1c bytes, built from collection: +4 slots (0x20 each, as collection: +0 number, +8 flags, 0x40 not owned), +8 columns (u16), +0xa count (u16), +0x18 count again
 grid.withcats	0xe1d704	data	the same list ("CharsWithCats"), used instead when the byte at 0xe13fe8 is set
 grid.update	0x419560	code	thiscall(grid), each frame: grid+4+player is set while the grid is open for that player
+grid.draw	0x44f930	code	thiscall(grid), slot 2 of its vtable 0xa74344: portrait and name of the hovered character; the name is drawn by the call at 0x44fe74 at (0, .2) of a frame that follows the board
+ui.text_frame	0x5af6b0	code	cdecl(text, x, y, size, ...: 17 words), the text call of the 3D menus: coordinates in the frame of the current board, not of the screen
 grid.slot	0xf76730	int[2]	slot of each player in the grid; 0xf778a4 (short[2]) the character hovered, the one played when closed
 collection	0xe14004	ptr	characters of chars/collection.txt, 0x20 each: +0 number, +4 price, +0x10 code; count (u16) at 0xe1400a
 characters.find	0x6abf40	code	cdecl(name): character number, -1 if unknown
