@@ -396,6 +396,15 @@ comparison had missed came from objects not merged yet, not from A. So:
   Where that plane meets B's hedge a thin blue sliver of sea shows, and the hill's path ends at the cut: seen only
   with the free camera from above the pier (`build/seamless/south.sh`). The game's camera, walking B's gate both
   ways by day and by night, never looks there, and shows no fire or anything else the original does not.
+- C's area is the union of its planes (B's is their intersection): east of x 3.4, or east of a line through the gate
+  (3.4, -3.8) leaning west to (2.2, 4). The straight cut alone went through the rock north of the gate and left it
+  hollow: an arch with the sea showing through, from the pier by film board 4. The leaning line alone, south of the
+  gate, brought A's rough copy of the fort's bushes onto the bay's east wall. A placed object belongs to C when it
+  stands inside either plane. The ground collision (`tools/seamless_patch.py`, `C_AREA`) keeps the straight cut.
+- C's sea has its own area (`areas[3]`, `seam area 3 ...`): through the gate to (-0.5, 10). A's sea gets lighter toward
+  its rough copy of the fort's rock, a bright band along the cut seen from the pier; from further west only a soft
+  change of tint remains (C's water is a little lighter than A's over the same sea bed), which the game's camera
+  hardly shows. Without the 0.15 overlap a crack opens along the cut and flickers with the camera.
 
 `seam hide <tag>` stops drawing one family of draws (100-102 the scenes of A, B, C; 201, 202 the tech scenes of B, C;
 2, 4, 6 what the game builds at level start), to find where something on screen comes from.

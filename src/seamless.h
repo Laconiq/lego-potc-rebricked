@@ -238,10 +238,17 @@ static bool Inverse(const float m[4][4], float r[4][4]) {
 // The ground of a neighboring zone, where it replaces the stand-in that Hub_A draws of it: a convex area of the map seen
 // from above, planes a x + c z + d >= 0. Outside it, Hub_A's stand-in stays, so that no ground is missing.
 struct Area { int n; float p[4][3]; };
-static Area areas[3] = {
+static Area areas[4] = {
     {},
     {2, {{-1, 0, -13.5f}, {8.5f, 27.5f, 8.5f * 13 + 27.5f * 7.8f}}},  // Hub_B, west: up to the gate of the pier, south edge of its shore
-    {1, {{1, 0, -3.4f}}},                                            // Hub_C, east
+    // Hub_C, east: east of x 3.4, or of a line through its gate (3.4, -3.8) leaning west to (2.2, 4) (Hub_C's areas are
+    // the union of their planes). The straight cut alone went through the rock north of the gate and left it hollow,
+    // an arch with the sea showing through; the leaning one alone, south of the gate, brought Hub_A's rough copy of the
+    // fort's bushes onto the bay's wall
+    {2, {{1, 0, -3.4f}, {7.8f, 1.2f, -21.96f}}},
+    // Hub_C's sea, from further west, through the gate to (-0.5, 10): Hub_A's sea gets lighter toward its rough copy of
+    // the fort's rock and showed as a bright band along the cut. South of the gate both lines run into the void
+    {1, {{13.8f, 3.9f, -32.1f}}},
 };
 // Height of each zone in the merged harbor: B was built 0.12-0.16 higher than A and C (docs/seamless-harbor.md, "Heights").
 // Its ground and camera rails are lowered in the data (tools/seamless_patch.py, B_LIFT); its drawing here.
@@ -331,7 +338,11 @@ static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT ver
             float at[3] = {world[3][0], world[3][1], world[3][2]};
             Center c = MeshCenter(d, base, first, verts);
             if (c.ok) for (int j = 0; j < 3; j++) at[j] = c.p[0] * world[0][j] + c.p[1] * world[1][j] + c.p[2] * world[2][j] + world[3][j];
-            auto in = [&](int z) { const Area &o = areas[z]; for (int k = 0; k < o.n; k++) if (o.p[k][0] * at[0] + o.p[k][1] * at[2] + o.p[k][2] < 0) return false; return true; };
+            auto in = [&](int z) {  // B's area: inside every plane; C's: inside one
+                const Area &o = areas[z]; int got = 0;
+                for (int k = 0; k < o.n; k++) got += o.p[k][0] * at[0] + o.p[k][1] * at[2] + o.p[k][2] >= 0;
+                return z == 1 ? got == o.n : got > 0;
+            };
             if (m) { if (!in(m)) return -1; passPlanes[0] = 0; return passCount = 1; }
             for (int z = 1; z <= 2; z++) if (in(z)) {  // inside a neighbor: drawn only as that zone's background, at its height
                 if (!(ainside >> z & 1)) return -1;
@@ -339,8 +350,16 @@ static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT ver
             }
             return 0;
         }
-        if (m) { const Area &a = areas[m]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1), wide(passes[0][i]); passPlanes[0] = a.n; return passCount = 1; }
-        const Area &a = areas[1], &c = areas[2];
+        if (m == 1) { const Area &a = areas[1]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1), wide(passes[0][i]); passPlanes[0] = a.n; return passCount = 1; }
+        if (m == 2) {  // a union: pass i inside plane i, outside the planes before it
+            const Area &a = areas[sea ? 3 : 2];
+            for (int i = 0; i < a.n; i++) {
+                for (int k = 0; k < i; k++) set(passes[i][k], a.p[k], -1);
+                set(passes[i][i], a.p[i], 1); wide(passes[i][i]); passPlanes[i] = i + 1; passCount++;
+            }
+            return passCount;
+        }
+        const Area &a = areas[1], &c = areas[sea ? 3 : 2];
         for (int i = 0; i < a.n; i++) {
             for (int k = 0; k < i; k++) set(passes[i][k], a.p[k], 1);
             set(passes[i][i], a.p[i], -1); wide(passes[i][i]);
@@ -435,9 +454,9 @@ static bool Command(const std::string &s) {
     { int z; float y; if (sscanf(s.c_str(), "seam lift %d %f", &z, &y) == 2 && z >= 0 && z <= 2) { lift[z] = y; return true; } }  // drawing only
     if (sscanf(s.c_str(), "seam film %d", &filmLeft) == 1) { filmFrame = 0; return true; }
     if (s == "seam on" || s == "seam off") { cut = on = s == "seam on"; Log("seam=%d", on); return true; }
-    {   // "seam area <1 B|2 C> a c d [a c d...]": the area of a neighboring zone, planes a x + c z + d >= 0
+    {   // "seam area <1 B|2 C|3 C's sea> a c d [a c d...]": the area of a neighboring zone, planes a x + c z + d >= 0 (B: all, C: any)
         int z, used; float v[12]; int n = sscanf(s.c_str(), "seam area %d %f %f %f %f %f %f %f %f %f %f %f %f%n", &z, v, v + 1, v + 2, v + 3, v + 4, v + 5, v + 6, v + 7, v + 8, v + 9, v + 10, v + 11, &used);
-        if (n >= 4 && z >= 1 && z <= 2) { areas[z].n = (n - 1) / 3; memcpy(areas[z].p, v, sizeof v); return true; }
+        if (n >= 4 && z >= 1 && z <= 3) { areas[z].n = (n - 1) / 3; memcpy(areas[z].p, v, sizeof v); return true; }
     }
     return false;
 }
