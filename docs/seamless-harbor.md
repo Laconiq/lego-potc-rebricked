@@ -510,8 +510,10 @@ Checked in game (wait until the companion is near, walk with `tools/walkto.py`, 
 and back, A to C, deeper into C and back; the companion ends 0.4 to 0.9 behind the player each time. The walkers of
 the rooms keep to their own area, as in the original.
 
-Walkers come and go: judge a room after a minute in its place, not on one capture. With 25 rooms in one level a place
-holds fewer walkers at a time than in the original zone.
+Walkers come and go: judge a room after a minute in its place, not on one capture. Counted rather than judged by eye
+(objects with the player's vtable in the game's writable memory, within 12 units of the player, after 30 s): pier 15-18
+merged against 15-20 in `Hub_A`, B's plaza 21-24 against 22-25, C's hill 8-11 against 8-10. The merged level keeps
+more characters alive in all (the other zones' rooms: 24 to 35), not fewer around the player.
 
 **Level settings (`hub_x.txt`)**: `character "<type>" resident` lines load a character type with the level. C lists
 the shark, the fisherman of the far island and the 21 bottle ships of its minikit shelf; `level_settings()` adds them
