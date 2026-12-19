@@ -65,6 +65,7 @@ hats.is_bought	0x821930	code	cdecl(number)
 hats.is_shown	0x821ab0	code	cdecl(number)
 collection	0xe14004	ptr	characters of chars/collection.txt, 0x20 each: +0 number, +4 price, +0x10 code; count (u16) at 0xe1400a
 characters.find	0x6abf40	code	cdecl(name): character number, -1 if unknown
+characters.list	0xe39f54	ptr	the character list: +0x2c count, +0x6c array of definitions; a definition's name (char *) at +0x1c
 characters.own	0x7d0510	code	cdecl(save.characters, number)
 area.put_on_sale	0x7cfdf0	code	cdecl(area): characters that a completed area puts on sale
 area.is_complete	0x89dc80	code	cdecl(area)

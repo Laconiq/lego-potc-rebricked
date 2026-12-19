@@ -45,6 +45,42 @@ pointer to the studs picked up
 in the level (those owned are at `studs`), `+0x6ec` mount or rider, `+0x906` character number, `+0xe25` and `+0xe26` hearts (maximum, left). When
 a player rides something (barrel, animal), **the mount takes the player's slot** and its `+0x6ec` is the rider.
 
+### The character list and the roster
+
+Two lists, not one (checked in game on 2026-12-19, #149):
+
+- **The character list** (`characters.list`): 391 definitions, vehicles and creatures included, built at launch from the
+  "Char Def Files" of the seven `chars/pirates_*.apj`, in file order (vehicles first, minifigs last). A character's
+  **number** is its place in this list; the save stores characters by number (`+0xad58`), so the list must only grow
+  at the end. Each definition loads its `.cd` from `chars/animprojects.pac` and its sheet (`.txt`) from
+  `chars/charstxt.fpk`. `chars/hgopathnames.txt` is a leftover: the game never opens it.
+- **The roster** (`collection`): the lines of `chars/collection.txt`, in the order of the selection grid. A line whose
+  name is not in the character list is skipped. Unlocks are kept per character number, so adding a line moves nothing
+  in an existing save.
+
+113 minifig definitions are in the list but not in the roster: townspeople, soldiers, the cursed variants, Scarlett,
+Giselle, Greenbeard, Elizabeth's gold gown, and unused test slots (`Test_Mocap1`, `Test_Mocap2`, `TestFaces_Poly`,
+`TestFaces_Tex`, `Skeleton_Setup1` to `5`). What was tried through `remaster/PATCH.DAT`, on the 100% save:
+
+| Change | Result |
+|---|---|
+| A `collection.txt` line for Scarlett | in the grid after Blackbeard, with her portrait and name; playable, HUD portrait right; still owned after saving and restarting, 85 gold bricks kept. The grid grows a sixth row by itself |
+| `Test_Mocap1` given Koehler's `.cd` and sheet, plus a roster line | in the grid under the name of the sheet's `name` label, playable with that model. Its icon is empty: the grid portrait does not come from the sheet's `icon` line alone |
+| A brand new definition (`.cd` and `.as` in `animprojects.pac`, sheet in `charstxt.fpk`, a record in `pirates_minifig.apj`) | the list grows to 392, but the new definition stays empty (no name, no model): something else is still missing |
+| A line for a name that is not in the list | skipped, the roster count does not change |
+
+Not tried: buying a new character in the shop, and a fresh save (a character put on sale by an area already completed
+before the change is not on sale: the game does it when the area is completed).
+
+The two packs share one format: `u32 0x1234567a`, count, total size, a checksum (left as is, the game accepts it), two
+zeros; then one row of 7 `u32` per file (name offset, data offset, size, `1` or `4`, 0, two dates); the names; the data,
+each file followed by two zero bytes (then aligned to 4 in `animprojects.pac`). Rows are sorted: `charstxt.fpk` by
+name, `animprojects.pac` by upper-case name, `.cd` files then `.as` files.
+
+A `.apj` is a typed stream of `<u32 size> <u32 5> <tag>\0` blocks whose size includes itself. "Char Def Files" is the
+last `OLST` (`u16 4`, `u16` count) of `pirates_minifig.apj`; each entry is a `MOBJ` with five zero bytes, then two
+strings (`u32` length with its zero, text): the folder (`MiniFigs\JackSparrow\`) and the name (`JackSparrow_Groovy`).
+
 ## Levels
 
 The game keeps two worlds loaded and plays one: use `world.current`, never the first of `worlds`. `level.goto` loads the other
@@ -92,7 +128,9 @@ harbor the game saves by itself when one changes. `vars.find` creates the variab
 | File | Content |
 |---|---|
 | `levels/levels.txt`, `areas.txt`, `episodes.txt` | text: every level, area and film |
-| `chars/collection.txt` | text: characters, what unlocks them, price, code |
+| `chars/collection.txt` | text: the roster, in grid order: character, what unlocks it, price, code |
+| `chars/pirates_*.apj` | stream: animation sets and character definitions, see [the character list](#the-character-list-and-the-roster) |
+| `chars/animprojects.pac`, `chars/charstxt.fpk` | packs: every `.cd` and `.as`, every character sheet (`.txt`) |
 | `levels/hub/hub.txt` | text: variables and residents of the harbor |
 | `<level>/tech/*.git` | text: the level's logic, boxes linked by parent and child, with their actions and conditions |
 | `<level>/tech/*.giz` | objects of the logic: name, then position (3 floats one byte after the name) |
