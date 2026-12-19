@@ -296,7 +296,13 @@ How B is lowered:
   the translation in the last row. For a draw of B's scene or B's tech scene (tagged 101 and 211 when their file is
   read), its y goes down by 0.14 for the draw and is put back after (`Seam::Done`). `seam lift <zone> <dy>` changes it
   live, for the drawing only.
-- Not lowered yet: the collision of B's dyno objects (`hub_b_tech.dno`), which are drawn lowered.
+- Not lowered yet: the collision of B's dyno objects, which are drawn lowered. On the drawbridge over the crocodile
+  pond the player stands at y 2.103 at (-31.5, 3.9), in the original `Hub_B` and in the merge alike: 0.14 above the
+  planks drawn. `hub_b_tech.dno` is read (log `seam file`), and it holds each object's world matrix (big-endian 4x4,
+  translation last, followed by small local offsets: 194 matrices from 0x98f); lowering all of them by 0.14 changed
+  nothing (2026-12-19), as moving A's `GoldGate1a` matrices did not. The collision follows another copy, probably the
+  instance matrices of `hub_b_tech_nxg.gsc`, which the mod lowers only when drawing: next to try is lowering B's tech
+  scene in the data instead.
 
 Choosing the value by eye at the gate (`seam lift`): seen from A, the light-blue line along the cut gets thinner as B
 goes down and is gone at -0.16; seen from B, it is thinnest at -0.12 and widens below. No single offset closes it from
