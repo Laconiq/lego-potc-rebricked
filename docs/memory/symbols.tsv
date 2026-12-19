@@ -12,7 +12,12 @@ player1.hearts	0xf772f0+e26	u8
 player1.studs	0xf772f0+570+0	u64	picked up since the level started
 studs	0xf77680+0	u64	studs owned: what the shops take from and what the save keeps
 char.set_position	0x706400	code	thiscall(character, float[3]): the game's own teleport, also moves the physics body
-players.pad	0xc93a10	i16	controller number of each player, -1 for none
+players.pad	0xc93a10	i16	controller number of each player, -1 for none; player 2 waits on 11 or 13 (keyboard) until they join
+players.set_pad	0x472390	code	cdecl(player, controller): gives a controller to a player, -1 drops the player out
+players.pad_owner	0x469750	code	cdecl(controller, 0): player using a controller, -1 for none
+keys.fixed	0xf442e4+4	u8	1 once a level starts (0x535560): the drop-in detector (0x6d8c10) then ignores new devices, so Start on a free pad pauses player 1. game.py join clears it
+keys.polled	0xf442e4+4e10	u32	devices polled for a new press this frame, one bit each; their presses at +0x6582, 10 bytes per device
+keys.find_press	0x531c20	code	cdecl(mask, kinds, &device, &key, 1): first device outside mask with a new press, -1 for none; arms keys.polled for the next frame
 #
 # --- levels and worlds
 world.current	0xf76554	ptr	world being played

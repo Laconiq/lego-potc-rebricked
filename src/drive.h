@@ -8,6 +8,8 @@
 //   0xf77680  studs owned; 0xf7db84 save being played. Its parts: 0xf6b224 one row of 0x14 per area (0xf6b1dc, 0x1458 each, +0x40 name, +0xc0 flags),
 //             0xf7bdac and 0xf7bd9c Red Hats shown and bought, 0xf764e4 characters: a bit when for sale, a byte at +0x58 when owned,
 //             0xf7767c completion points (word), gold bricks (byte at +2), both counted again by 0x6adc20 from the rest
+//   0xc93a10  controller of each player; 0x472390(player, controller) changes it, -1 drops the player out
+//   0xf442e4  controllers: +4 set when a level starts (0x535560), and then a new controller can no longer join
 #pragma once
 #ifndef RELEASE
 #include <sstream>
@@ -16,6 +18,7 @@ static std::string number, ask;            // request being handled
 static std::atomic<bool> forGame;          // it waits for the game's thread
 static std::atomic<int> padLeft;           // frames before answering a "pad"
 static std::string shot;                   // capture to wait for
+static std::atomic<int> joinLeft;          // frames before giving up on a "join"
 
 static void Answer(bool ok, const std::string &text) {
     auto tmp = g_root + "answer.tmp", out = g_root + "answer.txt"; auto s = number + (ok ? " ok " : " error ") + text + "\n";
@@ -30,6 +33,12 @@ static bool Known() {
                            Menu::Same(0x93c5e0, "\x8b\x44\x24\x04\x56\x50\x8b\xf1", 8) && Menu::Same(0x7cfdf0, "\x83\x3d\x24\xb2\xf6\x00\x00", 7) && Menu::Same(0x951769, "\x8b\x0d\x64\x9f\xe3\x00", 6);
     return ok;
 }
+static bool Coop() {
+    static const bool ok = Menu::Same(0x52c5c0, "\xa1\xe4\x42\xf4\x00\x85\xc0\x74\x04\x8a\x40\x04", 12) &&
+                           Menu::Same(0x472390, "\x56\x8b\x74\x24\x08\x80\x3c\xf5\x54\x85\xe5\x00", 12);
+    return ok;
+}
+static short Pad2() { return ((short *)0xc93a10)[1]; }  // controller of player 2, -1 for none
 static BYTE *Who(int slot) { return slot >= 0 && slot < 8 ? ((BYTE **)0xf772f0)[slot] : nullptr; }
 static int Player() { for (int i = 0; i < 8; i++) if (auto w = Who(i)) if (*(DWORD *)(w + 0x50) & 0x400) return i; return -1; }
 static const char *LevelName(DWORD row) { return row && Menu::I(row + 0x48) ? *(const char **)(row + 0x48) : "none"; }
@@ -118,6 +127,16 @@ static void InGame() {
         ((void(__thiscall *)(void *, DWORD, int))0x93c5e0)((void *)0xf7f8c0, world, 1);
         return Answer(true, "asked");
     }
+    if (c == "join") {  // player 2 on the second virtual controller: the level start blocks new controllers, Start then joins
+        if (Player() < 0) return Answer(false, "no game in progress");
+        if (Pad2() == 1) return Answer(true, "player 2 already plays");
+        if (DWORD in = Menu::I(0xf442e4)) *(BYTE *)(in + 4) = 0;
+        DevCommand("pad2 10 25"); joinLeft = 120; return;
+    }
+    if (c == "leave") {
+        ((void(__cdecl *)(int, int))0x472390)(1, -1); g_pad2on = false;
+        return Answer(Pad2() < 0, "player 2 left");
+    }
     int p = Player();
     if (c == "tp") {
         float v[3]; if (!(in >> v[0] >> v[1] >> v[2])) return Answer(false, "expected: tp <x> <y> <z>");
@@ -145,6 +164,13 @@ static void Run() {
         if (!Pad(ask)) return Answer(false, "expected: pad <buttons> <lx> <ly> <rx> <ry> <frames>");
         DevCommand(ask); return;
     }
+    if (c == "join" || c == "leave") {
+        if (!g_devpad) return Answer(false, "no virtual controller: start the game with pad=1");
+        if (Pads::frame.native.state != H_PadState) return Answer(false, "a real controller hides the virtual one: start the game with pads=0");
+        if (!Known() || !Coop()) return Answer(false, "unknown game version");
+        if (g_profile.empty()) return Answer(false, "the player's own save is in use");
+        forGame = true; return;
+    }
     if (c == "state" || c == "var" || c == "vars" || c == "studs" || c == "levels" || c == "goto" || c == "tp" || c == "give" || c == "save") {
         if (!Known()) return Answer(false, "unknown game version");
         if (g_profile.empty()) return Answer(false, "the player's own save is in use");
@@ -167,6 +193,7 @@ static void Run() {
 }
 static void Frame() {  // in Present, before the capture
     if (padLeft && !--padLeft) Answer(true, "released");
+    if (joinLeft) { if (Pad2() == 1) { joinLeft = 0; Answer(true, "player 2 joined"); } else if (!--joinLeft) Answer(false, "player 2 did not join (pause, cutscene or menu?)"); }
     if (!shot.empty() && g_shot.empty()) { auto f = shot + ".png"; shot.clear(); Blob b; bool ok = ReadAll(g_root + "shots\\" + f, b); Answer(ok, ok ? f : "capture failed, see remaster.log"); }
     if (!number.empty()) return;
     auto p = g_root + "ask.txt"; Blob b;

@@ -19,6 +19,8 @@
   python tools/game.py peek <name|address> [type] [count]   memory, by the names of docs/memory/symbols.tsv (tools/re/live.py)
   python tools/game.py levels [text]                        names of the levels
   python tools/game.py wait <name> <value> [seconds]        until a variable, or a word of "state", has that value
+  python tools/game.py join                                 player 2 joins on the second virtual controller (split screen)
+  python tools/game.py leave                                player 2 drops out
   python tools/game.py raw <command>                        any command of remaster/cmd.txt (README.md)
   python tools/game.py stop
 
@@ -314,6 +316,8 @@ def main(args):
             except ValueError:
                 raise Refused(f"{c}: not a number: {n}") from None
         return ask(" ".join([c, *a]))
+    if c in ("join", "leave"):
+        return ask(c)
     if c == "load":
         return load()
     if c == "save":

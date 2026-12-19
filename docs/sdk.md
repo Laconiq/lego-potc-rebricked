@@ -55,8 +55,9 @@ the first time. Commands that write files run through `python tools/guard.py <co
 
    It works in 16:9 and wider formats, where the HUD is re-centered, and in original mode, where the HUD keeps its
    original size and place. Limits: while the game is paused it does not draw the scene again, so only the menu and
-   the HUD can be picked ("nothing but whole-image passes here" elsewhere); split screen is untried, a point there
-   is taken at the same fraction of each view. A test stands in for the hand with `pick mouse <x> <y>` (pixels of
+   the HUD can be picked ("nothing but whole-image passes here" elsewhere). In split screen (`python tools/game.py join`,
+   then move one player away), a point of the final image picks the figure drawn there: tried in the harbor with player 2
+   in the upper view, `pick tint` painted only that figure. A test stands in for the hand with `pick mouse <x> <y>` (pixels of
    the window; `pick mouse` gives the real mouse back) and `pick key` (what F8 does).
 2. **Read the whole frame.** A pick also traces its frame, with the same draw numbers. Alone,
    `bash tools/dev.sh cmd trace` writes the next frame to

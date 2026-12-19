@@ -610,7 +610,8 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
 - `tools/dev.sh`: build, start (game muted; `start sound` to hear it), stop, `fx` (hot-reloads shaders), shot, log.
 - With `pad=1`, `pad <buttons> <lx> <ly> <rx> <ry> <frames>` in `remaster/cmd.txt` drives the virtual controller.
   `pad2 <buttons> <frames>` plugs in a second one, for player 2, and `pad2 off` unplugs it. Hold a button 25 frames: a
-  shorter press can be lost.
+  shorter press can be lost. `pad2` alone does not make player 2 join: the start of a level stops the game from taking
+  new controllers, so Start on that pad pauses player 1. `python tools/game.py join` lifts that and joins, `leave` ends it.
 - `tools\test_texts.bat`: every text of the mod menu (`src/texts.h`) in every language, each glyph already drawn by the
   game's font for that language, and the `LanguageVal` mapping of `tools/guides.json`.
 - `tools/ab.sh <name>`: original and remaster at the same instant. Each mode first reaches its own exposure, then the
@@ -657,6 +658,7 @@ python tools/game.py goto 1-1PortRoyal_A    # without restarting
 python tools/game.py var DoorToCustard      # script variable; add a value to change it
 python tools/game.py give bricks 24         # also level, character, hat, nohat
 python tools/game.py peek player1.hearts    # any address named in docs/memory/symbols.tsv
+python tools/game.py join                   # player 2 joins on the second virtual controller; "leave" drops them out
 ```
 
 From a named save: `tools/saves.sh load <name>`, `game.py start level=`, `game.py load`. To make one: `game.py save`, then
