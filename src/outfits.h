@@ -1,5 +1,5 @@
 // Outfits: the character selection grid shows one slot per character, its outfits behind it. LB and RB on a slot
-// go through the outfits of that character the player owns; the slot keeps the one shown, and opens on the one played.
+// go through the outfits of that character, those not bought shown locked; the slot keeps the one shown, and opens on the one played.
 // Only the selection grid changes: the shop, the completion count and the save still see every outfit on its own.
 //   0xe1401c  "Characters" list of the grid, 0x1c bytes, built from chars/collection.txt: +4 slots (0x20 each: +0 character
 //             number, +8 flags), +8 columns (u16), +0xa count (u16), +0x18 count again; 0xe1d704 "CharsWithCats",
@@ -105,7 +105,8 @@ static void Sync(BYTE *grid) {
             for (int p = 0; p < 2; p++)  // grid closed: show the outfit each player plays, the one the grid opens on
                 if (!grid[4] && !grid[5] && ((short *)0xc93a10)[p] >= 0)
                     for (int o : s.of) if (Character(l.from + o * kSlot) == ((short *)0xf778a4)[p]) i = o;
-            if (!Owned(l.from + i * kSlot)) for (int o : s.of) if (Owned(l.from + o * kSlot)) { i = o; break; }
+            // Closed, a slot opens on an outfit owned; open, the player may be looking at one to buy.
+            if (!grid[4] && !grid[5] && !Owned(l.from + i * kSlot)) for (int o : s.of) if (Owned(l.from + o * kSlot)) { i = o; break; }
             Show(l, s, i);
         }
     }
@@ -119,16 +120,13 @@ static void Sync(BYTE *grid) {
         Slot &s = l.map[at]; int n = (int)s.of.size(), cur = 0;
         if (n < 2) continue;
         while (cur < n && s.of[cur] != s.shown) cur++;
-        for (int j = 1; j < n; j++) {
-            int o = s.of[((cur + step * j) % n + n) % n];
-            if (!Owned(l.from + o * kSlot)) continue;
-            Show(l, s, o); ((short *)0xf778a4)[p] = Character(l.from + o * kSlot); break;
-        }
+        int o = s.of[((cur + step) % n + n) % n];  // every outfit, those not bought shown locked: the shop sells them
+        Show(l, s, o); ((short *)0xf778a4)[p] = Character(l.from + o * kSlot);
     }
     int at = ((int *)0xf76730)[0];
     if (grid[4] && at >= 0 && at < (int)l.map.size()) {
         Slot &s = l.map[at];
-        for (int o : s.of) if (Owned(l.from + o * kSlot)) { hintOf++; if (o == s.shown) hintAt = hintOf; }
+        for (int o : s.of) { hintOf++; if (o == s.shown) hintAt = hintOf; }
         if (hintOf < 2) hintOf = 0;
     }
     shownAt = GetTickCount();
@@ -160,7 +158,9 @@ static void Init() {  // when Direct3D is created: the exe's code is readable, t
         for (DWORD a : kSites[k]) Code(a, (const char *)&kLists[k], &ours, 4);
     }
     BYTE name[5] = {0xe8}, was[5] = {0xe8}; *(int *)(name + 1) = (int)&Name - (0x44fe74 + 5); *(int *)(was + 1) = 0x5af6b0 - (0x44fe74 + 5);
-    if (!Code(0x44fe74, (const char *)was, name, 5)) Log("outfits: name of the grid not found, no hint");
+    bool named = Code(0x44fe74, (const char *)was, name, 5);  // the name of a character owned, then of one locked
+    *(int *)(name + 1) = (int)&Name - (0x44febd + 5); *(int *)(was + 1) = 0x5af6b0 - (0x44febd + 5);
+    if (!(named && Code(0x44febd, (const char *)was, name, 5))) Log("outfits: name of the grid not found, no hint");
     BYTE jump[5] = {0xe9}; *(int *)(jump + 1) = (int)&Update - 0x419565;
     if (!Code(0x419560, (const char *)start, jump, 5)) { Log("outfits: grid update not hooked"); return; }
     active = true; Log("outfits: grid hooked");

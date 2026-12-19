@@ -36,8 +36,9 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 ### Characters
 
 - **One slot per character in the selection grid**: Jack Sparrow, Elizabeth, Barbossa, Norrington, Angelica and the
-  outfits above each take a single slot. On a slot, LB and RB (L1 and R1) go through the outfits owned, shown on each
-  side of the portrait with their count above it; the slot opens on the outfit being played. The shop still sells each
+  outfits above each take a single slot. On a slot, LB and RB (L1 and R1) go through its outfits, those not bought
+  yet shown locked, with the buttons on each side of the portrait and the count above it; the slot opens on the outfit
+  being played. The shop still sells each
   outfit on its own.
 
 ### Comfort
