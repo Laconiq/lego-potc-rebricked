@@ -134,6 +134,20 @@ def apj_add(apj, folder, name):
     return bytes(a + rec)
 
 
+def cd_replace(cd, old, new):
+    """Swap a string of a .cd (a face, hat or texture path: <u32 length with the zero><text><0>) and grow the OLST and MOBJ
+    blocks around it, as in the .apj."""
+    a = bytearray(cd); o = old.encode('latin1') + b'\0'; n = new.encode('latin1') + b'\0'
+    at = a.find(struct.pack('<I', len(o)) + o)
+    if at < 0 or a.find(struct.pack('<I', len(o)) + o, at + 1) >= 0: raise ValueError(f'{old}: not once in the .cd')
+    grow = len(n) - len(o)
+    for m in re.finditer(rb'\x05\x00\x00\x00(OLST|MOBJ)\x00', a):
+        p = m.start() - 4
+        if p < at < p + struct.unpack_from('<I', a, p)[0]: struct.pack_into('<I', a, p, struct.unpack_from('<I', a, p)[0] + grow)
+    a[at:at + 4 + len(o)] = struct.pack('<I', len(n)) + n
+    return bytes(a)
+
+
 def names(csv):
     rows = {l.split(',')[0].strip('"'): l for l in csv.splitlines()}
     def cols(label): return re.findall(r'"([^"]*)"', rows[label])[3:]
