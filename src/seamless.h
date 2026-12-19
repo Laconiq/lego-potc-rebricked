@@ -258,6 +258,12 @@ static float overlap = 0.15f;  // how far each zone is drawn past a cut
 static bool whole = true;       // "seam whole 0": placed objects cut by the planes like the ground
 static int ainside = 0;         // "seam ainside <bits>": Hub_A's placed objects also drawn inside B's (2) and C's (4) areas
 static int inside = 0;          // "seam inside <bits>": Hub_A's ground also drawn inside B's (2) and C's (4) areas
+// Under C's sea, Hub_A's sea bed too (#159). C's bed is shallower than A's, and the step where they meet at the cut has
+// no face: through the water the eye went under C's edge into the void, a bright line running out from the fort's gate.
+// Inside C's area, A's meshes lying under the water (middle below y) are drawn too, below y; C's bed, higher, still
+// covers them where it is, with its shallows and foam. "seam bed <mode> <y>": 1 that, 2 also C's ground only above y
+// (one bed, A's: the line goes too, but so do C's shallows and the foam on its rock), 0 neither
+static float bedY = -0.2f, bedZ = -1000; static int bedMode = 1;  // bedZ: "seam bedz <z>", A's bed only north of z
 static int oneSea = -1;                      // "seam sea <zone>": the zone whose sea is drawn over the whole harbor (-1: each its own)
 static int hide = -1000;        // "seam hide <tag>": the draws of that buffer tag skipped (100-102 scenes, 201-202 tech scenes, 2-7 level numbers)
 static bool noclip[3];          // "seam noclip <zone> 1": that zone drawn whole, to see what its cut removes
@@ -356,6 +362,7 @@ static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT ver
             for (int i = 0; i < a.n; i++) {
                 for (int k = 0; k < i; k++) set(passes[i][k], a.p[k], -1);
                 set(passes[i][i], a.p[i], 1); wide(passes[i][i]); passPlanes[i] = i + 1; passCount++;
+                if (!sea && (bedMode & 2)) { float *q = passes[i][passPlanes[i]++]; q[0] = 0; q[1] = 1; q[2] = 0; q[3] = -bedY; }
             }
             return passCount;
         }
@@ -369,6 +376,16 @@ static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT ver
         // "seam inside 1" also draws A inside B's and C's areas, lowered with B. Off: there A only has its rough copy of
         // the neighbor (a hill, a path, trees and crates), which the original Hub_B and Hub_C never show at that place and
         // which hid the real plaza and the real islet (captures t3s_*, docs/seamless-harbor.md).
+        bool deep = false;
+        if (!sea && (bedMode & 1)) { Center k = MeshCenter(d, base, first, verts); deep = k.ok && k.p[1] * world[1][1] + world[3][1] < bedY; }
+        if (deep) for (int i = 0; i < c.n; i++) {  // A's sea bed inside C's area too, below y
+            float (*q)[4] = passes[passCount]; int n = 0;
+            for (int k = 0; k < i; k++) set(q[n++], c.p[k], -1);
+            set(q[n++], c.p[i], 1);
+            q[n][0] = 0; q[n][1] = -1; q[n][2] = 0; q[n][3] = bedY; n++;
+            q[n][0] = 0; q[n][1] = 0; q[n][2] = 1; q[n][3] = -bedZ; n++;
+            passPlanes[passCount] = n; passLift[passCount++] = 0;
+        }
         for (int z = 1; z <= 2; z++) {
             if (!(inside >> z & 1)) continue;
             const Area &o = areas[z];
@@ -446,6 +463,8 @@ static bool Command(const std::string &s) {
     if (s == "seam why") { why = 2; return true; }
     if (sscanf(s.c_str(), "seam hide %d", &hide) == 1) return true;
     if (sscanf(s.c_str(), "seam sea %d", &oneSea) == 1) return true;
+    if (sscanf(s.c_str(), "seam bed %d %f", &bedMode, &bedY) == 2) return true;
+    if (sscanf(s.c_str(), "seam bedz %f", &bedZ) == 1) return true;
     { int v; if (sscanf(s.c_str(), "seam whole %d", &v) == 1) { whole = v != 0; return true; } }
     if (sscanf(s.c_str(), "seam inside %d", &inside) == 1) return true;
     if (sscanf(s.c_str(), "seam ainside %d", &ainside) == 1) return true;

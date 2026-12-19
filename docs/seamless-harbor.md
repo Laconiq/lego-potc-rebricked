@@ -473,13 +473,33 @@ One sheet for the whole harbor does not work (`seam sea <zone>` draws that zone'
 see it): C's leaves the bay south of the pier dry, A's has no shore line around C's islet and is drawn before C's sea
 bed.
 
-**The seam at C's gate (#159).** From the pier by film board 4 the cut runs away from the camera to the horizon and
-showed as a bright band. Found by elimination (`seam hide 102` kept it, `seam sea 2` removed it): A's sea sheet gets
-lighter toward its rough copy of the fort's rock. C's sea now has its own area (`areas[3]`, see "What the original draws"
-below), from further west; the band is gone. Left: C's water is a little lighter than A's over the same sea bed, a soft
-slanted wedge from the horizon to the pier. Ideas in #159. Two more findings from that search: the sea's tint step at a
-cut is mostly the sea bed (C's is shallower and lighter), not the sheet; and with no ground overlap (`seam overlap 0`)
-a crack opens along the cut and flickers as the camera moves, so the 0.15 overlap must stay.
+**The seam at C's gate (#159).** From the pier by film board 4 a bright line ran from the gate post out to the
+horizon. It was not where two seas meet: it stays with one sea drawn everywhere (`seam sea 0` or `2`), and goes with a
+wider ground overlap (`seam overlap 0.6`). It is the meeting of the two sea beds. C's bed is shallower than A's, the
+step between them at the cut has no face, and through the water the eye went under C's edge into nothing.
+
+The fix (`bedMode`, `seam bed <mode> <y>`): inside C's area A's meshes lying under the water (middle below y -0.2) are
+drawn too, clipped below y. C's bed, higher, still covers them where it exists, so its shallows and the foam along
+the fort's rock stay; under the step the eye now finds A's bed. Mode 2 (C's ground only above y, A's bed alone under
+the sea) removes the line too, but also C's shallows: the water east of the fort turns flat and dark and loses its foam
+(the foam and the shallow tint come from the depth of the bed under the water, not from the sea sheet).
+
+What was tried for "one sea for the whole harbor", and why it is not kept:
+- The draw order is no obstacle any more: the three seas are drawn together after every scene's ground (B's, C's,
+  then A's; `seam why`), so a single sheet would be drawn over every sea bed.
+- A's sea sheet does not cover C's area: it has holes under its rough copy of the fort's pier fingers (a dry strip
+  north of the long pier), north-west of the islet, and it ends before the corner south of C's long pier (east of x
+  3.4, south of z -3.9). C's sheet leaves the bay south of the pier dry. So both sheets stay, each in its area.
+- Hub_A's sea alone over A's bed (mode 2 above, and C's sea only in that corner) gave the most even water from the
+  pier, but the holes above and the loss of the fort's foam rule it out.
+- Moving C's sea cut onto its ground cut (`seam area 3 1 0 -3.4 7.8 1.2 -21.96`) only moves the remaining soft step
+  of tint.
+
+Left (#159): C's water is a little lighter than A's, a soft slanted wedge from the horizon to the pier, now without
+the bright line. Seen from high above, a dark patch north-west of the islet where neither sheet nor bed was before.
+Two traps met: `bash tools/dev.sh cmd` keeps only the last command if several come within the same frame (wait a
+second between them), and an extra clip plane cut by mistake makes the water vanish (a "dry" bay): when water looks
+dry, check the passes before anything else.
 
 ## AI: characters, creatures and their rooms
 
