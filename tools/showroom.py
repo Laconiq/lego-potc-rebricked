@@ -131,7 +131,7 @@ def scene(names, angle, spacing, depth=14.67, actions=()):
     }
 
 
-def setup():
+def setup(private=PRIVATE):
     """Build an isolated game once. Never open a shared archive for writing."""
     proxy = ROOT / "build/d3d9.dll"
     if not proxy.is_file() or b"animals on" not in proxy.read_bytes():
@@ -159,7 +159,7 @@ def setup():
         dest = EXE if src.name.lower() == "legopirates.exe" else ROOM / src.name
         if dest.exists():
             continue
-        if src.suffix.lower() == ".dat" and src.name not in PRIVATE:
+        if src.suffix.lower() == ".dat" and src.name not in private:
             dest.hardlink_to(src)
         else:
             tmp = dest.with_suffix(dest.suffix + ".part")

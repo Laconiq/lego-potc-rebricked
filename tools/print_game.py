@@ -207,14 +207,65 @@ def capture(names):
         time.sleep(1)
 
 
+def capture_teague(names):
+    """Capture a worn face and hat together. Actor definitions load once per process."""
+    import patchdat
+    import teague
+
+    if ROOT != teague.OUT or not (s.ROOT / ".git").is_file() or (s.ROOT / "build/ui").exists():
+        raise ValueError("Use captures/teague in a dedicated linked worktree without a local HD pack")
+    if not set(names) <= {"C", "D", "E"}:
+        raise ValueError("Choose C (stand-in), D or E")
+    s.setup(private=())  # All changes go through PATCH.DAT, including the courtyard scripts.
+    patch = game.REMASTER / "PATCH.DAT"
+    if patch.resolve() != patch or patch.exists():
+        raise ValueError("Use a showroom without a patch")
+    cameras = {"front": "-6.77 1.15 14.13 0 0", "side": "-6.63 1.15 14.17 -31 0",
+               "bust": "-6.77 1.12 13.92 0 0"}
+    for name in names:
+        files = teague.study(name) | s.scene(["Teague_Brethren"], 0, .6, 14.4)
+        archive = patchdat.build(files)
+        proof = dict(level=s.LEVEL, cameras=cameras, revision=hashlib.sha256(archive).hexdigest(), shots={})
+        with patch.open("xb") as out:
+            out.write(archive)
+        try:
+            start()
+            for view, camera in cameras.items():
+                game.ask("seam cam " + camera)
+                time.sleep(.25)
+                file = game.ask("shot teague_" + view)
+                path = DEST / f"{name}-{view}.png"
+                shutil.copyfile(game.REMASTER / "shots" / file, path)
+                with Image.open(path) as frame:
+                    if frame.size != (1600, 900):
+                        raise ValueError(frame.size)
+                proof["shots"][view] = hashlib.sha256(path.read_bytes()).hexdigest()
+                if view != "bust":
+                    game.ask("trace")
+                    time.sleep(.3)
+                    draws = (game.REMASTER / "trace.txt").read_text().splitlines()
+                    draws = [line for line in draws if re.search(r" DIP (74|1251) ", line)]
+                    (DEST / f"{name}-{view}.txt").write_text("\n".join(draws))
+            shutil.copyfile(game.REMASTER / "remaster.log", DEST / (name + ".log"))
+            (DEST / (name + ".json")).write_text(json.dumps(proof, indent=2))
+        finally:
+            if game.running():
+                game.dev("stop")
+            patch.unlink()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--teague", action="store_true", help="Capture the courtyard actor in studies C, D or E")
     parser.add_argument("--lab", required=True, type=Path)
     parser.add_argument("names", nargs="+")
     args = parser.parse_args()
     ROOT = args.lab.resolve(strict=True)
     DEST = ROOT / "game"
     DEST.mkdir(exist_ok=True)
+    if args.teague:
+        capture_teague(args.names)
+        raise SystemExit
     MODELS = {m["name"]: m for m in json.loads((ROOT / "measurements.json").read_bytes())}
     if set(args.names) - MODELS.keys() or len(set(args.names)) != len(args.names):
         parser.error("Use unique exported names")
