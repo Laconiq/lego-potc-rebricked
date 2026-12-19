@@ -186,7 +186,9 @@ static bool DevCommand(const std::string &s) {
     else return false;
     return true;
 }
+static void JoinDirectStart();
 static void DevFrame(Dev *d) {  // called right before Present
+    JoinDirectStart();
     if (g_padFrames && !--g_padFrames) { g_pad = {}; g_padPacket++; }
     if (g_pad2Frames && !--g_pad2Frames) { g_pad2 = {}; g_padPacket++; }
     bool traced = g_tr != nullptr, tracing = g_wantTrace;
@@ -206,6 +208,17 @@ static void DevFrame(Dev *d) {  // called right before Present
 
 // --- direct access to a level: moves the "start_level" line in levels.txt when it is read (same size, nothing on disk)
 static std::string g_level;
+// The title screen marks player 1 as present (players.joined), which a direct start skips. Hints then ask for the key of no
+// player and print "No key entered" in place of [[TAG]] or [[SPECIAL]]. The game copies the flag from the player's character
+// at each level change: only the first level needs it.
+static void JoinDirectStart() {
+    static bool done;
+    if (done || g_level.empty()) return;
+    auto p = *(BYTE **)0xf772f0;
+    if (!p || !(*(DWORD *)(p + 0x50) & 0x400)) return;
+    if (!*(BYTE *)0xf7734d) { *(BYTE *)0xf7734d = 1; Log("direct start: player 1 present"); }
+    done = true;
+}
 #ifndef RELEASE
 // Jack's Island reads each of these uncompressed tables in a single request.
 // Match the complete original bytes, never a partial read.
