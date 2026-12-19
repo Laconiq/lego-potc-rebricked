@@ -1,4 +1,4 @@
-// Assemble unretouched PC crops from the two private scenes and the portrait review.
+// Assemble unretouched PC crops from the two private scenes and the matching E2 and E3 portraits.
 const fs = require('node:fs')
 const { createCanvas, loadImage } = require('../build/teague/node_modules/@napi-rs/canvas')
 const root = 'captures/teague/'
@@ -44,7 +44,7 @@ async function assemble() {
     label('SELECTION', x + 354, 1206)
     label('HUD', x + 804, 1206)
     box(x, 1226, 980, 334, '#233946')
-    const file = '../portraits/' + (i ? '' : 'before-') + 'portraits-teague_brethren'
+    const file = id + '-cutout'
     await crop(file, x + 4, 1226, 334, 334, 256, 256, 512)
     await crop(port + 'grid', x + 354, 1226, 426, 334, 800, 270, 384)
     await crop(port + 'hud', x + 804, 1252, 152, 152, 73, 72, 96)

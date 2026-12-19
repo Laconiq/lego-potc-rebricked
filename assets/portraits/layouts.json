@@ -1,18 +1,20 @@
 {
   "teague": {
     "title": "Captain Teague",
-    "detail": "E2 and E3. Barred feathers, independent goatee, embroidered coat and jewellery.",
+    "detail": "Frontal portrait with the E3 feathers, blue bandana, tied beard and embroidered collar.",
     "reference": ["teague/game/E3-icon.png", 0.535, 0.5, 0.55],
-    "baseline": "captures/teague/E2-cutout.png",
+    "baseline": "captures/teague/E3-cutout.png",
     "study": "hector_barbossa",
-    "cutout": "captures/teague/E3-cutout.png",
+    "cutout": "captures/teague/lineup/portrait.png",
     "plates": [],
     "sources": [
       "tools/teague.py", "tools/teague_hat.py", "tools/teague.cjs", "tools/teague_costume.cjs",
       "captures/teague/body_teague_front.png", "captures/teague/body_teague_back.png",
       "captures/teague/hips_teague.png", "captures/teague/leg_teague.png",
       "captures/teague/game/E3-icon.png", "captures/teague/game/E3-matte.png",
-      "captures/teague/plumes.png", "captures/teague/E.png", "captures/teague/E3-cutout.png"
+      "captures/teague/plumes.png", "captures/teague/E.png", "captures/teague/E3-cutout.png",
+      "tools/teague_portrait.cjs", "tools/teague_lineup.py",
+      "captures/teague/lineup/portrait.png", "captures/teague/lineup/portrait.dds"
     ],
     "variants": { "teague_brethren": "Brethren Court" }
   },

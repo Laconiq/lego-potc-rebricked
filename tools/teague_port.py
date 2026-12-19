@@ -10,18 +10,16 @@ Run from the dedicated worktree without a local UI pack.
     python tools/teague_port.py catalog
     python tools/teague_port.py scenes
     python tools/guard.py node tools/teague.cjs --portrait
-    python tools/guard.py node tools/portraits.cjs review build/teague/catalog --teague
     python tools/teague_port.py E2
     python tools/teague_port.py E3
     python tools/teague_port.py review
 
 Refresh just the changed study on subsequent runs. Check the idle pose, matte and
-attack frames by eye before sharing. Only the local review reads these portraits.
+attack frames by eye before sharing. For the subsequent icon review, see teague_lineup.py.
 """
 import guard
 guard.limit()
 
-import hashlib
 import io
 import json
 from pathlib import Path
@@ -91,17 +89,21 @@ def catalog():
         ui_hd.upscale([donor], ui_hd.MODEL, 0)
 
 
-def install(files, name):
+def install(files, name, *, studio_icon=False):
     pack = 'icons_tex.pak'
     key = r'stuff\icons\Teague_Brethren_NXG.tex'
     entries, header = teague.c.fpk_read(files[pack])
     _, extra = entries[key]
-    portrait_check.check_portraits(REVIEW, manifest=REVIEW / 'proofs.json')
-    hd = REVIEW / ('before-' + ICON if name == 'E2' else ICON)
-    with Image.open(hd) as image:
-        out = io.BytesIO()
-        image.resize((128, 128), Image.Resampling.LANCZOS).save(out, 'DDS', pixel_format='DXT5')
-        dds = out.getvalue()
+    if studio_icon:
+        portrait_check.check_portraits(REVIEW, manifest=REVIEW / 'proofs.json')
+        hd = REVIEW / ICON
+        dds = (teague.OUT / 'lineup/portrait.dds').read_bytes()
+    else:
+        hd = teague.OUT / f'{name}-cutout.png'
+        with Image.open(hd) as image:
+            out = io.BytesIO()
+            image.resize((128, 128), Image.Resampling.LANCZOS).save(out, 'DDS', pixel_format='DXT5')
+            dds = out.getvalue()
     if any(data == dds for data, _ in entries.values()):
         raise ValueError('Teague needs a distinct icon')
     entries[key] = dds, extra
@@ -192,23 +194,15 @@ def capture(name):
 
 def review():
     teague.verify(['E2', 'E3', 'swap'])
-    manifest = REVIEW / 'proofs.json'
-    portrait_check.check_portraits(REVIEW, manifest=manifest)
-    if (game.REMASTER / 'ui' / ICON).read_bytes() != (REVIEW / ICON).read_bytes():
-        raise ValueError('Capture E3 last with the current HD portrait')
-    revision = json.loads(manifest.read_bytes())[ICON]['revision']
-    key = hashlib.sha256(json.dumps([revision]).encode()).hexdigest()
-    for name, side in [('E2', 'before'), ('E3', 'after')]:
+    for name in ['E2', 'E3']:
         log = (OUT / f'{name}.log').read_text(errors='replace')
         if 'separate saves:' not in log[:256] or f'UI HD {ICON} 128x128 -> 512x512' not in log:
             raise ValueError(f'Check {name} profile and portrait')
-        for kind, prefix in [('hud', revision), ('grid', key + '-selection')]:
+        for kind in ['hud', 'grid']:
             src = OUT / f'{name}-{kind}.png'
             with Image.open(src) as frame:
                 if frame.size != (1600, 900):
                     raise ValueError(src)
-            shutil.copyfile(src, REVIEW / f'{prefix}-{side}.png')
-    subprocess.run(['node', 'tools/portraits.cjs', 'review', str(CATALOG.parents[1]), '--teague'], check=True)
     subprocess.run(['node', 'tools/teague_board.cjs'], check=True)
 
 
