@@ -393,6 +393,9 @@ comparison had missed came from objects not merged yet, not from A. So:
   not match the original;
 - B's area follows its real shore: a second, diagonal plane keeps A's wooded hill south of the mansion as the backdrop
   it is in the original. With the single straight plane the sea there is flat and empty and B's interior rooms float.
+  Where that plane meets B's hedge a thin blue sliver of sea shows, and the hill's path ends at the cut: seen only
+  with the free camera from above the pier (`build/seamless/south.sh`). The game's camera, walking B's gate both
+  ways by day and by night, never looks there, and shows no fire or anything else the original does not.
 
 `seam hide <tag>` stops drawing one family of draws (100-102 the scenes of A, B, C; 201, 202 the tech scenes of B, C;
 2, 4, 6 what the game builds at level start), to find where something on screen comes from.
@@ -474,6 +477,11 @@ disappears. So the merge is done on text (`merge_ai()` in `tools/seamless_patch.
   script that names a renamed object (`scripts\hubcrocodile.scp` names the area `CrocodileAttack`) is copied under a
   new name for that zone (`hubcrocodileb.scp`). `NoTagArea` is matched by the game as a substring, so a suffixed
   name still works.
+- **No-tag areas stay home.** Inside an `Area` whose name has `NoTagArea` nobody can take over another character
+  (the "tag" of the engine). Each zone puts some at its gates, reaching past the gate into its neighbor, where the
+  original could not go. Merged, C's covered the pier by the film boards 2 to 4, B's the pier by board 1, and A's
+  B's plaza and C's hill. `gate_no_tag` drops every one outside its own zone; B's two in its rooms stay. Checked by
+  walking on the pier (`build/seamless/tagwalk.py`): Y swapped 0 times in 5 before, 4 in 4 after, as in the original.
 
 **`<zone>_ai.led`** holds the objects the scripts name, in the generic `.led` format (`tools/led.py` reads and writes
 it; `python tools/led.py objects <file.led> [class]` lists them and checks the bytes written back are the same):
@@ -600,6 +608,13 @@ main scene, lighting, AI files and scripts, settings) and shares the day level's
 
 Checked in game: day and night, the pier, B's plaza and C's hill at the same points, with their walkers.
 
+**Day and night are a script variable.** `CurrentDayNight` (1 at night) picks which level a door opens; `goto` does
+not set it. The clock rooms do: `Hub_Sunset` sets it to 1 and brings the player to `Hub_A_Freeplay`. Leaving a story
+level started at night (film board 1, then "Return to the harbor") comes back to the day `Hub_A` at the board, with
+`CurrentDayNight` 0: the original does the same (checked from its own night harbor, reached through `Hub_Sunset` and
+B's gate). In the original, a `goto Hub_A_Freeplay` from a loaded save closes the game (also with the DLL of `dev`,
+which has no seamless code): use the clock rooms or `start level=Hub_A_Freeplay`.
+
 ## In the released mod
 
 The drawing half lives in `src/seamless.h` and is in every build; only the `seam ...` commands, the free camera, the
@@ -612,9 +627,10 @@ file log and the two-world prototype are development code.
   The merge is on when the level played is 2 or 3 and B has tagged buffers; it is checked once a frame.
 - **Without `remaster\PATCH.DAT` nothing changes**: nothing is tagged, no draw is touched. Checked in game by
   visiting the original `Hub_B` then `Hub_A`.
-- **Still to decide: how the archive reaches the player.** `tools/seamless_patch.py` builds it from the player's own
-  game files (52 MB, 17 of them a plain copy of the pier's tech scene for the night level). `tools/package.py` does
-  not ship it yet.
+- **The archive ships with the mod.** `tools/package.py` builds `remaster\PATCH.DAT` from the installed game with
+  `tools/seamless_patch.py` and puts it in the zip and the installer (52 MB, 28 MB for the whole zipped mod; 17 MB
+  of it a plain copy of the pier's tech scene for the night level). Nothing to run on the player's machine; the
+  uninstaller removes it with the rest of `remaster\`.
 
 ## Level logic: `<zone>_tech.git`
 
