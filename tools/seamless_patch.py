@@ -616,6 +616,17 @@ def legosets():
 AI_NAMED = ('Locator', 'Locator Set', 'Area', 'CreatureAI', 'Wander')
 
 
+def gate_no_tag(suffix, area):
+    """A zone's NoTagArea outside that zone: the game lets no one take over another character inside an area whose name
+    has `NoTagArea`, and each zone puts some at its gates, reaching past them into its neighbor (unreachable there in
+    the original). Merged, they would land on the pier by the film boards, on B's plaza and on C's hill."""
+    if 'notagarea' not in area['Name'].lower(): return False
+    x, _, z = area['Position']
+    if suffix == '_B': return not in_area(B_AREA, x, z) and not in_rooms(x, z)
+    if suffix == '_C': return not in_area(C_AREA, x, z)
+    return in_area(B_AREA, x, z) or in_area(C_AREA, x, z)
+
+
 def merge_ai_led(base, others):
     """A's AI objects (hub_a_ai.led) with those of others = [(file, suffix, dy)]: locators, locator sets, areas,
     creatures, links and wander paths, moved by dy. What points at a locator follows it: a locator's SaveID is its
@@ -624,6 +635,8 @@ def merge_ai_led(base, others):
     already has gets the suffix in every class of its zone, since scripts find these objects by name.
     Returns the file and {suffix: {old name: new name}}."""
     out = led.Led(base)
+    if 'Area' in [n for n, _ in out.lists]:
+        out.objects('Area')[:] = [x for x in out.objects('Area') if not gate_no_tag('', x)]
     used = {x['Name'].lower() for c in AI_NAMED if c in [n for n, _ in out.lists] for x in out.objects(c)}
     renamed = {}
     for data, suffix, dy in others:
@@ -653,6 +666,7 @@ def merge_ai_led(base, others):
                     x['Position'][1] += dy
                     x['Indices'] = [place(i) for i in x['Indices']]
                 elif name == 'Area':
+                    if gate_no_tag(suffix, x): continue
                     x['Position'][1] += dy
                 elif name == 'CreatureAI':
                     x['Position'][1] += dy; x['MtxRotation'][13] += dy
