@@ -708,15 +708,84 @@ def scp_rename(t, names):
     return t
 
 
-def merge_ai_graph(base, others):
+# The gates in the walking graphs. A's graph ends with a side at x -12.95 (B's gate) and 3.24 (C's). B's reaches past
+# the gate, to a side at x -12.4 on A's side (shared by its own stand-in of A's pier and by the node that leads into B);
+# C's has a side between the pillars, x 3.32 to 3.42 (shared by the node of the passage and the one that leads into C).
+# One bridge node between the two sides lets a character go from one graph to the other: the companion follows the
+# player through a gate. A first bridge to C's node along the south pillar left the companion against that pillar.
+# (A's side, the zone's side as (x, z) pairs before any lift, the direction of the zone along x)
+GATE_SIDES = {'b': (((-12.95, -4.48), (-12.95, -3.11)), ((-12.38, -3.33), (-12.45, -4.38)), -1),
+              'c': (((3.24, -4.46), (3.24, -3.1)), ((3.32, -4.26), (3.42, -3.25)), 1)}
+
+
+def graph_sides(g, a, b, first=0, tol=0.06):
+    """The sides of a graph's nodes (from node `first` on) that join the points a and b, (x, z), in either order:
+    [(node, vertex, vertex)] with the vertices in the node's own order."""
+    V, out = g['Vertices'], []
+    for n in g['Nodes'][first:]:
+        vs = n['V2Verts']
+        for i in range(len(vs)):
+            p, q = V[vs[i]], V[vs[(i + 1) % len(vs)]]
+            if any(abs(u[0] - c[0]) < tol and abs(u[2] - c[1]) < tol and abs(w[0] - d[0]) < tol and abs(w[2] - d[1]) < tol
+                   for (u, w) in ((p, q), (q, p)) for (c, d) in ((a, b),)):
+                out.append((n, vs[i], vs[(i + 1) % len(vs)]))
+    return out
+
+
+def bridge_gate(g, zone, first):
+    """Adds to the merged graph g a node across the gate of zone ('b' or 'c'), whose nodes start at index `first`."""
+    (a1, a2), (z1, z2), sense = GATE_SIDES[zone]
+    mine = [s for s in graph_sides(g, a1, a2) if g['Nodes'].index(s[0]) < first]
+    theirs = graph_sides(g, z1, z2, first)
+    assert len(mine) == 1 and theirs, ('gate', zone, len(mine), len(theirs))
+    V = g['Vertices']
+    middle = lambda n: sum(V[i][0] for i in n['V2Verts']) / len(n['V2Verts'])
+    deep = max(theirs, key=lambda s: sense * middle(s[0]))   # the node that leads into the zone, not its stand-in of A
+    (na, a, b), (nz, c, d) = mine[0], deep
+    corners = [b, a, d, c]  # a convex quad: A's side, then the zone's side, each walked the other way than in its node
+    area = sum(V[p][0] * V[q][2] - V[q][0] * V[p][2] for p, q in zip(corners, corners[1:] + corners[:1]))
+    mine_area = sum(V[p][0] * V[q][2] - V[q][0] * V[p][2] for p, q in zip(na['V2Verts'], na['V2Verts'][1:] + na['V2Verts'][:1]))
+    if (area > 0) != (mine_area > 0): corners = corners[::-1]   # same winding as the game's nodes
+    index = len(g['Nodes'])
+    edge = lambda p, q, to: {**na['Edges'][0], 'MinIndex': p, 'MaxIndex': q, 'Cost': 0.0, 'Destination Save Index': to,
+                             'Flags': 0, 'Min Wall': 1, 'Max Wall': 1, 'Attributes': 0, 'Data': 0}
+    side = lambda p, q: next((u, w) for u, w in zip(corners, corners[1:] + corners[:1]) if {u, w} == {p, q})
+    node = {**na, 'Vertices Count': 4, 'V2Verts': corners, 'Zones': 1, 'Save Index': index, 'Attributes': 0,
+            'NodeGroupName': '', 'Links': [],
+            'Edges': [edge(*side(a, b), na['Save Index']), edge(*side(c, d), nz['Save Index'])]}
+    na['Edges'].append(edge(a, b, index)); nz['Edges'].append(edge(c, d, index))
+    g['Nodes'].append(node)
+
+
+def drop_nodes(g, gone):
+    """The graph g without the nodes whose index is in gone: the others are numbered again, and the edges that led to
+    a removed node are dropped. Vertices stay (unused ones cost nothing)."""
+    keep = [n for n in g['Nodes'] if n['Save Index'] not in gone]
+    new = {n['Save Index']: i for i, n in enumerate(keep)}
+    for n in keep:
+        n['Edges'] = [e for e in n['Edges'] if e['Destination Save Index'] in new]
+        for e in n['Edges']: e['Destination Save Index'] = new[e['Destination Save Index']]
+        n['Save Index'] = new[n['Save Index']]
+    g['Nodes'] = keep
+
+
+def merge_ai_graph(base, others, gates=()):
     """A's walking graph (hub_a_ai_graph.led) with those of others = [(file, dy)]. The file holds one ConvexGraph: its
     vertices, and convex nodes that name their corners by vertex index (V2Verts) and their neighbors by node index
     (an edge's Destination Save Index; a node's Save Index is its place in the list, an edge's MinIndex and MaxIndex are
-    vertex indices). A zone's vertices and nodes are appended, every index moved by what the graph already holds.
-    The zones' graphs do not touch: no walker crosses a gate. Without its zone's graph a room spawns nobody."""
+    vertex indices: the side the two nodes share, in the node's own order). A zone's vertices and nodes are appended,
+    every index moved by what the graph already holds.
+
+    With gates (the zones of others, 'b' and 'c', in their order), each zone's graph also loses its stand-in of its
+    neighbors (a node whose middle lies in another zone's area: A's floor behind each gate, B's and C's copies of A's
+    pier), and a bridge node joins the graphs at each gate (bridge_gate). A character that stood on a stand-in was on an
+    island of the graph: the companion stopped there for good and no longer followed the player. Walkers of the rooms
+    stay in their own area, as in the original."""
     out = led.Led(base)
     g = out.objects('ConvexGraph')[0]
-    for data, dy in others:
+    areas = {'b': B_AREA, 'c': C_AREA}
+    ranges = [('a', 0, len(g['Nodes']))]
+    for k, (data, dy) in enumerate(others):
         h = led.Led(data).objects('ConvexGraph')[0]
         nv, nn = len(g['Vertices']), len(g['Nodes'])
         g['Vertices'] += [[x, y + dy, z] for x, y, z in h['Vertices']]
@@ -727,6 +796,25 @@ def merge_ai_graph(base, others):
             for e in n['Edges']:
                 e['MinIndex'] += nv; e['MaxIndex'] += nv; e['Destination Save Index'] += nn
             g['Nodes'].append(n)
+        if k < len(gates): ranges.append((gates[k], nn, len(g['Nodes'])))
+    if gates:
+        V = g['Vertices']
+        def stand_in(zone, n):
+            x = sum(V[i][0] for i in n['V2Verts']) / len(n['V2Verts']); z = sum(V[i][2] for i in n['V2Verts']) / len(n['V2Verts'])
+            if zone == 'a': return any(in_area(areas[o], x, z) for o in gates)
+            return not in_area(areas[zone], x, z)
+        ends = set()   # the nodes the bridges join stay, even when their middle is a little on the other side
+        for zone, first, last in ranges[1:]:
+            (a1, a2), (z1, z2), sense = GATE_SIDES[zone]
+            ends |= {n['Save Index'] for n, _, _ in graph_sides(g, a1, a2) if n['Save Index'] < ranges[0][2]}
+            theirs = [t for t in graph_sides(g, z1, z2, first) if t[0]['Save Index'] < last]
+            mid = lambda n: sum(V[i][0] for i in n['V2Verts']) / len(n['V2Verts'])
+            ends.add(max(theirs, key=lambda t: sense * mid(t[0]))[0]['Save Index'])
+        gone = {n['Save Index'] for zone, first, last in ranges for n in g['Nodes'][first:last]
+                if n['Save Index'] not in ends and stand_in(zone, n)}
+        firsts = [first - sum(1 for i in gone if i < first) for _, first, _ in ranges[1:]]
+        drop_nodes(g, gone)
+        for zone, first in zip(gates, firsts): bridge_gate(g, zone, first)
     g['Vertices Count'] = len(g['Vertices'])
     return out.write()
 
@@ -800,7 +888,8 @@ def merge_ai(night=False, zones=(('b', '_B', B_LIFT), ('c', '_C', 0))):
             if mine == 0: party = ours
             else: control = ours
     graph = stem + '_ai_graph.led'
-    files[graph % ('a', 'a')] = merge_ai_graph(dat.load(graph % ('a', 'a')), [(dat.load(graph % (z, z)), dy) for z, _, dy in zones])
+    files[graph % ('a', 'a')] = merge_ai_graph(dat.load(graph % ('a', 'a')), [(dat.load(graph % (z, z)), dy) for z, _, dy in zones],
+                                                [z for z, _, _ in zones])
     files[stem % ('a', 'a') + '.txt'] = level_settings(dat.load(stem % ('a', 'a') + '.txt'), [dat.load(stem % (z, z) + '.txt') for z, _, _ in zones])
     files.update({stem % ('a', 'a') + '_ai.led': led_file, folder % 'a' + 'level.scp': level,
                   folder % 'a' + 'script.txt': '\r\n'.join(listed) + '\r\n',
