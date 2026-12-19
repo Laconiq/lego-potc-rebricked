@@ -38,8 +38,12 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **One slot per character in the selection grid**: Jack Sparrow, Elizabeth, Barbossa, Norrington, Angelica and the
   outfits above each take a single slot. On a slot, LB and RB (L1 and R1) go through its outfits, those not bought
   yet shown locked, with the buttons on each side of the portrait and the count above it; the slot opens on the outfit
-  being played. The shop still sells each
-  outfit on its own.
+  being played. The port still sells each outfit on its own.
+- **23 new characters to buy in the port**, walking there with the others once their level is completed: the cursed
+  crew of the Black Pearl and Barbossa, Pintel and Ragetti in dresses, young Will, Elizabeth, Weatherby and Lieutenant
+  Norrington from the prologue, Elizabeth's gold gown, Mr. Gibbs as a sailor, Jack as a skeleton, Scarlett, Giselle,
+  King Ferdinand and Captain Teague, Jack's father, who fights with his guitar (his face is a stand-in for now). Each is
+  named in every language of the game, and a save that finished their levels before gets them on sale too.
 
 ### Comfort
 
@@ -317,12 +321,6 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 Code is there, but not validated yet. An entry moves up to "Unreleased" once finished and checked in game.
 
-- **22 new characters to buy in the shop**, left unused in the game's files: the cursed crew of the Black Pearl and
-  Barbossa, Pintel and Ragetti in dresses, young Will, Elizabeth, Weatherby and Lieutenant Norrington from the prologue,
-  Elizabeth's gold gown, Mr. Gibbs as a sailor, Jack as a skeleton, Scarlett, Giselle and King Ferdinand. Each goes on
-  sale once its level is completed and is named in every language of the game.
-- **Captain Teague**, Jack's father, to buy in the shop once Shipwreck Cove is completed, with his own sword moves
-  and coat. His face is a stand-in for now.
 - **One harbor**: the pier, the governor's mansion and the fort are a single place, by day and by night. Walk
   through either gate without a door, a fade or a loading screen: the camera follows, and the characters, animals,
   sounds, cannons and spyglass of all three are there together. The tavern keeps its door, and so do the mansion's

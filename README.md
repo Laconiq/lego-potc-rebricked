@@ -92,6 +92,7 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Photo mode** from the pause menu: frozen world down to the sea and clouds, no HUD, free camera, color filters, background blur and
   full-resolution pictures.
 - **One slot per character** in the selection grid, with LB / RB to pick the outfit.
+- **23 new characters** to buy in the port, among them the cursed crew, the prologue's children and Captain Teague.
 - **Comfort**: skip any cutscene, even the first time; skip the startup logos; a camera that can stay still; a copy of the
   save at each launch; DualSense light bar in the player's color.
 - **Settings in the game's own menu**, in its 13 languages.

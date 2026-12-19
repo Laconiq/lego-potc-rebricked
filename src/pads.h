@@ -87,6 +87,7 @@ static SRWLOCK sdl = SRWLOCK_INIT;
 static bool ended;
 
 static void (*tick)();  // dev: called each time the game reads the pads, on its own thread (drive.h)
+static void (*onRead)();  // the same, in every build (outfits.h)
 // Photo mode: the game sees released controls. Each read keeps the real ones for the mod: buttons and left stick, right stick.
 static std::atomic<bool> mute;
 static std::atomic<unsigned long long> held[4];
@@ -94,6 +95,7 @@ static std::atomic<unsigned> heldRight[4];
 static DWORD WINAPI State(DWORD i, XINPUT_STATE *s) {
     if (i >= 4 || !s) return ERROR_BAD_ARGUMENTS;
     if (tick) tick();
+    if (onRead) onRead();
     AcquireSRWLockShared(&lock);
     auto fn = frame.native.state;
     bool ok = frame.connected[i];

@@ -7,7 +7,8 @@
 //   0x419560  grid update (thiscall, no argument), each frame: +4 + player, the grid is open for that player
 //   0xf76730  slot of each player in the grid (int); 0xf778a4 character of each player (short): the one hovered while it is open
 //   0xc93a10  controller of each player (short, -1 none); 0x6abf40 character number of a name, -1 if unknown
-//   0xf764e4  the save's characters: a byte per character at +0x58, set when owned
+//   0xf764e4  the save's characters: a byte per character at +0x58, set when owned; a bit per character at +0, for sale
+//   0x7cfdf0  cdecl(area, -1 for all): puts on sale the characters of chars/collection.txt whose area is completed
 #pragma once
 #include "pads.h"
 namespace Outfits {
@@ -142,6 +143,15 @@ static void __cdecl Name(const char *t, float x, float y, float size, DWORD a, D
     text(n.c_str(), x, y + kCount, size * .7f, a, b, c, d, e, f, g, h, i, j, k, l, m);
 }
 static void Frame() { if (active) Follow(); }  // each Present: our lists exist before any part of the grid reads them
+// The game puts characters on sale when an area is completed: in a save that completed it before they were added to
+// chars/collection.txt, they would never be. Asking again for every area does it, and changes nothing else.
+// Done on the game's thread, as it reads the pads, a few times a second.
+static void OnSale() {
+    static DWORD window, last;
+    if (!window && g_wnd) window = GetWindowThreadProcessId(g_wnd, nullptr);
+    if (!window || GetCurrentThreadId() != window || GetTickCount() - last < 250) return;
+    last = GetTickCount(); ((void(__cdecl *)(int))0x7cfdf0)(-1);
+}
 static void __fastcall Update(BYTE *grid, void *) {
     if (active) Sync(grid);
     ((void(__thiscall *)(BYTE *))tramp)(grid);
@@ -163,7 +173,10 @@ static void Init() {  // when Direct3D is created: the exe's code is readable, t
     if (!(named && Code(0x44febd, (const char *)was, name, 5))) Log("outfits: name of the grid not found, no hint");
     BYTE jump[5] = {0xe9}; *(int *)(jump + 1) = (int)&Update - 0x419565;
     if (!Code(0x419560, (const char *)start, jump, 5)) { Log("outfits: grid update not hooked"); return; }
-    active = true; Log("outfits: grid hooked");
+    static const BYTE sale[] = {0x83, 0x3d, 0x24, 0xb2, 0xf6, 0x00, 0x00};
+    bool onSale = Menu::Same(0x7cfdf0, (const char *)sale, sizeof sale);
+    if (onSale) Pads::onRead = OnSale;
+    active = true; Log(onSale ? "outfits: grid hooked, characters put on sale by completed areas" : "outfits: grid hooked");
 }
 // The groups need the character list, loaded after the grid is hooked: done on the first frame of the grid.
 static void Groups() {

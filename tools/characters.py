@@ -19,31 +19,32 @@ import guard
 import dat
 import patchdat
 
-# Definition name, level whose completion puts it on sale, price in studs. Prices follow the game's own for the same level.
+# Name, area that puts it on sale, price (the game's own for that level), and the hub set (levels/hub/hubsets.scp) it walks in: the shop is the hub, a
+# character for sale is bought by catching it there, so one in no set could never be bought.
 ROSTER = [
-    ('Elizabeth_Child', '1-1PortRoyal', 5000),       # the prologue, on the Dauntless
-    ('WillTurner_Child', '1-1PortRoyal', 5000),
-    ('James_Young', '1-1PortRoyal', 7500),
-    ('Weatherby_Young', '1-1PortRoyal', 7500),
-    ('Elizabeth_GoldGown', '1-1PortRoyal', 10000),   # Norrington's promotion
-    ('Scarlett', '1-2Tortuga', 5000),
-    ('Giselle', '1-2Tortuga', 5000),
-    ('MrGibbs_Sailor', '1-2Tortuga', 7500),
-    ('Pintell_Dress', '1-5IslaDeMuerta', 10000),     # the decoy on the longboat
-    ('Ragetti_Dress', '1-5IslaDeMuerta', 10000),
-    ('Pintell_Cursed', '1-5IslaDeMuerta', 15000),
-    ('Ragetti_Cursed', '1-5IslaDeMuerta', 15000),
-    ('BoSun_Cursed', '1-5IslaDeMuerta', 15000),
-    ('Clubba_Cursed', '1-5IslaDeMuerta', 15000),
-    ('Jacoby_Cursed', '1-5IslaDeMuerta', 15000),
-    ('Koehler_Cursed', '1-5IslaDeMuerta', 15000),
-    ('Twigg_Cursed', '1-5IslaDeMuerta', 15000),
-    ('Grapple_Cursed', '1-5IslaDeMuerta', 15000),
-    ('Mallot_Cursed', '1-5IslaDeMuerta', 15000),
-    ('Hector_Barbossa_Cursed', '1-5IslaDeMuerta', 100000),
-    ('JackSparrow_Skeleton', '1-5IslaDeMuerta', 100000),
-    ('KingFerdinard', '4-4PoncedeLeon', 25000),
-    ('Teague_Brethren', '3-4ShipwreckCove', 25000),  # a new definition, below: with the other pirate lords
+    ('Elizabeth_Child', '1-1PortRoyal', 5000, 'EnglishGentlemenGood'),       # the prologue, on the Dauntless
+    ('WillTurner_Child', '1-1PortRoyal', 5000, 'EnglishGentlemenGood'),
+    ('James_Young', '1-1PortRoyal', 7500, 'EnglishGentlemenGood'),
+    ('Weatherby_Young', '1-1PortRoyal', 7500, 'EnglishGentlemenGood'),
+    ('Elizabeth_GoldGown', '1-1PortRoyal', 10000, 'EnglishGentlemenGood'),   # Norrington's promotion
+    ('Scarlett', '1-2Tortuga', 5000, 'GeneralGoodPirates'),
+    ('Giselle', '1-2Tortuga', 5000, 'GeneralGoodPirates'),
+    ('MrGibbs_Sailor', '1-2Tortuga', 7500, 'GeneralGoodPirates'),
+    ('Pintell_Dress', '1-5IslaDeMuerta', 10000, 'CursedPirates'),     # the decoy on the longboat
+    ('Ragetti_Dress', '1-5IslaDeMuerta', 10000, 'CursedPirates'),
+    ('Pintell_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('Ragetti_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('BoSun_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('Clubba_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('Jacoby_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('Koehler_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('Twigg_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('Grapple_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('Mallot_Cursed', '1-5IslaDeMuerta', 15000, 'CursedPirates'),
+    ('Hector_Barbossa_Cursed', '1-5IslaDeMuerta', 100000, 'CursedPirates'),
+    ('JackSparrow_Skeleton', '1-5IslaDeMuerta', 100000, 'CursedPirates'),
+    ('KingFerdinard', '4-4PoncedeLeon', 25000, 'EnglishGentlemenGood'),
+    ('Teague_Brethren', '3-4ShipwreckCove', 25000, 'Brethren'),  # a new definition, below: with the other pirate lords
 ]
 
 # Characters the game has files for but no definition: a record at the end of the character list (numbers are places in
@@ -174,8 +175,15 @@ def build_files():
     files = {}
     roster = dat.load('chars/collection.txt')
     at = roster.index(b'collect "custom_1"')
-    add = b''.join(b'collect "%s" area_complete "%s" buy_in_shop %d cheat_code "------"\r\n' % (n.encode(), a.encode(), p) for n, a, p in ROSTER)
+    add = b''.join(b'collect "%s" area_complete "%s" buy_in_shop %d cheat_code "------"\r\n' % (n.encode(), a.encode(), p) for n, a, p, _ in ROSTER)
     files['chars/collection.txt'] = roster[:at] + add + roster[at:]
+
+    hub = dat.load('levels/hub/hubsets.scp')
+    for set_name in dict.fromkeys(x for *_, x in ROSTER):
+        start = hub.index(b'#CreateSet=#%s ' % set_name.encode()); end = hub.index(b'AddToModule #EndCreateSet', start)
+        add = b''.join(b'AddToModule #AddCharacterSet="%s"\r\n' % n.encode() for n, *_, x in ROSTER if x == set_name)
+        hub = hub[:end] + add + hub[end:]
+    files['levels/hub/hubsets.scp'] = hub
 
     csv = dat.load('stuff/text/text.csv').decode('utf-8')
     rows = ''.join('"%s","All","Char",%s\r\n' % (k, ','.join(f'"{x}"' for x in v)) for k, v in names(csv).items())

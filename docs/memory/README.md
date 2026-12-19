@@ -80,8 +80,17 @@ when `0xe13fe8` is set; an area can give its own, `0x8afa80`). Eight places of t
 shop and the completion count still see every outfit. The grid reads its list every frame: changing a slot's character,
 and the hovered character (`0xf778a4`), changes the icon, the portrait and the name shown at once.
 
-Not tried: buying a new character in the shop, and a fresh save (a character put on sale by an area already completed
-before the change is not on sale: the game does it when the area is completed).
+**The shop is the port.** Characters for sale walk in the hub with the others: `#ModHubCharacters` fills each room of
+a hub `level.scp` (`#AddCharacter=<set>`, `#AddArea`, `#SetWander`) from the sets of `levels\hub\hubsets.scp`. Y next to
+one catches it (`AllowTagging` in its script), B opens its name, price and Buy / Cancel (`PURCHASE_BUY`), A pays. Every
+character the game sells is in a set (all but the cheat-code Jack and the minikit): a roster line alone is never on
+sale. The pirate rooms fill near their own area, a few walks away from the pier's start. After a purchase the game
+shows a board of the whole roster, every outfit on its own (it does not go through the grid's lists).
+
+**For sale** is the bit of the character at `0xf764e4` (owned is the byte at `+0x58`). `area.put_on_sale` (`0x7cfdf0`)
+sets it for the roster lines whose area is completed, when that area is completed: a save finished before a line was
+added never gets it. `src/outfits.h` calls it for every area (`-1`) four times a second on the game's thread; checked on
+the 100% save: 90 then 113 for sale, four new characters bought, still owned after saving and restarting.
 
 The two packs share one format: `u32 0x1234567a`, count, total size, a checksum (left as is, the game accepts it), two
 zeros; then one row of 7 `u32` per file (name offset, data offset, size, `1` or `4`, 0, two dates); the names; the data,

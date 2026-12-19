@@ -22,7 +22,8 @@ game before choosing it: some are unfinished (test slots, `Skeleton_Setup*`, two
 All in `tools/characters.py`; the archive is `remaster/PATCH.DAT`, built by `tools/package.py` together with the
 seamless harbor's (one archive: the game reads a single `PATCH.DAT`).
 
-1. **Roster.** A row of `ROSTER`: definition name, the level whose completion puts it on sale, its price. Take the price
+1. **Roster.** A row of `ROSTER`: definition name, the level whose completion puts it on sale, its price, and the hub
+   set it walks in (`levels\hub\hubsets.scp`): it is bought by catching it in the port, so without a set it is never sold. Take the price
    of the game's own characters of the same level (`tools/dat.py cat chars/collection.txt`). The line goes before
    `custom_1`; a character the save already knows keeps its number, so existing saves are untouched.
 2. **Name.** The grid shows the sheet's `name` label, looked up in `stuff/text/text.csv`. A missing label shows
@@ -45,7 +46,8 @@ Check in an isolated copy, on the 100% save (`tools/saves.sh load 100pourcent`, 
 
 - the name of each new character, in French and in Russian at least (`[dev] language=1049`): `characters.py list` reads them
   all from memory, a capture shows the font;
-- the shop sells it after its level, at its price; the grid shows it locked until then;
+- the port sells it: it walks with its set's room, Y next to it then B shows its price, A buys it (characters in the hub are
+  objects 0x1540 apart from player 1's, `0xf772f0`, number at `+0xe08`, position at `+0x24`: `game.py tp` next to one); the grid shows it locked until then;
 - bought (`game.py give character <name>`), LB / RB reach it on its group's slot, and the count above the portrait
   counts it.
 
