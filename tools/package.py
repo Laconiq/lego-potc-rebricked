@@ -3,6 +3,7 @@
     python -B tools/package.py [--ui <pack folder>] [--verify]
 
 Output: build/package/<version>/. The DLL is built as the released version (build.bat release, no classic mode).
+The seamless harbor's remaster/PATCH.DAT is built from the installed game by tools/seamless_patch.py.
 The HD pack is taken as tools/ui_pack.py prepared it (build/ui): it is never regenerated here, and
 tools/pack_check.py must find every texture group in it first.
 --verify runs the installer in throwaway folders (fake game) and checks: same files as the zips, an update keeps
@@ -49,7 +50,8 @@ def mod_files():
     """Path in the game -> source file. The whole base mod, without remaster.ini (the player's own is kept)."""
     files = {'d3d9.dll': BUILD / 'd3d9.dll', 'Rebricked-README.txt': ROOT / 'release/README.txt',
              'Rebricked-CREDITS.txt': ROOT / 'release/CREDITS.txt',
-             'remaster/SDL3.dll': BUILD / 'SDL3.dll', 'remaster/SDL3-LICENSE.txt': BUILD / 'SDL3-LICENSE.txt'}
+             'remaster/SDL3.dll': BUILD / 'SDL3.dll', 'remaster/SDL3-LICENSE.txt': BUILD / 'SDL3-LICENSE.txt',
+             'remaster/PATCH.DAT': BUILD / 'PATCH.DAT'}
     for s in sorted((ROOT / 'shaders').glob('*.hlsl')):
         files[f'remaster/shaders/{s.name}'] = s
     return files
@@ -156,6 +158,10 @@ def main():
         # Without PSModulePath: one inherited from PowerShell 7 (Actions runner) hides Get-FileHash from Windows PowerShell.
         env = {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
         subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(ROOT / 'tools/setup_pads.ps1')], check=True, env=env)
+
+    # The seamless harbor's archive (docs/seamless-harbor.md), merged from the installed game's own files.
+    import seamless_patch
+    (BUILD / 'PATCH.DAT').write_bytes(seamless_patch.build())
 
     out = BUILD / 'package' / v
     if out.exists():
