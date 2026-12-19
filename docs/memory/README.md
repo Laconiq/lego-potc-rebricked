@@ -92,6 +92,16 @@ sets it for the roster lines whose area is completed, when that area is complete
 added never gets it. `src/outfits.h` calls it for every area (`-1`) four times a second on the game's thread; checked on
 the 100% save: 90 then 113 for sale, four new characters bought, still owned after saving and restarting.
 
+**Completion counts them by itself.** At startup (`0x89c1c0`) `points.total` adds one point per roster line that
+counts (flag 2 at `+9` of a collection entry; their number at `0xf76b60`): 497 in the original game, 520 with the 23
+added lines. `progress.recount` (`0x89c7a0`) adds a point per such character owned, through `points.add` (`0x7dda30`),
+which caps the points at the total and, once on reaching it, sets bit 1 at `save.progress+3` and calls `0xf77728`:
+an empty function on PC (`0x7e5ed0`, a bare `ret`), and nothing in the data uses the `100_percent` unlock
+condition, so no reward or achievement hangs on 100%. Every percentage shown is points × 100 / total (`%.1f%%`,
+four places). Checked on the 100% save: 95.6% in the pause menu, 95.8% after one purchase, 100.0% with all 23. The
+load screen shows the figure written in the save file: 100.0% until the next save, then 95.6%. Without the patch the
+total is 497 again and the lines the save owns are not counted: back to 100%.
+
 The two packs share one format: `u32 0x1234567a`, count, total size, a checksum (left as is, the game accepts it), two
 zeros; then one row of 7 `u32` per file (name offset, data offset, size, `1` or `4`, 0, two dates); the names; the data,
 each file followed by two zero bytes (then aligned to 4 in `animprojects.pac`). Rows are sorted: `charstxt.fpk` by

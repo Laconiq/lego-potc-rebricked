@@ -43,7 +43,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   crew of the Black Pearl and Barbossa, Pintel and Ragetti in dresses, young Will, Elizabeth, Weatherby and Lieutenant
   Norrington from the prologue, Elizabeth's gold gown, Mr. Gibbs as a sailor, Jack as a skeleton, Scarlett, Giselle,
   King Ferdinand and Captain Teague, Jack's father, who fights with his guitar (his face is a stand-in for now). Each is
-  named in every language of the game, and a save that finished their levels before gets them on sale too.
+  named in every language of the game, and a save that finished their levels before gets them on sale too. They count
+  in the completion: a save at 100% shows 95.6% until all of them are bought, and never more than 100%.
 
 ### Comfort
 

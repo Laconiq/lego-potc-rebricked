@@ -64,9 +64,11 @@ save.characters	0xf764e4	ptr	save+0xad58: bits, for sale; from +0x58, one byte e
 save.progress	0xf7767c	ptr	save+0x80a8: completion points (u16), gold bricks (u8 at +2), 1 and 2 at +3: totals reached
 points	0xf7767c+0	u16	completion points
 bricks	0xf7767c+2	u8	gold bricks
-points.total	0xf776cc	i32	497
+points.total	0xf776cc	i32	497 in the original game, 520 with the 23 characters of tools/characters.py
 bricks.total	0xf776e4	i32	85
 progress.recount	0x6adc20	code	cdecl(): counts points and bricks again from the rest of the save
+points.add	0x7dda30	code	cdecl(points): adds to the save's points, capped at points.total; reaching it sets save.progress+3 bit 1 and calls 0xf77728 (empty on PC)
+points.characters	0xf76b60	i32	roster lines that count in the completion (flag 2 at +9 of a collection entry), one point each
 save.ask	0x93c5e0	code	thiscall(0xf7f8c0, world, force): asks for an automatic save
 game	0xf6ce1c	ptr	game object; +0x20b8 the 27 saved variables, one byte each
 #
