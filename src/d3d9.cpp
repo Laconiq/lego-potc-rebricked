@@ -369,13 +369,14 @@ static bool Command(const std::string &s) {  // dev control, from cmd.txt or ask
     else if (s.rfind("shot ", 0) == 0) g_shot = s.substr(5);
     else if (sscanf(s.c_str(), "hud %f %f", &g_hudSize, &g_hudMargin) == 2) { g_hudSize /= 100; g_hudMargin /= 100; }
 #ifndef RELEASE
-    else if (Seam::Command(s)) return true;
+    else if (Seam::Command(s) || Portrait::Command(s)) return true;
 #endif
     else return Lod::Command(s) || Menu::Command(s) || GameConfig::Command(s) || DevCommand(s);
     return true;
 }
 #include "drive.h"
 #include "seamless.h"
+#include "portrait.h"
 
 static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b, HWND w, const RGNDATA *r) {
     static bool down; g_dev = d;
@@ -429,6 +430,7 @@ static HRESULT STDMETHODCALLTYPE H_Present(Dev *d, const RECT *a, const RECT *b,
     if (!g_shot.empty()) { Shot(d, g_shot); g_shot.clear(); }
 #ifndef RELEASE
     Tune::Frame();
+    Portrait::Frame();
     Drive::Frame();
     Pair::Frame(d);
     Film::Frame(d);

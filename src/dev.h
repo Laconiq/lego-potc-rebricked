@@ -141,6 +141,11 @@ static HRESULT DrawFigure(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
 template<class F> static HRESULT ThinSurface(Dev *, F);
 namespace Seam { static int ownNow; template <class F> static HRESULT DrawOwn(Dev *, F); static int Passes(Dev *, UINT, UINT, INT, UINT, UINT); static void Pass(Dev *, int); static void Rebind(Dev *); static void Done(Dev *); }
 static HRESULT DrawIndexed(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n);
+#ifdef RELEASE
+namespace Portrait { static bool Hidden(Dev *, INT, UINT, UINT, UINT) { return false; } }
+#else
+namespace Portrait { static bool Hidden(Dev *, INT, UINT, UINT, UINT); static bool Command(const std::string &); static void Frame(); }  // portrait.h
+#endif
 static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) {
     int passes = Seam::Passes(d, s, n, b, m, v);  // seamless harbor: the scenery of each zone cut to its own ground
     if (passes < 0) return S_OK;  // not drawn: it stands in another zone's area
@@ -159,7 +164,7 @@ static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m
 static HRESULT DrawIndexed(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) {
     TraceDraw(d, "DIP", n);
     WaterCount(d, n);
-    if (Skip()) return S_OK;
+    if (Skip() || Portrait::Hidden(d, b, m, v, n)) return S_OK;
     Inspect::Start();
     auto again = [&] { o_DIP(d, t, b, m, v, s, n); };
     auto draw = [&] { o_DIP(d, t, b, m, v, s, n); Inspect::Drawn(d, "DIP", n, b, v, s, again); };
