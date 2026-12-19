@@ -69,12 +69,26 @@ static void Patch(DWORD at, const BYTE *code, size_t n) {
 
 // The merged harbor is the level played when it is Hub_A or its night version and B's scenery was loaded with it.
 // Checked once a frame, from the first draw.
+// B's two rooms, far west of its plaza and outside its area: the extras bar and the film room, entered by B's doors
+// (x0, x1, z0, z1, as B_ROOMS in tools/seamless_patch.py). While a player is inside, B is drawn whole and A and C not
+// at all: the rooms look as in the original Hub_B, their windows included.
+static const float rooms[4] = {-80, -41.5f, -8, 7};
+static bool inRooms;
 static void Refresh() {
     static unsigned frame = ~0u; if (frame == g_nSwap) return; frame = g_nSwap;
     DWORD cur = counts[1] > 0 ? W(0xf76554) : 0; int level = cur ? (int)W(cur + 8) : -1;  // buffers are only tagged on a known exe
     bool now = cut && (level == 2 || level == 3);
     if (now != merged) Log("seam: merged harbor %s, buffers A %d B %d C %d", now ? "on" : "off", counts[0], counts[1], counts[2]);
     merged = now;
+    bool in = false;
+    for (int slot = 0; merged && slot < 8; slot++) {  // the characters by slot, 0x400 at +0x50: controlled by a player
+        BYTE *who = ((BYTE **)0xf772f0)[slot];
+        if (!who || !(*(DWORD *)(who + 0x50) & 0x400)) continue;
+        const float *p = (const float *)(who + 0x24);
+        if (p[0] > rooms[0] && p[0] < rooms[1] && p[2] > rooms[2] && p[2] < rooms[3]) in = true;
+    }
+    if (in != inRooms) Log("seam: B's rooms %s", in ? "entered" : "left");
+    inRooms = in;
 }
 
 #ifndef RELEASE
@@ -306,6 +320,7 @@ static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT ver
         d->GetVertexShaderConstantF(48, world[0], 4);  // world matrix rows: the translation is the last one
         if (level < 200) { auto h = g_hash.find(g_cur); sea = h != g_hash.end() && IsWater(h->second); }
         for (int i = 0; i < 6; i++) passLift[i] = sea ? 0 : lift[m];
+        if (inRooms) { if (m != 1) return -1; passPlanes[0] = 0; return passCount = 1; }
         if (level >= 200 || (m && noclip[m])) { passPlanes[0] = 0; return passCount = 1; }
         if (sea && oneSea >= 0) { if (m != oneSea) return -1; passPlanes[0] = 0; return passCount = 1; }  // "seam sea <zone>"
         if (!m && noclip[0]) return 0;
