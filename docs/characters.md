@@ -10,7 +10,8 @@ this page is the recipe. The `new-character` skill (`.claude/skills/new-characte
 |---|---|---|
 | Has a definition the game never sells | a row of `ROSTER` in `tools/characters.py`, its name if missing, its group | the cursed crew, Scarlett, the prologue's children (#154) |
 | Is an outfit of an existing model | a brand new definition: copies of a close one's files, then as above | Will as captain of the Flying Dutchman (#155), Davy Jones before the curse (#158) |
-| Needs a new model | a brand new definition with its own `.cd` and textures: not done yet | Captain Teague (#156) |
+| Has files but no definition | a row of `NEW_DEFS` and of `ROSTER`: the record, sheet and icon are added | Captain Teague (#156) |
+| Needs a new model | a brand new definition with its own `.cd` and textures: not done yet | |
 
 List the definitions with `python tools/characters.py list [<regex>]` while the game runs (number, roster or not,
 definition name, shown name, folder): about a hundred minifigs are in the list and not in `chars/collection.txt`. Look at each one in
@@ -50,14 +51,16 @@ Check in an isolated copy, on the 100% save (`tools/saves.sh load 100pourcent`, 
 
 ## A brand new definition
 
-Proven once with `Rebricked_Test`, a copy of Scarlett (results in
+`NEW_DEFS` in `tools/characters.py` does it for a folder already in `chars/animprojects.pac` (Teague's `.cd`,
+animations and combo were left in the game with no record). Proven first with `Rebricked_Test`, a copy of Scarlett (results in
 [docs/memory](memory/README.md#the-character-list-and-the-roster)). In the same `PATCH.DAT`:
 
 - `chars/pirates_minifig.apj`: a record in the "Char Def Files" list, at the end (numbers are places in the list and
   the save stores characters by number). Grow the blocks that contain it and the count, but not the last entry's
   `MOBJ`, which also ends at the end of the file: growing it swallows the new record, which then loads empty.
 - `chars/animprojects.pac`: its `.cd` and `_default.as`, and `chars/charstxt.fpk`: its sheet. Packs are sorted by name
-  within each extension's run (`insert_sorted`), the game searches them by halves.
+  within each extension's run (`insert_sorted`), the game searches them by halves: `charstxt.fpk` compares names as
+  they are, `animprojects.pac` and `icons_tex.pak` in upper case.
 - `icons_tex.pak`: `stuff\icons\<name>_NXG.tex` (DDS DXT5 128 × 128); the sheet's `icon` line plays no part.
 - its name in `stuff/text/text.csv` and its roster line, as above.
 

@@ -43,6 +43,14 @@ ROSTER = [
     ('Hector_Barbossa_Cursed', '1-5IslaDeMuerta', 100000),
     ('JackSparrow_Skeleton', '1-5IslaDeMuerta', 100000),
     ('KingFerdinard', '4-4PoncedeLeon', 25000),
+    ('Teague_Brethren', '3-4ShipwreckCove', 25000),  # a new definition, below: with the other pirate lords
+]
+
+# Characters the game has files for but no definition: a record at the end of the character list (numbers are places in
+# it, so they only grow), the sheet in chars/charstxt.fpk, an icon. Name, folder under chars\MiniFigs, sheet, icon.
+# Teague's .cd, animations, sword combo and coat are all in the game, as a draft: Barbossa's face and hat.
+NEW_DEFS = [
+    ('Teague_Brethren', 'Teague', 'chars/minifigs/teague/teague_brethren.txt', 'Hector_Brethren'),
 ]
 
 # stuff/text/text.csv columns after LABEL, PLATFORM, TYPE: English, American, French, German, Spanish, Italian, Danish,
@@ -96,14 +104,34 @@ def fpk_write(files, head, align, gap):
     return bytes(out)
 
 
-def insert_sorted(files, name, value):
-    """Packs are sorted by name within each extension's run: the game searches them by halves."""
+def insert_sorted(files, name, value, key=str):
+    """Packs are sorted by name within each extension's run: the game searches them by halves. charstxt.fpk compares
+    names as they are, animprojects.pac and icons_tex.pak in upper case."""
     ext = name.rsplit('.', 1)[-1].lower(); items = list(files.items()); at = len(items)
     for i, (k, _) in enumerate(items):
         if k.rsplit('.', 1)[-1].lower() == ext:
             at = i + 1
-            if k > name: at = i; break
+            if key(k) > key(name): at = i; break
     items.insert(at, (name, value)); return dict(items)
+
+
+def apj_add(apj, folder, name):
+    """A record at the end of the "Char Def Files" list of an .apj (blocks: <u32 size><u32 tag length><tag>). Its
+    containers grow, not the list's last entry, which also ends at the end of the file: growing it swallows the record."""
+    body = b'\x05\x00\x00\x00MOBJ\x00' + b'\x00' * 5
+    for t in (folder, name):
+        t = t.encode('latin1') + b'\0'; body += struct.pack('<I', len(t)) + t
+    rec = struct.pack('<I', len(body) + 4) + body
+    a = bytearray(apj); n = len(a)
+    blocks = [m.start() - 4 for m in re.finditer(rb'\x05\x00\x00\x00(OLST|MOBJ)\x00', a)]
+    ends = [p for p in blocks if p + struct.unpack_from('<I', a, p)[0] == n]
+    last = max(p for p in ends if a[p + 8:p + 12] == b'OLST')
+    for p in ends:
+        if p <= last: struct.pack_into('<I', a, p, struct.unpack_from('<I', a, p)[0] + len(rec))
+    kind, count = struct.unpack_from('<HH', a, last + 13)
+    if kind != 4: raise ValueError('unexpected list in the .apj')
+    struct.pack_into('<H', a, last + 15, count + 1)
+    return bytes(a + rec)
 
 
 def names(csv):
@@ -113,7 +141,8 @@ def names(csv):
     out = {f'{b}_CURSED': suffixed(b, CURSED) for b in ('PINTEL', 'RAGETTI', 'BOSUN', 'CLUBBA', 'KOEHLER', 'TWIGG', 'JACOBY', 'GRAPPLE', 'MALLOT')}
     out |= {'HECTOR_CURSED': suffixed('HECTORBRETHREN', CURSED), 'JACKSPARROWSKELETON': suffixed('JACKSPARROWGROOVY', SKELETON),
             'ELIZABETHGOLDGOWN': suffixed('ELIZABETHPIRATE', GOLD_GOWN), 'JAMESYOUNG': LIEUTENANT, 'WEATHERBY_YOUNG': YOUNG_WEATHERBY,
-            'KINGFERDINARD': cols('KINGFERDINAND')}  # the sheet's typo
+            'KINGFERDINARD': cols('KINGFERDINAND'),  # the sheet's typo
+            'TEAGUE': [x.replace('Barbossa', 'Teague').replace('Барбосса', 'Тиг').replace('Barbarossa', 'Teague') for x in cols('HECTORBRETHREN')]}
     for k, v in out.items():
         if len(v) != 16: raise ValueError(f'{k}: {len(v)} columns')
     return {k: v for k, v in out.items() if k not in rows}
@@ -140,6 +169,14 @@ def build_files():
     for path, (like, new) in NEW_SHEETS.items():
         if root + path in sheets: raise ValueError(f'{path} exists already')
         text, extra = sheets[root + like]; sheets = insert_sorted(sheets, root + path, (label(text, new), extra))
+    apj = dat.load('chars/pirates_minifig.apj')
+    icons, icons_head = fpk_read(dat.load('icons_tex.pak'))
+    for name, folder, sheet, icon in NEW_DEFS:
+        apj = apj_add(apj, f'MiniFigs\\{folder}\\', name)
+        sheets = insert_sorted(sheets, f'{root}{folder}\\{name}.txt', (dat.load(sheet), sheets[root + 'Scarlett\\Scarlett.txt'][1]))
+        icons = insert_sorted(icons, f'stuff\\icons\\{name}_NXG.tex', icons[f'stuff\\icons\\{icon}_NXG.tex'], key=str.upper)
+    files['chars/pirates_minifig.apj'] = apj
+    files['icons_tex.pak'] = fpk_write(icons, icons_head, 4, 2)
     files['chars/charstxt.fpk'] = fpk_write(sheets, head, 1, 2)
     return files
 
