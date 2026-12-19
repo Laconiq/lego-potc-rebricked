@@ -32,6 +32,11 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Calm water**: rivers, ponds, swamps, canals and cave pools no longer roll waves onto their banks or break into
   foam. Their surface barely quivers and reflects the scenery more sharply. Beaches and harbors keep their waves.
 
+### Comfort
+
+- **Hints can be turned off**: in the effects settings, HUD category, "Hints" hides the sentences shown at the bottom
+  of the screen with a skull. Saving messages, dialogs and menus still appear.
+
 ### Photo mode
 
 - **Photo mode**, from the pause menu: the world freezes, down to the sea, the clouds and the leaves in the wind, without

@@ -542,7 +542,7 @@ extern "C" IDirect3D9 *WINAPI Proxy_Direct3DCreate9(UINT v) {
     HookCompile();
     WideInit();
     HookRead();
-    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); GameConfig::Hook(); Join::Init(); Title::Init(); Lod::Init();
+    static bool menu; if (!menu) { menu = true; Menu::HookPads(); Menu::HookExit(); Menu::HookPage(); Menu::HookHints(); GameConfig::Hook(); Join::Init(); Title::Init(); Lod::Init();
 #ifndef RELEASE
         Pads::tick = Drive::OnGameThread;
 #endif

@@ -5,7 +5,7 @@
 #include "pads.h"
 #include "texts.h"
 #include <atomic>
-enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_TRANSMISSION, O_SWAY, O_PARTING, O_COUNT };
+enum OptId { O_MODE, O_SCALE, O_SHADOWRES, O_SHADOWSOFT, O_AO, O_WATER, O_REFL, O_CAUSTIC, O_FOAM, O_PLASTIC, O_SAT, O_CONTRAST, O_BRIGHT, O_AA, O_SHARP, O_ANISO, O_UIHD, O_CONTROLLER, O_WINDOW, O_FORMAT, O_CINE, O_LOGOS, O_BACKUPS, O_JOIN, O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_LIGHT, O_RAYS, O_WET, O_WIND, O_FPSCAP, O_FPS, O_TRANSMISSION, O_SWAY, O_PARTING, O_HINTS, O_COUNT };
 struct OptRow { const char *key; Tx label; int value, lo, hi, step; const Tx *names; bool restart; int def; };
 static const Tx kMode[] = {tClassic, {"Rebricked"}}, kRes[] = {{"1024"}, {"2048"}, {"4096"}}, kSoft[] = {tVerySharp, tSharp, tSoft},
                 kLvl[] = {tOff, tLight, tNormal, tStrong}, kWater[] = {tWaterOriginal, tReworked}, kYes[] = {tNo, tYes}, kUi[] = {tUiOriginal, {"HD"}};
@@ -50,6 +50,7 @@ static OptRow g_opts[O_COUNT] = {
     {"transmission", tTransmission, 2, 0, 3, 1, kLvl},
     {"camerasway", tCameraSway, 1, 0, 1, 1, kYes},
     {"parting", tParting, 2, 0, 3, 1, kLvl},
+    {"hints", tHints, 1, 0, 1, 1, kYes},
 };
 static int Opt(OptId i) { return g_opts[i].value; }
 
@@ -113,7 +114,7 @@ static void HookPads() {
 // --- the game's page. Addresses in LEGOPirates.exe (Steam), checked by signature before touching anything.
 enum { G_BLOOM = 100, G_DOF, G_BLUR, RESET, PRESET };  // original game settings, kept; then two actions
 static const int kGameOff[] = {0x0c, 0x10, 0x28}; static const Tx kGameName[] = {tBloom, tDof, tMotionBlur};
-struct Page { Tx name; int row[5]; int n = 5; };
+struct Page { Tx name; int row[6]; int n = 5; };
 static const Page kPages[] = {
 #ifdef RELEASE
     {tGeneral, {PRESET, O_UIHD, RESET}, 3},  // "Version" row: development build only
@@ -129,7 +130,7 @@ static const Page kPages[] = {
     {tColours, {O_SAT, O_CONTRAST, O_BRIGHT, O_PLASTIC, RESET}},
     {tDetail, {O_AA, O_SHARP, G_DOF, G_BLUR, RESET}},
     {tController, {O_CONTROLLER, O_LIGHT, RESET}, 3},
-    {tHud, {O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, RESET}},
+    {tHud, {O_HUDSIZE, O_HUDALPHA, O_HUDHIDE, O_HUDEDGES, O_HINTS, RESET}, 6},
     {tComfort, {O_JOIN, O_SWAY, O_LOGOS, O_BACKUPS, RESET}},
 };
 static const int kPageN = sizeof kPages / sizeof *kPages; static int page;
@@ -254,6 +255,21 @@ static void HookExit() {  // normal game exit, whatever the path
             if (*t == real) { DWORD o; if (VirtualProtect(t, sizeof *t, PAGE_READWRITE, &o)) { *t = (void *)H_Exit; VirtualProtect(t, sizeof *t, o, &o); } return; }
 }
 
+// Hints, the sentences at the bottom with a skull: the game draws the current one with the opacity this function gives,
+// and the texts that make way for it read the same value. 0 when the player turned them off: nothing drawn, and the
+// hint itself still runs (scripts that wait for it go on). Saves and controller messages are other systems.
+static float __cdecl HintAlpha() { return g_enabled && !Opt(O_HINTS) ? 0.f : ((float(__cdecl *)())0x7e1d80)(); }
+static void HookHints() {
+    static const DWORD calls[] = {0x7e1e79, 0x948c96, 0x95b6df};  // draw of the hint, and the two texts that fade out under it
+    bool ok = Same(0x7e1d80, "\x8b\x0d\x54\x79\xf7\x00\x83\xec\x08", 9);
+    for (DWORD a : calls) ok = ok && *(BYTE *)a == 0xe8 && a + 5 + *(int *)(a + 1) == 0x7e1d80;
+    if (!ok) { Log("hints: unknown game version, always shown"); return; }
+    for (DWORD a : calls) {
+        DWORD o; VirtualProtect((void *)a, 5, PAGE_EXECUTE_READWRITE, &o);
+        *(int *)(a + 1) = (int)&HintAlpha - (int)(a + 5);
+        VirtualProtect((void *)a, 5, o, &o); FlushInstructionCache(GetCurrentProcess(), (void *)a, 5);
+    }
+}
 static void HookPage() {
     // Pause page table: { number, open, draw, input... }
     if (!Same(0xdff23c, "\xe9\x03\x00\x00\xb0\x99\x5a\x00\x70\x9c\x5b\x00\xc0\x99\x5a\x00", 16) || !Same(0x5b4520, "\x8a\x44\x24\x0c\x83\xec\x14", 7) ||

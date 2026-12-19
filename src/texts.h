@@ -143,6 +143,8 @@ static constexpr Tx tHudHide{"Show HUD", "Afficher le HUD", "HUD anzeigen", "Mos
 static constexpr Tx tHudEdges{"HUD on wide screens", "HUD en écran large", "HUD bei Breitbild", "HUD en pantalla ancha", "HUD su schermi larghi",
                               "HUD på brede skærme", "HUD на широком экране", "HUD na širokých obrazovkách", "HUD na szerokim ekranie",
                               "HUD på breda skärmar", "HUD på brede skjermer", "HUD em telas largas", "HUD op brede schermen"};
+static constexpr Tx tHints{"Hints", "Aides", "Hinweise", "Consejos", "Suggerimenti", "Tips", "Подсказки", "Nápovědy", "Podpowiedzi", "Tips", "Tips",
+                           "Dicas", "Hints"};
 static constexpr Tx tLightbar{"DualSense light", "Lumière de la DualSense", "DualSense-Licht", "Luz del DualSense", "Luce del DualSense", "DualSense-lys",
                               "Подсветка DualSense", "Světlo DualSense", "Światło DualSense", "DualSense-ljus", "DualSense-lys", "Luz do DualSense",
                               "DualSense-licht"};

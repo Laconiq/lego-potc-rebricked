@@ -140,6 +140,9 @@ ubershaders at startup with `D3DXCompileShader`: the DLL intercepts the call, co
 - Same category: `hudopacity` (30 to 100), `hudhide` (1: panel hidden 5 s after the last change of health, studs or
   character) and `hudedges` (1: panels at the edges of the image beyond 16:9). Opacity and hiding go through the game's
   function that gives each panel's opacity (`src/join.h`). Compass items and hint messages do not depend on it.
+- Same category: `hints` (0: hint messages, the sentences at the bottom with a skull, are not drawn). The game's function
+  that gives the current hint's opacity answers 0 (`src/menu.h`); the hint still runs, so scripts waiting for it go on,
+  and the saving messages, dialogs and menus are other systems. Original mode always shows them.
 
 ## Lantern shadows
 
