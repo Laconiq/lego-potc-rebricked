@@ -537,8 +537,16 @@ ground and their 156 walking-graph nodes stay now, and `src/seamless.h` draws B 
 player stands in that box (log `seam: B's rooms entered`): inside, the rooms look as in the original, windows
 included. Checked 2026-12-19, by day: both doors in from the plaza, the companion follows, the bar's door back out.
 
-Not merged: `hub_x.led` (crawly splines and spawners, and C's placement planes), whose objects the reader does not
-decode yet.
+**Critters** (`merge_crawlies`): `hub_a.led` gets B's 3 bat splines and spawners and C's 10 splines, 16 spawners
+(gulls around the tower and the dock, crabs, fish, bats) and 2 placement planes; `hub_a_freeplay.led` gets B's night
+bats (C's night file has none). Their scene resource is left out: A's level loads B's and C's scenes already. A spline
+knot holds its position and both handles twice, as fields and in its `PRM` (9 floats after the 12-byte header): both
+go down with B. Names A already has take `_B` or `_C`, and so does the spline a spawner names (`Crawly Spline Name`);
+no script names a spawner. The render object (0 crab, 27 fish, 30 gull, 33 bat) is a critter type that the three zones
+number the same, whatever collections their `legosets.txt` load. Checked 2026-12-19: gulls over C's tower and fish at
+its foot, missing before. `tools/led.py` reads `hub_x.led` too since the same day (a component named as its class,
+`SceneResource`, made the writer put its class number in the wrong place): 701 of the game's 787 `.led` files read and
+write back byte for byte.
 
 **Ships are creatures that walk.** The galleon of room `#Galleon` (C) spawns at (42.6, -0.17, 22.6) and walks to
 (-30, -0.17, 26.9) with `GoToLocator walk`; A's ground has a flat lane at -0.17 out there (its faces beyond z 20,
