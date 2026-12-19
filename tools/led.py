@@ -231,7 +231,8 @@ class Led:
         for c in self.classes:
             raw = c.raw
             for pname, cname in c.parts:   # the class number of a component is the last u32 of its chunk
-                at = raw.index(string(pname)) + len(string(pname))
+                at = raw.index(string(pname), raw.index(b'Components\0')) + len(string(pname))   # SceneResource's is named
+                # as its class
                 raw = raw[:at] + struct.pack('<I', [k.name for k in self.classes].index(cname)) + raw[at + 4:]
             raws.append(raw)
         body = self.typelist + chunk('ClassList', struct.pack('<I', len(raws)) + b''.join(raws))

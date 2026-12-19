@@ -693,6 +693,43 @@ def merge_placed(base, others, keep=lambda cname, x: True):
     return out.write()
 
 
+def merge_crawlies(base, others):
+    """A's level objects (hub_a.led, hub_a_freeplay.led) with the critters of others = [(file, suffix, dy)]: their
+    splines and spawners (bats, birds, crabs, fish) and C's placement planes, moved by dy. A spline's knots hold their
+    position and both handles in the world twice: as fields and in their PRM chunk (9 floats after its 12-byte header).
+    A name that A or an earlier zone already has takes the suffix, and the spawners and splines that name it follow.
+    The render object of a spawner is a critter type (0 crab, 27 fish, 30 bird, 33 bat) that all three zones number
+    the same; the merged legosets.txt loads each zone's critter collections."""
+    out = led.Led(base)
+    used = {x['Placeable']['Name'].lower() for n, objs in out.lists for x in objs if 'Placeable' in x}
+    for data, suffix, dy in others:
+        f = led.Led(data)
+        for c in f.classes:
+            mine = next((k for k in out.classes if k.name == c.name), None)
+            if mine is None: out.classes.append(c)
+            elif mine.fields != c.fields: raise ValueError('class %s differs from A\'s' % c.name)
+        new = {}
+        for name, objs in f.lists:
+            for x in objs:
+                if 'Placeable' in x and x['Placeable']['Name'].lower() in used:
+                    new[x['Placeable']['Name']] = x['Placeable']['Name'] + suffix
+        for name, objs in f.lists:
+            if name in ('SceneResource', 'SceneNode'): continue   # the zone's scene, A's level loads it already
+            for x in objs:
+                x['Placeable']['Name'] = new.get(x['Placeable']['Name'], x['Placeable']['Name'])
+                x['Placeable']['Mtx'][13] += dy
+                for k in ('Crawly Spline Name', 'Obstacle For Specific Spline'):
+                    if k in x: x[k] = new.get(x[k], x[k])
+                for knot in x.get('Knots', []):
+                    for k in ('Pos', 'In', 'Out'): knot[k][1] += dy
+                    prm = bytearray(knot['_prm'])
+                    for i in (1, 4, 7): struct.pack_into('<f', prm, 12 + 4 * i, struct.unpack_from('<f', prm, 12 + 4 * i)[0] + dy)
+                    knot['_prm'] = bytes(prm)
+                out.objects(name).append(x)
+                used.add(x['Placeable']['Name'].lower())
+    return out.write()
+
+
 def lit_by_b(cname, x):
     """B's lights but its sun: the lamps of its two taverns and the light of each tavern room (a sun kept to the room
     by its shadow box). A's sun lights the harbor, C has only its sun."""
@@ -983,6 +1020,10 @@ def build_files():
         'levels/hub/hub_a/freeplay/hub_a_freeplay_lighting.led': merge_placed(
             dat.load('levels/hub/hub_a/freeplay/hub_a_freeplay_lighting.led'), [
             (dat.load('levels/hub/hub_b/freeplay/hub_b_freeplay_lighting.led'), B_LIFT)], lit_by_b),
+        'levels/hub/hub_a/hub_a.led': merge_crawlies(dat.load('levels/hub/hub_a/hub_a.led'), [
+            (dat.load('levels/hub/hub_b/hub_b.led'), '_B', B_LIFT), (dat.load('levels/hub/hub_c/hub_c.led'), '_C', 0)]),
+        'levels/hub/hub_a/freeplay/hub_a_freeplay.led': merge_crawlies(dat.load('levels/hub/hub_a/freeplay/hub_a_freeplay.led'), [
+            (dat.load('levels/hub/hub_b/freeplay/hub_b_freeplay.led'), '_B', B_LIFT)]),
         'levels/hub/hub_a/tech/legosets.txt': legosets(),
         'levels/hub/hub_a/tech/spellitcontrollers.txt': merge_lines('spellitcontrollers.txt'),
     }
