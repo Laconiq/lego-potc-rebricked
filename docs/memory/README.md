@@ -145,7 +145,9 @@ One area, with the values of a 100% save: `+4` and `+5` true pirate (1), `+6` or
 (`0xff`). Each of the 20 story levels is worth 4 gold bricks; the other 5 of the 85 are probably in the harbor.
 
 Points and bricks are **counted again from these records** (`progress.recount`): writing the totals is useless, write the
-records then call it. Reaching a total triggers the Steam achievement, which is why `game.py give bricks` stops at 84.
+records then call it. `game.py give bricks` stops at 84 so as not to reach the total: the callbacks called then
+(`0xf77728`, `0xf77730`) were found to be an empty `ret` in a live image and the exe has no "steam" string, so whether a
+Steam achievement fires there is unverified ([fifth-film.md](../fifth-film.md#save-and-completion)).
 
 ## Script variables
 
