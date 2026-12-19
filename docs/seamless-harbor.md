@@ -25,7 +25,6 @@ Each step is checked in game before the next one. Record every finding here as i
 **Left to do** (issues of `Laconiq/lego-potc-rebricked`):
 - #147: the collision of B's moving objects (the drawbridge over the crocodile pond) is not lowered with B: the player
   stands 0.14 above its planks. See "Not lowered yet" below.
-- #159: the sea's tint changes along C's cut, seen from the pier by film board 4. See "Water".
 - Seen only with the free camera: a thin blue sliver and the hill's dead-end path south of the mansion's gate, and C's
   ground collision north of its gate, which keeps the straight cut while the drawing leans west (no one walks there).
 
@@ -495,51 +494,54 @@ What was tried for "one sea for the whole harbor", and why it is not kept:
 - Moving C's sea cut onto its ground cut (`seam area 3 1 0 -3.4 7.8 1.2 -21.96`) only moves the remaining soft step
   of tint.
 
-Left (#159): C's water is a little lighter than A's, a soft slanted wedge from the horizon to the pier, now without
-the bright line. Seen from high above, a dark patch north-west of the islet where neither sheet nor bed was before.
+Those changes left a soft slanted wedge of lighter water from the horizon to the pier (#159), and a dark patch north-west
+of the islet where neither sheet nor bed was. One sea and one floor of our own, below, removed both.
 Two traps met: `bash tools/dev.sh cmd` keeps only the last command if several come within the same frame (wait a
 second between them), and an extra clip plane cut by mistake makes the water vanish (a "dry" bay): when water looks
 dry, check the passes before anything else.
 
-**A sea mesh of our own (prototype, branch `feature/own-sea`).** Replacing a sheet in the scene file means writing NU20
-geometry, which no tool here reads or writes yet. The DLL route works without touching the game's files:
-- `seam seadump` writes the next frame's water draws to `remaster/shots/sea_<level>_<n>.bin` (vertices, then indices;
-  the declaration in `remaster.log`). The big sheet of each scene is the stride-32 draw with no world translation:
-  A 624 vertices and 1146 triangles, B 112 and 175, C 530 and 908. Each runs out to a half circle 200 units away.
+**One sea of our own, built by the DLL.** Replacing a sheet in the scene file means writing NU20 geometry, which no
+tool here reads or writes yet. The DLL builds it in memory from the game's own buffers instead, so nothing is shipped,
+generated or written to the game's files.
+- The big sheet of each scene is the stride-32 draw with no world translation: A 624 vertices and 1146 triangles, B 112
+  and 175, C 530 and 908 by day (the night sheets are a little smaller). Each runs out to a half circle 200 units
+  away. They are drawn B, C, then A.
 - Vertex format: position float3, normal UBYTE4N (its w differs per scene: A 190, B 190, C 254), colour D3DCOLOR grey
   127 whose alpha is the sheet's opacity (A and B 95, C 127; A fades to 0 on its southern beach, z -12 to -9), tangent
   UBYTE4N, wave coordinates FLOAT16x4 planar in x and z. A's scale is 0.06858 per unit, B's and C's 0.07182: the wave
   pattern did not match across the cuts.
-- `tools/seamless/ownsea.py` writes `remaster/ownsea.bin`: each sheet's triangles that touch its own zone, plus another
-  sheet's where the zone's own sheet has a hole, all with A's wave coordinates, opacity and normal w. `seam ownsea 1`
-  draws it at A's sea draw (A's shader `b685478bfc86db6a`, its textures and constants, no clip plane) and skips B's
-  and C's sheets. The sheets' own edges are kept: a regular grid over the union of the sheets could not follow
-  A's fade and the shore lines, and drew a dark band over the wet sand of the bay.
-- Result: one sheet with no hole, one wave pattern and one tint; the foam, the shallows and the bay's shore are
-  unchanged. The tint line from the pier and seen from above stays: it comes from the sea beds (A's and C's floors
-  differ in depth and texture), not from the sheet. Removing it needs one sea floor too: a bed of our own, or one
-  scene's bed under the whole harbor with the foam along C's rocks moved to it.
+- `Seam::Passes()` (`src/seamless.h`) reads each sheet's vertices and indices back the first time it is drawn
+  (`ReadDraw`; again if its buffer changes, for instance at night) and, once the three are read, `BuildSea` keeps
+  each sheet's triangles that touch its own zone, plus another sheet's where the zone's own sheet has a hole, all with
+  A's wave coordinates, opacity and normal w. It uploads them to buffers of its own and draws them at A's sea draw
+  (A's shader `b685478bfc86db6a`, its textures and constants, no clip plane); B's and C's sheets are skipped.
+  `remaster.log` says `seam sea: one sheet of 1266 vertices, 1761 triangles in their zone, 73 filling holes` by day.
+- The sheets' own edges are kept: a regular grid over the union of the sheets could not follow A's fade and the shore
+  lines, and drew a dark band over the wet sand of the bay.
+- One sheet gives no hole, one wave pattern and one tint of the surface. The tint line from the pier stayed: it comes
+  from the sea beds, hence the floor below.
 
-**One sea floor too (prototype, same branch).** The tint of the water is the floor seen through it, and the depth of
-that floor: the deeper, the darker. What each scene has under its water (found with `seam why` and `cache <shader>`,
-dumped with `seam seadump <shader>`):
+**One sea floor too.** The tint of the water is the floor seen through it, and the depth of that floor: the deeper,
+the darker. What each scene has under its water (found with `seam why` and `cache <shader>`):
 - C: a shelf of sand with its light pattern around the fort (shader `779016e45dcd82d3`, stride 40, light-mapped; two
-  pieces, x -9.3 to 26.8, flat at y -0.76 and sloping to -1.3 at its edges), and deep floors further out (`8e5aa83352357cb1`,
-  down to -2.3). The shelf gives the fort's water its darker tint. Its edge, cut at C's sea line, was the #159 wedge.
+  pieces, the western one 377 vertices, x -9.3 to 26.8, flat at y -0.76 and sloping to -1.3 at its edges), and deep
+  floors further out (`8e5aa83352357cb1`, down to -2.3). The shelf gives the fort's water its darker tint. Its edge,
+  cut at C's sea line, was the #159 wedge.
 - A: one deep floor (`8e5aa83352357cb1`, x -26.8 to 15.4, z -11.8 to 7.2) that rises to the southern beaches, and
-  almost nothing under the harbor north of the pier: the light water there is water over no floor at all.
+  almost nothing under the harbor north of the pier: the light water there was water over no floor at all.
 - Drawing C's floors whole only moves the edges further into A's harbor; drawing none leaves C's other bits as dark
   patches. Neither gives one tint.
 
-`tools/seamless/ownsea.py` also writes `remaster/ownfloor.bin`: a grid 1 apart over x -70..70, z -16..70 in the vertex
-format of C's shelf, with its normal, colours, light-map texel and the plane fitted on its sand coordinates. Flat at
-y -0.80 (just under the shelf, which stays on top around the fort, so the two meet without a step), deeper toward the
-southern beaches (to -1.25 between z -5 and -8) and down to -3 beyond 45 units, into the open sea. `seam ownbed 1`
-draws it right after the shelf's western piece, with the shelf's shader, textures and constants. It also draws the
-shelf whole, and leaves out the deep floors except A's south of z -6.
-- Result (`captures/seabed_*.jpg`: game as on dev | one sea | one sea and one floor): one tint from the harbor to the
-  fort, no line from the pier by board 4, around the islet or from above. The fort's shelf and the foam along its
-  rocks are C's own and unchanged.
+When C's shelf is drawn, `BuildFloor` reads its western piece and builds a grid 1 apart over x -70..70, z -16..70 in
+its vertex format, with its median normal and colours, its light-map texel and the plane fitted on its sand
+coordinates (`seam floor: 141 x 87 grid under the harbor` in the log). Flat at y -0.80 (just under the shelf, which
+stays on top around the fort, so the two meet without a step), deeper toward the southern beaches (to -1.25 between
+z -5 and -8) and down to -3 beyond 45 units, into the open sea. It is drawn right after the shelf's western piece,
+with the shelf's shader, textures and constants. The shelf is drawn whole, and the deep floors are left out except
+A's south of z -6.
+- Result (`captures/seabed_*.jpg` and `final_*.jpg`, by day, by night and under water): one tint from the harbor to
+  the fort, no line from the pier by board 4, around the islet or from above. The fort's shelf and the foam along its
+  rocks are C's own and unchanged. Under water, the harbor north of the pier now has a sandy floor.
 - The foam of the southern beaches and of the bay comes from A's deep floor rising to the shore, and from the drop
   toward it. Left at -0.80 all the way, our floor made the drop too small and the foam thin; that is why it is
   deeper there. A's deep floor kept further north showed as pale patches on ours.
@@ -547,6 +549,11 @@ shelf whole, and leaves out the deep floors except A's south of z -6.
   floor is the knob for the tint (-1.25 everywhere brought the wedge back along the edge of C's shelf).
 - Left: a small sandy patch north-west of the islet (there before too), and the foam of the bay is a little thinner
   than before.
+- Both are on in every build. `seam ownsea 0` and `seam ownbed 0` (development build) bring back the three sheets and
+  the game's floors, for a before / after. `seam seadump [shader]` writes the next frame's water draws (or that
+  shader's) to `remaster/shots/sea_<level>_<n>.bin`, the declaration in `remaster.log`.
+- If a sheet or the shelf cannot be read (another index format, a buffer that cannot be locked), nothing is replaced:
+  the game's own sheets and floors are drawn as before.
 
 ## AI: characters, creatures and their rooms
 
@@ -722,6 +729,8 @@ file log and the two-world prototype are development code.
   The merge is on when the level played is 2 or 3 and B has tagged buffers; it is checked once a frame.
 - **Without `remaster\PATCH.DAT` nothing changes**: nothing is tagged, no draw is touched. Checked in game by
   visiting the original `Hub_B` then `Hub_A`.
+- **The one sea and the one floor need no file.** The DLL builds them from the game's buffers at the first frame of the
+  harbor (see "Water"), so the package has nothing to add for them and `tools/check.py` has nothing more to check.
 - **The archive ships with the mod.** `tools/package.py` builds `remaster\PATCH.DAT` from the installed game with
   `tools/seamless_patch.py` and puts it in the zip and the installer (52 MB, 28 MB for the whole zipped mod; 17 MB
   of it a plain copy of the pier's tech scene for the night level). Nothing to run on the player's machine; the

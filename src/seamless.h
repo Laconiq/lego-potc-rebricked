@@ -267,33 +267,159 @@ static int inside = 0;          // "seam inside <bits>": Hub_A's ground also dra
 // (one bed, A's: the line goes too, but so do C's shallows and the foam on its rock), 0 neither
 static float bedY = -0.2f, bedZ = -1000; static int bedMode = 1;  // bedZ: "seam bedz <z>", A's bed only north of z
 static int oneSea = -1;                      // "seam sea <zone>": the zone whose sea is drawn over the whole harbor (-1: each its own)
-// One sea of our own (#159, prototype): remaster/ownsea.bin, written by tools/seamless/ownsea.py, is a grid over the
-// union of the three scenes' sea sheets with A's wave coordinates, tint and opacity. "seam ownsea 1" draws it in place
-// of A's sheet (A's shader, textures and constants) and skips B's and C's sheets; the sea beds stay as they are.
-// One sea floor (#159, prototype): "seam ownbed 1" draws remaster/ownfloor.bin (tools/seamless/ownsea.py), a floor in
-// the look of C's shelf under the whole harbor, at C's shelf draw. The tint of the water comes from the floor under it:
-// A's harbor had almost none (light water), C's shelf gave the fort's water its darker tint, and the line was its edge.
-static int ownBed;
-static int ownSea;  // ownNow (declared in dev.h): 1 the current draw is A's sheet, drawn as ours; 2 C's floor, ours drawn after it
-// Our meshes: 0 the sea sheet (remaster/ownsea.bin, stride 32), 1 the sea floor (remaster/ownfloor.bin, stride 40).
-struct OwnMesh { const char *file; UINT stride; IDirect3DVertexBuffer9 *vb; IDirect3DIndexBuffer9 *ib; UINT verts, tris; bool tried; };
-static OwnMesh own[2] = {{"ownsea.bin", 32}, {"ownfloor.bin", 40}};
-static bool OwnLoad(Dev *d, OwnMesh &o) {
-    if (o.tried) return o.vb != nullptr;
-    o.tried = true;
-    FILE *f = fopen((g_root + o.file).c_str(), "rb"); if (!f) { Log("seam own: no %s", o.file); return false; }
-    UINT n = 0, st = 0, ni = 0, isz = 0; std::vector<BYTE> v, ix;
-    bool ok = fread(&n, 4, 1, f) == 1 && fread(&st, 4, 1, f) == 1 && st == o.stride && n && n < 65536;
-    if (ok) { v.resize(n * st); ok = fread(v.data(), st, n, f) == n && fread(&ni, 4, 1, f) == 1 && fread(&isz, 4, 1, f) == 1 && isz == 2 && ni % 3 == 0; }
-    if (ok) { ix.resize(ni * 2); ok = fread(ix.data(), 2, ni, f) == ni; }
-    fclose(f);
-    void *p;
-    if (!ok || FAILED(d->CreateVertexBuffer((UINT)v.size(), D3DUSAGE_WRITEONLY, 0, D3DPOOL_MANAGED, &o.vb, nullptr))) { Log("seam own: bad %s", o.file); return false; }
-    if (FAILED(d->CreateIndexBuffer((UINT)ix.size(), D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_MANAGED, &o.ib, nullptr))) { o.vb->Release(); o.vb = nullptr; return false; }
+// One sea and one sea floor (#159). Each scene has its own sea sheet (shader b685478bfc86db6a for A and C, its own for
+// B; stride 32, no world translation), with its own wave scale and tint, and its own floor: C a shelf of sand around the
+// fort (779016e45dcd82d3, flat at y -0.76), A almost none under its harbor. The tint of the water is the floor seen
+// through it, so the cut between the scenes showed as a line. Both are rebuilt here from the game's own buffers, once
+// per load of the harbor (docs/seamless-harbor.md, "One sea, one sea floor"):
+// - the sea: each sheet's triangles that touch its own zone, plus another sheet's where the zone's own sheet has a hole,
+//   all with A's wave coordinates, tint and opacity; drawn at A's sheet draw with its state, B's and C's skipped;
+// - the floor: a grid under the whole harbor in the vertex format and look of C's shelf, just under it (y -0.80), deeper
+//   toward the southern beaches and out at sea; drawn right after the shelf's western piece, with its state. The
+//   shelf is drawn whole. The scenes' deep floors (8e5aa83352357cb1) are left out, except A's south of z -6: it rises
+//   to the southern beaches, and its drop draws their foam.
+// "seam ownsea 0" / "seam ownbed 0" (development) bring back the scenes' own, cut, to compare.
+static int ownSea = 1, ownBed = 1;  // ownNow (declared in dev.h): 1 the current draw is A's sheet, ours drawn instead; 2 C's shelf, ours after it
+struct OwnMesh { UINT stride; IDirect3DVertexBuffer9 *vb; IDirect3DIndexBuffer9 *ib; UINT verts, tris; };
+static OwnMesh own[2] = {{32}, {40}};
+struct Source { void *vb; UINT start, count; INT base; std::vector<BYTE> v; std::vector<int> tri; };  // a game draw read back
+static Source seaSrc[3], shelfSrc; static bool seaBuilt, floorBuilt;
+static void OwnFree(OwnMesh &o) { if (o.vb) o.vb->Release(); if (o.ib) o.ib->Release(); o.vb = nullptr; o.ib = nullptr; o.verts = o.tris = 0; }
+static bool Same(const Source &s, void *vb, UINT start, UINT count, INT base) { return s.vb == vb && s.start == start && s.count == count && s.base == base && !s.v.empty(); }
+static bool ReadDraw(Dev *d, Source &s, UINT start, UINT count, INT base, UINT first, UINT verts) {  // vertices and 16-bit triangles
+    IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; IDirect3DIndexBuffer9 *ib = nullptr; void *p; bool ok = false;
+    if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return false;
+    d->GetIndices(&ib); D3DINDEXBUFFER_DESC iq{}; if (ib) ib->GetDesc(&iq);
+    s = {b, start, count, base};
+    if (ib && iq.Format == D3DFMT_INDEX16 && SUCCEEDED(b->Lock(off + (UINT)(base + (INT)first) * st, verts * st, &p, D3DLOCK_READONLY))) {
+        s.v.assign((BYTE *)p, (BYTE *)p + verts * st); b->Unlock();
+        if (SUCCEEDED(ib->Lock(start * 2, count * 6, &p, D3DLOCK_READONLY))) {
+            const WORD *w = (const WORD *)p; s.tri.resize(count * 3); ok = true;
+            for (UINT i = 0; i < count * 3; i++) { int k = (int)w[i] - (int)first; s.tri[i] = k; ok &= k >= 0 && k < (int)verts; }
+            ib->Unlock();
+        }
+    }
+    b->Release(); if (ib) ib->Release();
+    if (!ok) s.v.clear();
+    return ok;
+}
+static bool OwnUpload(Dev *d, OwnMesh &o, const std::vector<BYTE> &v, const std::vector<WORD> &ix) {
+    OwnFree(o); void *p;
+    if (v.empty() || ix.empty() || FAILED(d->CreateVertexBuffer((UINT)v.size(), D3DUSAGE_WRITEONLY, 0, D3DPOOL_MANAGED, &o.vb, nullptr))) return false;
+    if (FAILED(d->CreateIndexBuffer((UINT)ix.size() * 2, D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_MANAGED, &o.ib, nullptr))) { OwnFree(o); return false; }
     if (SUCCEEDED(o.vb->Lock(0, 0, &p, 0))) { memcpy(p, v.data(), v.size()); o.vb->Unlock(); }
-    if (SUCCEEDED(o.ib->Lock(0, 0, &p, 0))) { memcpy(p, ix.data(), ix.size()); o.ib->Unlock(); }
-    o.verts = n; o.tris = ni / 3; Log("seam own: %s, %u vertices, %u triangles", o.file, o.verts, o.tris);
+    if (SUCCEEDED(o.ib->Lock(0, 0, &p, 0))) { memcpy(p, ix.data(), ix.size() * 2); o.ib->Unlock(); }
+    o.verts = (UINT)(v.size() / o.stride); o.tris = (UINT)(ix.size() / 3);
     return true;
+}
+static WORD Half(float f) {  // float to IEEE half (wave and sand coordinates: no infinity, tiny values to zero)
+    DWORD x; memcpy(&x, &f, 4); DWORD sign = (x >> 16) & 0x8000; int e = (int)((x >> 23) & 255) - 127 + 15; DWORD m = x & 0x7fffff;
+    if (e <= 0) return (WORD)sign;
+    if (e >= 31) return (WORD)(sign | 0x7bff);
+    DWORD h = sign | (e << 10) | (m >> 13); if (m & 0x1000) h++;  // rounded
+    return (WORD)h;
+}
+static float HalfF(WORD h) { DWORD e = (h >> 10) & 31, m = h & 1023, x = (h & 0x8000u) << 16; if (e) x |= ((e - 15 + 127) << 23) | (m << 13); float f; memcpy(&f, &x, 4); return f; }
+static const float *Pos(const Source &s, UINT st, int i) { return (const float *)&s.v[(size_t)i * st]; }
+// Least squares a x + b z + c over points (x, z) -> value.
+static void Fit(const std::vector<float> &x, const std::vector<float> &z, const std::vector<float> &v, float r[3]) {
+    double A[3][4] = {};
+    for (size_t i = 0; i < x.size(); i++) {
+        double q[3] = {x[i], z[i], 1};
+        for (int a = 0; a < 3; a++) { for (int b = 0; b < 3; b++) A[a][b] += q[a] * q[b]; A[a][3] += q[a] * v[i]; }
+    }
+    for (int c = 0; c < 3; c++) {  // Gauss-Jordan
+        int p = c; for (int k = c + 1; k < 3; k++) if (fabs(A[k][c]) > fabs(A[p][c])) p = k;
+        for (int k = 0; k < 4; k++) std::swap(A[c][k], A[p][k]);
+        if (fabs(A[c][c]) < 1e-12) { r[0] = r[1] = 0; r[2] = 0; return; }
+        for (int k = 0; k < 3; k++) if (k != c) { double f = A[k][c] / A[c][c]; for (int j = 0; j < 4; j++) A[k][j] -= f * A[c][j]; }
+    }
+    for (int c = 0; c < 3; c++) r[c] = (float)(A[c][3] / A[c][c]);
+}
+static int SeaZone(float x, float z) {  // 0 A, 1 B, 2 C: the cuts of the sea (areas[1] and areas[3])
+    const Area &b = areas[1]; bool inB = true;
+    for (int k = 0; k < b.n; k++) inB &= b.p[k][0] * x + b.p[k][1] * z + b.p[k][2] >= 0;
+    if (inB) return 1;
+    const Area &c = areas[3]; for (int k = 0; k < c.n; k++) if (c.p[k][0] * x + c.p[k][1] * z + c.p[k][2] >= 0) return 2;
+    return 0;
+}
+static bool OnSheet(const Source &s, float x, float z) {  // the point lies on one of the sheet's triangles (seen from above)
+    for (size_t t = 0; t + 2 < s.tri.size(); t += 3) {
+        const float *a = Pos(s, 32, s.tri[t]), *b = Pos(s, 32, s.tri[t + 1]), *c = Pos(s, 32, s.tri[t + 2]);
+        if (x < (std::min)(a[0], (std::min)(b[0], c[0])) - 1e-4f || x > (std::max)(a[0], (std::max)(b[0], c[0])) + 1e-4f) continue;
+        if (z < (std::min)(a[2], (std::min)(b[2], c[2])) - 1e-4f || z > (std::max)(a[2], (std::max)(b[2], c[2])) + 1e-4f) continue;
+        float dd = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]); if (fabs(dd) < 1e-12f) continue;
+        float l1 = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / dd, l2 = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / dd;
+        if (l1 >= -1e-6f && l2 >= -1e-6f && 1 - l1 - l2 >= -1e-6f) return true;
+    }
+    return false;
+}
+static bool BuildSea(Dev *d) {
+    const Source &A = seaSrc[0]; std::vector<float> x, z, u, w;
+    for (size_t i = 0; i < A.v.size() / 32; i++) {
+        const float *p = Pos(A, 32, (int)i); const WORD *h = (const WORD *)&A.v[i * 32 + 24];
+        x.push_back(p[0]); z.push_back(p[2]); u.push_back(HalfF(h[0])); w.push_back(HalfF(h[1]));
+    }
+    float cu[3], cv[3]; Fit(x, z, u, cu); Fit(x, z, w, cv);
+    std::vector<BYTE> vb; std::vector<WORD> ix; int kept = 0, filled = 0;
+    for (int k = 0; k < 3; k++) {
+        const Source &s = seaSrc[k]; size_t n = s.v.size() / 32, base = vb.size() / 32;
+        if (base + n > 65535) return false;
+        for (size_t i = 0; i < n; i++) {
+            BYTE v[32]; memcpy(v, &s.v[i * 32], 32); const float *p = (const float *)v;
+            WORD h[4] = {Half(cu[0] * p[0] + cu[1] * p[2] + cu[2]), Half(cv[0] * p[0] + cv[1] * p[2] + cv[2])}; h[2] = h[0]; h[3] = h[1];
+            memcpy(v + 24, h, 8);
+            if (k) { if (v[19] == 127) v[19] = 95; if (v[15] == 254) v[15] = 190; }  // A's opacity and normal w (B has them already)
+            vb.insert(vb.end(), v, v + 32);
+        }
+        for (size_t t = 0; t + 2 < s.tri.size(); t += 3) {
+            float pt[4][2]; bool own = false, fill = false;
+            for (int c = 0; c < 3; c++) { const float *p = Pos(s, 32, s.tri[t + c]); pt[c][0] = p[0]; pt[c][1] = p[2]; }
+            pt[3][0] = (pt[0][0] + pt[1][0] + pt[2][0]) / 3; pt[3][1] = (pt[0][1] + pt[1][1] + pt[2][1]) / 3;
+            for (auto &q : pt) { int zn = SeaZone(q[0], q[1]); if (zn == k) own = true; else if (!fill) fill = !OnSheet(seaSrc[zn], q[0], q[1]); }
+            if (!own && !fill) continue;
+            own ? kept++ : filled++;
+            for (int c = 0; c < 3; c++) ix.push_back((WORD)(base + s.tri[t + c]));
+        }
+    }
+    bool ok = OwnUpload(d, own[0], vb, ix);
+    Log("seam sea: one sheet of %u vertices, %d triangles in their zone, %d filling holes%s", (UINT)(vb.size() / 32), kept, filled, ok ? "" : " (failed)");
+    return ok;
+}
+static bool BuildFloor(Dev *d) {
+    const Source &s = shelfSrc; size_t n = s.v.size() / 40; std::vector<size_t> flat;
+    for (size_t i = 0; i < n; i++) if (fabs(Pos(s, 40, (int)i)[1] + 0.76f) < 0.03f) flat.push_back(i);
+    if (flat.size() < 8) return false;
+    std::vector<float> x, z, u, w, l2, l3;
+    for (size_t i : flat) {
+        const float *p = Pos(s, 40, (int)i); const WORD *h = (const WORD *)&s.v[i * 40 + 24];
+        x.push_back(p[0]); z.push_back(p[2]); u.push_back(HalfF(h[0])); w.push_back(HalfF(h[1])); l2.push_back(HalfF(h[2])); l3.push_back(HalfF(h[3]));
+    }
+    float cu[3], cv[3]; Fit(x, z, u, cu); Fit(x, z, w, cv);
+    auto median = [](std::vector<float> a) { std::nth_element(a.begin(), a.begin() + a.size() / 2, a.end()); return a[a.size() / 2]; };
+    BYTE tmpl[40] = {}; float lm2 = median(l2), lm3 = median(l3);
+    for (int b : {16, 17, 18, 19, 32, 33, 34, 35, 36, 37, 38, 39}) {  // colours and the last attribute: the shelf's median
+        std::vector<float> a; for (size_t i : flat) a.push_back(s.v[i * 40 + b]); tmpl[b] = (BYTE)median(a);
+    }
+    const BYTE up[4] = {127, 254, 127, 254}, tan[4] = {253, 127, 127, 255}; memcpy(tmpl + 12, up, 4); memcpy(tmpl + 20, tan, 4);
+    const int W = 141, H = 87;  // x -70..70, z -16..70, 1 apart
+    std::vector<BYTE> vb((size_t)W * H * 40); std::vector<WORD> ix;
+    for (int i = 0; i < W; i++) for (int j = 0; j < H; j++) {
+        float px = -70.f + i, pz = -16.f + j, out = (std::max)((std::max)(fabsf(px) - 45, pz - 45), 0.f);
+        // y -0.80, just under the shelf; to -1.25 between z -5 and -8 (A's southern beaches: the drop draws their foam);
+        // and down to -3 beyond 45 units, into the open sea
+        float south = (std::min)((std::max)((pz + 5) / 3, -1.f), 0.f), py = -0.80f + south * 0.45f - (std::min)(out / 25, 1.f) * 2.2f;
+        BYTE *v = &vb[((size_t)i * H + j) * 40]; memcpy(v, tmpl, 40);
+        float p[3] = {px, py, pz}; memcpy(v, p, 12);
+        WORD h[4] = {Half(cu[0] * px + cu[1] * pz + cu[2]), Half(cv[0] * px + cv[1] * pz + cv[2]), Half(lm2), Half(lm3)}; memcpy(v + 24, h, 8);
+    }
+    for (int i = 0; i + 1 < W; i++) for (int j = 0; j + 1 < H; j++) {
+        WORD a = (WORD)(i * H + j), b = (WORD)((i + 1) * H + j), c = (WORD)((i + 1) * H + j + 1), e = (WORD)(i * H + j + 1);
+        WORD q[6] = {a, e, b, b, e, c}; ix.insert(ix.end(), q, q + 6);
+    }
+    bool ok = OwnUpload(d, own[1], vb, ix);
+    Log("seam floor: %d x %d grid under the harbor%s", W, H, ok ? "" : " (failed)");
+    return ok;
 }
 static int hide = -1000;        // "seam hide <tag>": the draws of that buffer tag skipped (100-102 scenes, 201-202 tech scenes, 2-7 level numbers)
 static bool noclip[3];          // "seam noclip <zone> 1": that zone drawn whole, to see what its cut removes
@@ -391,21 +517,30 @@ static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT ver
         for (int i = 0; i < 6; i++) passLift[i] = sea ? 0 : lift[m];
         if (inRooms) { if (m != 1) return -1; passPlanes[0] = 0; return passCount = 1; }
         if (level >= 200 || (m && noclip[m])) { passPlanes[0] = 0; return passCount = 1; }
-        if (ownBed && !sea && level < 200 && !world[3][0] && !world[3][1] && !world[3][2]) {  // one sea floor ("seam ownbed 1")
+        if (ownBed && !sea && level < 200 && !world[3][0] && !world[3][1] && !world[3][2]) {  // one sea floor
             auto h = g_hash.find(g_cur); unsigned long long sh = h == g_hash.end() ? 0 : h->second;
-            if (sh == 0x8e5aa83352357cb1ull) {  // the scenes' deep floors: A's rises to the southern beaches and draws
-                if (m != 0) return -1;          // their foam, kept south of z -6; elsewhere it and C's showed as pale patches
+            if (sh == 0x8e5aa83352357cb1ull && floorBuilt) {  // the scenes' deep floors: A's south of z -6 only
+                if (m != 0) return -1;
                 float *q = passes[0][0]; q[0] = 0; q[1] = 0; q[2] = -1; q[3] = -6;
                 passPlanes[0] = 1; return passCount = 1;
             }
-            if (sh == 0x779016e45dcd82d3ull && m == 2) {  // C's shelf around the fort, whole; ours drawn after its western piece
-                if (verts == 377 && OwnLoad(d, own[1])) ownNow = 2;
-                passPlanes[0] = 0; return passCount = 1;
+            if (sh == 0x779016e45dcd82d3ull && m == 2 && st == 40) {  // C's shelf around the fort, whole; ours after its western piece
+                if (verts == 377) {
+                    IDirect3DVertexBuffer9 *vb = nullptr; UINT o2, s2; d->GetStreamSource(0, &vb, &o2, &s2); if (vb) vb->Release();
+                    if (!Same(shelfSrc, vb, start, count, base)) floorBuilt = ReadDraw(d, shelfSrc, start, count, base, first, verts) && BuildFloor(d);
+                    if (floorBuilt) ownNow = 2;
+                }
+                if (floorBuilt) { passPlanes[0] = 0; return passCount = 1; }
             }
         }
         if (sea && ownSea && st == 32 && !world[3][0] && !world[3][1] && !world[3][2]) {  // the scenes' big sea sheets
-            if (m != 0 || !OwnLoad(d, own[0])) return -1;
-            ownNow = 1; passPlanes[0] = 0; return passCount = 1;
+            IDirect3DVertexBuffer9 *vb = nullptr; UINT o2, s2; d->GetStreamSource(0, &vb, &o2, &s2); if (vb) vb->Release();
+            if (!Same(seaSrc[m], vb, start, count, base)) { seaBuilt = false; ReadDraw(d, seaSrc[m], start, count, base, first, verts); }
+            if (m == 0 && !seaBuilt && !seaSrc[1].v.empty() && !seaSrc[2].v.empty() && !seaSrc[0].v.empty()) seaBuilt = BuildSea(d);
+            if (seaBuilt) {  // B's and C's come before A's in the frame: until A's has come once, each is drawn as before
+                if (m != 0) return -1;
+                ownNow = 1; passPlanes[0] = 0; return passCount = 1;
+            }
         }
         if (sea && oneSea >= 0) { if (m != oneSea) return -1; passPlanes[0] = 0; return passCount = 1; }  // "seam sea <zone>"
         if (!m && noclip[0]) return 0;
@@ -506,6 +641,7 @@ static void Pass(Dev *d, int i) {
 }
 template <class F> static HRESULT DrawOwn(Dev *d, F draw) {  // one of our meshes, with the state of the game's draw
     OwnMesh &o = own[ownNow - 1]; ownNow = 0;
+    if (!o.vb) return S_OK;
     IDirect3DVertexBuffer9 *vb = nullptr; UINT off = 0, st = 0; IDirect3DIndexBuffer9 *ib = nullptr;
     d->GetStreamSource(0, &vb, &off, &st); d->GetIndices(&ib);
     d->SetStreamSource(0, o.vb, 0, o.stride); d->SetIndices(o.ib);
@@ -545,11 +681,8 @@ static bool Command(const std::string &s) {
     if (s == "seam why") { why = 2; return true; }
     if (sscanf(s.c_str(), "seam hide %d", &hide) == 1) return true;
     if (sscanf(s.c_str(), "seam sea %d", &oneSea) == 1) return true;
-    if (sscanf(s.c_str(), "seam ownbed %d", &ownBed) == 1) { for (auto &o : own) { if (o.vb) o.vb->Release(); if (o.ib) o.ib->Release(); o.vb = nullptr; o.ib = nullptr; o.tried = false; } return true; }
-    if (sscanf(s.c_str(), "seam ownsea %d", &ownSea) == 1) {  // reads the file again
-        for (auto &o : own) { if (o.vb) o.vb->Release(); if (o.ib) o.ib->Release(); o.vb = nullptr; o.ib = nullptr; o.tried = false; }
-        return true;
-    }
+    if (sscanf(s.c_str(), "seam ownbed %d", &ownBed) == 1) return true;
+    if (sscanf(s.c_str(), "seam ownsea %d", &ownSea) == 1) return true;
     if (sscanf(s.c_str(), "seam bed %d %f", &bedMode, &bedY) == 2) return true;
     if (sscanf(s.c_str(), "seam bedz %f", &bedZ) == 1) return true;
     if (s.rfind("seam seadump", 0) == 0) { dumpShader = s.size() > 13 ? _strtoui64(s.c_str() + 13, nullptr, 16) : 0; seaDump = 2; return true; }
