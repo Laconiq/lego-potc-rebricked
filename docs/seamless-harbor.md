@@ -492,7 +492,23 @@ plaza stayed empty with every room and locator merged). The file holds one `Conv
 `Nodes` (`V2Verts` = its corners as vertex indices, `Save Index` = its place in the list, `Edges` with `MinIndex` /
 `MaxIndex` as vertex indices and `Destination Save Index` as the neighbor node, `Links`, empty in the three harbor
 files). `merge_ai_graph()` appends B's and C's vertices and nodes with every index shifted (2379 vertices, 969 nodes).
-The three graphs do not touch, so no walker crosses a gate.
+
+**The companion through the gates.** Appended as they are, the three graphs do not touch, and each holds a stand-in of
+its neighbors: A has nodes on its floor behind each gate, B and C on their copies of A's pier. The second character
+followed the player within A, then stopped at a gate, or stood on a stand-in (an island of the graph) and never moved
+again, even when the player came back. The merge now:
+
+- drops every stand-in node (its middle in another zone's area: 215 of 969 by day), numbering the others again
+  (`drop_nodes`);
+- adds one bridge node at each gate (`bridge_gate`, `GATE_SIDES`), a quad between the side where A's graph ends and a
+  side of the neighbor's: B's at x -12.4 (B reaches past its gate), C's between the pillars (x 3.32 to 3.42), with an
+  edge each way. A first bridge to C's node along the south pillar, and C's nodes of the passage kept beside it, left
+  the companion pressed against that pillar or wavering in the passage.
+
+Checked in game (wait until the companion is near, walk with `tools/walkto.py`, then read both characters, slots 0 and
+1 of `players`): A to B, deeper into B
+and back, A to C, deeper into C and back; the companion ends 0.4 to 0.9 behind the player each time. The walkers of
+the rooms keep to their own area, as in the original.
 
 Walkers come and go: judge a room after a minute in its place, not on one capture. With 25 rooms in one level a place
 holds fewer walkers at a time than in the original zone.
