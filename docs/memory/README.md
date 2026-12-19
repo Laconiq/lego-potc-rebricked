@@ -65,9 +65,14 @@ Giselle, Greenbeard, Elizabeth's gold gown, and unused test slots (`Test_Mocap1`
 | Change | Result |
 |---|---|
 | A `collection.txt` line for Scarlett | in the grid after Blackbeard, with her portrait and name; playable, HUD portrait right; still owned after saving and restarting, 85 gold bricks kept. The grid grows a sixth row by itself |
-| `Test_Mocap1` given Koehler's `.cd` and sheet, plus a roster line | in the grid under the name of the sheet's `name` label, playable with that model. Its icon is empty: the grid portrait does not come from the sheet's `icon` line alone |
-| A brand new definition (`.cd` and `.as` in `animprojects.pac`, sheet in `charstxt.fpk`, a record in `pirates_minifig.apj`) | the list grows to 392, but the new definition stays empty (no name, no model): something else is still missing |
+| `Test_Mocap1` given Koehler's `.cd` and sheet, plus a roster line | in the grid under the name of the sheet's `name` label, playable with that model. Its icon is empty: icons are looked up by definition name (below) |
+| A brand new definition `Rebricked_Test`, a copy of Scarlett: `.cd` and `.as` in `animprojects.pac`, sheet in `charstxt.fpk`, a record in `pirates_minifig.apj`, `stuff\icons\Rebricked_Test_NXG.tex` in `icons_tex.pak`, a roster line | number 391, in the grid after Scarlett with the icon given, playable with Scarlett's model, HUD portrait right. Still owned after saving and restarting. Without the patch, the same save loads with its 91 characters and 85 gold bricks |
 | A line for a name that is not in the list | skipped, the roster count does not change |
+
+A character's icon, in the grid and the HUD, is `stuff\icons\<definition name>_NXG.tex` from `icons_tex.pak` (same pack
+format, sorted by name, aligned to 4); the sheet's `icon` line plays no part. Its displayed name comes from the sheet's
+`name` label. The save has room for 704 characters (`+0xad58`, 88 bytes of "for sale" bits; the "owned" bytes run up to
+at least `+0xb070`), so about 300 new numbers.
 
 Not tried: buying a new character in the shop, and a fresh save (a character put on sale by an area already completed
 before the change is not on sale: the game does it when the area is completed).
@@ -80,6 +85,9 @@ name, `animprojects.pac` by upper-case name, `.cd` files then `.as` files.
 A `.apj` is a typed stream of `<u32 size> <u32 5> <tag>\0` blocks whose size includes itself. "Char Def Files" is the
 last `OLST` (`u16 4`, `u16` count) of `pirates_minifig.apj`; each entry is a `MOBJ` with five zero bytes, then two
 strings (`u32` length with its zero, text): the folder (`MiniFigs\JackSparrow\`) and the name (`JackSparrow_Groovy`).
+To add an entry at the end, grow the count and the size of every block that contains the list (the list itself and the
+two around it, all ending at the end of the file), but not the list's last entry, which ends there too: grown, it
+swallows the new entry, and the new definition comes out empty.
 
 ## Levels
 
