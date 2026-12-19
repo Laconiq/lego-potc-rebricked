@@ -228,6 +228,17 @@ def in_area(planes, x, z, margin=0.0):
     return all(a * x + b * z + c >= margin * (a * a + b * b) ** 0.5 for a, b, c in planes)
 
 
+# B's two rooms, far west of its plaza and outside its area: the extras bar and the film room, which its doors
+# `DootToExtras` and `DoorToClips` lead into (x0, x1, z0, z1). Their ground and their walkers stay; src/seamless.h
+# draws B whole there while a player is inside (rooms).
+B_ROOMS = (-80, -41.5, -8, 7)
+
+
+def in_rooms(x, z):
+    x0, x1, z0, z1 = B_ROOMS
+    return x0 <= x <= x1 and z0 <= z <= z1
+
+
 def cut_ground(dno, drop, walls=None, faces=None):
     """The ground collision without the faces whose vertices all satisfy drop(x, z), in every mesh of the file: each
     takes the vertex indices of the mesh's lowest face (deep under the sea, far from that face's leaf), so the counts,
@@ -659,6 +670,35 @@ def merge_ai_led(base, others):
     return out.write(), renamed
 
 
+def merge_placed(base, others, keep=lambda cname, x: True):
+    """A placed-object file of A (hub_a_audio.led, hub_a_lighting.led) with the objects of others = [(file, dy)] that
+    keep(class name, object) accepts, moved by dy: their Placeable matrix (sounds, lights), a light's Position and its
+    shadow boxes. The classes must store the same fields as A's, or are added when A lacks them."""
+    out = led.Led(base)
+    for data, dy in others:
+        f = led.Led(data)
+        for c in f.classes:
+            mine = next((k for k in out.classes if k.name == c.name), None)
+            if mine is None: out.classes.append(c)
+            elif mine.fields != c.fields: raise ValueError('class %s differs from A\'s' % c.name)   # C's Placeable
+            # has another offset in its editor data for Attributes, the fields written are the same
+        for name, objs in f.lists:
+            for x in objs:
+                if not keep(name, x): continue
+                x['Placeable']['Mtx'][13] += dy
+                if 'Position' in x: x['Position'][1] += dy
+                for k in x:
+                    if k.startswith('Bounding Box') and any(x[k]): x[k][13] += dy
+                out.objects(name).append(x)
+    return out.write()
+
+
+def lit_by_b(cname, x):
+    """B's lights but its sun: the lamps of its two taverns and the light of each tavern room (a sun kept to the room
+    by its shadow box). A's sun lights the harbor, C has only its sun."""
+    return cname == 'DeferredLight' and x['Placeable']['Name'] != 'Directional'
+
+
 def scp_match(t, o):
     """Offset of the brace that closes the one at o."""
     depth = 0
@@ -802,7 +842,7 @@ def merge_ai_graph(base, others, gates=()):
         def stand_in(zone, n):
             x = sum(V[i][0] for i in n['V2Verts']) / len(n['V2Verts']); z = sum(V[i][2] for i in n['V2Verts']) / len(n['V2Verts'])
             if zone == 'a': return any(in_area(areas[o], x, z) for o in gates)
-            return not in_area(areas[zone], x, z)
+            return not in_area(areas[zone], x, z) and not (zone == 'b' and in_rooms(x, z))
         ends = set()   # the nodes the bridges join stay, even when their middle is a little on the other side
         for zone, first, last in ranges[1:]:
             (a1, a2), (z1, z2), sense = GATE_SIDES[zone]
@@ -925,7 +965,8 @@ def build_files():
             lambda x, z: in_area(B_AREA, x, z, GROUND_MARGIN) or in_area(C_AREA, x, z, GROUND_MARGIN),
             faces=lambda p: reaching(B_AREA, 0.7)(p) or reaching(C_AREA, 0.2)(p))[0],
         'levels/hub/hub_b/tech/hub_b_tech_terr.dno': lift_ground(cut_ground(dat.load('levels/hub/hub_b/tech/hub_b_tech_terr.dno'),
-            lambda x, z: not in_area(B_AREA, x, z, -GROUND_MARGIN), walls=lambda x, z: not in_area(B_AREA, x, z))[0], B_LIFT),
+            lambda x, z: not in_area(B_AREA, x, z, -GROUND_MARGIN) and not in_rooms(x, z),
+            walls=lambda x, z: not in_area(B_AREA, x, z) and not in_rooms(x, z))[0], B_LIFT),
         'levels/hub/hub_c/tech/hub_c_tech_terr.dno': cut_ground(slope_ground(dat.load('levels/hub/hub_c/tech/hub_c_tech_terr.dno')),
             lambda x, z: not in_area(C_AREA, x, z, -GROUND_MARGIN) or west_of_gate(x, z))[0],
         'levels/hub/hub_c/hub_c_nxg.gsc': slope_scene(dat.load('levels/hub/hub_c/hub_c_nxg.gsc')),
@@ -935,6 +976,13 @@ def build_files():
            for z, keys in (('d', BACK), ('sunrise', (b'Hub_B',)), ('sunset', (b'Hub_B_Freeplay',)))},
         'levels/hub/hub_a/tech/hub_a_tech.git': merge_git(dat.load('levels/hub/hub_a/tech/hub_a_tech.git'), [
             (dat.load(f'levels/hub/hub_{z}/tech/hub_{z}_tech.git'), gizmos()[1][suffix]) for z, suffix in (('b', '_B'), ('c', '_C'))]),
+        'levels/hub/hub_a/hub_a_audio.led': merge_placed(dat.load('levels/hub/hub_a/hub_a_audio.led'), [
+            (dat.load('levels/hub/hub_b/hub_b_audio.led'), B_LIFT), (dat.load('levels/hub/hub_c/hub_c_audio.led'), 0)]),
+        'levels/hub/hub_a/hub_a_lighting.led': merge_placed(dat.load('levels/hub/hub_a/hub_a_lighting.led'), [
+            (dat.load('levels/hub/hub_b/hub_b_lighting.led'), B_LIFT)], lit_by_b),
+        'levels/hub/hub_a/freeplay/hub_a_freeplay_lighting.led': merge_placed(
+            dat.load('levels/hub/hub_a/freeplay/hub_a_freeplay_lighting.led'), [
+            (dat.load('levels/hub/hub_b/freeplay/hub_b_freeplay_lighting.led'), B_LIFT)], lit_by_b),
         'levels/hub/hub_a/tech/legosets.txt': legosets(),
         'levels/hub/hub_a/tech/spellitcontrollers.txt': merge_lines('spellitcontrollers.txt'),
     }

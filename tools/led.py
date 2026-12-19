@@ -93,9 +93,10 @@ def text(b, o):
 
 
 class Class:
-    """A class of the file: its fields [(type name, field name, is a list)], its components [(name, class name)]."""
-    def __init__(self, name, raw, fields, parts):
-        self.name, self.raw, self.fields, self.parts = name, raw, fields, parts
+    """A class of the file: its fields [(type name, field name, is a list)], its components [(name, class name)], and
+    whether its objects carry a PRM chunk (the class has a `Params` chunk)."""
+    def __init__(self, name, raw, fields, parts, prm=False):
+        self.name, self.raw, self.fields, self.parts, self.prm = name, raw, fields, parts, prm
 
 
 class Led:
@@ -121,21 +122,24 @@ class Led:
         raw = []
         for ko, ks, kn, kb in inside(b, cb + 4, o + size):
             cname, q = text(b, kb)
-            fields, comp = [], []
+            fields, comp, prm = [], [], False
             for xo, xs, xn, xb in inside(b, q, ko + ks):
+                if xn == 'Params': prm = True
                 if xn == 'Types':
                     p = xb + 4
                     for i in range(struct.unpack_from('<I', b, xb)[0]):
                         t = struct.unpack_from('<I', b, p)[0]
                         fname, p = text(b, p + 4)
-                        fields.append((self.types[t][0], fname, struct.unpack_from('<i', b, p + 12)[0] >= 0))
+                        flags = struct.unpack_from('<I', b, p + 8)[0]
+                        kind = 'Base' if flags & 0x80000000 else self.types[t][0]   # a base class, its fields inline
+                        fields.append((kind, fname, struct.unpack_from('<i', b, p + 12)[0] >= 0))
                         p += 16
                 elif xn == 'Components':
                     for yo, ys, yn, yb in inside(b, xb + 4, xo + xs):
                         s, q2 = text(b, yb)
                         comp.append((s, struct.unpack_from('<I', b, q2)[0]))
-            raw.append((cname, b[ko:ko + ks], fields, comp))
-        self.classes = [Class(n, r, f, [(s, raw[i][0]) for s, i in c]) for n, r, f, c in raw]
+            raw.append((cname, b[ko:ko + ks], fields, comp, prm))
+        self.classes = [Class(n, r, f, [(s, raw[i][0]) for s, i in c], p) for n, r, f, c, p in raw]
         o += size
         count = struct.unpack_from('<I', b, o)[0]
         self.lists = []
@@ -157,6 +161,17 @@ class Led:
     def read_object(self, b, o, end, c):
         obj = {'_head': b[o:o + 5]}
         o += 5
+        if c.prm:   # the object's parameters (a light's name...), kept as they are
+            size = header(b, o)[0]
+            obj['_prm'] = b[o:o + size]; o += size
+        o = self.read_fields(b, o, c, obj)
+        for pname, cname in c.parts:
+            obj[pname] = self.read_list(b, o)[1]
+            o += header(b, o)[0]
+        if o != end: raise ValueError('%s: %d bytes left' % (c.name, end - o))
+        return obj
+
+    def read_fields(self, b, o, c, obj):
         sizes = dict(self.types)
         for tn, fname, many in c.fields:
             def one(o):
@@ -166,6 +181,10 @@ class Led:
                     return struct.unpack_from('<' + FORMATS[tn], b, o)[0], o + sizes[tn]
                 if tn in FLOATS:
                     return list(struct.unpack_from('<%df' % (sizes[tn] // 4), b, o)), o + sizes[tn]
+                if tn == 'Base':
+                    sub = {}
+                    o = self.read_fields(b, o, self.cls(fname), sub)
+                    return sub, o
                 if tn == 'ClassObject':   # one byte when empty, the only case met
                     if b[o]: raise ValueError('a class object that is not empty')
                     return b[o:o + 1], o + 1
@@ -180,23 +199,25 @@ class Led:
                 v, o = one(o)
             while fname in obj: fname += "'"
             obj[fname] = v
-        for pname, cname in c.parts:
-            obj[pname] = self.read_list(b, o)[1]
-            o += header(b, o)[0]
-        if o != end: raise ValueError('%s: %d bytes left' % (c.name, end - o))
-        return obj
+        return o
 
-    def write_object(self, obj, c):
-        out = [obj['_head']]
-        values = [v for k, v in obj.items() if k != '_head']
+    def write_fields(self, obj, c):
+        out = []
+        values = [v for k, v in obj.items() if k not in ('_head', '_prm')]
         for (tn, fname, many), v in zip(c.fields, values):
             def one(v):
                 if tn == 'String': return string(v)
                 if tn in FORMATS: return struct.pack('<' + FORMATS[tn], v)
                 if tn in FLOATS: return struct.pack('<%df' % len(v), *v)
+                if tn == 'Base': return self.write_fields(v, self.cls(fname))[0]
                 return v
             out.append(struct.pack('<H', len(v)) + b''.join(one(e) for e in v) if many else one(v))
-        for (pname, cname), v in zip(c.parts, values[len(c.fields):]):
+        return b''.join(out), values[len(c.fields):]
+
+    def write_object(self, obj, c):
+        fields, rest = self.write_fields(obj, c)
+        out = [obj['_head'], obj.get('_prm', b''), fields]
+        for (pname, cname), v in zip(c.parts, rest):
             out.append(self.write_list(cname, v))
         return chunk('MOBJ', b''.join(out))
 
@@ -227,6 +248,14 @@ class Led:
         return self.objects(cname)
 
 
+def prm_text(obj):
+    """The strings of an object's PRM chunk, if any."""
+    p = obj.get('_prm')
+    if not p: return ''
+    import re
+    return [m.decode('latin1') for m in re.findall(rb'[\x20-\x7e]{3,}', p[12:])]
+
+
 if __name__ == '__main__':
     import guard; guard.limit()
     b = open(sys.argv[2], 'rb').read()
@@ -239,4 +268,4 @@ if __name__ == '__main__':
         for name, objs in f.lists:
             print('%s: %d' % (name, len(objs)))
             if len(sys.argv) > 3 and sys.argv[3] == name:
-                for i, x in enumerate(objs): print(' ', i, {k: v for k, v in x.items() if k != '_head'})
+                for i, x in enumerate(objs): print(' ', i, {k: v for k, v in x.items() if k not in ('_head', '_prm')}, prm_text(x))

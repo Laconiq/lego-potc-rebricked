@@ -519,8 +519,26 @@ more characters alive in all (the other zones' rooms: 24 to 35), not fewer aroun
 the shark, the fisherman of the far island and the 21 bottle ships of its minikit shelf; `level_settings()` adds them
 to A's file with B's and C's `animset` and `surface` lines.
 
-Not merged: `hub_x.led`, `_lighting.led`, `_audio.led` (lights, sounds, crawly splines and spawners), whose objects
-have another header that the reader does not decode yet.
+**Sounds and lights** (`merge_placed`): A's `hub_a_audio.led` gets B's 13 and C's 12 placed sounds (birds, gulls,
+wind in the trees, water lapping, C's `Sea_Lp`), B's lowered by 0.14. The night level has no `_audio.led` in any zone.
+`hub_a_lighting.led` (day) and `hub_a_freeplay_lighting.led` (night) get B's lights but its sun: the lamps of its two
+rooms and the sun of each room, kept to the room by its shadow box (`Bounding Box 1`). A's sun lights the rest, C only
+has a sun. Post effects (bloom, fog, exposure: 40 to 300 units wide, the same values in the three zones) stay A's.
+`tools/led.py` reads these files since 2026-12-19: an object whose class has a `Params` chunk starts with a `PRM`
+chunk (a light's name), kept as it is, and a field whose flags have the top bit is a base class whose fields follow
+inline (`Placeable`: attributes, name, platform, matrix, layer). Every hub `.led` but `hub_x.led` reads and writes back
+byte for byte. C's `Placeable` has another number in its editor data for `Attributes` (12 against 8), the fields are
+the same: classes are compared by their fields.
+
+**B's two rooms.** The extras bar and the film room are inside `Hub_B`'s scene, far west of its plaza (x -80 to
+-41.5, z -8 to 7, `B_ROOMS`), outside B's area: the merge cut their floor and their walls, and a player who went
+through `DootToExtras` or `DoorToClips` (doors inside the level, no target) fell and came back to the pier. Their
+ground and their 156 walking-graph nodes stay now, and `src/seamless.h` draws B whole and A and C not at all while a
+player stands in that box (log `seam: B's rooms entered`): inside, the rooms look as in the original, windows
+included. Checked 2026-12-19, by day: both doors in from the plaza, the companion follows, the bar's door back out.
+
+Not merged: `hub_x.led` (crawly splines and spawners, and C's placement planes), whose objects the reader does not
+decode yet.
 
 **Ships are creatures that walk.** The galleon of room `#Galleon` (C) spawns at (42.6, -0.17, 22.6) and walks to
 (-30, -0.17, 26.9) with `GoToLocator walk`; A's ground has a flat lane at -0.17 out there (its faces beyond z 20,
@@ -616,7 +634,7 @@ exist and are skipped. Not merged yet, per zone B and C:
 
 | What | Files | Plan |
 |---|---|---|
-| placed objects | `hub_b.led`, `hub_b_lighting.led`, `hub_b_audio.led`, `tech\*_anim.led`, `_flow.led`, `_ai.led` | append their objects to A's (`tools/led.py`), adding class definitions A lacks |
+| placed objects | `hub_b.led`, `tech\*_anim.led`, `_flow.led` | append their objects to A's (`tools/led.py`), adding class definitions A lacks; `_lighting.led`, `_audio.led`, `_ai.led` merged |
 | characters and their paths | `hub_b_ai.led`, `hub_b_ai_graph.led`, `ai\*.scp`, `ai\script.txt` | merged (see "AI") |
 | gizmos | `tech\hub_b_tech.giz`: obstacles, blowups, spell-it, ledges, teleport, ladders, pickups, doors | merge section by section (each: u32 name length, name, u32 size, payload starting with version and count) |
 | level logic | `tech\hub_b_tech.git` | merged (see "Level logic") |
