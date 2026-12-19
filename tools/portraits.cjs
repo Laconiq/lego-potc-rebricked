@@ -50,7 +50,7 @@ function project(base, ink, [file, left, top, width, height, degrees, light], [d
 function render(batch, name, layout) {
     const { PNG } = require(require.resolve('pngjs', { paths: [path.join(root, 'build/portraits')] }))
     const file = 'portraits-' + name + '.png'
-    const original = fs.readFileSync(path.join(batch, layout.study ? 'portraits-' + layout.study + '.png' : file))
+    const original = fs.readFileSync(layout.baseline ? path.join(root, layout.baseline) : path.join(batch, file))
     const image = PNG.sync.read(layout.cutout ? fs.readFileSync(path.join(root, layout.cutout)) : original)
     if (image.width !== 512 || image.height !== 512) throw Error('Unexpected size: ' + file)
     const inputs = {}

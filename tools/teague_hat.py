@@ -50,15 +50,40 @@ def tricorne(lod, wrap):
                 faces.append((k, (j + 1) * n, l))
             else:
                 faces.extend([(k, k + n, l), (l, k + n, l + n)])
-    hair, links = wrap('E', lod == 0)
+    hair, links = wrap('E', lod == 0 or (lod == 1 and wrap is plumes))
     faces.extend(tuple(len(verts) + v for v in tri) for tri in links)
     return verts + hair, faces
 
 
-def encode(data, wrap):
+def plumes(_, low):
+    """Two barred quills and a short downturned plume on the left of the wearer."""
+    verts, faces = [], []
+    steps = 4 if low else 10
+    for plume, (dx, dy, bow, width) in enumerate([(97, 59, -4, 11), (88, 17, 7, 9), (69, -25, 9, 8)]):
+        for j in range(steps + 1):
+            t = j / steps
+            arch = np.sin(np.pi * t)
+            x, y = 16 + dx*t, 43 + dy*t + bow*arch
+            z = -94 - 12*arch + 5*t - plume*2
+            size = .6 + width * arch**.62
+            dark = j % 2 == 1
+            color = ((51, 35, 29) if dark else (255, 246, 204)) if plume == 0 else (
+                (55, 38, 29) if dark else (224, 215, 187))
+            k = len(verts)
+            for sign in (-1, 0, 1):
+                p = (x - sign*size*.4, y + sign*size, z + abs(sign)*3)
+                verts.append((p, (0, .51 + sign*.23, -.82), color if sign else (255, 222, 161)))
+            if j:
+                for a in (k-3, k-2):
+                    for tri in [(a, a+1, a+3), (a+1, a+4, a+3)]:
+                        faces.extend([tri, tri[::-1]])
+    return verts, faces
+
+
+def encode(data, wrap, trim=False):
     # Reuse the game's GSC container and material. Replace all three meshes and shadow draws.
     for lod, (base, count, shadow, limit, offset, triangles, _) in enumerate(LODS):
-        verts, faces = tricorne(lod, wrap)
+        verts, faces = wrap("E", lod == 0) if trim else tricorne(lod, wrap)
         if len(verts) > limit or len(faces) > triangles:
             raise ValueError('Tricorne exceeds a PC draw range')
         pos = np.array([v[0] for v in verts]) * .001

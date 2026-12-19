@@ -118,6 +118,8 @@ def hat(name):
     data = bytearray(dat.load(HAT))
     if hashlib.sha256(data).hexdigest() != '537a75681447753b5b33199f943c2f04f5eeb51c9010ee27873ec18a767d727f':
         raise ValueError('Unrecognized PC hat streams')
+    if name in ('E3', 'swap'):
+        return teague_hat.encode(data, teague_hat.plumes)
     if name == 'E2':
         return teague_hat.encode(data, wrap)
     # Lift the front edge of the brim just enough to expose the fold.
@@ -141,6 +143,66 @@ def hat(name):
     return bytes(data)
 
 
+def dress(cd, files):
+    # In the draft the back points at solid dark red, shared with the sleeves.
+    root = 'MiniFigs\\Super_Characters\\'
+    red = (root + 'LEGO_Colours\\LEGO_DARKRED').encode()
+    back = root + 'Body\\BODY_TEAGUE_BACK'
+    unique = red[:-1] + b'X'
+    cd = c.cd_replace(cd.replace(red, unique, 1), unique.decode(), back)
+    pack = "chars/customiser_tex.pak"
+    textures, header = c.fpk_read(dat.load(pack))
+    for slot in ('Body/BODY_TEAGUE_FRONT', 'Body/BODY_TEAGUE_BACK', 'Hips/HIPS_TEAGUE', 'Leg/LEG_TEAGUE'):
+        path = 'chars/minifigs/super_characters/' + slot.lower() + '_nxg.tex'
+        data = bytearray(dat.load(path.replace('_back_', '_front_')))
+        plate = Image.open(OUT / (slot.split('/')[1].lower() + '.png')).convert('RGB')
+        width, height = Image.open(io.BytesIO(data)).size
+        offset = 128
+        while width or height:
+            buf = io.BytesIO()
+            plate.resize((max(1, width), max(1, height)), Image.Resampling.LANCZOS).save(
+                buf, 'DDS', pixel_format='DXT1')
+            mip = buf.getvalue()[128:]
+            data[offset:offset+len(mip)] = mip
+            offset += len(mip)
+            width, height = width//2, height//2
+        if offset != len(data):
+            raise ValueError(path)
+        key = root + slot.replace('/', '\\') + '_NXG.TEX'
+        value = bytes(data), textures[key.replace('_BACK_', '_FRONT_')][1]
+        if key in textures:
+            textures[key] = value
+        else:
+            textures = c.insert_sorted(textures, key, value, key=str.upper)
+    files[pack] = c.fpk_write(textures, header, 4, 2)
+
+    # Keep beard, locks and scarf on the head joint, outside removable hat layer 3.
+    start = cd.rindex(b'MOBJ\0', 0, cd.index(b'HAT_BARBOSSA')) - 8
+    block = bytearray(cd[start:start+struct.unpack_from('<I', cd, start)[0]])
+    assert block[22:26] == b'Hat\0' and block[30] == 3
+    block[30] = 6
+    block = c.cd_replace(block.replace(b'HAT_BARBOSSA', b'HAT_TEAGUETR'), 'Hat', 'Hair')
+    out = bytearray(cd)
+    for m in re.finditer(rb'\x05\x00\x00\x00(?:OLST|MOBJ)\x00', cd[:start]):
+        pos = m.start()-4
+        size = struct.unpack_from('<I', cd, pos)[0]
+        if pos + size > start:
+            struct.pack_into('<I', out, pos, size + len(block))
+    count = cd.rindex(b'OLST\0', 0, start) + 7
+    assert out[count] == 2
+    out[count] += 1
+    end = start + struct.unpack_from("<I", cd, start)[0]
+    out[end:end] = block
+
+    def hair(name, low):
+        # The hair layer starts 80 mm below the brim in this minifig rig.
+        verts, faces = wrap(name, low)
+        return [((x, y + 80, z), n, color) for (x, y, z), n, color in verts], faces
+
+    files[HAT.replace('barbossa', 'teaguetr')] = teague_hat.encode(bytearray(dat.load(HAT)), hair, trim=True)
+    return bytes(out)
+
+
 def study(name):
     files = c.build_files()
     if name == 'C':
@@ -152,7 +214,12 @@ def study(name):
     cd, extra = defs[path]
     cd = c.cd_replace(cd, c.FACES + 'FACE_MRGIBBS', c.FACES + 'FACE_TEAGUE1')
     hp = 'Chars\\MiniFigs\\Super_Characters\\Hat\\HAT_'
-    defs[path] = c.cd_replace(cd, hp + 'BARBOSSA', hp + 'TEAGUE01'), extra
+    if name in ('E3', 'swap'):
+        cd = dress(cd, files)
+    if name == 'swap':
+        cd = cd.replace(b'Hat_Barbossa', b'Hat_BlueCoat', 1)
+    target = 'BLUECOAT' if name == 'swap' else 'TEAGUE01'
+    defs[path] = c.cd_replace(cd, hp + 'BARBOSSA', hp + target), extra
     folder = c.FACES[6:]
     for ext in ('.cd', '_default.as'):
         d, extra = defs[folder + 'FACE_MRGIBBS' + ext]
@@ -163,9 +230,13 @@ def study(name):
     files[apj] = c.apj_add(dat.load(apj), folder, 'FACE_TEAGUE1')
     hgo = 'chars/hgopathnames.txt'
     files[hgo] = dat.load(hgo) + b'\r\nFACE_TEAGUE1 ' + folder.encode() + b'FACE_TEAGUE1.hgo\r\n'
-    files[FACE.replace('mrgibbs', 'teague1') + '_nxg.ghg'] = face('E' if name == 'E2' else name)
+    files[FACE.replace('mrgibbs', 'teague1') + '_nxg.ghg'] = face('E' if name in ('E2', 'E3', 'swap') else name)
     files[HAT.replace('barbossa', 'teague01')] = hat(name)
     return files
+
+
+def plate(name):
+    return OUT / ('plumes.png' if name == 'E3' else 'leather.png')
 
 
 def verify(names='CDE'):
@@ -174,6 +245,7 @@ def verify(names='CDE'):
 
     dest = OUT / 'game'
     seen = set()
+    baseline = names[0]
     for name in names:
         proof = json.loads((dest / f'{name}.json').read_text())
         archive = patchdat.build(study(name) | showroom.scene(['Teague_Brethren'], 0, .6, 14.4))
@@ -181,12 +253,12 @@ def verify(names='CDE'):
             raise ValueError(f'Stale {name} revision')
         if 'separate saves:' not in (dest / f'{name}.log').read_text(errors='replace')[:256]:
             raise ValueError(f'Check {name} profile')
-        if name == 'E2':
-            if hashlib.sha256((OUT / 'leather.png').read_bytes()).hexdigest() != proof['leather']:
+        if name in ('E2', 'E3'):
+            if hashlib.sha256(plate(name).read_bytes()).hexdigest() != proof['leather']:
                 raise ValueError('Stale leather print')
-            if 'hat print teague: loaded' not in (dest / 'E2.log').read_text(errors='replace'):
+            if 'hat print teague: loaded' not in (dest / f'{name}.log').read_text(errors='replace'):
                 raise ValueError('Missing leather print')
-        for view in [*proof['cameras'], *(['matte'] if name == 'E2' else [])]:
+        for view in [*proof['cameras'], *(['matte'] if name in ('E2', 'E3') else [])]:
             path = dest / f'{name}-{view}.png'
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             if digest != proof['shots'][view] or digest in seen:
@@ -198,11 +270,13 @@ def verify(names='CDE'):
             if not (re.search(r'DIP 74 .* cw=f ps=00dadaa8ef3adf16 .* s5=\w+:256x256/827611204', trace)
                     and re.search(r'DIP 1251 .* cw=f ps=1d9fe36d4aba8162 ', trace)):
                 raise ValueError(f'Missing face or hat colour pass for {path}')
-            if name != 'C':
+            if name == 'E3' and len(re.findall(r'DIP 1251 .* cw=f ps=1d9fe36d4aba8162 ', trace)) < 2:
+                raise ValueError(f'Missing independent hair attachment in {path}')
+            if name != baseline:
                 def crop(label):
                     with Image.open(dest / f'{label}-{view}.png') as im:
                         return np.asarray(im.crop((560, 320, 1040, 670)), dtype=int)[:, :, :3]
-                changed = np.count_nonzero(np.max(abs(crop(name) - crop('C')), axis=2) > 25)
+                changed = np.count_nonzero(np.max(abs(crop(name) - crop(baseline)), axis=2) > 25)
                 if changed < 500:
                     raise ValueError(f'No visible difference in {path}')
                 print(name, view, changed, 'changed pixels')

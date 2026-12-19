@@ -5,12 +5,14 @@ Run from the dedicated worktree without a local UI pack.
 
     python tools/guard.py npm.cmd install --prefix build/portraits --no-save pngjs@7.0.0
     python tools/guard.py node tools/teague.cjs
-    python tools/print_game.py --lab captures/teague --teague C E2
+    python tools/guard.py node tools/teague_costume.cjs
+    python tools/print_game.py --lab captures/teague --teague E2 E3 swap
     python tools/teague_port.py catalog
+    python tools/teague_port.py scenes
     python tools/guard.py node tools/teague.cjs --portrait
     python tools/guard.py node tools/portraits.cjs review build/teague/catalog --teague
-    python tools/teague_port.py C
     python tools/teague_port.py E2
+    python tools/teague_port.py E3
     python tools/teague_port.py review
 
 Refresh just the changed study on subsequent runs. Check the idle pose, matte and
@@ -36,10 +38,29 @@ import patchdat
 import ui_hd
 import portrait_check
 
-OUT = teague.OUT / 'motion'
+OUT = teague.OUT / 'guitar'
 REVIEW = s.ROOT / 'captures/portraits'
 CATALOG = s.ROOT / 'build/teague/catalog/extracted/ui'
 ICON = 'portraits-teague_brethren.png'
+
+
+def scenes():
+    """Find actor references separately from reusable prop names in shipped PC scenes."""
+    report = dict(scanned=0, props={}, other={})
+    for path in sorted(dat.A):
+        if not path.endswith('.cu2'):
+            continue
+        data = dat.load(path).lower()
+        report['scanned'] += 1
+        props = re.findall(rb'cut_(?:pictureteague|teagueguitar)', data)
+        if props:
+            report['props'][path] = sorted({p.decode() for p in props})
+        for prop in props:
+            data = data.replace(prop, b'')
+        if b'teague' in data or b't\x00e\x00a\x00g\x00u\x00e\x00' in data:
+            report['other'][path] = True
+    (teague.OUT / 'scenes.json').write_text(json.dumps(report, indent=2))
+    print(report)
 
 
 def catalog():
@@ -74,23 +95,19 @@ def install(files, name):
     pack = 'icons_tex.pak'
     key = r'stuff\icons\Teague_Brethren_NXG.tex'
     entries, header = teague.c.fpk_read(files[pack])
-    original, extra = entries[key]
-    if name == 'C':
-        hd = CATALOG / 'realesrgan-x4plus-anime/portraits-hector_barbossa.png'
-        dds = original
-    else:
-        portrait_check.check_portraits(REVIEW, manifest=REVIEW / 'proofs.json')
-        hd = REVIEW / ICON
-        with Image.open(hd) as image:
-            out = io.BytesIO()
-            image.resize((128, 128), Image.Resampling.LANCZOS).save(out, 'DDS', pixel_format='DXT5')
-            dds = out.getvalue()
-        if any(data == dds for data, _ in entries.values()):
-            raise ValueError('Teague needs a distinct icon')
-        entries[key] = dds, extra
-        files[pack] = teague.c.fpk_write(entries, header, 4, 2)
-        teague.teague_hat.print_files(files[teague.HAT.replace('barbossa', 'teague01')],
-                                      teague.OUT / 'leather.png', game.REMASTER / 'ui/hats')
+    _, extra = entries[key]
+    portrait_check.check_portraits(REVIEW, manifest=REVIEW / 'proofs.json')
+    hd = REVIEW / ('before-' + ICON if name == 'E2' else ICON)
+    with Image.open(hd) as image:
+        out = io.BytesIO()
+        image.resize((128, 128), Image.Resampling.LANCZOS).save(out, 'DDS', pixel_format='DXT5')
+        dds = out.getvalue()
+    if any(data == dds for data, _ in entries.values()):
+        raise ValueError('Teague needs a distinct icon')
+    entries[key] = dds, extra
+    files[pack] = teague.c.fpk_write(entries, header, 4, 2)
+    teague.teague_hat.print_files(files[teague.HAT.replace('barbossa', 'teague01')],
+                                  teague.plate(name), game.REMASTER / 'ui/hats')
     fmt = dds[84:88].decode()
     digest = ui_hd.dds_digest(dds, 0, 128, 128, fmt)
     ui = game.REMASTER / 'ui'
@@ -126,11 +143,11 @@ def sequence(name):
     for i in range(15):
         if i in (0, 7):
             game.hold('x', 20)
-        shot(f'{name}-sword-{i:02}')
+        shot(f'{name}-attack-{i:02}')
 
 
 def capture(name):
-    if name not in ('C', 'E2') or not (s.ROOT / '.git').is_file() or (s.ROOT / 'build/ui').exists():
+    if name not in ('E2', 'E3') or not (s.ROOT / '.git').is_file() or (s.ROOT / 'build/ui').exists():
         raise ValueError('Run in the dedicated print worktree')
     OUT.mkdir(exist_ok=True)
     s.setup(private=())
@@ -138,13 +155,10 @@ def capture(name):
     if patch.exists() or patch.resolve() != patch:
         raise ValueError('Expected a clean private showroom')
     files = teague.study(name)
-    # Test fixture only. Teague normally carries his guitar, even with Combo_Sword.
-    pack = 'chars/charstxt.fpk'
-    roster, header = teague.c.fpk_read(files[pack])
-    key = r'chars\MiniFigs\Teague\Teague_Brethren.txt'
-    sheet, extra = roster[key]
-    roster[key] = sheet.replace(b'default_item "Guitar"', b'default_item "RapierSword"'), extra
-    files[pack] = teague.c.fpk_write(roster, header, 1, 2)
+    # Use the shipped gameplay sheet, including the default guitar.
+    sheet = teague.c.fpk_read(files['chars/charstxt.fpk'])[0][r'chars\MiniFigs\Teague\Teague_Brethren.txt'][0]
+    if b'default_item "Guitar" always_got' not in sheet:
+        raise ValueError('Missing Teague guitar')
     area = 'levels/hub/hub.txt'
     files[area] = dat.load(area).replace(b'<lastPlayer> 0 player stream', b'"Teague_Brethren" player').replace(
         b'<lastPlayer> 1 player stream', b'"WillTurner" player')
@@ -177,14 +191,14 @@ def capture(name):
 
 
 def review():
-    teague.verify(['C', 'E2'])
+    teague.verify(['E2', 'E3', 'swap'])
     manifest = REVIEW / 'proofs.json'
     portrait_check.check_portraits(REVIEW, manifest=manifest)
     if (game.REMASTER / 'ui' / ICON).read_bytes() != (REVIEW / ICON).read_bytes():
-        raise ValueError('Capture E2 last with the current HD portrait')
+        raise ValueError('Capture E3 last with the current HD portrait')
     revision = json.loads(manifest.read_bytes())[ICON]['revision']
     key = hashlib.sha256(json.dumps([revision]).encode()).hexdigest()
-    for name, side in [('C', 'before'), ('E2', 'after')]:
+    for name, side in [('E2', 'before'), ('E3', 'after')]:
         log = (OUT / f'{name}.log').read_text(errors='replace')
         if 'separate saves:' not in log[:256] or f'UI HD {ICON} 128x128 -> 512x512' not in log:
             raise ValueError(f'Check {name} profile and portrait')
@@ -200,7 +214,9 @@ def review():
 
 if __name__ == '__main__':
     action = sys.argv[1]
-    if action == 'catalog':
+    if action == 'scenes':
+        scenes()
+    elif action == 'catalog':
         catalog()
     elif action == 'review':
         review()

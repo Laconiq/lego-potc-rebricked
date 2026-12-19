@@ -5,26 +5,41 @@ fs.mkdirSync('captures/teague', { recursive: true })
 if (process.argv.includes('--board')) {
   board().catch(error => { console.error(error); process.exitCode = 1 })
 } else if (process.argv.includes('--portrait')) {
-  portrait().catch(error => { console.error(error); process.exitCode = 1 })
+  Promise.all(['E2','E3'].map(portrait)).catch(error => { console.error(error); process.exitCode = 1 })
 } else {
   for (const name of ['D', 'E']) draw(name)
   leather()
 }
 
-async function portrait() {
-  const size = 828
+async function portrait(id) {
+  // Fit the whole brim, including the long barred feather, despite idle head turns.
+  const maskImage = await loadImage('captures/teague/game/' + id + '-matte.png')
+  const bounds = createCanvas(1600, 450).getContext('2d')
+  bounds.drawImage(maskImage, 0, 0)
+  const pixels = bounds.getImageData(0, 0, 1600, 450).data
+  let left = 1600, right = 0, top = 450
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] < 100) continue
+    const x = (i / 4) % 1600
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, Math.floor(i / 6400))
+  }
+  const size = Math.max(800, right - left + 36)
+  if (size > 960 || top === 450) throw Error('Check portrait matte')
+  const y0 = Math.min(900-size, top-28)
   const plate = createCanvas(size, size)
   const c = plate.getContext('2d')
   const read = async pass => {
-    const image = await loadImage('captures/teague/game/E2-' + pass + '.png')
-    c.drawImage(image, -386, -76)
+    const image = pass === 'matte' ? maskImage : await loadImage('captures/teague/game/' + id + '-' + pass + '.png')
+    c.drawImage(image, Math.round((size-left-right)/2), -y0)
     return c.getImageData(0, 0, size, size)
   }
   const rgb = await read('icon')
   const mask = (await read('matte')).data
   for (let i = 0; i < mask.length; i += 4) {
     const x = (i / 4) % size - size/2, y = Math.floor(i / (size*4))
-    rgb.data[i + 3] = 255 * Math.min(1, mask[i] / 212, (758 - y - x*x/1200) / 2)
+    rgb.data[i + 3] = 255 * Math.min(1, mask[i] / 212, (size * .951 - y - x*x/1200) / 2)
     for (let k = i; k < i + 3; k++) rgb.data[k] = 255 * (rgb.data[k] / 255) ** .76
   }
   c.putImageData(rgb, 0, 0)
@@ -32,7 +47,7 @@ async function portrait() {
   const ctx = canvas.getContext('2d')
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(plate, 0, 0, 512, 512)
-  fs.writeFileSync('captures/teague/portrait.png', canvas.toBuffer('image/png'))
+  fs.writeFileSync('captures/teague/' + id + '-cutout.png', canvas.toBuffer('image/png'))
 }
 
 function leather() {
@@ -71,6 +86,31 @@ function leather() {
     }
   }
   fs.writeFileSync('captures/teague/leather.png', canvas.toBuffer('image/png'))
+  // Match the projected quill ridges on the three moulded plumes.
+  for (const [dx, dy, bend, width] of [[97,59,-4,11],[88,17,7,9],[69,-25,9,8]]) {
+    c.save()
+    c.lineCap = 'butt'
+    for (let j = 0; j < 20; j++) {
+      const t = j/20, arch = Math.sin(t*Math.PI)
+      const x = 16 + dx*t, y = -43 - dy*t - bend*arch
+      const w = width*arch**.7
+      c.strokeStyle = j%3 ? '#f6d79ad9' : '#261e18ef'
+      c.lineWidth = dx/20+1
+      c.beginPath()
+      c.moveTo(x-w*.27,y-w*.78)
+      c.lineTo(x+2,y)
+      c.lineTo(x+w*.28,y+w*.78)
+      c.stroke()
+    }
+    c.strokeStyle = '#fff2bd'
+    c.lineWidth = 1.4
+    c.beginPath()
+    c.moveTo(16,-43)
+    c.quadraticCurveTo(16+dx/2,-43-dy/2-2*bend,16+dx,-43-dy)
+    c.stroke()
+    c.restore()
+  }
+  fs.writeFileSync('captures/teague/plumes.png', canvas.toBuffer('image/png'))
 }
 
 function draw(name) {
