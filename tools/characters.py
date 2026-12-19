@@ -53,6 +53,13 @@ NEW_DEFS = [
     ('Teague_Brethren', 'Teague', 'chars/minifigs/teague/teague_brethren.txt', 'Hector_Brethren'),
 ]
 
+# Strings swapped in a definition's .cd (chars/animprojects.pac), with cd_replace.
+FACES = 'Chars\\MiniFigs\\Super_Characters\\Faces\\'
+CD_EDITS = {
+    # A stand-in until his own face (Mr. Gibbs's grey sideburns): the game left Barbossa's.
+    'MiniFigs\\Teague\\Teague_Brethren.cd': [(FACES + 'FACE_HECTORBARBOSSA', FACES + 'FACE_MRGIBBS')],
+}
+
 # stuff/text/text.csv columns after LABEL, PLATFORM, TYPE: English, American, French, German, Spanish, Italian, Danish,
 # Russian, Czech, Polish, French Canadian, Latin American Spanish, Swedish, Norwegian, Brazilian, Dutch.
 CURSED = ['Cursed', 'Cursed', 'Maudit', 'Fluch', 'Maldito', 'Maledetto', 'forbandet', 'проклятый', 'prokletý', 'przeklęty',
@@ -190,6 +197,12 @@ def build_files():
         sheets = insert_sorted(sheets, f'{root}{folder}\\{name}.txt', (dat.load(sheet), sheets[root + 'Scarlett\\Scarlett.txt'][1]))
         icons = insert_sorted(icons, f'stuff\\icons\\{name}_NXG.tex', icons[f'stuff\\icons\\{icon}_NXG.tex'], key=str.upper)
     files['chars/pirates_minifig.apj'] = apj
+    projects, projects_head = fpk_read(dat.load('chars/animprojects.pac'))
+    for path, edits in CD_EDITS.items():
+        cd, extra = projects[path] if isinstance(projects[path], tuple) else (projects[path], None)
+        for old, new in edits: cd = cd_replace(cd, old, new)
+        projects[path] = cd if extra is None else (cd, extra)
+    files['chars/animprojects.pac'] = fpk_write(projects, projects_head, 4, 2)
     files['icons_tex.pak'] = fpk_write(icons, icons_head, 4, 2)
     files['chars/charstxt.fpk'] = fpk_write(sheets, head, 1, 2)
     return files

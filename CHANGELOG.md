@@ -322,7 +322,7 @@ Code is there, but not validated yet. An entry moves up to "Unreleased" once fin
   Elizabeth's gold gown, Mr. Gibbs as a sailor, Jack as a skeleton, Scarlett, Giselle and King Ferdinand. Each goes on
   sale once its level is completed and is named in every language of the game.
 - **Captain Teague**, Jack's father, to buy in the shop once Shipwreck Cove is completed, with his own sword moves
-  and coat. His face and hat are Barbossa's for now.
+  and coat. His face is a stand-in for now.
 - **One harbor**: the pier, the governor's mansion and the fort are a single place, by day and by night. Walk
   through either gate without a door, a fade or a loading screen: the camera follows, and the characters, animals,
   sounds, cannons and spyglass of all three are there together. The tavern keeps its door, and so do the mansion's
