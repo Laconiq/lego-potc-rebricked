@@ -37,6 +37,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the game's memory | `python tools/game.py peek <name>` | compare before and after one action in game |
 | Read the game's code | `python tools/re/exe.py dump`, then `dis`, `strings`, `xref` | add the address to `docs/memory/symbols.tsv` |
 | Search the game's text files | `python -B tools/dat.py grep <word>` | |
+| Replace or add a file of the game's archives | `python -B tools/patchdat.py remaster/PATCH.DAT <archive path>=<file>...`: the game reads it before `GAME*.DAT` | `[dev] files=1` lists every file the game opens in `remaster.log` |
 | Reach a place or a state | `python tools/game.py goto`, `tp`, `give`, `var` | `python tools/game.py state` |
 | Before / after image | `bash tools/ab.sh <name>`; by hand, F11 stops the scene and F9 switches | open the image |
 | Before any delivery | `python tools/check.py` (`--fast` while iterating) | every line `ok` or `skipped` with a reason |

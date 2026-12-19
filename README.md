@@ -566,7 +566,8 @@ The game launched normally reads `remaster/remaster.ini`, the player's settings:
 Steam-installed game. Launched by `tools/dev.sh start`, it reads `remaster/dev.ini` instead (variable `REMASTER_INI`): a
 test therefore changes neither the game mode, nor the settings, nor the player's save.
 
-`[dev]` section: `windowed`, `window` (width), `level` (e.g. `Hub_A`), `pad` (virtual controller), `dump`, `language`
+`[dev]` section: `windowed`, `window` (width), `level` (e.g. `Hub_A`), `pad` (virtual controller), `dump`, `files` (every file
+the game opens, in `remaster.log`), `language`
 (a `LanguageVal`, e.g. `1049` for Russian: the game and the mod start in that language, the registry untouched). It is set at
 launch, `tools/dev.sh start level=Hub_B window=1280`, or with `tools/dev.sh set pad=1`. Values are kept from one launch to
 the next; deleting `dev.ini` resets them.

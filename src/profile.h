@@ -48,6 +48,12 @@ static bool Real(const char *p) {
 static HANDLE(WINAPI *o_Create)(const char *, DWORD, DWORD, SECURITY_ATTRIBUTES *, DWORD, DWORD, HANDLE);
 static HANDLE WINAPI H_Create(const char *p, DWORD a, DWORD s, SECURITY_ATTRIBUTES *q, DWORD c, DWORD f, HANDLE t) {
     bool write = (a & ~(GENERIC_READ | GENERIC_EXECUTE | FILE_GENERIC_READ | FILE_GENERIC_EXECUTE)) || c != OPEN_EXISTING || (f & FILE_FLAG_DELETE_ON_CLOSE);
+#ifndef RELEASE
+    static const bool files = GetPrivateProfileIntA("dev", "files", 0, (g_root + "dev.ini").c_str()) != 0;  // [dev] files=1: every file the game opens, in remaster.log
+    if (files && p) Log("open %s", p);
+#endif
+    // The game's update archives, upd:\PATCH.DAT then PATCH0.DAT...: the mod's are in remaster\.
+    if (p && !_strnicmp(p, "upd:\\", 5) && !write) return o_Create((g_root + (p + 5)).c_str(), a, s, q, c, f, t);
     return write && Real(p) ? INVALID_HANDLE_VALUE : o_Create(p, a, s, q, c, f, t);
 }
 static BOOL(WINAPI *o_Delete)(const char *);
