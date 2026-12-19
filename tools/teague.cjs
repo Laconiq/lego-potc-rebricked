@@ -4,8 +4,73 @@ const fs = require('node:fs')
 fs.mkdirSync('captures/teague', { recursive: true })
 if (process.argv.includes('--board')) {
   board().catch(error => { console.error(error); process.exitCode = 1 })
+} else if (process.argv.includes('--portrait')) {
+  portrait().catch(error => { console.error(error); process.exitCode = 1 })
 } else {
   for (const name of ['D', 'E']) draw(name)
+  leather()
+}
+
+async function portrait() {
+  const size = 828
+  const plate = createCanvas(size, size)
+  const c = plate.getContext('2d')
+  const read = async pass => {
+    const image = await loadImage('captures/teague/game/E2-' + pass + '.png')
+    c.drawImage(image, -386, -76)
+    return c.getImageData(0, 0, size, size)
+  }
+  const rgb = await read('icon')
+  const mask = (await read('matte')).data
+  for (let i = 0; i < mask.length; i += 4) {
+    const x = (i / 4) % size - size/2, y = Math.floor(i / (size*4))
+    rgb.data[i + 3] = 255 * Math.min(1, mask[i] / 212, (758 - y - x*x/1200) / 2)
+    for (let k = i; k < i + 3; k++) rgb.data[k] = 255 * (rgb.data[k] / 255) ** .76
+  }
+  c.putImageData(rgb, 0, 0)
+  const canvas = createCanvas(512, 512)
+  const ctx = canvas.getContext('2d')
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(plate, 0, 0, 512, 512)
+  fs.writeFileSync('captures/teague/portrait.png', canvas.toBuffer('image/png'))
+}
+
+function leather() {
+  const canvas = createCanvas(1024, 768)
+  const c = canvas.getContext('2d')
+  c.scale(4, 4)
+  c.translate(128, 92)
+  let seed = 162
+  const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  c.fillStyle = '#ad794640'
+  c.fillRect(-120, -62, 240, 59)
+  // Broken grain and the pair of leather ties through the front fold.
+  for (let i = 0; i < 7200; i++) {
+    c.fillStyle = rand() > .58 ? '#c6955848' : '#361e1560'
+    c.fillRect(rand()*226 - 113, -58 + rand()*54, rand()*1.8 + .2, rand()*.5 + .18)
+  }
+  c.lineCap = 'round'
+  for (const x of [-21, 21]) {
+    for (const y of [-32, -23]) {
+      c.fillStyle = '#301c12'
+      c.beginPath()
+      c.arc(x, y, 3.3, 0, 7)
+      c.fill()
+      c.fillStyle = '#ffcb74'
+      c.beginPath()
+      c.arc(x, y, 2.45, 0, 7)
+      c.fill()
+    }
+    for (const [w, color] of [[3.5, '#432219'], [1.8, '#ffcb7a']]) {
+      c.strokeStyle = color
+      c.lineWidth = w
+      c.beginPath()
+      c.moveTo(x, -32)
+      c.lineTo(x, -23)
+      c.stroke()
+    }
+  }
+  fs.writeFileSync('captures/teague/leather.png', canvas.toBuffer('image/png'))
 }
 
 function draw(name) {

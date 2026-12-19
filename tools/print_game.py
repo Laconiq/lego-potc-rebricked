@@ -214,16 +214,21 @@ def capture_teague(names):
 
     if ROOT != teague.OUT or not (s.ROOT / ".git").is_file() or (s.ROOT / "build/ui").exists():
         raise ValueError("Use captures/teague in a dedicated linked worktree without a local HD pack")
-    if not set(names) <= {"C", "D", "E"}:
-        raise ValueError("Choose C (stand-in), D or E")
+    if not set(names) <= {"C", "D", "E", "E2"}:
+        raise ValueError("Choose C (stand-in), D, E or E2")
     s.setup(private=())  # All changes go through PATCH.DAT, including the courtyard scripts.
     patch = game.REMASTER / "PATCH.DAT"
     if patch.resolve() != patch or patch.exists():
         raise ValueError("Use a showroom without a patch")
     cameras = {"front": "-6.77 1.15 14.13 0 0", "side": "-6.63 1.15 14.17 -31 0",
-               "bust": "-6.77 1.12 13.92 0 0"}
+               "bust": "-6.77 1.12 13.92 0 0", "back": "-6.77 1.12 14.88 180 0",
+               "left": "-7.17 1.13 14.4 90 0", "right": "-6.37 1.13 14.4 -90 0",
+               "above": "-6.77 1.46 14.08 0 45", "icon": "-6.77 1.15 14.04 0 0"}
     for name in names:
         files = teague.study(name) | s.scene(["Teague_Brethren"], 0, .6, 14.4)
+        if name == "E2":
+            teague.teague_hat.print_files(files[teague.HAT.replace("barbossa", "teague01")],
+                                          ROOT / "leather.png", game.REMASTER / "ui/hats")
         archive = patchdat.build(files)
         proof = dict(level=s.LEVEL, cameras=cameras, revision=hashlib.sha256(archive).hexdigest(), shots={})
         with patch.open("xb") as out:
@@ -240,12 +245,26 @@ def capture_teague(names):
                     if frame.size != (1600, 900):
                         raise ValueError(frame.size)
                 proof["shots"][view] = hashlib.sha256(path.read_bytes()).hexdigest()
-                if view != "bust":
+                if view in ("front", "side"):
                     game.ask("trace")
                     time.sleep(.3)
                     draws = (game.REMASTER / "trace.txt").read_text().splitlines()
                     draws = [line for line in draws if re.search(r" DIP (74|1251) ", line)]
                     (DEST / f"{name}-{view}.txt").write_text("\n".join(draws))
+            if name == "E2":
+                # Render a second pass of the frozen portrait for the alpha channel.
+                shader = game.REMASTER / "shaders/clouds.hlsl"
+                original = shader.read_bytes()
+                try:
+                    shader.write_bytes(original.split(b"if (!mode.y)")[0] + b"return z < .51 ? 1 : 0; }")
+                    game.ask("reload")
+                    time.sleep(.8)
+                    matte = game.ask("shot matte")
+                    shutil.copyfile(game.REMASTER / "shots" / matte, DEST / "E2-matte.png")
+                    proof["shots"]["matte"] = hashlib.sha256((DEST / "E2-matte.png").read_bytes()).hexdigest()
+                    proof["leather"] = hashlib.sha256((ROOT / "leather.png").read_bytes()).hexdigest()
+                finally:
+                    shader.write_bytes(original)
             shutil.copyfile(game.REMASTER / "remaster.log", DEST / (name + ".log"))
             (DEST / (name + ".json")).write_text(json.dumps(proof, indent=2))
         finally:
@@ -256,7 +275,7 @@ def capture_teague(names):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--teague", action="store_true", help="Capture the courtyard actor in studies C, D or E")
+    parser.add_argument("--teague", action="store_true", help="Capture the courtyard actor in studies C, D, E or E2")
     parser.add_argument("--lab", required=True, type=Path)
     parser.add_argument("names", nargs="+")
     args = parser.parse_args()

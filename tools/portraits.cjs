@@ -50,8 +50,8 @@ function project(base, ink, [file, left, top, width, height, degrees, light], [d
 function render(batch, name, layout) {
     const { PNG } = require(require.resolve('pngjs', { paths: [path.join(root, 'build/portraits')] }))
     const file = 'portraits-' + name + '.png'
-    const original = fs.readFileSync(path.join(batch, file))
-    const image = PNG.sync.read(original)
+    const original = fs.readFileSync(path.join(batch, layout.study ? 'portraits-' + layout.study + '.png' : file))
+    const image = PNG.sync.read(layout.cutout ? fs.readFileSync(path.join(root, layout.cutout)) : original)
     if (image.width !== 512 || image.height !== 512) throw Error('Unexpected size: ' + file)
     const inputs = {}
     const offset = layout.offsets?.[name] || [0, 0]
@@ -67,7 +67,7 @@ function render(batch, name, layout) {
     return { file, original, result, proof: { revision, ...proof } }
 }
 
-function review(checkout, votes) {
+function review(checkout, votes, study) {
     const source = path.join(checkout, 'extracted/ui')
     const batch = path.join(source, 'realesrgan-x4plus-anime')
     const catalog = read(path.join(source, 'manifest.json')).filter(e => e.group === 'Portraits' && !e.empty)
@@ -75,19 +75,21 @@ function review(checkout, votes) {
     const decisions = votes && read(votes)
     fs.mkdirSync(out, { recursive: true })
     for (const [group, layout] of Object.entries(layouts)) {
+        if (layout.study ? group !== study : study) continue
         const [shot, ...crop] = layout.reference
-        const src = path.join(checkout, 'captures', shot)
+        const src = path.join(layout.study ? root : checkout, 'captures', shot)
         if (!votes) fs.copyFileSync(src, path.join(out, group + '.png'))
         for (const [name, variant] of Object.entries(layout.variants)) {
             const { file, original, result, proof } = render(batch, name, layout)
-            const item = catalog.find(e => e.file === file)
+            if (study && catalog.some(e => e.file === file)) throw Error('Study must use a new portrait')
+            const item = catalog.find(e => e.file === (study ? 'portraits-' + layout.study + '.png' : file))
             const same = item && catalog.filter(e => e.sha256 === item.sha256)
             if (!item || same[0] !== item || pending.has(file)) throw Error('Missing, duplicate or aliased ' + file)
             pending.set(file, proof)
             if (votes) continue
             fs.writeFileSync(path.join(out, 'before-' + file), original)
             fs.writeFileSync(path.join(out, file), result)
-            const aliases = same.slice(1).map(e => e.name)
+            const aliases = study ? [] : same.slice(1).map(e => e.name)
             const hud = ['before', 'after'].map(side => proof.revision + '-' + side + '.png')
             rows.push({ group, file, variant, aliases, crop, title: layout.title, detail: layout.detail,
                 hud: hud.every(f => fs.existsSync(path.join(out, f))) ? hud : null,
@@ -131,7 +133,7 @@ function build(batch, dest) {
 module.exports = { build }
 if (require.main === module) {
     const [, , action, checkout = root, votes] = process.argv
-    if (action === 'review') review(checkout)
+    if (action === 'review') review(checkout, null, votes === '--teague' ? 'teague' : null)
     else if (action === 'approve' && votes) review(checkout, votes)
     else throw Error('Use review [source checkout] or approve <source checkout> <votes.json>')
 }

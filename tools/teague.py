@@ -27,6 +27,7 @@ import characters as c
 import dat
 import hats
 import patchdat
+import teague_hat
 
 FACE = 'chars/minifigs/super_characters/faces/face_mrgibbs'
 HAT = hats.HATS + 'barbossa_nxg.gsc'
@@ -117,6 +118,8 @@ def hat(name):
     data = bytearray(dat.load(HAT))
     if hashlib.sha256(data).hexdigest() != '537a75681447753b5b33199f943c2f04f5eeb51c9010ee27873ec18a767d727f':
         raise ValueError('Unrecognized PC hat streams')
+    if name == 'E2':
+        return teague_hat.encode(data, wrap)
     # Lift the front edge of the brim just enough to expose the fold.
     points = np.ndarray((2552, 3), '>f4', data, 417, (20, 4))
     points[:, 1] += np.clip((-points[:, 2] - .03) * .14, 0, .009)
@@ -160,31 +163,36 @@ def study(name):
     files[apj] = c.apj_add(dat.load(apj), folder, 'FACE_TEAGUE1')
     hgo = 'chars/hgopathnames.txt'
     files[hgo] = dat.load(hgo) + b'\r\nFACE_TEAGUE1 ' + folder.encode() + b'FACE_TEAGUE1.hgo\r\n'
-    files[FACE.replace('mrgibbs', 'teague1') + '_nxg.ghg'] = face(name)
+    files[FACE.replace('mrgibbs', 'teague1') + '_nxg.ghg'] = face('E' if name == 'E2' else name)
     files[HAT.replace('barbossa', 'teague01')] = hat(name)
     return files
 
 
-def verify():
+def verify(names='CDE'):
     """Check the patch, shots, isolated profile and colour passes before assembling the review."""
     import showroom
 
     dest = OUT / 'game'
     seen = set()
-    for name in 'CDE':
+    for name in names:
         proof = json.loads((dest / f'{name}.json').read_text())
         archive = patchdat.build(study(name) | showroom.scene(['Teague_Brethren'], 0, .6, 14.4))
         if hashlib.sha256(archive).hexdigest() != proof['revision']:
             raise ValueError(f'Stale {name} revision')
         if 'separate saves:' not in (dest / f'{name}.log').read_text(errors='replace')[:256]:
             raise ValueError(f'Check {name} profile')
-        for view in ('front', 'side', 'bust'):
+        if name == 'E2':
+            if hashlib.sha256((OUT / 'leather.png').read_bytes()).hexdigest() != proof['leather']:
+                raise ValueError('Stale leather print')
+            if 'hat print teague: loaded' not in (dest / 'E2.log').read_text(errors='replace'):
+                raise ValueError('Missing leather print')
+        for view in [*proof['cameras'], *(['matte'] if name == 'E2' else [])]:
             path = dest / f'{name}-{view}.png'
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             if digest != proof['shots'][view] or digest in seen:
                 raise ValueError(f'Check {path}')
             seen.add(digest)
-            if view == 'bust':
+            if view not in ('front', 'side'):
                 continue
             trace = path.with_suffix('.txt').read_text()
             if not (re.search(r'DIP 74 .* cw=f ps=00dadaa8ef3adf16 .* s5=\w+:256x256/827611204', trace)
