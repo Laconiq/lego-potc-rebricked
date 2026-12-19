@@ -378,7 +378,13 @@ comparison had missed came from objects not merged yet, not from A. So:
 - **a placed object is drawn whole or not at all.** The clip planes cut a tree in two at the border and left crowns
   floating. A draw of a scene whose world matrix has a translation is an instance (a tree, a crate, a bush): the mod
   tests its position against the areas and draws it uncut, or skips it. Only the baked geometry (world at the origin:
-  ground, cliffs, sea) is cut by the planes. `seam whole 0` goes back to cutting everything;
+  ground, cliffs, sea) is cut by the planes. `seam whole 0` goes back to cutting everything. **Where it stands is the
+  middle of its vertices** (box of the positions it draws, read once per mesh from the buffer, through its world
+  matrix), not its translation: the posts and the low wall under the barrels of the mansion's terrace (x -22.7 to -18)
+  are modelled 18 units from their origin and have their translation on the pier (x -4.1 to 0.5, y -1.43), so they were
+  skipped and the terrace had gaps, barrels and table feet in the air. `seam why` logs both (`at` and `middle`).
+  `seam ainside <bits>` draws A's placed objects inside B's (2) or C's (4) area too, lowered with B, to compare: it does
+  not match the original;
 - B's area follows its real shore: a second, diagonal plane keeps A's wooded hill south of the mansion as the backdrop
   it is in the original. With the single straight plane the sea there is flat and empty and B's interior rooms float.
 
@@ -425,6 +431,10 @@ harbor, one elsewhere).
 What ruled out the rest, to save the next reader the same tests: the patch without the merged `tech.txt`, without the
 AI files or without the `levels.txt` change stays dry; hiding B's or C's scenes or tech scenes stays dry; leaving every
 zone uncut stays dry. Only the merged `.led` (three scenes) mattered, which pointed at the draw order.
+
+**The crocodile pond** of B's garden (y 1.4, around (-31, 4)) is drawn by its own water shader (`c0675de2`, found
+with `cache <hash>`, which stops drawing one shader); B's sea uses others. It is listed as calm water (`g_calmWater` in
+`src/fx.h`) for `Hub_A`, `Hub_B` and their nights, so that it does not roll waves onto its bank.
 
 **The three sheets must meet exactly.** Elsewhere each zone is drawn a little past its cut (`overlap`) and B is
 lowered by 0.14. For the sea both showed: a lighter band along every cut, where two sheets of transparent water were

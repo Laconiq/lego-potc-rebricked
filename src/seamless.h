@@ -120,6 +120,11 @@ static void Tick() {
 static HRESULT(STDMETHODCALLTYPE *o_CreateVB)(Dev *, UINT, DWORD, DWORD, D3DPOOL, IDirect3DVertexBuffer9 **, HANDLE *);
 static HRESULT(STDMETHODCALLTYPE *o_CreateIB)(Dev *, UINT, DWORD, D3DFORMAT, D3DPOOL, IDirect3DIndexBuffer9 **, HANDLE *);
 static std::unordered_map<void *, DWORD> usage;  // creation flags of each tagged buffer, for "seam why"
+// Middle of each mesh drawn from a buffer, in its own coordinates (key: first vertex and vertex count). A placed object
+// is judged by where its middle stands, not by its translation: some are modelled away from their origin (the posts of
+// the mansion's terrace have their translation on the pier).
+struct Center { float p[3]; bool ok; };
+static std::unordered_map<void *, std::unordered_map<unsigned long long, Center>> centers;
 // Merged harbor: Hub_A's tech .led declares B's and C's scenes too (remaster/PATCH.DAT, tools/led.py). The buffers they
 // create are tagged with the zone of the file read: the game looks a file up by the hash of its path (0x472400), which
 // gets the path.
@@ -158,6 +163,7 @@ static void Own(void *b, DWORD u = 0) {
     if (z >= 10) owner[b] = 190 + z;  // 200 + zone
     else if (z >= 0) { owner[b] = 100 + z; counts[z]++; } else owner[b] = loading;  // 100 + zone: a scene of the merged harbor
     usage[b] = u; made++;
+    centers.erase(b);  // a buffer at an address seen before: its meshes are new
 }
 static HRESULT STDMETHODCALLTYPE H_CreateVB(Dev *d, UINT n, DWORD u, DWORD f, D3DPOOL p, IDirect3DVertexBuffer9 **b, HANDLE *s) {
     HRESULT hr = o_CreateVB(d, n, u, f, p, b, s); if (SUCCEEDED(hr) && b && *b) Own(*b, u); return hr;
@@ -229,14 +235,42 @@ static float lift[3] = {0, -0.14f, 0};
 static float world[4][4]; static bool lifted;  // the world matrix of the draw in progress, before the lift
 static float overlap = 0.15f;  // how far each zone is drawn past a cut
 static bool whole = true;       // "seam whole 0": placed objects cut by the planes like the ground
+static int ainside = 0;         // "seam ainside <bits>": Hub_A's placed objects also drawn inside B's (2) and C's (4) areas
 static int inside = 0;          // "seam inside <bits>": Hub_A's ground also drawn inside B's (2) and C's (4) areas
 static int oneSea = -1;                      // "seam sea <zone>": the zone whose sea is drawn over the whole harbor (-1: each its own)
 static int hide = -1000;        // "seam hide <tag>": the draws of that buffer tag skipped (100-102 scenes, 201-202 tech scenes, 2-7 level numbers)
 static bool noclip[3];          // "seam noclip <zone> 1": that zone drawn whole, to see what its cut removes
 static float passes[6][4][4], passInv[4][4], passLift[6]; static int passPlanes[6], passCount;  // the draw in progress: clip planes of each pass
+// The middle of the vertices a draw uses (box of their positions), read once per mesh from the buffer of stream 0.
+static Center MeshCenter(Dev *d, INT base, UINT first, UINT verts) {
+    Center c{};
+    IDirect3DVertexBuffer9 *b = nullptr; UINT off, st;
+    if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return c;
+    std::lock_guard<std::mutex> g(lock);  // buffers are made on the loading thread
+    auto &mine = centers[b];
+    unsigned long long key = (unsigned long long)(unsigned)(base + (INT)first) << 32 | verts;
+    if (auto it = mine.find(key); it != mine.end()) { b->Release(); return it->second; }
+    int pos = -1; IDirect3DVertexDeclaration9 *vd = nullptr; D3DVERTEXELEMENT9 e[65]; UINT ne = 0;
+    if (SUCCEEDED(d->GetVertexDeclaration(&vd)) && vd) { vd->GetDeclaration(e, &ne); vd->Release(); }
+    for (UINT i = 0; i + 1 < ne; i++) if (e[i].Stream == 0 && e[i].Usage == D3DDECLUSAGE_POSITION && e[i].UsageIndex == 0 && e[i].Type == D3DDECLTYPE_FLOAT3) pos = e[i].Offset;
+    D3DVERTEXBUFFER_DESC q{}; b->GetDesc(&q);
+    UINT from = off + (UINT)(base + (INT)first) * st;
+    void *p = nullptr;
+    if (pos >= 0 && verts && st && !(q.Usage & D3DUSAGE_WRITEONLY) && from + (verts - 1) * st + pos + 12 <= q.Size && SUCCEEDED(b->Lock(from, verts * st, &p, D3DLOCK_READONLY))) {
+        float lo[3] = {1e30f, 1e30f, 1e30f}, hi[3] = {-1e30f, -1e30f, -1e30f};
+        for (UINT i = 0; i < verts; i++) {
+            const float *v = (const float *)((const BYTE *)p + i * st + pos);
+            for (int j = 0; j < 3; j++) lo[j] = (std::min)(lo[j], v[j]), hi[j] = (std::max)(hi[j], v[j]);
+        }
+        b->Unlock();
+        for (int j = 0; j < 3; j++) c.p[j] = (lo[j] + hi[j]) / 2;
+        c.ok = true;
+    }
+    mine[key] = c; b->Release(); return c;
+}
 // A draw of a harbor zone's scenery while two zones are drawn: how many passes it takes, each cut by Pass. 0: as it is.
 // The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
-static int Passes(Dev *d, UINT start, UINT count) {
+static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT verts) {
     passCount = 0;
     Refresh();
     if (!linked && !merged && !why) return 0;
@@ -251,7 +285,9 @@ static int Passes(Dev *d, UINT start, UINT count) {
         if (SUCCEEDED(d->GetVertexDeclaration(&vd)) && vd) { vd->GetDeclaration(e, &ne); vd->Release(); }
         for (UINT i = 0; i + 1 < ne && k < 240; i++) k += sprintf(el + k, "%d.%d ", e[i].Usage, e[i].UsageIndex);
         auto h = g_hash.find(g_cur);
-        Log("seam why vb=%p level=%d usage=%lx stride=%u at %.2f %.2f %.2f draw=%u+%u shader=%s decl=%s", (void *)b, level, usage[b], st, w[3][0], w[3][1], w[3][2], start, count, h == g_hash.end() ? "?" : Hex(h->second).c_str(), el);
+        Center c = MeshCenter(d, base, first, verts); float at[3];
+        for (int j = 0; j < 3; j++) at[j] = c.p[0] * w[0][j] + c.p[1] * w[1][j] + c.p[2] * w[2][j] + w[3][j];
+        Log("seam why vb=%p level=%d usage=%lx stride=%u at %.2f %.2f %.2f draw=%u+%u shader=%s decl=%s middle=%d %.2f %.2f %.2f verts=%d+%u", (void *)b, level, usage[b], st, w[3][0], w[3][1], w[3][2], start, count, h == g_hash.end() ? "?" : Hex(h->second).c_str(), el, c.ok, at[0], at[1], at[2], base + (INT)first, verts);
     }
 #endif
     b->Release();
@@ -277,9 +313,16 @@ static int Passes(Dev *d, UINT start, UINT count) {
         // stands: cut by a plane, a tree leaves its crown floating on the other side. Only what is modelled in place
         // (the ground, the buildings: no translation) is cut along the planes.
         if (whole && (world[3][0] != 0 || world[3][1] != 0 || world[3][2] != 0)) {
-            auto in = [&](int z) { const Area &o = areas[z]; for (int k = 0; k < o.n; k++) if (o.p[k][0] * world[3][0] + o.p[k][1] * world[3][2] + o.p[k][2] < 0) return false; return true; };
+            float at[3] = {world[3][0], world[3][1], world[3][2]};
+            Center c = MeshCenter(d, base, first, verts);
+            if (c.ok) for (int j = 0; j < 3; j++) at[j] = c.p[0] * world[0][j] + c.p[1] * world[1][j] + c.p[2] * world[2][j] + world[3][j];
+            auto in = [&](int z) { const Area &o = areas[z]; for (int k = 0; k < o.n; k++) if (o.p[k][0] * at[0] + o.p[k][1] * at[2] + o.p[k][2] < 0) return false; return true; };
             if (m) { if (!in(m)) return -1; passPlanes[0] = 0; return passCount = 1; }
-            return !in(1) && !in(2) ? 0 : -1;
+            for (int z = 1; z <= 2; z++) if (in(z)) {  // inside a neighbor: drawn only as that zone's background, at its height
+                if (!(ainside >> z & 1)) return -1;
+                passPlanes[0] = 0; passLift[0] = lift[z]; return passCount = 1;
+            }
+            return 0;
         }
         if (m) { const Area &a = areas[m]; for (int i = 0; i < a.n; i++) set(passes[0][i], a.p[i], 1), wide(passes[0][i]); passPlanes[0] = a.n; return passCount = 1; }
         const Area &a = areas[1], &c = areas[2];
@@ -371,6 +414,7 @@ static bool Command(const std::string &s) {
     if (sscanf(s.c_str(), "seam sea %d", &oneSea) == 1) return true;
     { int v; if (sscanf(s.c_str(), "seam whole %d", &v) == 1) { whole = v != 0; return true; } }
     if (sscanf(s.c_str(), "seam inside %d", &inside) == 1) return true;
+    if (sscanf(s.c_str(), "seam ainside %d", &ainside) == 1) return true;
     if (sscanf(s.c_str(), "seam overlap %f", &overlap) == 1) return true;
     { int z, v; if (sscanf(s.c_str(), "seam noclip %d %d", &z, &v) == 2 && z >= 0 && z < 3) { noclip[z] = v != 0; return true; } }
     { int z; float y; if (sscanf(s.c_str(), "seam lift %d %f", &z, &y) == 2 && z >= 0 && z <= 2) { lift[z] = y; return true; } }  // drawing only
