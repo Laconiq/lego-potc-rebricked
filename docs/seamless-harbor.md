@@ -501,6 +501,25 @@ Two traps met: `bash tools/dev.sh cmd` keeps only the last command if several co
 second between them), and an extra clip plane cut by mistake makes the water vanish (a "dry" bay): when water looks
 dry, check the passes before anything else.
 
+**A sea mesh of our own (prototype, branch `feature/own-sea`).** Replacing a sheet in the scene file means writing NU20
+geometry, which no tool here reads or writes yet. The DLL route works without touching the game's files:
+- `seam seadump` writes the next frame's water draws to `remaster/shots/sea_<level>_<n>.bin` (vertices, then indices;
+  the declaration in `remaster.log`). The big sheet of each scene is the stride-32 draw with no world translation:
+  A 624 vertices and 1146 triangles, B 112 and 175, C 530 and 908. Each runs out to a half circle 200 units away.
+- Vertex format: position float3, normal UBYTE4N (its w differs per scene: A 190, B 190, C 254), colour D3DCOLOR grey
+  127 whose alpha is the sheet's opacity (A and B 95, C 127; A fades to 0 on its southern beach, z -12 to -9), tangent
+  UBYTE4N, wave coordinates FLOAT16x4 planar in x and z. A's scale is 0.06858 per unit, B's and C's 0.07182: the wave
+  pattern did not match across the cuts.
+- `tools/seamless/ownsea.py` writes `remaster/ownsea.bin`: each sheet's triangles that touch its own zone, plus another
+  sheet's where the zone's own sheet has a hole, all with A's wave coordinates, opacity and normal w. `seam ownsea 1`
+  draws it at A's sea draw (A's shader `b685478bfc86db6a`, its textures and constants, no clip plane) and skips B's
+  and C's sheets. The sheets' own edges are kept: a regular grid over the union of the sheets could not follow
+  A's fade and the shore lines, and drew a dark band over the wet sand of the bay.
+- Result: one sheet with no hole, one wave pattern and one tint; the foam, the shallows and the bay's shore are
+  unchanged. The tint line from the pier and seen from above stays: it comes from the sea beds (A's and C's floors
+  differ in depth and texture), not from the sheet. Removing it needs one sea floor too: a bed of our own, or one
+  scene's bed under the whole harbor with the foam along C's rocks moved to it.
+
 ## AI: characters, creatures and their rooms
 
 **The game reads the text scripts.** `ai\script.txt` lists script names; for each the game looks up `<name>.sf`, then

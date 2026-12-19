@@ -139,7 +139,7 @@ namespace Canvas { static bool Draw(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UI
 namespace Wind { template<class Draw> static HRESULT Apply(Dev *, Draw); }
 static HRESULT DrawFigure(Dev *, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT);
 template<class F> static HRESULT ThinSurface(Dev *, F);
-namespace Seam { static int Passes(Dev *, UINT, UINT, INT, UINT, UINT); static void Pass(Dev *, int); static void Rebind(Dev *); static void Done(Dev *); }
+namespace Seam { static bool ownNow; template <class F> static HRESULT DrawOwn(Dev *, F); static int Passes(Dev *, UINT, UINT, INT, UINT, UINT); static void Pass(Dev *, int); static void Rebind(Dev *); static void Done(Dev *); }
 static HRESULT DrawIndexed(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n);
 static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) {
     int passes = Seam::Passes(d, s, n, b, m, v);  // seamless harbor: the scenery of each zone cut to its own ground
@@ -147,7 +147,10 @@ static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m
     if (!passes) return DrawIndexed(d, t, b, m, v, s, n);
     DWORD before; d->GetRenderState(D3DRS_CLIPPLANEENABLE, &before);
     HRESULT hr = S_OK;
-    for (int i = 0; i < passes; i++) { Seam::Pass(d, i); hr = DrawIndexed(d, t, b, m, v, s, n); }
+    for (int i = 0; i < passes; i++) {
+        Seam::Pass(d, i);
+        hr = Seam::ownNow ? Seam::DrawOwn(d, [&](UINT ov, UINT on) { return DrawIndexed(d, t, 0, 0, ov, 0, on); }) : DrawIndexed(d, t, b, m, v, s, n);
+    }
     d->SetRenderState(D3DRS_CLIPPLANEENABLE, before); Seam::Done(d); Seam::Rebind(d);
     return hr;
 }

@@ -21,6 +21,7 @@ static bool loadAsk;                       // "seam load": load B and C into the
 static DWORD extra[3];                     // scenes of B and C loaded by the mod
 static bool merged;                        // Hub_A played with B and C loaded in it, and "seam on"
 static int why;                            // "seam why": the next frame's cut draws in remaster.log
+static int seaDump;                        // "seam seadump": the next frame's sea draws to shots/sea_<level>_<n>.bin
 static bool drawn[3];                      // harbor zones drawn this frame: A, B, C
 static std::unordered_map<void *, int> owner;  // geometry buffer -> level loaded when it was created
 static std::mutex lock;
@@ -95,6 +96,7 @@ static void Refresh() {
 // Each frame, on the game's thread: the other world is drawn when it is a neighboring harbor zone, fully loaded.
 static void Tick() {
     if (why) why--;
+    if (seaDump) seaDump--;
     if (!Known()) return;
     static bool hooked;
     if (!hooked) {
@@ -265,6 +267,28 @@ static int inside = 0;          // "seam inside <bits>": Hub_A's ground also dra
 // (one bed, A's: the line goes too, but so do C's shallows and the foam on its rock), 0 neither
 static float bedY = -0.2f, bedZ = -1000; static int bedMode = 1;  // bedZ: "seam bedz <z>", A's bed only north of z
 static int oneSea = -1;                      // "seam sea <zone>": the zone whose sea is drawn over the whole harbor (-1: each its own)
+// One sea of our own (#159, prototype): remaster/ownsea.bin, written by tools/seamless/ownsea.py, is a grid over the
+// union of the three scenes' sea sheets with A's wave coordinates, tint and opacity. "seam ownsea 1" draws it in place
+// of A's sheet (A's shader, textures and constants) and skips B's and C's sheets; the sea beds stay as they are.
+static int ownSea;  // ownNow (declared in dev.h): the current draw is A's sheet, drawn as ours
+static IDirect3DVertexBuffer9 *ownVB; static IDirect3DIndexBuffer9 *ownIB; static UINT ownVerts, ownTris; static bool ownTried;
+static bool OwnLoad(Dev *d) {
+    if (ownTried) return ownVB != nullptr;
+    ownTried = true;
+    FILE *f = fopen((g_root + "ownsea.bin").c_str(), "rb"); if (!f) { Log("seam ownsea: no ownsea.bin"); return false; }
+    UINT n = 0, st = 0, ni = 0, isz = 0; std::vector<BYTE> v, ix;
+    bool ok = fread(&n, 4, 1, f) == 1 && fread(&st, 4, 1, f) == 1 && st == 32 && n && n < 65536;
+    if (ok) { v.resize(n * st); ok = fread(v.data(), st, n, f) == n && fread(&ni, 4, 1, f) == 1 && fread(&isz, 4, 1, f) == 1 && isz == 2 && ni % 3 == 0; }
+    if (ok) { ix.resize(ni * 2); ok = fread(ix.data(), 2, ni, f) == ni; }
+    fclose(f);
+    void *p;
+    if (!ok || FAILED(d->CreateVertexBuffer((UINT)v.size(), D3DUSAGE_WRITEONLY, 0, D3DPOOL_MANAGED, &ownVB, nullptr))) { Log("seam ownsea: bad file"); return false; }
+    if (FAILED(d->CreateIndexBuffer((UINT)ix.size(), D3DUSAGE_WRITEONLY, D3DFMT_INDEX16, D3DPOOL_MANAGED, &ownIB, nullptr))) { ownVB->Release(); ownVB = nullptr; return false; }
+    if (SUCCEEDED(ownVB->Lock(0, 0, &p, 0))) { memcpy(p, v.data(), v.size()); ownVB->Unlock(); }
+    if (SUCCEEDED(ownIB->Lock(0, 0, &p, 0))) { memcpy(p, ix.data(), ix.size()); ownIB->Unlock(); }
+    ownVerts = n; ownTris = ni / 3; Log("seam ownsea: %u vertices, %u triangles", ownVerts, ownTris);
+    return true;
+}
 static int hide = -1000;        // "seam hide <tag>": the draws of that buffer tag skipped (100-102 scenes, 201-202 tech scenes, 2-7 level numbers)
 static bool noclip[3];          // "seam noclip <zone> 1": that zone drawn whole, to see what its cut removes
 static float passes[6][4][4], passInv[4][4], passLift[6]; static int passPlanes[6], passCount;  // the draw in progress: clip planes of each pass
@@ -297,6 +321,26 @@ static Center MeshCenter(Dev *d, INT base, UINT first, UINT verts) {
 }
 // A draw of a harbor zone's scenery while two zones are drawn: how many passes it takes, each cut by Pass. 0: as it is.
 // The neighbor is drawn inside its area; Hub_A outside it, in convex pieces: outside plane i, inside planes 0..i-1.
+#ifndef RELEASE
+static void DumpSea(Dev *d, int level, UINT start, UINT count, INT base, UINT first, UINT verts) {
+    static int n; char name[MAX_PATH]; sprintf(name, "%sshots\\sea_%d_%d.bin", g_root.c_str(), level, n++);
+    IDirect3DVertexBuffer9 *b = nullptr; UINT off, st; IDirect3DIndexBuffer9 *ib = nullptr;
+    if (FAILED(d->GetStreamSource(0, &b, &off, &st)) || !b) return;
+    d->GetIndices(&ib);
+    IDirect3DVertexDeclaration9 *vd = nullptr; D3DVERTEXELEMENT9 e[65]; UINT ne = 0; char el[512] = ""; int k = 0;
+    if (SUCCEEDED(d->GetVertexDeclaration(&vd)) && vd) { vd->GetDeclaration(e, &ne); vd->Release(); }
+    for (UINT i = 0; i + 1 < ne && k < 480; i++) k += sprintf(el + k, "s%d o%d t%d u%d.%d ", e[i].Stream, e[i].Offset, e[i].Type, e[i].Usage, e[i].UsageIndex);
+    D3DVERTEXBUFFER_DESC q{}; b->GetDesc(&q); D3DINDEXBUFFER_DESC iq{}; if (ib) ib->GetDesc(&iq);
+    DWORD prim = 0; float w[4][4]; d->GetVertexShaderConstantF(48, w[0], 4);
+    Log("seam seadump %s level=%d stride=%u base=%d first=%u verts=%u start=%u prims=%u vbusage=%lx ibfmt=%d decl=%s world=%.2f %.2f %.2f", name, level, st, base, first, verts, start, count, q.Usage, iq.Format, el, w[3][0], w[3][1], w[3][2]);
+    FILE *f = fopen(name, "wb"); if (!f) { b->Release(); if (ib) ib->Release(); return; }
+    void *p = nullptr; UINT from = off + (UINT)(base + (INT)first) * st;
+    if (SUCCEEDED(b->Lock(from, verts * st, &p, D3DLOCK_READONLY))) { fwrite(&verts, 4, 1, f); fwrite(&st, 4, 1, f); fwrite(p, st, verts, f); b->Unlock(); }
+    UINT isz = iq.Format == D3DFMT_INDEX32 ? 4 : 2; UINT ni = count * 3;
+    if (ib && SUCCEEDED(ib->Lock(start * isz, ni * isz, &p, D3DLOCK_READONLY))) { fwrite(&ni, 4, 1, f); fwrite(&isz, 4, 1, f); fwrite(p, isz, ni, f); ib->Unlock(); }
+    fclose(f); b->Release(); if (ib) ib->Release(); (void)prim;
+}
+#endif
 static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT verts) {
     passCount = 0;
     Refresh();
@@ -332,9 +376,16 @@ static int Passes(Dev *d, UINT start, UINT count, INT base, UINT first, UINT ver
         int m = level >= 200 ? level - 200 : level - 100;
         d->GetVertexShaderConstantF(48, world[0], 4);  // world matrix rows: the translation is the last one
         if (level < 200) { auto h = g_hash.find(g_cur); sea = h != g_hash.end() && IsWater(h->second); }
+#ifndef RELEASE
+        if (sea && seaDump > 0) DumpSea(d, level, start, count, base, first, verts);
+#endif
         for (int i = 0; i < 6; i++) passLift[i] = sea ? 0 : lift[m];
         if (inRooms) { if (m != 1) return -1; passPlanes[0] = 0; return passCount = 1; }
         if (level >= 200 || (m && noclip[m])) { passPlanes[0] = 0; return passCount = 1; }
+        if (sea && ownSea && st == 32 && !world[3][0] && !world[3][1] && !world[3][2]) {  // the scenes' big sea sheets
+            if (m != 0 || !OwnLoad(d)) return -1;
+            ownNow = true; passPlanes[0] = 0; return passCount = 1;
+        }
         if (sea && oneSea >= 0) { if (m != oneSea) return -1; passPlanes[0] = 0; return passCount = 1; }  // "seam sea <zone>"
         if (!m && noclip[0]) return 0;
         // A placed object (a tree, a bush, a crate: its own world matrix) is drawn whole or not at all, by where it
@@ -432,6 +483,16 @@ static void Pass(Dev *d, int i) {
     d->SetRenderState(D3DRS_CLIPPLANEENABLE, clipGame | (((1u << passPlanes[i]) - 1) << clipFirst));
     Rebind(d);
 }
+template <class F> static HRESULT DrawOwn(Dev *d, F draw) {  // our sheet in place of the game's, same declaration
+    ownNow = false;
+    IDirect3DVertexBuffer9 *vb = nullptr; UINT off = 0, st = 0; IDirect3DIndexBuffer9 *ib = nullptr;
+    d->GetStreamSource(0, &vb, &off, &st); d->GetIndices(&ib);
+    d->SetStreamSource(0, ownVB, 0, 32); d->SetIndices(ownIB);
+    HRESULT hr = draw(ownVerts, ownTris);
+    d->SetStreamSource(0, vb, off, st); d->SetIndices(ib);
+    if (vb) vb->Release(); if (ib) ib->Release();
+    return hr;
+}
 #ifndef RELEASE
 static void Film() {
     if (filmLeft <= 0 || !g_shot.empty()) return;
@@ -463,8 +524,13 @@ static bool Command(const std::string &s) {
     if (s == "seam why") { why = 2; return true; }
     if (sscanf(s.c_str(), "seam hide %d", &hide) == 1) return true;
     if (sscanf(s.c_str(), "seam sea %d", &oneSea) == 1) return true;
+    if (sscanf(s.c_str(), "seam ownsea %d", &ownSea) == 1) {  // reads the file again
+        if (ownVB) ownVB->Release(); if (ownIB) ownIB->Release(); ownVB = nullptr; ownIB = nullptr; ownTried = false;
+        return true;
+    }
     if (sscanf(s.c_str(), "seam bed %d %f", &bedMode, &bedY) == 2) return true;
     if (sscanf(s.c_str(), "seam bedz %f", &bedZ) == 1) return true;
+    if (s == "seam seadump") { seaDump = 2; return true; }
     { int v; if (sscanf(s.c_str(), "seam whole %d", &v) == 1) { whole = v != 0; return true; } }
     if (sscanf(s.c_str(), "seam inside %d", &inside) == 1) return true;
     if (sscanf(s.c_str(), "seam ainside %d", &ainside) == 1) return true;
