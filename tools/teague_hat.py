@@ -108,7 +108,7 @@ def encode(data, wrap, trim=False):
     return bytes(data)
 
 
-def print_files(data, plate, folder):
+def print_record(data, plate, folder):
     """Match the new close LOD only. The mask keeps the print off the inner brim and locks."""
     base, count, _, _, offset, triangles, _ = LODS[-1]
     raw = np.ndarray((count, 20), 'u1', data, 417 + base * 20)
@@ -124,4 +124,8 @@ def print_files(data, plate, folder):
     (folder / 'teague.png').write_bytes(plate.read_bytes())
     params = np.r_[(np.eye(4)[:3] * 1000).ravel(), projection.ravel(), 1]
     key = f'{base} {count} {triangles} {digest:016x} teague '
-    (folder / 'index.txt').write_text(key + ' '.join(f'{v:.9g}' for v in params) + '\n')
+    return key + ' '.join(f'{v:.9g}' for v in params)
+
+
+def print_files(data, plate, folder):
+    (folder / 'index.txt').write_text(print_record(data, plate, folder) + '\n')

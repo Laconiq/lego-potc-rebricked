@@ -34,6 +34,7 @@ async function build() {
             }, svg)
             fs.writeFileSync(path.join(dest, name), Buffer.from(png, 'base64'))
         }
+        require('node:child_process').execFileSync('python', ['-B', 'tools/teague_art.py'], { cwd: root, stdio: 'inherit' })
         require('./portraits.cjs').build(path.join(source, model), dest)
     } finally {
         await browser.close()

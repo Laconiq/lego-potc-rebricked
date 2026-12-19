@@ -153,5 +153,18 @@
       "assets/hats/redcoat.png": "089a443169c9f85289fb43e2b106d2b0f644898d430d90769673961f25634174"
     },
     "png": "126d549d8e5c640de09cf6efa9f4462c11f2b0d453ddf40df372cb4e2b7be105"
+  },
+  "portraits-teague_brethren.png": {
+    "revision": "263b791358e922f3c5945ce2fd36c5c12253ff2dd6b0725be452137dfdccac86",
+    "base": "f06db4c53b51aae24157dc1c219979e2928990efcfcc501a238066785badbd48",
+    "inputs": {
+      "tools/teague.py": "0e1c7caafeb9ccaae45b9fec9afaede65238ba2195fd8ec3129c60842d92d116",
+      "tools/teague_hat.py": "34f2325496abceb65756135977db16a83691058aa1b016d1963ad9c423c28017",
+      "tools/teague.cjs": "0770549a41716cc62225fcb14f3df8b9bfc92bb0b51652b49512120d022dc2b2",
+      "tools/teague_costume.cjs": "f3d919b722cba31bdf5ea3fc1441fc046506e8ca443d81d2c3fb187e12d9334b",
+      "tools/teague_portrait.cjs": "96516cbd4be16ccb7dada67ac5407fc700c34e184b0ed0f68aada92b4ce05d91",
+      "tools/teague_art.py": "40e42b6072017bbe93c6ccdfa76ee5fcce8dcc0e9df0fa3ce1d3e0e973daa8bc"
+    },
+    "png": "00d750aa5cc59afd82f30f9e6248f21fd5a6d1eaac646a3e21cd99b823817b41"
   }
 }

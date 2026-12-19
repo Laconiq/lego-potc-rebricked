@@ -47,10 +47,11 @@ function project(base, ink, [file, left, top, width, height, degrees, light], [d
     if (!count) throw Error('Empty print on portrait: ' + file)
 }
 
-function render(batch, name, layout) {
+function render(batch, name, layout, approved) {
     const { PNG } = require(require.resolve('pngjs', { paths: [path.join(root, 'build/portraits')] }))
     const file = 'portraits-' + name + '.png'
-    const original = fs.readFileSync(layout.baseline ? path.join(root, layout.baseline) : path.join(batch, file))
+    // A standalone drawing replaces the whole icon. Its old comparison shot stays in the lab.
+    const original = approved && layout.cutout ? null : fs.readFileSync(layout.baseline ? path.join(root, layout.baseline) : path.join(batch, file))
     const image = PNG.sync.read(layout.cutout ? fs.readFileSync(path.join(root, layout.cutout)) : original)
     if (image.width !== 512 || image.height !== 512) throw Error('Unexpected size: ' + file)
     const inputs = {}
@@ -62,7 +63,7 @@ function render(batch, name, layout) {
     }
     for (const source of layout.sources || []) inputs[source] = sha(fs.readFileSync(path.join(root, source)))
     const result = PNG.sync.write(image)
-    const proof = { base: sha(original), inputs, png: sha(result) }
+    const proof = { base: original ? sha(original) : approved.base, inputs, png: sha(result) }
     const revision = digest([file, layout.plates, offset, proof])
     return { file, original, result, proof: { revision, ...proof } }
 }
@@ -123,7 +124,7 @@ function build(batch, dest) {
         const name = file.slice(10, -4)
         const layout = Object.values(layouts).find(l => Object.hasOwn(l.variants, name))
         if (!layout) throw Error('Missing portrait layout for ' + file)
-        const rendered = render(batch, name, layout)
+        const rendered = render(batch, name, layout, expected)
         if (rendered.file !== file || rendered.proof.revision !== expected.revision)
             throw Error('Review changed portrait before packing: ' + file)
         fs.writeFileSync(path.join(dest, file), rendered.result)
@@ -134,6 +135,6 @@ module.exports = { build }
 if (require.main === module) {
     const [, , action, checkout = root, votes] = process.argv
     if (action === 'review') review(checkout, null, votes === '--teague' ? 'teague' : null)
-    else if (action === 'approve' && votes) review(checkout, votes)
+    else if (action === 'approve' && votes) review(checkout, votes, process.argv[5] === '--teague' ? 'teague' : null)
     else throw Error('Use review [source checkout] or approve <source checkout> <votes.json>')
 }

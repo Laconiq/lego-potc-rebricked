@@ -92,7 +92,8 @@ wide screens. Left of the white line, the original game; right, the same moment 
 - **Photo mode** from the pause menu: frozen world down to the sea and clouds, no HUD, free camera, color filters, background blur and
   full-resolution pictures.
 - **One slot per character** in the selection grid, with LB / RB to pick the outfit.
-- **23 new characters** to buy in the port, among them the cursed crew, the prologue's children and Captain Teague.
+- **23 new characters** to buy in the port, among them the cursed crew, the prologue's children and Captain Teague
+  with his feathered tricorne, tied grey beard and embroidered coat.
 - **Comfort**: skip any cutscene, even the first time; skip the startup logos; a camera that can stay still; a copy of the
   save at each launch; DualSense light bar in the player's color.
 - **Settings in the game's own menu**, in its 13 languages.
@@ -200,6 +201,9 @@ if loading fails, the game keeps the originals. The log `remaster/remaster.log` 
 ### Animal, prop and minifigure prints
 
 On the build machine, install Node.js, Edge and Playwright (`npm install --prefix build --no-save playwright`).
+For Captain Teague's model, native icon and HD pack, install
+`npm install --prefix build/teague --no-save @napi-rs/canvas@1.2.1` before the roster or pack checks.
+The native texture encoder uses Pillow, NumPy and OpenCV. The HD portrait build also uses Real-ESRGAN.
 For portrait prints, install `npm install --prefix build/portraits --no-save pngjs@7.0.0`.
 The prop renderer also applies the [approved portrait layouts](.claude/skills/portrait-sync/SKILL.md)
 to the HD batch. The pack checks the source plates and output hashes. Keep local proposals in `captures/portraits/`.
@@ -208,7 +212,7 @@ Refresh an existing batch with `python -B tools/ui_hd.py --missing`. The prop re
 For a custom batch, pass the model name to `node tools/prop_art.cjs <model>` and `--model <model>` to both pack scripts.
 
 `tools/animals.py` projects 32 animal designs and five prop prints onto full-detail PC models. It also runs
-`tools/hats.py` for the eight designs in `assets/hats/` and the [47 object prints and seagull print](docs/print-lab.md)
+`tools/hats.py` for the eight designs in `assets/hats/`, Teague’s tricorne and the [47 object prints and seagull print](docs/print-lab.md)
 in `assets/print-lab/approved/`. Use NumPy, Pillow and the original archives available to `tools/dat.py`.
 Ship both `build/ui/animals/` and `build/ui/hats/` with their indexes, depth maps and the three seagull
 `.uv` files. These keep the print aligned as the game interpolates between poses at each detail level.

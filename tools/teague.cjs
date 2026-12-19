@@ -1,7 +1,8 @@
 // Local face studies. Rasterize the beard UV at 4x before encoding the PC alpha mask.
 const { createCanvas, Path2D, loadImage } = require('../build/teague/node_modules/@napi-rs/canvas')
 const fs = require('node:fs')
-fs.mkdirSync('captures/teague', { recursive: true })
+const art = process.env.TEAGUE_ART || 'captures/teague'
+fs.mkdirSync(art, { recursive: true })
 if (process.argv.includes('--board')) {
   board().catch(error => { console.error(error); process.exitCode = 1 })
 } else if (process.argv.includes('--portrait')) {
@@ -85,7 +86,7 @@ function leather() {
       c.stroke()
     }
   }
-  fs.writeFileSync('captures/teague/leather.png', canvas.toBuffer('image/png'))
+  fs.writeFileSync(art + '/leather.png', canvas.toBuffer('image/png'))
   // Match the projected quill ridges on the three moulded plumes.
   for (const [dx, dy, bend, width] of [[97,59,-4,11],[88,17,7,9],[69,-25,9,8]]) {
     c.save()
@@ -110,7 +111,7 @@ function leather() {
     c.stroke()
     c.restore()
   }
-  fs.writeFileSync('captures/teague/plumes.png', canvas.toBuffer('image/png'))
+  fs.writeFileSync(art + '/plumes.png', canvas.toBuffer('image/png'))
 }
 
 function draw(name) {
@@ -151,7 +152,7 @@ function draw(name) {
   fill(smoke, 'M112 198 Q128 194 144 198 L139 217 L143 226 L128 249 L113 226 L117 217 Z')
   fill(ash, 'M117 200 L139 200 L126 210 Z M122 222 L136 222 L129 238 Z')
   fill('#dda748', 'M118 211 L138 211 L137 219 L119 219 Z')
-  fs.writeFileSync('captures/teague/' + name + '.png', canvas.toBuffer('image/png'))
+  fs.writeFileSync(art + '/' + name + '.png', canvas.toBuffer('image/png'))
 }
 
 async function board() {

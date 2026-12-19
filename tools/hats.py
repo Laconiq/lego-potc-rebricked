@@ -78,6 +78,9 @@ def build(dest, depth_buffer):
         records.append(f"{key} {name} " + " ".join(f"{x:.9g}" for x in params))
         Image.fromarray(depth).save(folder / (name + "-depth.png"))
         shutil.copyfile(art, folder / art.name)
+    import teague
+    import teague_art
+    records.append(teague.teague_hat.print_record(teague.hat('E3'), teague_art.render() / 'plumes.png', folder))
     records.extend(approved_prints(folder))
     (folder / "index.txt").write_text("\n".join(records) + "\n", encoding="ascii")
     print(f"{len(records)} prints in {folder}")

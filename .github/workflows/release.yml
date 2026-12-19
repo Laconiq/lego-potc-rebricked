@@ -38,6 +38,9 @@ jobs:
           python -B tools/media.py check
           echo "version=$(python -B tools/release_notes.py build/notes.md)" >> "$GITHUB_OUTPUT"
 
+      - name: Install the canvas renderer for the character patch
+        run: npm install --prefix build/teague --no-save @napi-rs/canvas@1.2.1
+
       - name: Packages
         run: python -B tools/package.py --ui "$REBRICKED_UI" --verify
 

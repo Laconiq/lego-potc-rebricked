@@ -15,8 +15,8 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **Tortuga’s walls** in the HD pack show ochre paint beneath flaking whitewash. Near the ground, crumbling
   plaster reveals damp stones with moss in the joints.
 - **Cobblestones** in the harbor and Port Royal show worn edges, stone chips and moss in the joints with the HD pack.
-- **19 HD portraits** in the HUD and character menus now show the stitches on Jack's hat, Barbossa's buckle,
-  Blackbeard's braid rings and hat trim, Davy Jones's shells and the soldiers' cockades.
+- **20 HD portraits** in the HUD and character menus now show the stitches on Jack's hat, Barbossa's buckle,
+  Blackbeard's braid rings and hat trim, Davy Jones's shells, the soldiers' cockades and Captain Teague's feathered tricorne.
 - **The Black Pearl’s hull** in the HD pack shows the grain of tarred oak, with salt marks along the worn edges.
 - **The Interceptor** in the HD pack has worn deck planks with iron nails at the joints. On the mast, long
   strands of lighter wood curve around knots between the coils of rope.
@@ -42,9 +42,10 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 - **23 new characters to buy in the port**, walking there with the others once their level is completed: the cursed
   crew of the Black Pearl and Barbossa, Pintel and Ragetti in dresses, young Will, Elizabeth, Weatherby and Lieutenant
   Norrington from the prologue, Elizabeth's gold gown, Mr. Gibbs as a sailor, Jack as a skeleton, Scarlett, Giselle,
-  King Ferdinand and Captain Teague, Jack's father, who fights with his guitar (his face is a stand-in for now). Each is
-  named in every language of the game, and a save that finished their levels before gets them on sale too. They count
-  in the completion: a save at 100% shows 95.6% until all of them are bought, and never more than 100%.
+  King Ferdinand and Captain Teague, Jack's father, who fights with his guitar. Teague wears a blue bandana, a tied
+  grey beard and an embroidered red coat. All 23 have names in every game language and go on sale in saves
+  that already finished their levels. They count towards completion. A finished save shows 95.6% until you
+  buy the new characters and can reach 100% again.
 
 ### Comfort
 

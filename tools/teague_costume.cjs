@@ -1,4 +1,4 @@
-// Private E3 print plates in the original 256-unit torso, hip and leg UV layouts.
+// E3 print plates in the original 256-unit torso, hip and leg UV layouts.
 const { createCanvas, Path2D } = require('../build/teague/node_modules/@napi-rs/canvas')
 const fs = require('node:fs')
 const ink = '#22161c', red = '#912131', velvet = '#5c1827', gold = '#c19150', light = '#ffdb88'
@@ -12,7 +12,7 @@ function begin(color, h=256) {
   rect(0,0,256,h,color)
 }
 function save(name) {
-  fs.writeFileSync('captures/teague/'+name+'.png', sheet.toBuffer('image/png'))
+  fs.writeFileSync((process.env.TEAGUE_ART || 'captures/teague')+'/'+name+'.png', sheet.toBuffer('image/png'))
 }
 function draw(d, fill, edge=ink, w=4) {
   const p = new Path2D(d)

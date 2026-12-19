@@ -59,7 +59,7 @@ NEW_DEFS = [
 # Strings swapped in a definition's .cd (chars/animprojects.pac), with cd_replace.
 FACES = 'Chars\\MiniFigs\\Super_Characters\\Faces\\'
 CD_EDITS = {
-    # A stand-in until his own face (Mr. Gibbs's grey sideburns): the game left Barbossa's.
+    # Use Gibbs's expression clips as the base for Teague's separate face mesh.
     'MiniFigs\\Teague\\Teague_Brethren.cd': [(FACES + 'FACE_HECTORBARBOSSA', FACES + 'FACE_MRGIBBS')],
 }
 
@@ -172,7 +172,7 @@ def names(csv):
     return {k: v for k, v in out.items() if k not in rows}
 
 
-def build_files():
+def build_files(*, study=False):
     """{archive path: content} of every file this replaces."""
     files = {}
     roster = dat.load('chars/collection.txt')
@@ -201,12 +201,19 @@ def build_files():
     for path, (like, new) in NEW_SHEETS.items():
         if root + path in sheets: raise ValueError(f'{path} exists already')
         text, extra = sheets[root + like]; sheets = insert_sorted(sheets, root + path, (label(text, new), extra))
+    # Keep the original stand-in available to the print lab for comparisons.
+    if not study:
+        import teague_art
+        art = teague_art.render()
     apj = dat.load('chars/pirates_minifig.apj')
     icons, icons_head = fpk_read(dat.load('icons_tex.pak'))
     for name, folder, sheet, icon in NEW_DEFS:
         apj = apj_add(apj, f'MiniFigs\\{folder}\\', name)
         sheets = insert_sorted(sheets, f'{root}{folder}\\{name}.txt', (dat.load(sheet), sheets[root + 'Scarlett\\Scarlett.txt'][1]))
-        icons = insert_sorted(icons, f'stuff\\icons\\{name}_NXG.tex', icons[f'stuff\\icons\\{icon}_NXG.tex'], key=str.upper)
+        image, extra = icons[f'stuff\\icons\\{icon}_NXG.tex']
+        if name == 'Teague_Brethren' and not study:
+            image = (art / 'lineup/portrait.dds').read_bytes()
+        icons = insert_sorted(icons, f'stuff\\icons\\{name}_NXG.tex', (image, extra), key=str.upper)
     files['chars/pirates_minifig.apj'] = apj
     projects, projects_head = fpk_read(dat.load('chars/animprojects.pac'))
     for path, edits in CD_EDITS.items():
@@ -216,6 +223,9 @@ def build_files():
     files['chars/animprojects.pac'] = fpk_write(projects, projects_head, 4, 2)
     files['icons_tex.pak'] = fpk_write(icons, icons_head, 4, 2)
     files['chars/charstxt.fpk'] = fpk_write(sheets, head, 1, 2)
+    if not study:
+        import teague
+        teague.apply_model(files, 'E3', art)
     return files
 
 

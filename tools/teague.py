@@ -1,4 +1,4 @@
-"""Port Royal actor studies only. Never imported by the pack builder.
+"""Teague model builder and earlier Port Royal comparison studies.
 
 In a new linked worktree without build/ui, from the repository root:
     python tools/guard.py cmd.exe /c build.bat
@@ -10,8 +10,9 @@ In a new linked worktree without build/ui, from the repository root:
 The last command checks the captured revisions and writes captures/teague/comparison.png.
 Only pass changed letters to print_game.py on subsequent runs.
 """
-import guard
-guard.limit()
+if __name__ == '__main__':
+    import guard
+    guard.limit()
 
 import hashlib
 import io
@@ -34,7 +35,7 @@ HAT = hats.HATS + 'barbossa_nxg.gsc'
 OUT = hats.ART.parents[1] / 'captures/teague'
 
 
-def face(name):
+def face(name, art):
     data = bytearray(dat.load(FACE + '_nxg.ghg'))
     if hashlib.sha256(data).hexdigest() != 'e229abe5a8ca4563aeb5a523d2d10918e625fa8c4103c31f24d32d7a538d0b07':
         raise ValueError('Unrecognized PC face streams')
@@ -47,7 +48,7 @@ def face(name):
         uv[top, 1] = 56.8 / 256
         pos[:, 2] -= .0009
     offset = data.rindex(b'DDS ') + 128
-    plate = Image.open(OUT / (name + '.png')).convert('RGBA')
+    plate = Image.open(art / (name + '.png')).convert('RGBA')
     for level in range(9):
         size = 256 >> level
         buf = io.BytesIO()
@@ -114,7 +115,6 @@ def wrap(name, low):
 
 
 def hat(name):
-    animals.paths['teague'] = HAT
     data = bytearray(dat.load(HAT))
     if hashlib.sha256(data).hexdigest() != '537a75681447753b5b33199f943c2f04f5eeb51c9010ee27873ec18a767d727f':
         raise ValueError('Unrecognized PC hat streams')
@@ -122,6 +122,7 @@ def hat(name):
         return teague_hat.encode(data, teague_hat.plumes)
     if name == 'E2':
         return teague_hat.encode(data, wrap)
+    animals.paths['teague'] = HAT
     # Lift the front edge of the brim just enough to expose the fold.
     points = np.ndarray((2552, 3), '>f4', data, 417, (20, 4))
     points[:, 1] += np.clip((-points[:, 2] - .03) * .14, 0, .009)
@@ -143,7 +144,7 @@ def hat(name):
     return bytes(data)
 
 
-def dress(cd, files):
+def dress(cd, files, art):
     # In the draft the back points at solid dark red, shared with the sleeves.
     root = 'MiniFigs\\Super_Characters\\'
     red = (root + 'LEGO_Colours\\LEGO_DARKRED').encode()
@@ -155,7 +156,7 @@ def dress(cd, files):
     for slot in ('Body/BODY_TEAGUE_FRONT', 'Body/BODY_TEAGUE_BACK', 'Hips/HIPS_TEAGUE', 'Leg/LEG_TEAGUE'):
         path = 'chars/minifigs/super_characters/' + slot.lower() + '_nxg.tex'
         data = bytearray(dat.load(path.replace('_back_', '_front_')))
-        plate = Image.open(OUT / (slot.split('/')[1].lower() + '.png')).convert('RGB')
+        plate = Image.open(art / (slot.split('/')[1].lower() + '.png')).convert('RGB')
         width, height = Image.open(io.BytesIO(data)).size
         offset = 128
         while width or height:
@@ -204,7 +205,10 @@ def dress(cd, files):
 
 
 def study(name):
-    files = c.build_files()
+    return apply_model(c.build_files(study=True), name, OUT)
+
+
+def apply_model(files, name, art):
     if name == 'C':
         return files
     # Give the actor a separate face record, preserving Gibbs's expression clips.
@@ -215,7 +219,7 @@ def study(name):
     cd = c.cd_replace(cd, c.FACES + 'FACE_MRGIBBS', c.FACES + 'FACE_TEAGUE1')
     hp = 'Chars\\MiniFigs\\Super_Characters\\Hat\\HAT_'
     if name in ('E3', 'swap'):
-        cd = dress(cd, files)
+        cd = dress(cd, files, art)
     if name == 'swap':
         cd = cd.replace(b'Hat_Barbossa', b'Hat_BlueCoat', 1)
     target = 'BLUECOAT' if name == 'swap' else 'TEAGUE01'
@@ -230,7 +234,7 @@ def study(name):
     files[apj] = c.apj_add(dat.load(apj), folder, 'FACE_TEAGUE1')
     hgo = 'chars/hgopathnames.txt'
     files[hgo] = dat.load(hgo) + b'\r\nFACE_TEAGUE1 ' + folder.encode() + b'FACE_TEAGUE1.hgo\r\n'
-    files[FACE.replace('mrgibbs', 'teague1') + '_nxg.ghg'] = face('E' if name in ('E2', 'E3', 'swap') else name)
+    files[FACE.replace('mrgibbs', 'teague1') + '_nxg.ghg'] = face('E' if name in ('E2', 'E3', 'swap') else name, art)
     files[HAT.replace('barbossa', 'teague01')] = hat(name)
     return files
 

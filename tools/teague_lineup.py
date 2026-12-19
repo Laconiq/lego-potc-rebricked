@@ -19,7 +19,7 @@ import subprocess
 import sys
 import time
 
-import numpy as np
+import teague_art
 from PIL import Image
 import teague_port as port
 from teague_port import game, dat, teague, s, patchdat, ui_hd, portrait_check
@@ -32,28 +32,9 @@ HERO = 'Teague_Brethren'
 
 
 def paint():
-    """Pass the new icon through the same 128 px DXT5 and HD stages as Jack and Gibbs."""
-    subprocess.run(['node', 'tools/teague_portrait.cjs'], check=True)
-    with Image.open(OUT / 'master.png') as art:
-        pixels = np.array(art.convert('RGBA').resize((128, 128), Image.Resampling.BOX))
-        # Fill the transparent RGB before block compression to avoid a dark rim.
-        # At very low alpha, unpremultiplication can turn a brown glint pure red.
-        ui_hd.extend_color(pixels[:, :, :3], pixels[:, :, 3] < 16)
-        native = Image.fromarray(pixels)
-        native.save(OUT / 'portrait.dds', 'DDS', pixel_format='DXT5')
-    ui_hd.OUT = port.CATALOG
-    with Image.open(OUT / 'portrait.dds') as image:
-        image.save(ui_hd.OUT / 'original' / port.ICON)
-    entry = dict(file=port.ICON, name='teague_brethren', group='Portraits', format='DXT5',
-                 source='stuff/icons/teague_brethren_nxg.tex', w=128, h=128, empty=False)
-    ui_hd.upscale([entry], ui_hd.MODEL, 0)
-    # Keep the original hard silhouette around the brim and individual quills.
-    with Image.open(ui_hd.OUT / ui_hd.MODEL / port.ICON) as hd, Image.open(OUT / 'master.png') as art:
-        # Recover fine print colours softened by DXT on the grey moustache and eye highlights.
-        detail = art.convert('RGBA').resize(hd.size, Image.Resampling.BOX)
-        hd = Image.blend(hd, detail, .30)
-        hd.putalpha(detail.getchannel('A'))
-        hd.save(OUT / 'portrait.png')
+    teague_art.paint()
+    for name in ('portrait.png', 'master.png', 'portrait.dds'):
+        shutil.copyfile(teague_art.OUT / name, OUT / name)
 
 
 def references():

@@ -1,0 +1,3 @@
+# Portrait proofs hash the source bytes across build machines.
+tools/teague*.py text eol=lf
+tools/teague*.cjs text eol=lf

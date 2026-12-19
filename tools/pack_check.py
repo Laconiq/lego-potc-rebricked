@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # index.txt: distinct textures per file name prefix (tools/ui_hd.py, then tools/ui_pack.py).
 INDEX = {
     'compass': 130, 'controls': 6, 'fonts': 2, 'hud': 25, 'logos': 9, 'loading': 18, 'menus': 13,
-    'minifigs': 541, 'particles': 35, 'portraits': 211, 'progress': 17, 'props': 6, 'skies': 61, 'studs': 96,
+    'minifigs': 541, 'particles': 35, 'portraits': 212, 'progress': 17, 'props': 6, 'skies': 61, 'studs': 96,
 }
 # Side indexes written by their own generators, in lines.
 SIDES = {'scenery.txt': 183, 'foliage.txt': 35, 'sails.txt': 22, 'costumes/index.txt': 83}
@@ -87,7 +87,7 @@ def check(ui):
         listed.update(f'animals/{name}{suffix}.png' for name in prints for suffix in ('', '-depth'))
         listed.add('hats/index.txt')
         hats = entries(ui / 'hats/index.txt', {30})
-        expected = {'sparrow', 'barbossa', 'blackbeard', 'davyjones', 'braids', 'redcoat', 'blade', 'hilt'}
+        expected = {'teague', 'sparrow', 'barbossa', 'blackbeard', 'davyjones', 'braids', 'redcoat', 'blade', 'hilt'}
         approved = json.loads((ROOT / 'assets/print-lab/approved.json').read_bytes())
         if len(approved) != 48 or 'seagull' not in approved or set(approved) & (expected | prints):
             errors.append('expected 47 distinct approved rigid object prints and the seagull')

@@ -5,16 +5,11 @@
     "reference": ["teague/game/E3-icon.png", 0.535, 0.5, 0.55],
     "baseline": "captures/teague/E3-cutout.png",
     "study": "hector_barbossa",
-    "cutout": "captures/teague/lineup/portrait.png",
+    "cutout": "build/teague/art/lineup/portrait.png",
     "plates": [],
     "sources": [
       "tools/teague.py", "tools/teague_hat.py", "tools/teague.cjs", "tools/teague_costume.cjs",
-      "captures/teague/body_teague_front.png", "captures/teague/body_teague_back.png",
-      "captures/teague/hips_teague.png", "captures/teague/leg_teague.png",
-      "captures/teague/game/E3-icon.png", "captures/teague/game/E3-matte.png",
-      "captures/teague/plumes.png", "captures/teague/E.png", "captures/teague/E3-cutout.png",
-      "tools/teague_portrait.cjs", "tools/teague_lineup.py",
-      "captures/teague/lineup/portrait.png", "captures/teague/lineup/portrait.dds"
+      "tools/teague_portrait.cjs", "tools/teague_art.py"
     ],
     "variants": { "teague_brethren": "Brethren Court" }
   },

@@ -8,6 +8,7 @@ import shutil
 from PIL import Image
 
 import minifigs
+import teague_art
 from portrait_check import check_portraits
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,6 +67,7 @@ PRINTS = {
 
 def build(model, dest, language='auto'):
     entries = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
+    entries.append(teague_art.entry())
     portraits = check_portraits(SOURCE / model / 'prints', SOURCE / model)
     if not PRINTS.issubset(entry['file'] for entry in entries):
         raise ValueError('Refresh the batch with python -B tools/ui_hd.py --missing')

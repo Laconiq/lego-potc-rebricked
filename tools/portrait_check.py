@@ -38,7 +38,7 @@ def check_portraits(folder, batch=None, manifest=None):
         layout = targets[file]
         offset = layout.get('offsets', {}).get(file[10:-4], [0, 0])
         inputs = {path: sha(ROOT / path) for path in sources(layout)}
-        if batch:
+        if batch and not layout.get("cutout"):
             base = sha(batch / file)
         elif manifest:
             base = sha(folder / ('before-' + file))

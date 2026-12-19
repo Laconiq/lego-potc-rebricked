@@ -17,6 +17,20 @@ List the definitions with `python tools/characters.py list [<regex>]` while the 
 definition name, shown name, folder): about a hundred minifigs are in the list and not in `chars/collection.txt`. Look at each one in
 game before choosing it: some are unfinished (test slots, `Skeleton_Setup*`, two definitions with no sheet).
 
+## Captain Teague
+
+Install `npm install --prefix build/teague --no-save @napi-rs/canvas@1.2.1` before building the roster.
+The base patch draws Teague's plates and native DXT5 icon in `build/teague/art/` with `tools/teague_art.py`.
+`tools/teague.py` gives him a separate face with Gibbs's expression clips, a feathered hat, an independent
+hair attachment and four outfit textures. The normal build needs no lab shots. `study=True` retains the old
+stand-in for the Port Royal comparisons only.
+
+The HD pack adds the projected leather print and the temporary E4 portrait approved in #162. Rebuild with
+`node tools/prop_art.cjs`, `python tools/animals.py` and `python tools/ui_pack.py` after preparing the batch
+as described in the README. For the dedicated gallery and the private hub comparisons, see
+`tools/teague_lineup.py`. Use the same `--teague` option after the vote file when approving that gallery.
+The shared portrait capture tool is tracked in #164.
+
 ## Completion
 
 Every character the game sells counts in the completion: one point of `points.total` per roster line with

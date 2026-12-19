@@ -117,6 +117,12 @@ def dds_cases(out, supplement, lines):
 
 def fixtures():
     catalog = json.loads((SOURCE / 'manifest.json').read_text(encoding='utf-8'))
+    import teague_art
+    import characters
+    catalog.append(teague_art.entry())
+    icons = characters.fpk_read(characters.build_files()['icons_tex.pak'])[0]
+    native = icons[r'stuff\icons\Teague_Brethren_NXG.tex'][0]
+    assert native != icons[r'stuff\icons\Hector_Brethren_NXG.tex'][0]
     by_name = {item['file']: item for item in catalog}
     lines = (ROOT / 'build/ui/index.txt').read_text().splitlines()
     assert len(lines) == len({e['sha256'] for e in catalog if not e['empty']}) > 0
@@ -124,7 +130,7 @@ def fixtures():
         for line in lines:
             w, h, fmt, sha, file = line.split()
             entry = by_name[file]
-            data = source_data(entry['source'])
+            data = native if file == teague_art.ICON else source_data(entry['source'])
             start = entry['offset'] + 128
             size = int(w)*int(h) // (2 if fmt == 'DXT1' else 1)
             blocks = data[start:start+size]

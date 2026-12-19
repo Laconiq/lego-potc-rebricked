@@ -1,8 +1,8 @@
 // Neutral PC icon, authored in 512 px portrait space. The native DDS and the
-// HD pack are made from the same artwork by teague_lineup.py.
+// HD pack are made from the same artwork by teague_art.py.
 const { createCanvas, Path2D, loadImage } = require('../build/teague/node_modules/@napi-rs/canvas')
 const fs = require('node:fs')
-const root = 'captures/teague/'
+const root = (process.env.TEAGUE_ART || 'captures/teague') + '/'
 const page = createCanvas(1024, 1024)
 const c = page.getContext('2d')
 c.scale(2, 2)
