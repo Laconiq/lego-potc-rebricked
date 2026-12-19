@@ -166,6 +166,8 @@ def main():
     harbor, roster = seamless_patch.build_files(), characters.build_files()
     if harbor.keys() & roster.keys():
         fail(f'both PATCH.DAT parts replace {sorted(harbor.keys() & roster.keys())}')
+    if errors := characters.problems(roster):  # an added character that does not count in the completion
+        fail('\n'.join(errors))
     (BUILD / 'PATCH.DAT').write_bytes(patchdat.build(harbor | roster))
 
     out = BUILD / 'package' / v

@@ -2,6 +2,7 @@
 
     python tools/characters.py <out PATCH.DAT>      these files alone, for a test (tools/package.py merges them)
     python tools/characters.py list [<regex>]       every definition of the running game: number, name, shown name, folder
+    python tools/characters.py check                 what tools/check.py runs ("roster"): see problems()
 
 The game holds about a hundred minifig definitions it never sells: cursed crew, disguises, the prologue's children,
 Scarlett, Giselle... (docs/characters.md). This makes the ones in ROSTER buyable like any character, through the
@@ -11,6 +12,7 @@ files of remaster/PATCH.DAT, which tools/package.py merges with the seamless har
 - chars/charstxt.fpk: sheets for the two definitions that have none, and their own name for the sheets that share one.
 The selection grid puts each one behind its character's slot (src/outfits.h, kGroups): an outfit is still bought on its own.
 """
+import pathlib
 import re
 import struct
 import sys
@@ -180,6 +182,7 @@ def build_files():
 
     hub = dat.load('levels/hub/hubsets.scp')
     for set_name in dict.fromkeys(x for *_, x in ROSTER):
+        if b'#CreateSet=#%s ' % set_name.encode() not in hub: continue  # problems() reports it
         start = hub.index(b'#CreateSet=#%s ' % set_name.encode()); end = hub.index(b'AddToModule #EndCreateSet', start)
         add = b''.join(b'AddToModule #AddCharacterSet="%s"\r\n' % n.encode() for n, *_, x in ROSTER if x == set_name)
         hub = hub[:end] + add + hub[end:]
@@ -216,6 +219,72 @@ def build_files():
     return files
 
 
+# Completion (docs/memory/README.md, "Completion counts them by itself"): at startup the game adds one point to
+# points.total per roster line sold in the shop (buy_in_shop), and the recount one per such character owned. 497 points
+# in the original game, 43 of them characters. Adding a sold line moves the total: EXPECTED_TOTAL says where it must be.
+ORIGINAL_TOTAL, ORIGINAL_SOLD = 497, 43
+EXPECTED_TOTAL = 520
+
+
+def sold(collection):
+    """Names of the roster lines that count in the completion: sold in the shop, not reserved to a cheat code."""
+    found = []
+    for line in collection.decode('latin1').splitlines():
+        m = re.match(r'\s*collect\s+"([^"]+)"(.*)', line)
+        if m and re.search(r'\bbuy_in_shop\s+\d+', m.group(2)) and 'cheat_code_only' not in m.group(2): found.append(m.group(1))
+    return found
+
+
+def problems(files=None):
+    """Everything a character added to the roster needs to count in the completion and be buyable: an empty list when
+    all is right. Run by tools/check.py (roster) and tools/package.py (so a release cannot ship without it)."""
+    errors = []
+    files = files or build_files()
+    original = dat.load('chars/collection.txt')
+    roster, wanted = files['chars/collection.txt'], 'see docs/characters.md, "Completion"'
+    if len(sold(original)) != ORIGINAL_SOLD:
+        errors.append(f'the original game sells {len(sold(original))} characters, not {ORIGINAL_SOLD}: another game version? '
+                      'Measure points.total again in game (tools/re/live.py points.total) and update ORIGINAL_TOTAL / ORIGINAL_SOLD')
+    lines = {m.group(1).lower(): m.group(2) for m in re.finditer(r'(?m)^\s*collect\s+"([^"]+)"(.*)$', roster.decode('latin1'))}
+    added = [n for n in lines if n not in {m.lower() for m in re.findall(r'collect\s+"([^"]+)"', original.decode('latin1'))}]
+    in_roster = {n.lower() for n, *_ in ROSTER}
+    for n in added:
+        if n not in in_roster: errors.append(f'{n}: a roster line the mod adds outside ROSTER; add it to ROSTER in tools/characters.py')
+    areas = {a.lower() for a in re.findall(r'(?m)^\s*file\s+"([^"]+)"', dat.load('levels/areas.txt').decode('latin1'))}
+    for n, area, price, _ in ROSTER:
+        line = lines.get(n.lower(), '')
+        if area.lower() not in areas: errors.append(f'{n}: unknown area "{area}", never completed so never on sale; use a file name of levels/areas.txt')
+        if not re.search(r'\bbuy_in_shop\s+[1-9]\d*', line) or 'cheat_code_only' in line:
+            errors.append(f'{n}: its roster line is not sold in the shop (buy_in_shop <price>): it would not count in the completion')
+    # Sold means caught in the port: a set of levels/hub/hubsets.scp that a room of a hub level spawns.
+    hub = files.get('levels/hub/hubsets.scp', dat.load('levels/hub/hubsets.scp')).decode('latin1')
+    members = {}
+    for m in re.finditer(r'#CreateSet=#(\w+)(.*?)#EndCreateSet', hub, re.S):
+        for c in re.findall(r'AddCharacterSet="([^"]+)"', m.group(2)): members.setdefault(c.lower(), set()).add(m.group(1))
+    rooms = set()
+    for k in dat.A:
+        if re.fullmatch(r'levels/hub/hub_\w+/(freeplay/)?ai/level\.scp', k):
+            rooms |= set(re.findall(r'#AddCharacter="?(\w+)', dat.load(k).decode('latin1')))
+    for n in sold(roster):
+        sets = members.get(n.lower(), set())
+        if not sets:
+            errors.append(f'{n}: sold but in no set of levels/hub/hubsets.scp, so never in the port to be bought and the '
+                          'completion can never reach 100%; give it a set (4th field of ROSTER)')
+        elif not sets & rooms:
+            errors.append(f'{n}: its sets {sorted(sets)} are spawned by no room of a hub level.scp; choose a set a room uses')
+    # A save that completed an area before the line existed only gets it on sale through src/outfits.h.
+    outfits = (pathlib.Path(__file__).resolve().parents[1] / 'src/outfits.h').read_text(encoding='utf-8')
+    if not re.search(r'0x7cfdf0\)\(-1\)', outfits) or 'Pads::onRead = OnSale' not in outfits:
+        errors.append('src/outfits.h no longer calls area.put_on_sale(-1) (0x7cfdf0) from Pads::onRead: characters added '
+                      'to the roster would never go on sale in saves that already finished their level')
+    total = ORIGINAL_TOTAL - ORIGINAL_SOLD + len(sold(roster))
+    if total != EXPECTED_TOTAL:
+        errors.append(f'points.total becomes {total}, not EXPECTED_TOTAL = {EXPECTED_TOTAL}: if the change is meant, set '
+                      f'EXPECTED_TOTAL = {total} in tools/characters.py and update the completion figures of CHANGELOG.md '
+                      f'(a 100% save shows {100 * (ORIGINAL_TOTAL) / total:.1f}%) and docs/memory/README.md; {wanted}')
+    return errors
+
+
 def build():
     return patchdat.build(build_files())
 
@@ -238,6 +307,8 @@ def list_definitions(pattern=''):
 
 if __name__ == '__main__':
     guard.limit()
+    if sys.argv[1:2] == ['check']:
+        found = problems(); print('\n'.join(found) or f'ok: {len(ROSTER)} characters added, points.total {EXPECTED_TOTAL}'); sys.exit(1 if found else 0)
     if sys.argv[1:2] == ['list']:
         list_definitions(sys.argv[2] if len(sys.argv) > 2 else ''); sys.exit()
     data = build()

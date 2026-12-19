@@ -17,6 +17,20 @@ List the definitions with `python tools/characters.py list [<regex>]` while the 
 definition name, shown name, folder): about a hundred minifigs are in the list and not in `chars/collection.txt`. Look at each one in
 game before choosing it: some are unfinished (test slots, `Skeleton_Setup*`, two definitions with no sheet).
 
+## Completion
+
+Every character the game sells counts in the completion: one point of `points.total` per roster line with
+`buy_in_shop`, and one more for each such character owned ([docs/memory](memory/README.md), "Completion counts them by
+itself"). 497 points in the original game, 520 with the 23 added characters. So each added one must be buyable, or no
+save can reach 100% again: sold in the shop, walking in a hub set that a room of the port spawns, and on sale in a save
+that finished its level before the line existed (`src/outfits.h` asks the game again with `area.put_on_sale(-1)`).
+
+`python tools/check.py roster` (also `tools/characters.py check`, and run by `tools/package.py` before building the
+release) fails when one of these is missing, and says what to do. Adding or removing a sold character changes the
+total: set `EXPECTED_TOTAL` in `tools/characters.py`, and the figures of `CHANGELOG.md` (what a 100% save shows) and
+`docs/memory/README.md`, in the same commit. Anything else that would count (a minikit, a red brick, a level) goes
+through the same total: measure `points.total` in game and extend `problems()` before shipping it.
+
 ## An unused definition
 
 All in `tools/characters.py`; the archive is `remaster/PATCH.DAT`, built by `tools/package.py` together with the

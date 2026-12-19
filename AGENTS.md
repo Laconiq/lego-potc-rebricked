@@ -41,6 +41,12 @@ Keep proposals in `captures/` until selected. For every new or revised model pri
 before/after angles with `tools/print_game.py` in the dedicated worktree before rebuilding the gallery.
 Verify both angles visually. Distinguish the Port Royal test rig from the original gameplay or cutscene.
 
+## Completion
+
+Anything the mod adds that counts in the game's completion percentage (a character for sale, an outfit, a collectible)
+must stay reachable, or a finished save can never reach 100% again. For characters, `python tools/check.py roster`
+checks it and the expected total; read the "Completion" section of [docs/characters.md](docs/characters.md) before adding one.
+
 ## Character portraits
 
 Use [portrait-sync](.claude/skills/portrait-sync/SKILL.md) whenever a character model, print, face,

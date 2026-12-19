@@ -11,7 +11,9 @@ description: "Adds a playable character or an alternate outfit to LEGO POTC thro
    model, icon, name, moves. Skip test slots and identical twins of a character already in the roster.
 3. Change `tools/characters.py` (`ROSTER`, `names()`, `RENAME`, `NEW_SHEETS`) and its group in `src/outfits.h`
    (`kGroups`). Every name in the 16 columns of `stuff/text/text.csv`, from the game's own words; English in a column
-   does not count as a translation.
+   does not count as a translation. Then `python tools/check.py roster`: a sold character must count in the completion
+   and be buyable in the port; a new one moves `EXPECTED_TOTAL` and the figures of `CHANGELOG.md` (`docs/characters.md`,
+   "Completion").
 4. Build the archive with the seamless harbor's, as `tools/package.py` does, into the copy's `remaster/PATCH.DAT`.
    Then `bash tools/dev.sh build`, the 100% save, `game.py start level=` and `game.py load`.
 5. Check, with captures you look at: its name in French and in Russian (`language=1049`), locked in the grid until

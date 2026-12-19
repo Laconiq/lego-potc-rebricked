@@ -211,6 +211,18 @@ def effects():
     return f'{sum(1 for k, _ in seen if k != "name")} rules'
 
 
+def roster():
+    """tools/characters.py: every character the mod sells counts in the completion, can be bought in the port, goes on
+    sale in saves that finished its level, and points.total is EXPECTED_TOTAL (docs/characters.md, "Completion")."""
+    try:
+        import characters
+    except StopIteration:
+        raise Skip('the game is not installed (tools/dat.py)')
+    errors = characters.problems()
+    assert not errors, '\n'.join(errors)
+    return f'{len(characters.ROSTER)} characters added, {characters.EXPECTED_TOTAL} completion points'
+
+
 # --- tools that run without the game
 
 def pack():
@@ -269,6 +281,7 @@ def ui():
 
 
 CHECKS = [('tracked', tracked, False), ('symbols', symbols, False), ('settings', settings, False), ('tune', tune, False), ('effects', effects, False),
+          ('roster', roster, False),
           ('build', build, True), ('texts', texts_test, True), ('costumes', costumes, True), ('saves', saves, True),
           ('pads', pads, True), ('ui', ui, True), ('pack', pack, False)]  # ui prepares build/ui, pack counts it
 
