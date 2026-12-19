@@ -2,11 +2,12 @@
 // go through the outfits of that character the player owns; the slot keeps the one shown, and opens on the one played.
 // Only the selection grid changes: the shop, the completion count and the save still see every outfit on its own.
 //   0xe1401c  "Characters" list of the grid, 0x1c bytes, built from chars/collection.txt: +4 slots (0x20 each: +0 character
-//             number, +8 flags, 0x40 not owned), +8 columns (u16), +0xa count (u16), +0x18 count again; 0xe1d704 "CharsWithCats",
+//             number, +8 flags), +8 columns (u16), +0xa count (u16), +0x18 count again; 0xe1d704 "CharsWithCats",
 //             the same, chosen when 0xe13fe8 is set. Eight places of the grid pick one of the two: they get ours instead.
 //   0x419560  grid update (thiscall, no argument), each frame: +4 + player, the grid is open for that player
 //   0xf76730  slot of each player in the grid (int); 0xf778a4 character of each player (short): the one hovered while it is open
 //   0xc93a10  controller of each player (short, -1 none); 0x6abf40 character number of a name, -1 if unknown
+//   0xf764e4  the save's characters: a byte per character at +0x58, set when owned
 #pragma once
 #include "pads.h"
 namespace Outfits {
@@ -54,7 +55,8 @@ typedef void(__cdecl *Text17)(const char *, float, float, float, DWORD, DWORD, D
 static const float kPortrait = .23f, kSide = .17f, kCount = .42f;  // from the name: portrait centre, its sides, above it
 static int hintAt, hintOf; static DWORD shownAt;  // player 1's hovered slot: place of the outfit shown among those owned, and how many; 0 for no hint
 static short Character(const BYTE *slot) { return *(const short *)slot; }
-static bool Owned(const BYTE *slot) { return !(slot[8] & 0x40); }
+// Owned: a byte per character at +0x58 of the save's characters (0xf764e4, drive.h); the slots' flags do not follow it.
+static bool Owned(const BYTE *slot) { const BYTE *own = *(const BYTE *const *)0xf764e4; short c = Character(slot); return own && c >= 0 && c < 704 && own[0x58 + c]; }
 static void Build(List &l, const BYTE *desc) {
     BYTE *from = *(BYTE **)(desc + 4); int n = *(const WORD *)(desc + 0xa);
     l.from = from; l.count = n; l.map.clear();

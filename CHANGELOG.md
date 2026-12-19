@@ -33,12 +33,15 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
   no longer roll waves onto their banks or break into foam. Their surface barely quivers and reflects the scenery more
   sharply. Beaches and harbors keep their waves.
 
+### Characters
+
+- **One slot per character in the selection grid**: Jack Sparrow, Elizabeth, Barbossa, Norrington, Angelica and the
+  outfits above each take a single slot. On a slot, LB and RB (L1 and R1) go through the outfits owned, shown on each
+  side of the portrait with their count above it; the slot opens on the outfit being played. The shop still sells each
+  outfit on its own.
+
 ### Comfort
 
-- **One slot per character in the selection grid**: Jack Sparrow, Elizabeth, Barbossa, Norrington and Angelica each
-  take a single slot, their outfits behind it. On a slot, LB and RB (L1 and R1) go through the
-  outfits owned, shown on each side of the portrait with their count above it; the slot opens on the outfit being played. The shop still sells each outfit on its
-  own.
 - **Hints can be turned off**: in the effects settings, HUD category, "Hints" hides the sentences shown at the bottom
   of the screen with a skull. Saving messages, dialogs and menus still appear.
 
@@ -313,6 +316,10 @@ Everything LEGO POTC Rebricked brings compared with the original PC game. Upkeep
 
 Code is there, but not validated yet. An entry moves up to "Unreleased" once finished and checked in game.
 
+- **22 new characters to buy in the shop**, left unused in the game's files: the cursed crew of the Black Pearl and
+  Barbossa, Pintel and Ragetti in dresses, young Will, Elizabeth, Weatherby and Lieutenant Norrington from the prologue,
+  Elizabeth's gold gown, Mr. Gibbs as a sailor, Jack as a skeleton, Scarlett, Giselle and King Ferdinand. Each goes on
+  sale once its level is completed and is named in every language of the game.
 - **One harbor**: the pier, the governor's mansion and the fort are a single place, by day and by night. Walk
   through either gate without a door, a fade or a loading screen: the camera follows, and the characters, animals,
   sounds, cannons and spyglass of all three are there together. The tavern keeps its door, and so do the mansion's

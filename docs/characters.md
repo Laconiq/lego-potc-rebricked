@@ -1,0 +1,65 @@
+# Characters: adding one to the roster, and its outfits
+
+How the mod adds playable characters and groups outfits behind one slot of the selection grid. The game's own
+structures (character list, roster, save, grid) are in [docs/memory](memory/README.md#the-character-list-and-the-roster);
+this page is the recipe. The `new-character` skill (`.claude/skills/new-character/`) walks through it.
+
+## Three cases
+
+| The character | What it takes | Example |
+|---|---|---|
+| Has a definition the game never sells | a row of `ROSTER` in `tools/characters.py`, its name if missing, its group | the cursed crew, Scarlett, the prologue's children (#154) |
+| Is an outfit of an existing model | a brand new definition: copies of a close one's files, then as above | Will as captain of the Flying Dutchman (#155), Davy Jones before the curse (#158) |
+| Needs a new model | a brand new definition with its own `.cd` and textures: not done yet | Captain Teague (#156) |
+
+List the definitions with `python tools/characters.py list [<regex>]` while the game runs (number, roster or not,
+definition name, shown name, folder): about a hundred minifigs are in the list and not in `chars/collection.txt`. Look at each one in
+game before choosing it: some are unfinished (test slots, `Skeleton_Setup*`, two definitions with no sheet).
+
+## An unused definition
+
+All in `tools/characters.py`; the archive is `remaster/PATCH.DAT`, built by `tools/package.py` together with the
+seamless harbor's (one archive: the game reads a single `PATCH.DAT`).
+
+1. **Roster.** A row of `ROSTER`: definition name, the level whose completion puts it on sale, its price. Take the price
+   of the game's own characters of the same level (`tools/dat.py cat chars/collection.txt`). The line goes before
+   `custom_1`; a character the save already knows keeps its number, so existing saves are untouched.
+2. **Name.** The grid shows the sheet's `name` label, looked up in `stuff/text/text.csv`. A missing label shows
+   `***TEXT STRING ERROR***`; a label shared with another character shows the same name twice. Add the label in
+   `names()`, in the 16 columns (English, American, French, German, Spanish, Italian, Danish, Russian, Czech, Polish,
+   French Canadian, Latin American Spanish, Swedish, Norwegian, Brazilian, Dutch). Build a variant's name from the
+   game's own words: its base name per column plus a suffix of the game (`CURSED` is `JACKSPARROWUNDEAD`'s), never
+   English in a column. A shared label: give the sheet its own in `RENAME`.
+3. **Sheet.** A definition without a sheet in `chars/charstxt.fpk` has no name and default moves: `NEW_SHEETS` copies a
+   close one's under its own label.
+4. **Group.** Put it in its character's row of `kGroups` (`src/outfits.h`), in the order LB / RB should go. A
+   definition that looks like the first of its group and has the same name (Hector_Barbossa and Hector_Brethren) stays
+   out: two identical outfits in one slot read as a bug.
+5. **Icon.** The grid and the HUD show `stuff\icons\<definition name>_NXG.tex`; the unused ones mostly have theirs.
+   Check it at HUD size next to its group: the prologue's children are paler than the rest. A changed portrait goes
+   through the `portrait-sync` skill and Bastien's vote.
+
+Check in an isolated copy, on the 100% save (`tools/saves.sh load 100pourcent`, then `game.py start level=` and
+`game.py load`; a direct `level=Hub_A` start loads no save, so nothing is owned):
+
+- the name of each new character, in French and in Russian at least (`[dev] language=1049`): `characters.py list` reads them
+  all from memory, a capture shows the font;
+- the shop sells it after its level, at its price; the grid shows it locked until then;
+- bought (`game.py give character <name>`), LB / RB reach it on its group's slot, and the count above the portrait
+  counts it.
+
+## A brand new definition
+
+Proven once with `Rebricked_Test`, a copy of Scarlett (results in
+[docs/memory](memory/README.md#the-character-list-and-the-roster)). In the same `PATCH.DAT`:
+
+- `chars/pirates_minifig.apj`: a record in the "Char Def Files" list, at the end (numbers are places in the list and
+  the save stores characters by number). Grow the blocks that contain it and the count, but not the last entry's
+  `MOBJ`, which also ends at the end of the file: growing it swallows the new record, which then loads empty.
+- `chars/animprojects.pac`: its `.cd` and `_default.as`, and `chars/charstxt.fpk`: its sheet. Packs are sorted by name
+  within each extension's run (`insert_sorted`), the game searches them by halves.
+- `icons_tex.pak`: `stuff\icons\<name>_NXG.tex` (DDS DXT5 128 × 128); the sheet's `icon` line plays no part.
+- its name in `stuff/text/text.csv` and its roster line, as above.
+
+The save has room for 704 characters, so about 300 new numbers. Without the patch, a save that owns a new character
+loads normally.

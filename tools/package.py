@@ -3,7 +3,8 @@
     python -B tools/package.py [--ui <pack folder>] [--verify]
 
 Output: build/package/<version>/. The DLL is built as the released version (build.bat release, no classic mode).
-The seamless harbor's remaster/PATCH.DAT is built from the installed game by tools/seamless_patch.py.
+remaster/PATCH.DAT is built from the installed game: the seamless harbor (tools/seamless_patch.py) and the added
+characters (tools/characters.py), in one archive.
 The HD pack is taken as tools/ui_pack.py prepared it (build/ui): it is never regenerated here, and
 tools/pack_check.py must find every texture group in it first.
 --verify runs the installer in throwaway folders (fake game) and checks: same files as the zips, an update keeps
@@ -159,9 +160,13 @@ def main():
         env = {k: v for k, v in os.environ.items() if k.upper() != 'PSMODULEPATH'}
         subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(ROOT / 'tools/setup_pads.ps1')], check=True, env=env)
 
-    # The seamless harbor's archive (docs/seamless-harbor.md), merged from the installed game's own files.
-    import seamless_patch
-    (BUILD / 'PATCH.DAT').write_bytes(seamless_patch.build())
+    # The mod's archive, from the installed game's own files: the seamless harbor (docs/seamless-harbor.md) and the
+    # characters added to the roster (docs/characters.md). The game reads a single PATCH.DAT.
+    import characters, patchdat, seamless_patch
+    harbor, roster = seamless_patch.build_files(), characters.build_files()
+    if harbor.keys() & roster.keys():
+        fail(f'both PATCH.DAT parts replace {sorted(harbor.keys() & roster.keys())}')
+    (BUILD / 'PATCH.DAT').write_bytes(patchdat.build(harbor | roster))
 
     out = BUILD / 'package' / v
     if out.exists():

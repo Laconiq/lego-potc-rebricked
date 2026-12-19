@@ -1,0 +1,173 @@
+"""Characters the mod adds to the roster. Reads the game's archives (tools/dat.py).
+
+    python tools/characters.py <out PATCH.DAT>      these files alone, for a test (tools/package.py merges them)
+    python tools/characters.py list [<regex>]       every definition of the running game: number, name, shown name, folder
+
+The game holds about a hundred minifig definitions it never sells: cursed crew, disguises, the prologue's children,
+Scarlett, Giselle... (docs/characters.md). This makes the ones in ROSTER buyable like any character, through the
+files of remaster/PATCH.DAT, which tools/package.py merges with the seamless harbor's:
+- chars/collection.txt: a roster line each (level that puts it on sale, price), before the customised characters;
+- stuff/text/text.csv: the names their sheets ask for and the game lacks, in its 16 language columns;
+- chars/charstxt.fpk: sheets for the two definitions that have none, and their own name for the sheets that share one.
+The selection grid puts each one behind its character's slot (src/outfits.h, kGroups): an outfit is still bought on its own.
+"""
+import re
+import struct
+import sys
+
+import guard
+import dat
+import patchdat
+
+# Definition name, level whose completion puts it on sale, price in studs. Prices follow the game's own for the same level.
+ROSTER = [
+    ('Elizabeth_Child', '1-1PortRoyal', 5000),       # the prologue, on the Dauntless
+    ('WillTurner_Child', '1-1PortRoyal', 5000),
+    ('James_Young', '1-1PortRoyal', 7500),
+    ('Weatherby_Young', '1-1PortRoyal', 7500),
+    ('Elizabeth_GoldGown', '1-1PortRoyal', 10000),   # Norrington's promotion
+    ('Scarlett', '1-2Tortuga', 5000),
+    ('Giselle', '1-2Tortuga', 5000),
+    ('MrGibbs_Sailor', '1-2Tortuga', 7500),
+    ('Pintell_Dress', '1-5IslaDeMuerta', 10000),     # the decoy on the longboat
+    ('Ragetti_Dress', '1-5IslaDeMuerta', 10000),
+    ('Pintell_Cursed', '1-5IslaDeMuerta', 15000),
+    ('Ragetti_Cursed', '1-5IslaDeMuerta', 15000),
+    ('BoSun_Cursed', '1-5IslaDeMuerta', 15000),
+    ('Clubba_Cursed', '1-5IslaDeMuerta', 15000),
+    ('Jacoby_Cursed', '1-5IslaDeMuerta', 15000),
+    ('Koehler_Cursed', '1-5IslaDeMuerta', 15000),
+    ('Twigg_Cursed', '1-5IslaDeMuerta', 15000),
+    ('Grapple_Cursed', '1-5IslaDeMuerta', 15000),
+    ('Mallot_Cursed', '1-5IslaDeMuerta', 15000),
+    ('Hector_Barbossa_Cursed', '1-5IslaDeMuerta', 100000),
+    ('JackSparrow_Skeleton', '1-5IslaDeMuerta', 100000),
+    ('KingFerdinard', '4-4PoncedeLeon', 25000),
+]
+
+# stuff/text/text.csv columns after LABEL, PLATFORM, TYPE: English, American, French, German, Spanish, Italian, Danish,
+# Russian, Czech, Polish, French Canadian, Latin American Spanish, Swedish, Norwegian, Brazilian, Dutch.
+CURSED = ['Cursed', 'Cursed', 'Maudit', 'Fluch', 'Maldito', 'Maledetto', 'forbandet', 'проклятый', 'prokletý', 'przeklęty',
+          'Maudit', 'Maldito', 'Fördömd', 'forbannet', 'Amaldiçoado', 'vervloekt']  # the game's own, JACKSPARROWUNDEAD
+SKELETON = ['Skeleton', 'Skeleton', 'Squelette', 'Skelett', 'Esqueleto', 'Scheletro', 'skelet', 'скелет', 'kostra', 'szkielet',
+            'Squelette', 'Esqueleto', 'Skelett', 'skjelett', 'Esqueleto', 'skelet']
+GOLD_GOWN = ['Gold Gown', 'Gold Gown', 'Robe dorée', 'Goldenes Kleid', 'Vestido dorado', 'Abito dorato', 'guldkjole',
+             'золотое платье', 'zlaté šaty', 'złota suknia', 'Robe dorée', 'Vestido dorado', 'Guldklänning', 'gullkjole',
+             'Vestido dourado', 'gouden jurk']
+LIEUTENANT = ['Lieutenant Norrington', 'Lieutenant Norrington', 'Lieutenant Norrington', 'Leutnant Norrington',
+              'Teniente Norrington', 'Tenente Norrington', 'Løjtnant Norrington', 'Лейтенант Норрингтон', 'Poručík Norrington',
+              'Porucznik Norrington', 'Lieutenant Norrington', 'Teniente Norrington', 'Löjtnant Norrington',
+              'Løytnant Norrington', 'Tenente Norrington', 'Luitenant Norrington']
+YOUNG_WEATHERBY = ['Young Weatherby', 'Young Weatherby', 'Weatherby jeune', 'Weatherby (jung)', 'Weatherby joven',
+                   'Il giovane Weatherby', 'Unge Weatherby', 'Молодой Уэзерби', 'Mladý Weatherby', 'Młody Weatherby',
+                   'Weatherby jeune', 'Weatherby joven', 'Ung Weatherby', 'Unge Weatherby', 'Jovem Weatherby',
+                   'Jonge Weatherby']  # the pattern of the game's WILLTURNERCHILD
+
+# Sheets (chars\MiniFigs\...) that share another character's name label: their own label.
+RENAME = {'HectorBarbossa\\Hector_Barbossa_Cursed.txt': 'HECTOR_CURSED', 'Grapple\\Grapple_Cursed.txt': 'GRAPPLE_CURSED',
+          'Mallot\\Mallot_Cursed.txt': 'MALLOT_CURSED', 'ElizabethSwann\\Elizabeth_GoldGown.txt': 'ELIZABETHGOLDGOWN'}
+# Definitions without a sheet: a copy of a close one, under their own name label.
+NEW_SHEETS = {'JackSparrow\\JackSparrow_Skeleton.txt': ('JackSparrow\\JackSparrow_Undead.txt', 'JACKSPARROWSKELETON'),
+              'Jacoby\\Jacoby_Cursed.txt': ('Jacoby\\Jacoby.txt', 'JACOBY_CURSED')}
+
+
+def fpk_read(d):
+    """{name: (data, (four words))} of a .fpk / .pak, in file order."""
+    n = struct.unpack_from('<I', d, 4)[0]; out = {}
+    for i in range(n):
+        no, do, sz, *extra = struct.unpack_from('<7I', d, 24 + i * 28)
+        out[d[no:d.index(b'\0', no)].decode('latin1')] = (d[do:do + sz], tuple(extra))
+    return out, d[:24]
+
+
+def fpk_write(files, head, align, gap):
+    names = list(files); n = len(names)
+    nb = b''.join(k.encode('latin1') + b'\0' for k in names)
+    data_at = 24 + n * 28 + len(nb)
+    while data_at % align: nb += b'\0'; data_at += 1
+    body = bytearray(); ents = bytearray(); name_at = 24 + n * 28; end = 0
+    for k in names:
+        data, extra = files[k]
+        ents += struct.pack('<7I', name_at, data_at + len(body), len(data), *extra)
+        name_at += len(k) + 1; body += data + b'\0' * gap; end = len(body)
+        while (data_at + len(body)) % align: body += b'\0'
+    out = bytearray(head) + ents + nb + body[:end]
+    struct.pack_into('<II', out, 4, n, len(out))
+    return bytes(out)
+
+
+def insert_sorted(files, name, value):
+    """Packs are sorted by name within each extension's run: the game searches them by halves."""
+    ext = name.rsplit('.', 1)[-1].lower(); items = list(files.items()); at = len(items)
+    for i, (k, _) in enumerate(items):
+        if k.rsplit('.', 1)[-1].lower() == ext:
+            at = i + 1
+            if k > name: at = i; break
+    items.insert(at, (name, value)); return dict(items)
+
+
+def names(csv):
+    rows = {l.split(',')[0].strip('"'): l for l in csv.splitlines()}
+    def cols(label): return re.findall(r'"([^"]*)"', rows[label])[3:]
+    def suffixed(label, suffix): return [f'{re.sub(r" [(].*", "", b)} ({s})' for b, s in zip(cols(label), suffix)]
+    out = {f'{b}_CURSED': suffixed(b, CURSED) for b in ('PINTEL', 'RAGETTI', 'BOSUN', 'CLUBBA', 'KOEHLER', 'TWIGG', 'JACOBY', 'GRAPPLE', 'MALLOT')}
+    out |= {'HECTOR_CURSED': suffixed('HECTORBRETHREN', CURSED), 'JACKSPARROWSKELETON': suffixed('JACKSPARROWGROOVY', SKELETON),
+            'ELIZABETHGOLDGOWN': suffixed('ELIZABETHPIRATE', GOLD_GOWN), 'JAMESYOUNG': LIEUTENANT, 'WEATHERBY_YOUNG': YOUNG_WEATHERBY,
+            'KINGFERDINARD': cols('KINGFERDINAND')}  # the sheet's typo
+    for k, v in out.items():
+        if len(v) != 16: raise ValueError(f'{k}: {len(v)} columns')
+    return {k: v for k, v in out.items() if k not in rows}
+
+
+def build_files():
+    """{archive path: content} of every file this replaces."""
+    files = {}
+    roster = dat.load('chars/collection.txt')
+    at = roster.index(b'collect "custom_1"')
+    add = b''.join(b'collect "%s" area_complete "%s" buy_in_shop %d cheat_code "------"\r\n' % (n.encode(), a.encode(), p) for n, a, p in ROSTER)
+    files['chars/collection.txt'] = roster[:at] + add + roster[at:]
+
+    csv = dat.load('stuff/text/text.csv').decode('utf-8')
+    rows = ''.join('"%s","All","Char",%s\r\n' % (k, ','.join(f'"{x}"' for x in v)) for k, v in names(csv).items())
+    at = csv.index('"CANCEL_BACKPROMPT"')
+    files['stuff/text/text.csv'] = (csv[:at] + rows + csv[at:]).encode('utf-8')
+
+    sheets, head = fpk_read(dat.load('chars/charstxt.fpk'))
+    root = 'chars\\MiniFigs\\'
+    def label(text, new): return re.sub(rb'(?im)^(\s*name\s+"?)[A-Za-z0-9_]+', lambda m: m.group(1) + new.encode(), text, count=1)
+    for path, new in RENAME.items():
+        text, extra = sheets[root + path]; sheets[root + path] = (label(text, new), extra)
+    for path, (like, new) in NEW_SHEETS.items():
+        if root + path in sheets: raise ValueError(f'{path} exists already')
+        text, extra = sheets[root + like]; sheets = insert_sorted(sheets, root + path, (label(text, new), extra))
+    files['chars/charstxt.fpk'] = fpk_write(sheets, head, 1, 2)
+    return files
+
+
+def build():
+    return patchdat.build(build_files())
+
+
+def list_definitions(pattern=''):
+    """The running game's character list (GAME=<folder> for a copy): unused definitions are the ones not in the roster."""
+    sys.path.insert(0, str(__import__('pathlib').Path(__file__).parent / 're'))
+    import live
+    sys.stdout.reconfigure(encoding='utf-8')
+    roster = set(re.findall(rb'collect "([^"]+)"', dat.load('chars/collection.txt')))
+    chars = live.u32(0xe39f54); n = live.u32(chars + 0x2c); arr = live.u32(chars + 0x6c)
+    def text(p):
+        if p < 0x10000: return ''
+        b = live.read(p, 96); return b[:b.index(b'\0')].decode('utf-8', 'replace') if b'\0' in b else ''
+    for i in range(n):
+        d = live.u32(arr + 4 * i); name = text(live.u32(d + 0x1c))
+        if re.search(pattern, name, re.I):
+            print(f"{i:4} {'roster' if name.encode() in roster else '      '} {name:28} {text(live.u32(d + 0xc)):40} {text(live.u32(d + 0x18))}")
+
+
+if __name__ == '__main__':
+    guard.limit()
+    if sys.argv[1:2] == ['list']:
+        list_definitions(sys.argv[2] if len(sys.argv) > 2 else ''); sys.exit()
+    data = build()
+    open(sys.argv[1], 'wb').write(data)
+    print(sys.argv[1], len(data), 'bytes')
