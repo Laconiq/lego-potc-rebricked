@@ -9,7 +9,7 @@
 - [x] #169 Read every mesh of the big level scenes: `tools/nu20.py`, `docs/nu20.md`
 - [x] #174 Decode NU20 materials (`UMTL`) and their shaders: decoded; the render check is done with #175 (the
   material of a draw is named by `DISP`)
-- [ ] #175 Decode the display list (`DISP`) and its instances
+- [x] #175 Decode the display list (`DISP`) and its instances: decoded on 2,017 scenes; render vs game with #170
 - [ ] #170 Blender add-on imports the harbor scenes with their textures
 - [ ] #171 Blender add-on shows ground collision, camera rails and gizmos
 - [ ] #172 A new model made in Blender is drawn in the harbor
@@ -19,9 +19,10 @@
 
 ## REPRENDRE ICI
 
-Next: #175, `DISP` (`0x4d22e0`, version 8). The reader is written (kept aside in
-`build/blender-editor/nu20_full.py` while #174 is committed): commands, lists, matrices; it ends before `DLGT` in the
-harbor. Then the Blender import `tools/blender_editor.py` (untracked so far) renders the harbor for #174/#175/#170.
-`tools/re/emu.py <path> SCENE` runs the game's whole scene reader (about 25 s for hub_a) as the reference.
+Next: #170 with the render checks of #174 and #175. `tools/blender_editor.py` (untracked) imports a scene (meshes,
+materials, textures, DISP placements) and renders `top` or a camera view headless. Isolated game:
+`S:/Git/lego-potc-blender-game` (exe `LEGOPiratesBlender.exe`, made by `build/blender-editor/setup_game.py`), used with
+`GAME=/s/Git/lego-potc-blender-game python tools/game.py start level=Hub_A pads=0 pad=1`, then `game.py state`,
+`tp`, `shot`. Compare a game capture with a Blender render from the same camera.
 
 Worktree setup (not committed): `extracted/` and `build/teague/` are junctions to the main folder's.

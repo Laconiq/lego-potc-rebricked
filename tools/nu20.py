@@ -397,6 +397,93 @@ def materials(d, at=None):
     return {"version": version, "count": count, "materials": mats, "shaders": shaders, "tail": tail, "end": r.p}
 
 
+# --- DISP (0x4d22e0): the display list -------------------------------------------------------------------------------
+
+# Opcodes of the display list (u8 opcode, u8, u32 argument; 0x4cd830). Names after BrickBench's DisplayCommand where
+# the meaning matches; the argument of each was checked on the harbor.
+OPCODES = {
+    0x80: "material",    # index into UMTL
+    0x83: "matrix",      # index into the matrices at the end of DISP
+    0x84: "terminate",
+    0x85: "clip",        # index of the next 0x85 command: a material block, skipped as a whole when culled
+    0x87: "dummy",
+    0x8B: "dynamic",
+    0x8E: "end",
+    0xB0: "lightmap",    # index into LMDT
+    0xB3: "draw",        # index into MESH: draw it with the current material, matrix and lightmap
+    0xB5: "sprite",      # index into the glow sprites at the end of DISP
+}
+
+
+def _u32s(r):
+    return r.array(r.u32)
+
+
+def _floats(r):
+    return r.array(r.f32)
+
+
+def special(r):
+    """0x4d1a30: one entry of the third list (712 in hub_a). Guess: the objects of the scene that move or animate."""
+    return {"u_b4": r.u32(), "floats": [r.f32() for _ in range(44)], "u_b0": r.u32(), "u_b8": r.u32(),
+            "values": _floats(r), "u_c8": r.u32(), "u_cc": r.u32(), "u_d0": r.u16(), "u_d2": r.u16()}
+
+
+def display(d, at=None):
+    """The DISP chunk. Commands, then lists indexed by them, then the matrices (4 rows of 3 floats: the three axes then
+    the position). Ends at the u32 1 before DLGT."""
+    at = find_chunk(d, "DISP", 8) if at is None else at
+    r = Reader(d, at)
+    out = {"version": r.chunk("DISP")}
+    out["source"] = r.bytes_array().split(b"\0")[0].decode("latin-1")
+    out["commands"] = r.array(lambda: (r.u8(), r.u8(), r.u32()))
+    out["blocks"] = r.array(lambda: (r.u16(), _u32s(r), _u32s(r)))  # 0x4d1960: u16, then material and command
+    out["u_20"] = r.array(r.u16)
+    out["u_2c"] = _u32s(r)
+    out["u_38"], out["u_44"], out["u_50"] = _floats(r), _floats(r), _floats(r)
+    out["u_5c"] = r.array(lambda: (r.u32(), r.u32()))
+    out["u_68"] = r.array(lambda: (r.u32(), r.u32(), r.u16(), r.u16(), r.u32()))
+    out["specials"] = r.array(lambda: special(r))
+    new, count, ref = r.header()  # 0x4cf610, version >= 7: empty in every scene read
+    if count:
+        raise ValueError(f"DISP +0x80 holds {count} items, a layout not read yet")
+    out["u_8c"], out["u_90"] = r.u8(), r.u32()
+    out["u_94"] = r.bytes_array()
+    out["u_a0"] = r.bytes_array()
+    out["u_ac"] = r.array(lambda: (r.f32(), r.f32()))
+    out["u_b8"] = _u32s(r)
+    out["matrices"] = r.array(lambda: [r.f32() for _ in range(12)])
+    # 0x4d1aa0: glow sprites (lamp beams, candles, fire): two u32, then points of x, y, z, two sizes, ARGB colour
+    out["sprites"] = r.array(lambda: (r.u32(), r.u32(), r.array(lambda: ([r.f32() for _ in range(5)], r.u32()))))
+    out["end"] = r.p
+    return out
+
+
+def placements(disp):
+    """Walk the commands: every (draw index, matrix index, material index, lightmap index) the game draws."""
+    material = matrix = lightmap = None
+    out = []
+    for op, _, arg in disp["commands"]:
+        if op == 0x80:
+            material = arg
+        elif op == 0x83:
+            matrix = arg
+        elif op == 0xB0:
+            lightmap = arg
+        elif op == 0xB3:
+            out.append((arg, matrix, material, lightmap))
+        elif op not in OPCODES:
+            raise ValueError(f"unknown display opcode {op:#x}")
+    return out
+
+
+def matrix4(m):
+    """A DISP matrix as a 4x4 row-major numpy array (row vectors: p' = p @ M)."""
+    a = np.eye(4)
+    a[:4, :3] = np.array(m).reshape(4, 3)
+    return a
+
+
 def stream(d, vb, key, start=0, count=None):
     """One vertex element as float32 rows (bytes for formats 8 and 9, unchanged), or None."""
     count = vb["count"] - start if count is None else count
