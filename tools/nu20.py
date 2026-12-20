@@ -497,6 +497,37 @@ def placements(disp):
     return out
 
 
+def placement_commands(disp):
+    """The index of the 0xb3 command of each placement, in the order placements gives them."""
+    return [i for i, (op, _, _) in enumerate(disp["commands"]) if op == 0xB3]
+
+
+def bnds_items(d, disp=None):
+    """{draw command index: file offset of its BNDS item}. BNDS has one item per entry of DISP's blocks, in the same
+    order, and a block names its command: the item is the world box of that draw (centre, radius, half extent;
+    checked on hub_a: 1,764 of the 1,833 items are the box of their draw through its matrix)."""
+    disp = display(d) if disp is None else disp
+    at, n = _bnds(d)
+    if n != len(disp["blocks"]):
+        raise ValueError(f"{n} BNDS items for {len(disp['blocks'])} blocks")
+    return {cmds[0]: at + 32 * j for j, (_, _, cmds) in enumerate(disp["blocks"]) if cmds}
+
+
+def set_bnds(d, at, lo, hi):
+    """The BNDS item at offset at set to the box lo..hi: centre, radius (of the box's corners), half extent, 1.0."""
+    lo, hi = np.asarray(lo, "f8"), np.asarray(hi, "f8")
+    b = bytearray(d)
+    struct.pack_into(">8f", b, at, *(lo + hi) / 2, float(np.linalg.norm(hi - lo) / 2), *(hi - lo) / 2, 1.0)
+    return bytes(b)
+
+
+def world_box(d, draw, place):
+    """(lo, hi) of a draw's vertices through its 4x4 row placement."""
+    g = stream(d, draw["streams"][0][0], 0, draw["base"], draw["vertices"])
+    w = (np.c_[g, np.ones(len(g))] @ place)[:, :3]
+    return w.min(0), w.max(0)
+
+
 def matrix4(m):
     """A DISP matrix as a 4x4 row-major numpy array (row vectors: p' = p @ M)."""
     a = np.eye(4)
@@ -628,14 +659,15 @@ def replace_geometry(d, parts, place=None):
     return bytes(b)
 
 
-def extend_draw(d, k, pos, nor, uv, tris):
+def extend_draw(d, k, pos, nor, uv, tris, colours=None):
     """The scene d with a model added to draw k: positions, normals and UVs (n, 3/3/2) in the draw's own space, and
     triangles local to them. The draw keeps its material, placement and display list entry, and draws its old
     geometry and the model. Its rows are copied to the end of its vertex buffer with the model's after them; each
     model vertex starts as a copy of the nearest old one (baked colour, light and lightmap coordinates, so it is lit
     like what it stands on), then gets its own position, normal, tangent and UV. Its indices, and its depth copy's,
     go to the end of the index buffer, its depth positions to the end of the depth buffer. No other draw moves: they
-    keep their bases and firsts. Counts and the u32 at offset 0 follow."""
+    keep their bases and firsts. Counts and the u32 at offset 0 follow. colours: {key: (n, 4) bytes} to use instead
+    of the copied ones for those D3DCOLOR keys (2 the colour, 6 the baked light)."""
     draws, _ = meshes(d)
     m = draws[k]
     if len(m["streams"]) != 1:
@@ -660,6 +692,8 @@ def extend_draw(d, k, pos, nor, uv, tris):
         elif key == 5:
             size = np.dtype(t).itemsize
             rows[:, off:off + 2 * size] = np.ascontiguousarray(uv.astype(t)).view("u1").reshape(-1, 2 * size)
+        elif colours and key in colours and fmt == 9:  # given colour or baked light (n, 4 bytes as stored)
+            rows[:, off:off + 4] = np.clip(np.rint(np.asarray(colours[key], "f8")), 0, 255).astype("u1")
     old_idx = indices(d, ib, m["first"], m["count"])
     old_sidx = indices(d, ib, m["shadow_first"], m["count"])
     old_spos = np.frombuffer(d, ">f4", s_old * 3, svb["at"] + m["shadow_base"] * 12)
@@ -680,6 +714,12 @@ def extend_draw(d, k, pos, nor, uv, tris):
     struct.pack_into(">4f", b, m["pos"]["center"], *centre, 1.0)
     struct.pack_into(">4f", b, m["pos"]["extent"], *half, 0.0)
     struct.pack_into(">f", b, m["pos"]["radius"], float(np.linalg.norm(every - centre, axis=1).max()))
+    disp = display(d)
+    items = bnds_items(d, disp)
+    for c, (di, mi, _, _) in zip(placement_commands(disp), placements(disp)):
+        if di == k and c in items:  # the world box of each placement of the draw grows too
+            w = np.c_[every, np.ones(len(every))] @ matrix4(disp["matrices"][mi])
+            b[:] = set_bnds(bytes(b), items[c], w[:, :3].min(0), w[:, :3].max(0))
     edits = []
     for buf, data, n_new in ((vb, old_rows.tobytes() + rows.tobytes(), n_old + len(pos)),
                              (svb, old_spos.astype(">f4").tobytes() + pos.astype(">f4").tobytes(), s_old + len(pos)),

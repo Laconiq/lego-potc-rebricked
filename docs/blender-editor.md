@@ -121,7 +121,7 @@ collision format"). Checked in game with the crate, 0.4 x 0.12 x 0.4: the player
 (`captures/blender_ground_on.jpg`, `blender_ground_night.jpg`), jumps on it from the pier, walks off it, is stopped by
 its sides (`blender_ground_side.jpg`), and Will follows (`blender_ground_follow.jpg`).
 
-Not yet: a texture or material of its own (the draw's are used).
+Not yet: a texture or material of its own (a draw's are used).
 
 **What did not work**, kept for whoever tries again:
 
@@ -135,6 +135,38 @@ Not yet: a texture or material of its own (the draw's are used).
   The game's original three-scene `hub_a_tech.led` with a fourth works. The size of that list in the exe is not
   found yet: adding to a scene already loaded avoids it.
 
+## Export: an imported scene, edited
+
+```sh
+blender -b --python tools/blender_editor.py -- import levels/hub/hub_a/hub_a_nxg.gsc \
+    levels/hub/hub_a/freeplay/hub_a_freeplay_nxg.gsc --blend harbor.blend
+# edit harbor.blend: move objects, add meshes with a material of the scene
+blender -b --python tools/blender_editor.py -- export harbor.blend \
+    --scene levels/hub/hub_a/hub_a_nxg.gsc --scene levels/hub/hub_a/freeplay/hub_a_freeplay_nxg.gsc --out build/props
+python tools/props.py build/props/PATCH.DAT build/props [<base PATCH.DAT>]
+```
+
+`--scene` writes back a scene imported in the .blend (its collection keeps the archive path) with what changed in
+Blender, starting from the game's bytes:
+
+- **Unchanged**: the game's bytes, byte for byte (checked on the day and the night harbor, 46.8 and 46.9 MB). Each
+  imported object keeps its matrix as Blender stored it at import (`nu20_basis`; Blender keeps location, rotation and
+  scale, not the file's floats), and only an object that moved from it is written.
+- **Moved**: its `DISP` matrix (`nu20.set_matrix`), the `BNDS` item of each placement that uses it (the world box,
+  `nu20.set_bnds`) and, for a draw past the `0x87`, its special (found by its copy of the old matrix; not for an
+  identity matrix, which many share). A matrix shared by several objects moves them all.
+- **New mesh object**: added with `export_into`. A material of the scene (each imported material keeps its index,
+  `nu20_index`) sends it to the nearest draw with that material; it is lit like the draw it stands on (the baked colour
+  and light of its nearest vertex), not like the draw it joins. Without one, it joins the draw it stands on, as above.
+
+Checked in game on Hub_A's pier: a hut (walls of `millWall` bricks, a roof of the pier's planks) and the map board's
+frame raised by 0.6 (its posts' ropes, two specials, with it), before (`captures/blender_scene_before.jpg`), after by
+day (`blender_scene_after.jpg`, `blender_scene_moved.jpg`) and by night (`blender_scene_night.jpg`). The map picture
+inside the frame stays: it is not part of this scene. A first try with the sea wall's rocks (`seaWallRocks`) came out
+almost black: that draw is under the water and its baked light is dark, hence the light of the ground.
+
+Not yet: deleting an object, a new draw with a material or texture of its own (an object always joins a draw).
+
 ## Not yet
 
-Growing an existing scene byte for byte (#176), a whole new level (#177).
+A whole new level (#177).

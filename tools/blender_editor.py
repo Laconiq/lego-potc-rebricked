@@ -221,6 +221,8 @@ def import_scene(path, d=None):
     coll.children.link(casters)
     root = root_object()
     mats = [material(name, nu20.look(m), imgs) for m in umtl["materials"]]
+    for i, mat in enumerate(mats):
+        mat["nu20_index"] = i  # a new object with this material is added to a draw of it (export_scene)
     meshes = {}
     for n, (di, mi, ma, lm) in enumerate(nu20.placements(disp)):
         if di not in meshes:
@@ -234,6 +236,9 @@ def import_scene(path, d=None):
         ob.matrix_basis = Matrix(nu20.matrix4(disp["matrices"][mi]).T.tolist())
         ob["nu20"] = {"draw": di, "matrix": mi, "material": ma if ma is not None else -1,
                       "lightmap": lm if lm is not None else -1}
+        # the matrix as Blender keeps it (it stores location, rotation and scale, so not the file's bits): an export
+        # writes a matrix only where the object moved from this
+        ob["nu20_basis"] = [v for row in ob.matrix_basis for v in row]
         (casters if is_caster(draws[di], umtl["materials"][ma] if ma is not None else None) else coll).objects.link(ob)
     casters.hide_render = casters.hide_viewport = True
     coll["nu20"] = {"path": path, "draws": len(draws), "placements": len(coll.objects),
@@ -634,22 +639,103 @@ def ground_polygons(ob):
     return out
 
 
+def material_draw(d, index, x, y, z):
+    """(draw index, 4x4 row placement) of the nearest draw with material index to the point (by its world box)."""
+    import nu20
+    draws, _ = nu20.meshes(d)
+    disp = nu20.display(d)
+    best = None
+    for di, mi, ma, lm in nu20.placements(disp):
+        if ma != index or len(draws[di]["streams"]) != 1:
+            continue
+        place = nu20.matrix4(disp["matrices"][mi])
+        lo, hi = nu20.world_box(d, draws[di], place)
+        dist = float(np.linalg.norm(np.maximum(0, np.maximum(lo - (x, y, z), (x, y, z) - hi))))
+        if best is None or dist < best[0]:
+            best = (dist, di, place)
+    if best is None:
+        raise ValueError(f"no draw with material {index}")
+    return best[1], best[2]
+
+
 def export_into(ob, path, d=None):
-    """A scene of the game (archive path, or its bytes d after an earlier export) with the object added to the draw
-    it stands on (nu20.extend_draw): drawn with that draw's material, texture, baked light and fog, in the scene's
-    own display list. The object's UVs map onto that texture. Checked in game on Hub_A's pier, day and night."""
+    """A scene of the game (archive path, or its bytes d after an earlier export) with the object added to a draw
+    (nu20.extend_draw): drawn with that draw's material, texture, baked light and fog, in the scene's own display
+    list. The object's UVs map onto that texture. The draw is the nearest one with the object's material when that
+    material was imported from the scene (its "nu20_index"), else the draw the object stands on. Checked in game on
+    Hub_A's pier, day and night."""
     import dat
     import nu20
     d = dat.load(path) if d is None else d
     pos, nor, uv, col, tris = object_geometry(ob)
     origin = np.array(GAME_AXES @ ob.matrix_world.translation)
-    k, place = ground_draw(d, *origin)
+    mat = ob.active_material
+    gk, gplace = ground_draw(d, *origin)
+    colours = None
+    if mat is not None and "nu20_index" in mat:
+        k, place = material_draw(d, int(mat["nu20_index"]), *origin)
+        if k != gk:  # lit like the ground it stands on, not like the draw it joins (the sea wall's rocks are dark)
+            draws, _ = nu20.meshes(d)
+            g = nu20.geometry(d, draws[gk])
+            w = (np.c_[g[0], np.ones(len(g[0]))] @ gplace)[:, :3]
+            near = np.argmin((((pos + origin)[:, None, :] - w[None, :, :]) ** 2).sum(2), 1)
+            colours = {key: g[key][near] for key in (2, 6) if key in g and g[key].shape[1] == 4}
+    else:
+        k, place = gk, gplace
     inv = np.linalg.inv(place)
     local = (np.c_[pos + origin, np.ones(len(pos))] @ inv)[:, :3]
     local_n = nor @ inv[:3, :3]
     local_n /= np.linalg.norm(local_n, axis=1, keepdims=True)
     print(f"{ob.name} -> draw {k} of {path}")
-    return nu20.extend_draw(d, k, local, local_n, uv, tris)
+    return nu20.extend_draw(d, k, local, local_n, uv, tris, colours)
+
+
+def export_scene(coll, d):
+    """The scene d (its bytes, as the collection was imported from) with what changed in the collection: each object
+    of a placement whose matrix changed gets it (nu20.set_matrix, its BNDS item and, past the 0x87, its special), each
+    new mesh object is added (export_into). Nothing changed: the same bytes. Returns (bytes, moved, added)."""
+    import nu20
+    disp = nu20.display(d)
+    draws, _ = nu20.meshes(d)
+    pl = nu20.placements(disp)
+    commands = nu20.placement_commands(disp)
+    items = nu20.bnds_items(d, disp)
+    # a special holds a copy of its placement's matrix (all 712 of hub_a match one): found by that copy
+    special_m = np.array([sp["floats"][:16] for sp in disp["specials"]], "f4").reshape(-1, 4, 4)[:, :, :3]
+    first_special = next(i for i, (op, _, _) in enumerate(disp["commands"]) if op == 0x87)
+    moved, added = [], []
+    obs = list(coll.all_objects)
+    for ob in obs:
+        if "nu20" not in ob:
+            continue
+        mi = int(ob["nu20"]["matrix"])
+        if np.allclose([v for row in ob.matrix_basis for v in row], ob["nu20_basis"], rtol=0, atol=1e-5):
+            continue
+        m = np.array(ob.matrix_basis, "f4").T  # rows, translation last
+        new = [*m[0, :3], *m[1, :3], *m[2, :3], *m[3, :3]]
+        old = np.float32(disp["matrices"][mi]).reshape(4, 3)
+        d = nu20.set_matrix(d, mi, new)
+        n = [i for i, p in enumerate(pl) if p[1] == mi]
+        for i in n:
+            lo, hi = nu20.world_box(d, draws[pl[i][0]], nu20.matrix4(new))
+            if commands[i] in items:
+                d = nu20.set_bnds(d, items[commands[i]], lo, hi)
+        past = [i for i in n if commands[i] > first_special]
+        same = np.abs(special_m - old).reshape(len(special_m), -1).max(1) < 1e-6
+        if past and not np.allclose(old, np.eye(4, 3)):  # an identity matrix names no special
+            same = np.where(same)[0]
+        else:
+            same = []
+        for k in same:
+            lo, hi = nu20.world_box(d, draws[pl[past[0]][0]], nu20.matrix4(new))
+            d = nu20.set_special(d, int(k), nu20.matrix4(new), lo, hi, float(np.linalg.norm(hi - lo) / 2))
+        moved.append(ob.name)
+    for ob in obs:
+        if "nu20" in ob or ob.type != "MESH" or ob.hide_render:
+            continue
+        d = export_into(ob, coll["nu20"]["path"], d)
+        added.append(ob.name)
+    return d, moved, added
 
 
 VIEWS = {
@@ -774,7 +860,10 @@ def main(argv):
                      help="the merged harbor: each hub zone cut to its own area, as the mod draws it")
     exp = sub.add_parser("export", help="objects of a .blend added to scenes of the game")
     exp.add_argument("blend")
-    exp.add_argument("--object", action="append", required=True,
+    exp.add_argument("--scene", action="append", default=[],
+                     help="archive path of a scene imported in the .blend: its moved and new objects written into it "
+                          "(export_scene); unchanged, the scene's own bytes")
+    exp.add_argument("--object", action="append", default=[],
                      help="<object>=<archive path of a scene>, once per object and scene (the day and night harbor "
                           "are two scenes)")
     exp.add_argument("--ground", action="append", default=[],
@@ -786,6 +875,14 @@ def main(argv):
     if a.cmd == "export":
         bpy.ops.wm.open_mainfile(filepath=str(pathlib.Path(a.blend).resolve()))
         scenes = {}
+        for path in a.scene:
+            import dat
+            coll = next(c for c in bpy.data.collections if c.get("nu20", {}).get("path") == path)
+            scenes[path], moved, added = export_scene(coll, dat.load(path))
+            print("scene", path, "moved", len(moved), "added", added, len(scenes[path]), "bytes")
+            f = pathlib.Path(a.out) / path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(scenes[path])
         for spec in a.object:
             name, _, path = spec.partition("=")
             d = scenes.get(path)
