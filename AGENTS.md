@@ -79,13 +79,14 @@ The backlog is the issue list of `Laconiq/lego-potc-rebricked`. No parallel list
 
 ## The editor: a sister project
 
-Game-file work (archives, scenes, collision, level files, gizmos, characters) belongs to our own editor, a separate
-public project in Rust. It holds a format crate with one version layer per TT Games title, from LEGO Star Wars: The
-Complete Saga to the newest title the formats allow, a CLI, a Python module for Blender and, later, its own editor
-window. Its repository does not exist yet: until it does, the work stays under #168 here. This mod is its first user.
+Game-file work (archives, scenes, collision, level files, gizmos, characters) belongs to our own editor,
+[Rebricked Studio](https://github.com/Laconiq/rebricked-studio) (local clone `S:\Git\rebricked-studio`, private while
+it is tried out, public later). It is written in Rust: a format crate with one version layer per TT Games title, from
+LEGO Star Wars: The Complete Saga to the newest title the formats allow, a CLI, a Python module for Blender and, later,
+its own editor window. This mod is its first user.
 
 - **The mod goes through the editor.** A map or character change uses the editor. If the editor cannot do it, file an
-  issue in the editor repository and extend it, instead of writing a one-off script here.
+  issue in the editor repository (label `mod`) and extend it, instead of writing a one-off script here.
 - **Tools move one at a time.** The format code of `tools/` (`dat.py`, `lz2k.py`, `patchdat.py`, `led.py`,
   `seamless_patch.py`, `characters.py`, the Blender add-on's scene and collision readers and writers, the Teague builders,
   the archive reading of the pack scripts) moves to the editor. Format findings so far are in `docs/nu20.md`, on the
