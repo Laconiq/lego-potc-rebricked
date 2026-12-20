@@ -89,6 +89,11 @@ class Emu:
         self.stub(0x4A08A0, lambda: 0, 0)
         self.stub(0x520540, lambda: 0, 0)  # builds the render meshes after MESH
         self.stub(0x51D240, lambda: 0, 0)  # finishes a draw (render state), after its last field
+        # UMTL hands BCSH the renderer's shader cache ([[0xd1b48c] + 0x911d4]), null in an image taken before a level is
+        # drawn: BCSH then clears 0x120 bytes at 0x2c. Give the renderer a cache of its own.
+        renderer, cache = self.alloc(0x92000, "renderer"), self.alloc(0x20000, "shader cache")
+        uc.mem_write(0xD1B48C, struct.pack("<I", renderer))
+        uc.mem_write(renderer + 0x911D4, struct.pack("<I", cache))
         self.stub(0x518010, self.vertex_memory, 0xC)
         self.stub(0x517F80, self.index_memory, 0xC)
 
