@@ -460,10 +460,14 @@ def display(d, at=None):
 
 
 def placements(disp):
-    """Walk the commands: every (draw index, matrix index, material index, lightmap index) the game draws."""
+    """Walk the commands: every (draw index, matrix index, material index, lightmap index) the game draws.
+
+    The material blocks come first (0x85, 0x80, draws). After them, past the 0x87, come draws with no 0x80 of their
+    own (712 in hub_a, the specials): the blocks list names the material of each draw command, by command index."""
+    named = {cmds[0]: mats[0] for _, mats, cmds in disp["blocks"] if cmds and mats}
     material = matrix = lightmap = None
     out = []
-    for op, _, arg in disp["commands"]:
+    for i, (op, _, arg) in enumerate(disp["commands"]):
         if op == 0x80:
             material = arg
         elif op == 0x83:
@@ -471,7 +475,7 @@ def placements(disp):
         elif op == 0xB0:
             lightmap = arg
         elif op == 0xB3:
-            out.append((arg, matrix, material, lightmap))
+            out.append((arg, matrix, named.get(i, material), lightmap))
         elif op not in OPCODES:
             raise ValueError(f"unknown display opcode {op:#x}")
     return out
