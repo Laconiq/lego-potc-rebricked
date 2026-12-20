@@ -744,11 +744,14 @@ def export_scene(coll, d):
 
 
 def material_rgb(mat):
-    """The image of a material's first image texture node, as (h, w, 3) 0-255, top row first."""
-    node = next((n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if mat.use_nodes else None
+    """The image of a material's first image texture node, as (h, w, 3) 0-255, top row first. Without one, its colour:
+    the Base Color of its Principled BSDF (what Blender shows), else its viewport colour, both linear, made sRGB."""
+    nodes = mat.node_tree.nodes if mat.use_nodes else []
+    node = next((n for n in nodes if n.type == "TEX_IMAGE" and n.image), None)
     if node is None:
-        c = np.array(mat.diffuse_color[:3]) * 255
-        return np.tile(c, (4, 4, 1))
+        bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+        c = np.array(bsdf.inputs["Base Color"].default_value[:3] if bsdf else mat.diffuse_color[:3])
+        return np.tile(np.clip(c, 0, 1) ** (1 / 2.2) * 255, (4, 4, 1))
     im = node.image
     px = np.empty(im.size[0] * im.size[1] * 4, np.float32)
     im.pixels.foreach_get(px)
