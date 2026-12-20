@@ -39,7 +39,8 @@
       "domainMax": 2,
       "extra": {
         "original-game": "the defect also exists without the mod: once fixed, it goes under \"Original game bugs fixed\" in the patch notes",
-        "accessibility": "barrier affecting people with disabilities"
+        "accessibility": "barrier affecting people with disabilities",
+        "editor": "needs or adopts a feature of our editor, the sister project: link the counterpart issue"
       }
     },
     "routing": {

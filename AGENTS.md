@@ -77,6 +77,27 @@ The backlog is the issue list of `Laconiq/lego-potc-rebricked`. No parallel list
 - A defect also visible in the game without the mod gets the extra label `original-game`.
 - "What is left to do?": answer from `gh issue list`.
 
+## The editor: a sister project
+
+Game-file work (archives, scenes, collision, level files, gizmos, characters) belongs to our own editor, a separate
+public project in Rust. It holds a format crate with one version layer per TT Games title, from LEGO Star Wars: The
+Complete Saga to the newest title the formats allow, a CLI, a Python module for Blender and, later, its own editor
+window. Its repository does not exist yet: until it does, the work stays under #168 here. This mod is its first user.
+
+- **The mod goes through the editor.** A map or character change uses the editor. If the editor cannot do it, file an
+  issue in the editor repository and extend it, instead of writing a one-off script here.
+- **Tools move one at a time.** The format code of `tools/` (`dat.py`, `lz2k.py`, `patchdat.py`, `led.py`,
+  `seamless_patch.py`, `characters.py`, the Blender add-on's scene and collision readers and writers, the Teague builders,
+  the archive reading of the pack scripts) moves to the editor. Format findings so far are in `docs/nu20.md`, on the
+  `feat/blender-editor` branch until it is merged.
+  A Python tool is retired only once the editor gives byte-identical output. Game driving, captures, the HD pack
+  pipeline, releases and the DLL stay here.
+- **The two projects file issues in each other.** The mod files what it needs from the editor in the editor
+  repository. The editor files an `editor` issue here when a feature is ready to adopt or a tool can be retired. Each
+  issue links its counterpart.
+- **Nothing from the game goes into the editor repository**: no extracted file, texture or dump. Its tests read a local
+  game install, and its public CI runs on synthetic files.
+
 ## Patch notes: keep them up to date with every change
 
 `CHANGELOG.md` will be the patch notes at release. **Any task that changes what the player sees, hears or can do updates
