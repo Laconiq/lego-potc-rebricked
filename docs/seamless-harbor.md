@@ -249,6 +249,24 @@ the unsorted vertices of the first ramp fix. The method that found it: the same 
 | per face, a u8: its surface type, below the fifth count | 1 per face |
 | tree nodes, 2 x leaves - 1 of them: two floats along the node's axis, a u16, a u8 axis (0 x, 1 y, 2 z; 3 marks a leaf, whose u16 is its number) | 11 each |
 
+Found while adding faces from Blender (`tools/terr.py`, [blender-editor.md](blender-editor.md)):
+
+- **Tree**: stored depth first. An inner node's first child is the next node, its second the node its u16 names.
+  Along its axis, the first float is at least the greatest value of the second child's leaves and the second float at
+  most the smallest of the first child's: the first child holds the greater side. The bounds are loose (often one value
+  for both, a split plane); every node of the three harbor grounds keeps them. A leaf's floats are not used for
+  bounds: 3n and 3n + 1 as integers in the small grounds, other values in the harbor's.
+- **Winding**: cross(b - a, c - a) points into the solid: down on a floor.
+- **The u32 at offset 0** is the file size minus 4. Nothing else counts bytes or items, so a mesh can grow in place:
+  more vertices (kept sorted by x), faces at the end of their leaf's range, leaf boxes and split values widened.
+- **Per face**: the u16 after the four indices is not a flag set but a 12-bit value that neighbouring coplanar faces
+  often share; the two u16 that follow the leaves are one per triangle (a triangle's second is 0), a top bit and three
+  5-bit fields. Neither is decoded. In memory the game keeps, per triangle it builds, its three corners, its index
+  (face, or face + face count for a quad's second triangle), its u16 and a type word (`0x18000302` floors,
+  `0x08000302` slopes, `0x302` walls).
+- **Quads**: a new quad held the player or not depending on which corner came first and on those values; cut into
+  two triangles (`a b c c`) it always held. `terr.add_faces` therefore writes triangles.
+
 A: 2897 vertices, 707 nodes, 2489 faces, 354 leaves, 7 surface types, at 0x18d. B: 6442, 1535, 5268, 768, 11, then the
 walls at 0x30632: 206, 31, 125, 16, 2. C: 6168, 1465, 5154, 733, 9. `seamless_patch.meshes()` finds every mesh of a
 file. A cut face keeps its leaf and takes the indices of the mesh's lowest face, so nothing else needs rebuilding;

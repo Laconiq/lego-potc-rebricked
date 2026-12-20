@@ -11,6 +11,7 @@ tools/dat.py. Every object keeps the game's coordinates: a root empty ("game axe
 space into Blender's Z-up one, so an object's own matrix is the one stored in the scene.
 """
 import math
+import json
 import pathlib
 import sys
 
@@ -611,6 +612,28 @@ def ground_draw(d, x, y, z):
     return best[1], best[2]
 
 
+def ground_polygons(ob):
+    """[(points, up)] of a Blender mesh object for the ground collision (tools/terr.py, add_faces): each face in game
+    space (world, through GAME_AXES), its outward normal as up. Quads stay quads, bigger faces become triangle fans.
+    Faces turned down are left out: the bottom of a box lies on the ground it stands on."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = ob.evaluated_get(dg).to_mesh()
+    mw = GAME_AXES @ ob.matrix_world
+    normal = (GAME_AXES.to_3x3() @ ob.matrix_world.to_3x3().inverted_safe().transposed())
+    out = []
+    for poly in me.polygons:
+        pts = [tuple(mw @ me.vertices[i].co) for i in poly.vertices]
+        up = tuple((normal @ poly.normal).normalized())
+        if up[1] < -0.7:
+            continue
+        if len(pts) <= 4:
+            out.append((pts, up))
+        else:
+            out += [([pts[0], pts[i], pts[i + 1]], up) for i in range(1, len(pts) - 1)]
+    ob.evaluated_get(dg).to_mesh_clear()
+    return out
+
+
 def export_into(ob, path, d=None):
     """A scene of the game (archive path, or its bytes d after an earlier export) with the object added to the draw
     it stands on (nu20.extend_draw): drawn with that draw's material, texture, baked light and fog, in the scene's
@@ -754,6 +777,9 @@ def main(argv):
     exp.add_argument("--object", action="append", required=True,
                      help="<object>=<archive path of a scene>, once per object and scene (the day and night harbor "
                           "are two scenes)")
+    exp.add_argument("--ground", action="append", default=[],
+                     help="<object>=<archive path of a _terr.dno>: the object's faces added to that ground collision "
+                          "(written as <path>.json, applied by tools/props.py)")
     exp.add_argument("--out", required=True, help="folder for the .gsc files (archive paths kept); then "
                      "tools/props.py builds the PATCH.DAT that loads them")
     a = p.parse_args(argv)
@@ -768,6 +794,15 @@ def main(argv):
             f = pathlib.Path(a.out) / path
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_bytes(scenes[path])
+        grounds = {}
+        for spec in a.ground:
+            name, _, path = spec.partition("=")
+            grounds.setdefault(path, []).extend(ground_polygons(bpy.data.objects[name]))
+        for path, polys in grounds.items():
+            f = pathlib.Path(a.out) / (path + ".json")
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(json.dumps([[list(map(list, pts)), list(up)] for pts, up in polys]))
+            print("ground", path, len(polys), "faces")
         return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for path in a.paths:

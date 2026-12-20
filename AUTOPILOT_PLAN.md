@@ -14,16 +14,15 @@
   `docs/blender-editor.md`; pier render vs game in `captures/blender_pier_side.jpg`
 - [x] #171 Blender add-on shows ground collision, camera rails and gizmos: `--logic`, captures `blender_logic_*`
 - [x] #172 A new model made in Blender is drawn in the harbor: `export` + `tools/props.py`, captures `blender_crate_*`
-- [ ] #173 The player can walk on a ground exported from Blender
+- [x] #173 The player can walk on a ground exported from Blender: `--ground`, `tools/terr.py`, captures `blender_ground_*`
 - [ ] #176 Grow an existing scene from Blender
 - [ ] #177 Export a whole new level from Blender
 
 ## REPRENDRE ICI
 
-Next: #173 (walk on a ground exported from Blender): add the crate's top (or a ramp) to the collision of A
-(`hub_a_tech_terr.dno` in the merged PATCH, or the original's for the plain test); start from
-`seamless_patch.meshes` (the reader of `_terr.dno`) and write a mesh into it. Test PATCH base:
-`build/blender-editor/PATCH.orig.DAT` (the game copy's), crate scenes in `build/blender-editor/out/`.
+Next: #176 (grow an existing scene from Blender, byte-identical round trip of the untouched parts). Start from
+`nu20.extend_draw` (grows one draw) and the reader's `pos` offsets; check that reading and rewriting a scene with no
+change gives the same bytes, then add a new draw (own material/texture) rather than extending one.
 
 Worktree setup (not committed): `extracted/` and `build/teague/` are junctions to the main folder's; `captures/` of
 the worktree holds the session's captures (move them to the main folder's `captures/` at the end).

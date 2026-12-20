@@ -89,13 +89,18 @@ What the overlays show of the harbor's known defects:
 ```sh
 blender -b --python tools/blender_editor.py -- export my.blend \
     --object Crate=levels/hub/hub_a/hub_a_nxg.gsc \
-    --object Crate=levels/hub/hub_a/freeplay/hub_a_freeplay_nxg.gsc --out build/props
+    --object Crate=levels/hub/hub_a/freeplay/hub_a_freeplay_nxg.gsc \
+    --ground Crate.ground=levels/hub/hub_a/tech/hub_a_tech_terr.dno --out build/props
 python tools/props.py build/props/PATCH.DAT build/props [<base PATCH.DAT>]
 ```
 
 Each `--object` adds a Blender mesh object to a scene of the game, written under its archive path in `--out` (the
-day and the night harbor are two scenes: name both). `tools/props.py` then builds a PATCH.DAT with them (the mod's
-own files, or those of a base PATCH.DAT, with the scenes replaced). Blender's Python has no PIL: the PATCH.DAT is
+day and the night harbor are two scenes: name both). Each `--ground` adds the faces of an object to a ground
+collision (`<path>.json` in `--out`: faces in game space with their outward normal; faces turned down are left out).
+A plain box with the model's transform makes a good collision object, hidden from render (`Crate.ground`): the
+model's bevels are not worth the faces. `tools/props.py` then builds a PATCH.DAT with them: scenes replaced, faces
+added (`tools/terr.py`, `add_faces`) to the ground as the base PATCH.DAT has it (in the merged harbor, A's ground is
+already cut), or as the game has it. Both harbors share A's ground. Blender's Python has no PIL: the PATCH.DAT is
 built by the system Python.
 
 The object is added to the draw it stands on (`ground_draw`: the opaque draw with the highest triangle under its
@@ -109,7 +114,14 @@ Checked: a crate of 0.16 on Hub_A's pier, before (`captures/blender_crate_before
 (`blender_crate_after.jpg`, `blender_crate_close.jpg`) and by night (`blender_crate_night.jpg`), and its Blender
 render (`import` of the exported scene). The player still walks on the pier.
 
-Not yet: a texture or material of its own (the draw's are used), collision (#173: the player walks through it).
+**Ground**: the new faces go into the leaf of the nearest face of the ground, as triangles, with the attributes of the
+nearest faces turned the same way (the top of a box on the pier takes the pier's surface type, so its footsteps);
+the format and what is not decoded are in [seamless-harbor.md](seamless-harbor.md#walking-between-the-zones) ("Ground
+collision format"). Checked in game with the crate, 0.4 x 0.12 x 0.4: the player stands on it by day and by night
+(`captures/blender_ground_on.jpg`, `blender_ground_night.jpg`), jumps on it from the pier, walks off it, is stopped by
+its sides (`blender_ground_side.jpg`), and Will follows (`blender_ground_follow.jpg`).
+
+Not yet: a texture or material of its own (the draw's are used).
 
 **What did not work**, kept for whoever tries again:
 
@@ -125,4 +137,4 @@ Not yet: a texture or material of its own (the draw's are used), collision (#173
 
 ## Not yet
 
-Collision (#173), growing an existing scene byte for byte (#176), a whole new level (#177).
+Growing an existing scene byte for byte (#176), a whole new level (#177).
