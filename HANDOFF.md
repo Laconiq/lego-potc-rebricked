@@ -34,5 +34,5 @@ Moved to the main folder's `captures/` (all `blender_*.jpg`). For #177: `blender
 ## Left for later (in the issue comments)
 
 - Night harbor: no door to the new level yet (#186).
-- A scene written from nothing (the new level still uses the template's draws: five materials at most).  (#185)
+- A scene written from nothing (the new level still uses the template's draws: five materials at most) (#185).
 - The two u16 of a ground face, deleting an object from a scene.
