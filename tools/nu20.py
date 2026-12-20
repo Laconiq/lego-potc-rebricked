@@ -502,15 +502,37 @@ def placement_commands(disp):
     return [i for i, (op, _, _) in enumerate(disp["commands"]) if op == 0xB3]
 
 
-def bnds_items(d, disp=None):
-    """{draw command index: file offset of its BNDS item}. BNDS has one item per entry of DISP's blocks, in the same
-    order, and a block names its command: the item is the world box of that draw (centre, radius, half extent;
-    checked on hub_a: 1,764 of the 1,833 items are the box of their draw through its matrix)."""
+def bnds_items(d, disp=None, commands=None):
+    """{draw command index: file offset of its BNDS item}, for the blocks of DISP that hold one of commands (all by
+    default). A BNDS item is the world box of a block's draws through their matrices: in hub_a one item per block, in
+    their order (1,764 of the 1,833 items are their draw's box to 2 mm); hub_d has 420 items for 436 blocks, so an item
+    is found by its box (within 5 mm of the union of the block's draws), not by its rank."""
     disp = display(d) if disp is None else disp
     at, n = _bnds(d)
-    if n != len(disp["blocks"]):
-        raise ValueError(f"{n} BNDS items for {len(disp['blocks'])} blocks")
-    return {cmds[0]: at + 32 * j for j, (_, _, cmds) in enumerate(disp["blocks"]) if cmds}
+    items = np.frombuffer(d, ">f4", 8 * n, at).reshape(n, 8).astype("f8")
+    box = np.c_[items[:, :3] - items[:, 4:7], items[:, :3] + items[:, 4:7]]
+    draws, _ = meshes(d)
+    place = {c: p for c, p in zip(placement_commands(disp), placements(disp))}
+    out = {}
+    for _, _, cmds in disp["blocks"]:
+        if not cmds or (commands is not None and not set(cmds) & set(commands)) or not all(c in place for c in cmds):
+            continue
+        lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
+        for c in cmds:
+            di, mi, _, _ = place[c]
+            l, h = world_box(d, draws[di], matrix4(disp["matrices"][mi]))
+            lo, hi = np.minimum(lo, l), np.maximum(hi, h)
+        err = np.abs(box - np.r_[lo, hi]).max(1)
+        j = int(np.argmin(err))
+        if err[j] < 5e-3:
+            out.update({c: at + 32 * j for c in cmds})
+    return out
+
+
+def grow_bnds(d, at, lo, hi):
+    """The BNDS item at offset at grown to hold the box lo..hi too."""
+    c = np.frombuffer(d, ">f4", 8, at).astype("f8")
+    return set_bnds(d, at, np.minimum(c[:3] - c[4:7], lo), np.maximum(c[:3] + c[4:7], hi))
 
 
 def set_bnds(d, at, lo, hi):
@@ -715,11 +737,12 @@ def extend_draw(d, k, pos, nor, uv, tris, colours=None):
     struct.pack_into(">4f", b, m["pos"]["extent"], *half, 0.0)
     struct.pack_into(">f", b, m["pos"]["radius"], float(np.linalg.norm(every - centre, axis=1).max()))
     disp = display(d)
-    items = bnds_items(d, disp)
-    for c, (di, mi, _, _) in zip(placement_commands(disp), placements(disp)):
-        if di == k and c in items:  # the world box of each placement of the draw grows too
+    mine = [(c, mi) for c, (di, mi, _, _) in zip(placement_commands(disp), placements(disp)) if di == k]
+    items = bnds_items(d, disp, [c for c, _ in mine])
+    for c, mi in mine:
+        if c in items:  # the world box of each placement of the draw grows too
             w = np.c_[every, np.ones(len(every))] @ matrix4(disp["matrices"][mi])
-            b[:] = set_bnds(bytes(b), items[c], w[:, :3].min(0), w[:, :3].max(0))
+            b[:] = grow_bnds(bytes(b), items[c], w[:, :3].min(0), w[:, :3].max(0))
     edits = []
     for buf, data, n_new in ((vb, old_rows.tobytes() + rows.tobytes(), n_old + len(pos)),
                              (svb, old_spos.astype(">f4").tobytes() + pos.astype(">f4").tobytes(), s_old + len(pos)),

@@ -167,6 +167,81 @@ almost black: that draw is under the water and its baked light is dark, hence th
 
 Not yet: deleting an object, a new draw with a material or texture of its own (an object always joins a draw).
 
-## Not yet
+## A level of its own
 
-A whole new level (#177).
+A room made only in Blender, as a new level of the harbor that a door of Hub_A leads to (and back). Checked in game:
+`captures/blender_level_room.jpg` (the room, lit), `blender_level_corner.jpg` and `blender_level_front.jpg` (the
+camera following, the walls holding), `blender_level_enter.jpg` (coming in from Hub_A), `blender_level_back.jpg`
+(back on Hub_A's pier).
+
+### 1. Make the room in Blender
+
+Blender's axes (z up) become the game's through `GAME_AXES` (game x = Blender x, game y = Blender z, game z = -Blender
+y). One unit is a metre, a minifigure about 0.4 high. The room tested was 4 by 4 with walls 1.2 high.
+
+- **Rendered meshes**: every visible mesh object (not ending in `.ground`) is drawn. One part per material; a material
+  with an image texture keeps it (resized to the slot's size, DXT1), otherwise its base colour. At most 5 materials
+  (`level.SLOTS`, the draws of the template that can take one). The light is baked into the vertices from the
+  first sun of the .blend: 0.5 + 0.5 × the sun's light on the face, times its colour.
+- **Ground**: one or more mesh objects named `<anything>.ground`, the faces the player stands on and is stopped by.
+  The faces must face the walkable side (normal up for a floor, into the room for a wall). Leave out the side the
+  camera looks from if the player should not hit it; a box with no ceiling is enough. Every face counts, at any size.
+- **Camera**: curves named `sock_a_NN`, `sock_b_NN` (two lines on either side of the player's area) and `sock_cam_NN`
+  (the camera's rail), NN being `01` or `02` (the template's `sock_start` blocks, in `<name>.txt`). For a room seen
+  from one side: A and B along the walls at either side, the cam rail out in front, above the floor.
+- **Door**: an empty `Door`, where the trigger is (on the door, a little in front of the wall), and an empty
+  `Door.arrive`, where a player coming in stands (inside, 0.5 to 1 m from the trigger).
+
+### 2. Export
+
+```sh
+blender -b --python tools/blender_editor.py -- level room.blend --name Hub_R \
+    --entrance=-11.8,0.061,-4.9,-11.2,0.061,-4.4 --out build/level
+python tools/props.py build/level/PATCH.DAT build/level [<base PATCH.DAT>]
+```
+
+`--name`: the level, with as many letters as `Hub_D` (5), its template. `--entrance`: the door of Hub_A that leads to
+it, trigger x,y,z and where the player stands coming back, game coordinates (`tools/game.py state` gives the player's).
+The example's is on the pier near the map board. `tools/props.py` appends the level's row to `levels.txt`, adds it to
+the HUB area of `areas.txt` and the entrance door to Hub_A's `.giz`, all in the PATCH.DAT.
+
+### 3. Check in game
+
+`tools/game.py goto Hub_R` loads it directly (the player comes in at the door of the template's nearest to (0,0,0)
+when it has none of the name: check the ground holds there), or walk into the door on Hub_A's pier.
+
+### What each file is
+
+`tools/level.py` writes them (its docstring has the details):
+
+| File | From |
+| --- | --- |
+| `<name>_nxg.gsc` | Hub_D's scene, every draw emptied (its indices zeroed), the room added to 5 of its draws (one per material), their textures replaced |
+| `<name>_terr.dno` | written from nothing by `terr.build`: triangles, a new tree, each triangle's 12-bit value from its shape |
+| `<name>_cam_nxg.gsc` | Hub_D's camera file with the .blend's rails |
+| `<name>_lighting.led` | Hub_A's (by day): with Hub_D's candle-lit one the room is nearly black |
+| `tech/<name>_tech.giz` | a Door section only, the room's door, from one of Hub_D's |
+| `.led`, `_terr_nxg.gsc`, `.txt`, `.dno`, AI | Hub_D's, renamed in place (same length) |
+
+### What the game needs, found on the way
+
+- **A level must be in an area of `areas.txt`.** One only appended to `levels.txt` loads, draws and runs, but the game
+  makes no character in it (`state` says `player=-1`). Added to the HUB area (`hub_area`, `no_completion_points`), the
+  players appear: Hub_D copied whole as a new level then works.
+- **Doors are linked by name.** Leaving by a door with a target, the player comes in on the path of the door of the
+  same name in the target level: `BSTART_Day` in Hub_A and Hub_B, `DoorToCustard_Day` in Hub_B and Hub_D. With the
+  room's door named `Door`, the player landed on Hub_A's door named `door` (names are compared without case).
+  A door record (format in [seamless-harbor.md](seamless-harbor.md#walking-between-the-zones)): its trigger is in its own level; its path
+  (the walk of a player coming in) starts off the trigger (0.7 m for `BSTART_Day`, or he leaves again); its
+  "arrive" point is where a player leaving walks to, beyond the trigger.
+- **The face value of a ground decides whether it holds.** The 12-bit value of each face is not a material flag: it
+  follows the shape (see `tools/terr.py`). A ground built with the template's values let the player fall through
+  everything; with the value its shape gives, it holds.
+- **The light is the level's `_lighting.led`**, not only the baked vertex light: 255 or 200 in the vertices changed
+  little under Hub_D's.
+
+### Not yet
+
+- The night harbor (Hub_A_Freeplay) has no door to the room; add the same record to its `.giz` for it.
+- A scene written from nothing (the template's draws carry the room), a sixth material, a level not in the HUB area.
+- The two u16 of a ground face (copied from a face turned the same way, which holds).

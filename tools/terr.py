@@ -8,7 +8,8 @@ What this module adds, from reading every harbor ground and the smallest one
   Along the node's axis, its first float is at least the greatest value of the second child's leaves and its second
   float at most the smallest of the first child's: the first child holds the greater side. The bounds are loose (often
   one value for both, a split plane): every node of the three harbor grounds keeps them, two thirds of them exactly. A leaf (axis 3) has the number of its leaf
-  as u16, and as floats the bits of the integers 3n and 3n + 1, n being its node number.
+  as u16; its two floats are leftovers with no pattern in the game's files (Hub_D, Hub_A: none is 3n or 3n + 1),
+  so the game does not read them. build writes the bits of 3n and 3n + 1 (n: the node number), which holds.
 - **Winding**: on a floor, cross(b - a, c - a) points down: the faces turn clockwise seen from their walkable side.
 - The u32 at offset 0 is the file size minus 4. Nothing else in the file counts bytes, so a mesh can grow in place.
 
@@ -17,9 +18,18 @@ and so does every split value above it that the box now passes. Each new face is
 flags and the two u16 of the nearest triangle turned the same way, and the surface type (the footsteps) of the
 nearest face turned the same way.
 
-Not decoded: the face's 12-bit flags (neighbouring coplanar faces often share a value) and its two u16, each three
-5-bit fields after a top bit (one u16 per triangle of a quad, the second 0 for a triangle; the game keeps them with
-each triangle it builds). A quad's holding depended on them and on which corner came first; triangles held.
+build writes a ground from nothing (a new level's): every polygon as triangles, its own vertices, a new tree.
+
+**The face's 12-bit value follows its shape**, it is not a flag to copy: four 3-bit fields, each bit set by how two
+corners compare on one axis (bit 1, corner 0 against 3 on x, holds in 96% of the faces of Hub_D; bits 0, 2, 4 near
+85%). On 41,713 triangles of 400 grounds, the signs of x, y and z of corners 0-1, 0-2 and 1-2 give the value in 94%;
+code_table learns it from them. It decides whether the face holds: Hub_D's ground rebuilt with every face's own
+value holds the player; with another face's value (the template's, most alike in normal) or 0, he falls through
+(checked in game in a room made in Blender, Hub_R). Coplanar neighbours share a value only in 10% of the pairs.
+
+Not decoded: the two u16 of a face, each three 5-bit fields after a top bit (one u16 per triangle of a quad, the
+second 0 for a triangle; the game keeps them with each triangle it builds). Hub_D rebuilt with others' u16 still
+holds, so build takes them from the template's triangle most alike in normal.
 """
 import struct
 
@@ -168,6 +178,136 @@ def add_faces(dno, polygons, k=0):
     body = write(m)
     out = dno[:m["counts_at"]] + body + dno[m["end"]:]
     return struct.pack(">I", len(out) - 4) + out[4:], where
+
+
+PAIRS = ((0, 1), (0, 2), (1, 2))
+
+
+def pattern(a, b, c):
+    """How a triangle's corners compare on each axis: for 0-1, 0-2 and 1-2, the sign of each of x, y, z (0 within
+    0.1 mm). The 12-bit value of a face follows it (see code_table)."""
+    p = (np.asarray(a, "f8"), np.asarray(b, "f8"), np.asarray(c, "f8"))
+    return tuple(int(np.sign(round(float(p[i][ax] - p[j][ax]), 4))) for i, j in PAIRS for ax in range(3))
+
+
+_CODES = None
+
+
+def code_table(limit=200):
+    """{pattern: 12-bit value} learnt from the triangles of the game's grounds: the value its triangles with that
+    pattern have most often. Not decoded, but it must be right: the same ground, rebuilt with each face's own value,
+    holds the player; with the value of another face turned the same way, or 0, the player falls through everything
+    (checked in game on Hub_D's room). Each bit follows one comparison of two corners on one axis in about 85% of the
+    triangles, the whole pattern in 94% (41,713 triangles of 400 grounds)."""
+    global _CODES
+    if _CODES is None:
+        import collections
+        import dat
+        seen = collections.defaultdict(collections.Counter)
+        for path in sorted(k for k in dat.A if k.endswith("_terr.dno"))[:limit]:
+            try:
+                m = read(dat.load(path))
+            except Exception:
+                continue
+            f, v = m["faces"], m["vertices"]
+            for i in np.where(f[:, 2] == f[:, 3])[0]:
+                seen[pattern(v[f[i, 0]], v[f[i, 1]], v[f[i, 2]])][int(f[i, 4])] += 1
+        _CODES = {k: c.most_common(1)[0][0] for k, c in seen.items()}
+    return _CODES
+
+
+def code_of(a, b, c):
+    """The 12-bit value of a new triangle: code_table's for its pattern, or for the pattern nearest to it."""
+    table, key = code_table(), pattern(a, b, c)
+    if key in table:
+        return table[key]
+    near = max(table, key=lambda k: sum(x == y for x, y in zip(k, key)))
+    return table[near]
+
+
+def build(dno, polygons, k=0, leaf_size=4, attributes=None):
+    """A ground written from nothing into the file of another (dno, whose mesh k it replaces; the rest of the file,
+    its entity and its surface table, is kept): polygons as for add_faces, written as triangles. Each triangle's
+    12-bit value comes from code_of (it must be right: the template's does not hold the player); its two u16 and its
+    surface type from the template's triangle turned most like it. attributes, (value, u16 pair, surface) or a
+    function of the face number giving them, replaces all three (to rebuild a ground of the game with its own). The
+    tree is built as the game's look: split along the longest side of the faces' centres at their median, the greater
+    half first, down to leaf_size faces; a leaf node holds its leaf's number, the bits of 3n and 3n + 1 as floats (n
+    its node number), and axis 3. Returns the bytes."""
+    t = read(dno, k)
+    tv, tf = t["vertices"], t["faces"]
+    t_n = normals(t)
+    t_tri = (tf[:, 2] == tf[:, 3]) | (tf[:, 3] == tf[:, 0]) | (tf[:, 1] == tf[:, 2]) | (tf[:, 0] == tf[:, 1])
+    verts, faces, extra, surface = [], [], [], []
+
+    def corner(q):
+        for j, w in enumerate(verts):
+            if np.abs(w - q).max() < 1e-5:
+                return j
+        verts.append(np.asarray(q, "f8"))
+        return len(verts) - 1
+
+    for points, up in polygons:
+        p = np.asarray(points, "f8")
+        up = np.asarray(up, "f8") / np.linalg.norm(up)
+        if np.dot(np.cross(p[1] - p[0], p[2] - p[0]), up) > 0:  # the game's winding: the normal away from up
+            p = p[::-1]
+        if len(p) == 4 and np.linalg.norm(p[3] - p[1]) < np.linalg.norm(p[2] - p[0]):
+            p = np.roll(p, -1, axis=0)
+        like = t_n @ -up
+        best = int(np.argmax(np.where(t_tri, like, -2)))
+        if attributes is None:
+            flag, ex, su = tf[best, 4], t["extra"][best], t["surface"][best]
+        elif callable(attributes):
+            flag, ex, su = attributes(len(faces))
+        else:
+            flag, ex, su = attributes
+        for i in range(1, len(p) - 1):
+            a, b, c = corner(p[0]), corner(p[i]), corner(p[i + 1])
+            faces.append([a, b, c, c, code_of(p[0], p[i], p[i + 1]) if attributes is None else flag])
+            extra.append(np.asarray(ex))
+            surface.append(su)
+    v = np.array(verts)
+    if len(v) > 0xFFFF:
+        raise ValueError("too many vertices for u16 indices")
+    faces, extra, surface = np.array(faces, np.int64), np.array(extra, np.int64), np.array(surface, np.int64)
+    lo_f, hi_f = v[faces[:, :3]].min(1), v[faces[:, :3]].max(1)
+    centre = (lo_f + hi_f) / 2
+    nodes, leaves, order = [], [], []
+
+    def split(ids):
+        at = len(nodes)
+        nodes.append(None)
+        if len(ids) <= leaf_size:
+            nodes[at] = (struct.unpack(">f", struct.pack(">I", 3 * at))[0],
+                         struct.unpack(">f", struct.pack(">I", 3 * at + 1))[0], len(leaves), 3)
+            leaves.append((lo_f[ids].min(0), hi_f[ids].max(0), len(ids), len(order)))
+            order.extend(ids)
+            return lo_f[ids].min(0), hi_f[ids].max(0)
+        c = centre[ids]
+        axis = int(np.argmax(c.max(0) - c.min(0)))
+        ids = ids[np.argsort(-c[:, axis], kind="stable")]  # the greater side first
+        half = len(ids) // 2
+        lo1, hi1 = split(ids[:half])
+        second = len(nodes)
+        lo2, hi2 = split(ids[half:])
+        nodes[at] = (float(hi2[axis]), float(lo1[axis]), second, axis)
+        return np.minimum(lo1, lo2), np.maximum(hi1, hi2)
+
+    split(np.arange(len(faces)))
+    order = np.array(order)
+    m = {"surfaces": t["surfaces"], "nodes": nodes, "faces": faces[order], "extra": extra[order],
+         "surface": surface[order],
+         "leaf_lo": np.array([lf[0] for lf in leaves]), "leaf_hi": np.array([lf[1] for lf in leaves]),
+         "leaf_n": np.array([lf[2] for lf in leaves], np.int64), "leaf_first": np.array([lf[3] for lf in leaves], np.int64)}
+    sort = np.argsort(v[:, 0], kind="stable")  # vertices sorted by x, the faces renumbered
+    rank = np.empty(len(sort), np.int64)
+    rank[sort] = np.arange(len(sort))
+    m["faces"][:, :4] = rank[m["faces"][:, :4]]
+    m["vertices"] = v[sort]
+    check(m)
+    out = dno[:t["counts_at"]] + write(m) + dno[t["end"]:]
+    return struct.pack(">I", len(out) - 4) + out[4:]
 
 
 def _refit(m):

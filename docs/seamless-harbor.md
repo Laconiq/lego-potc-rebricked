@@ -185,17 +185,20 @@ as far as needed:
 
 | Field | Bytes |
 |---|---|
-| 3 floats, 5 bytes of flags | 17 |
+| 3 floats (the trigger's size: width, height, 0.5 deep), 5 bytes of flags | 17 |
 | path: u8 count, 5 zero bytes, per point x y z (LE floats), u16, u16 next index (not after the last) | |
 | target level, zero-terminated (`Hub_B`, `Hub_C`, `Hub_B_Freeplay`, `Hub_C_Freeplay`; empty for the map table's doors) | |
 | three (level, character) pairs, `None` | |
 | 29 bytes, a position, -2.0, a u8 | 46 |
 | the door's name: u8 length with the zero, text (`BSTART_Day`, `CTOA_Day`, `Bstart_Night`, `CtoA_Night`) | |
-| a position, 12 zero bytes | 24 |
+| a position (the trigger), 10 zero bytes | 22 |
 
 How it was found: the target `Hub_B` changed to `Hub_D` made the gate load Hub_D. Moving the path alone (down 50, then
 1000 along x) changed nothing; moving the two positions too stopped the door. The second position is in the gate's
-middle: it is the trigger, and the first position is where a player coming from the target level arrives.
+middle: it is the trigger. The first position is where a player leaving walks to, beyond the trigger; a player coming
+in lands on the first point of the path of the door **of the same name** in the level he comes to (`BSTART_Day` is in
+both Hub_A and Hub_B; checked with a new level, [blender-editor.md](blender-editor.md#a-level-of-its-own)). With 10
+zero bytes at the end, `tools/level.py` rebuilds the Door sections of Hub_A, Hub_B and Hub_D byte for byte.
 `seamless_patch.py` lifts only the trigger, 1000 up, for the four doors to B and C. Moving the whole door 1000 away, as a
 first version did, also moved the arrival: a player coming from the old `Hub_B` level landed at x 987 and fell.
 The level logic (`hub_a_tech.git`) names `BSTART_Day` and `Bstart_Night`, which it switches on by day and night.

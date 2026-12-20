@@ -544,9 +544,10 @@ def show_overlays(kinds):
 # ---------------------------------------------------------------------------------------------------------------------
 # Export (#172): a Blender object added to a scene of the game (tools/nu20.py, extend_draw).
 
-def object_geometry(ob):
+def object_geometry(ob, materials=False):
     """(positions, normals, uvs, colours, triangles) of a Blender mesh object, in game coordinates relative to its
-    origin (rotation and scale applied), one vertex per face corner."""
+    origin (rotation and scale applied), one vertex per face corner; with materials, also the material slot of each
+    triangle."""
     import bmesh
     dg = bpy.context.evaluated_depsgraph_get()
     me = ob.evaluated_get(dg).to_mesh()
@@ -578,10 +579,14 @@ def object_geometry(ob):
     if attr is not None and attr.domain == "CORNER":
         attr.data.foreach_get("color", col.ravel())
     tris = np.empty(len(me.polygons) * 3, np.int64)
+    slots = np.empty(len(me.polygons), np.int64)
+    me.polygons.foreach_get("material_index", slots)
     me.polygons.foreach_get("loop_start", tris[::3])
     tris[1::3], tris[2::3] = tris[::3] + 1, tris[::3] + 2  # Blender's order: checked in game, the other one shows
     # the inside of a box (the mirror of GAME_AXES and the game's culling cancel out)
     ob.evaluated_get(dg).to_mesh_clear()
+    if materials:
+        return pos, nor, uv, col, tris.reshape(-1, 3), slots
     return pos, nor, uv, col, tris.reshape(-1, 3)
 
 
@@ -719,7 +724,7 @@ def export_scene(coll, d):
         for i in n:
             lo, hi = nu20.world_box(d, draws[pl[i][0]], nu20.matrix4(new))
             if commands[i] in items:
-                d = nu20.set_bnds(d, items[commands[i]], lo, hi)
+                d = nu20.grow_bnds(d, items[commands[i]], lo, hi)
         past = [i for i in n if commands[i] > first_special]
         same = np.abs(special_m - old).reshape(len(special_m), -1).max(1) < 1e-6
         if past and not np.allclose(old, np.eye(4, 3)):  # an identity matrix names no special
@@ -736,6 +741,86 @@ def export_scene(coll, d):
         d = export_into(ob, coll["nu20"]["path"], d)
         added.append(ob.name)
     return d, moved, added
+
+
+def material_rgb(mat):
+    """The image of a material's first image texture node, as (h, w, 3) 0-255, top row first."""
+    node = next((n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image), None) if mat.use_nodes else None
+    if node is None:
+        c = np.array(mat.diffuse_color[:3]) * 255
+        return np.tile(c, (4, 4, 1))
+    im = node.image
+    px = np.empty(im.size[0] * im.size[1] * 4, np.float32)
+    im.pixels.foreach_get(px)
+    rgb = px.reshape(im.size[1], im.size[0], 4)[::-1, :, :3]
+    return np.clip(rgb ** (1 / 2.2) if im.colorspace_settings.name == "sRGB" and im.is_float else rgb, 0, 1) * 255
+
+
+def sun_light(nor):
+    """Light baked per vertex, 0-1 (n, 3): the .blend's first sun, half of it on every face and the other half by
+    the angle to it; without a sun, light from above and to the side."""
+    sun = next((o for o in bpy.data.objects if o.type == "LIGHT" and o.data.type == "SUN"), None)
+    if sun is None:
+        to, colour = np.array([0.4, 0.8, 0.45]), np.ones(3)
+    else:
+        to = np.array(GAME_AXES.to_3x3() @ (sun.matrix_world.to_3x3() @ Vector((0, 0, 1))))  # towards the sun
+        colour = np.array(sun.data.color[:3])
+    to /= np.linalg.norm(to)
+    return np.clip((0.5 + 0.5 * np.maximum(nor @ to, 0))[:, None] * colour, 0, 1)
+
+
+def level_from_blend(name, entrance=None):
+    """{archive path: bytes} of a level made in the open .blend (tools/level.py): its rendered mesh objects (one part
+    per material, lit by sun_light), its <name>.ground objects (the ground, every face), its curves sock_a_NN,
+    sock_b_NN and sock_cam_NN (the camera), its empties Door (where the door's trigger is) and Door.arrive (where the
+    player comes in). The door leads to Hub_A; entrance: (trigger, arrival) of the door of Hub_A that leads here."""
+    import level
+    to_game = lambda v: [float(x) for x in GAME_AXES @ v]
+    parts = {}
+    for ob in bpy.data.objects:
+        if ob.type != "MESH" or ob.hide_render or ob.name.endswith(".ground"):
+            continue
+        pos, nor, uv, col, tris, slots = object_geometry(ob, materials=True)
+        pos = pos + np.array(GAME_AXES @ ob.matrix_world.translation)
+        light = sun_light(nor) * col[:, :3]
+        for s, ms in enumerate(ob.material_slots):
+            keep = tris[slots == s]
+            if not len(keep) or ms.material is None:
+                continue
+            used, back = np.unique(keep, return_inverse=True)
+            p = parts.setdefault(ms.material.name, {"mat": ms.material, "pos": [], "nor": [], "uv": [], "light": [],
+                                                     "tris": [], "n": 0})
+            for k, v in (("pos", pos), ("nor", nor), ("uv", uv), ("light", light)):
+                p[k].append(v[used])
+            p["tris"].append(back.reshape(-1, 3) + p["n"])
+            p["n"] += len(used)
+    parts = [{"rgb": material_rgb(p["mat"]), **{k: np.concatenate(p[k]) for k in ("pos", "nor", "uv", "light", "tris")}}
+             for p in parts.values()]
+    polygons = [poly for ob in bpy.data.objects if ob.type == "MESH" and ob.name.endswith(".ground")
+                for poly in ground_polygons(ob)]
+    rails = []
+    for ob in sorted(bpy.data.objects, key=lambda o: o.name):
+        if ob.type == "CURVE" and ob.name.lower().startswith("sock_"):
+            pts = [ob.matrix_world @ (p.co.xyz if hasattr(p.co, "xyz") else p.co) for sp in ob.data.splines
+                   for p in (sp.bezier_points if sp.type == "BEZIER" else sp.points)]
+            rails.append((ob.name.lower(), np.array([to_game(p) for p in pts], "f4")))
+    trig = np.array(to_game(bpy.data.objects["Door"].matrix_world.translation))
+    arrive = np.array(to_game(bpy.data.objects["Door.arrive"].matrix_world.translation))
+    import dat
+    _, _, records = level.door_records(dat.load(f"{level.TEMPLATE[1]}/tech/{level.TEMPLATE[0].lower()}_tech.giz"))
+    template = next(r for r in records if r["target"] == b"Hub_B")
+    # both sides of a door share its name: leaving by it, the player comes in on the path of the door of that name
+    # in the other level (see docs/blender-editor.md, "A level of its own")
+    door_name = f"DoorTo{name}"
+    files = level.files(name, parts, polygons, rails, [level.door(template, door_name, "Hub_A", trig, template["size"],
+                                                                  *level.door_walks(trig, arrive))])
+    if entrance:
+        t, a = np.array(entrance[0]), np.array(entrance[1])
+        out, path = level.door_walks(t, a)
+        files["levels/hub/hub_a/tech/hub_a_tech.giz.doors.json"] = json.dumps([{
+            "template": "BSTART_Day", "name": door_name, "target": name, "trigger": t.tolist(),
+            "arrive": list(out), "path": [list(p) for p in path]}]).encode()
+    return files
 
 
 VIEWS = {
@@ -858,6 +943,11 @@ def main(argv):
                      help="per --render: the overlays drawn, comma-separated (collision,rails,gizmos,dyno,ai), - for none")
     imp.add_argument("--harbor", action="store_true",
                      help="the merged harbor: each hub zone cut to its own area, as the mod draws it")
+    lev = sub.add_parser("level", help="a level of its own from a .blend (tools/level.py)")
+    lev.add_argument("blend")
+    lev.add_argument("--name", default="Hub_R", help="as many letters as Hub_D, the template")
+    lev.add_argument("--entrance", help="x,y,z,ax,ay,az: trigger and arrival of a door of Hub_A to the level")
+    lev.add_argument("--out", required=True, help="folder for the files (archive paths kept); then tools/props.py")
     exp = sub.add_parser("export", help="objects of a .blend added to scenes of the game")
     exp.add_argument("blend")
     exp.add_argument("--scene", action="append", default=[],
@@ -872,6 +962,15 @@ def main(argv):
     exp.add_argument("--out", required=True, help="folder for the .gsc files (archive paths kept); then "
                      "tools/props.py builds the PATCH.DAT that loads them")
     a = p.parse_args(argv)
+    if a.cmd == "level":
+        bpy.ops.wm.open_mainfile(filepath=str(pathlib.Path(a.blend).resolve()))
+        e = [float(v) for v in a.entrance.split(",")] if a.entrance else None
+        for path, b in level_from_blend(a.name, (e[:3], e[3:]) if e else None).items():
+            f = pathlib.Path(a.out) / path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(b)
+            print("level file", path, len(b))
+        return
     if a.cmd == "export":
         bpy.ops.wm.open_mainfile(filepath=str(pathlib.Path(a.blend).resolve()))
         scenes = {}

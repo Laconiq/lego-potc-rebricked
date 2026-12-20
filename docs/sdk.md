@@ -41,6 +41,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the models of a scene (`.gsc`) | `python -B tools/nu20.py stats <archive path>`, `nu20.meshes()` | [nu20.md](nu20.md) |
 | Open a scene or the whole harbor in Blender, render it headless | `tools/blender_editor.py` (add-on and command line) | [blender-editor.md](blender-editor.md) |
 | Add a model made in Blender to a scene of the game, and its collision to a ground, in a PATCH.DAT | `tools/blender_editor.py export`, `tools/props.py`, `tools/terr.py` | [blender-editor.md](blender-editor.md#export-a-new-model-in-a-scene-of-the-game) |
+| Make a new level in Blender (a room, its ground, camera and door), reached from the harbor | `tools/blender_editor.py level`, `tools/level.py`, `tools/props.py` | [blender-editor.md](blender-editor.md#a-level-of-its-own) |
 | Replace or add a file of the game's archives | `python -B tools/patchdat.py remaster/PATCH.DAT <archive path>=<file>...`: the game reads it before `GAME*.DAT` | `[dev] files=1` lists every file the game opens in `remaster.log` |
 | Reach a place or a state | `python tools/game.py goto`, `tp`, `give`, `var` | `python tools/game.py state` |
 | Before / after image | `bash tools/ab.sh <name>`; by hand, F11 stops the scene and F9 switches | open the image |

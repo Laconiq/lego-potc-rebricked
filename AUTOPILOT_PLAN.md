@@ -16,13 +16,9 @@
 - [x] #172 A new model made in Blender is drawn in the harbor: `export` + `tools/props.py`, captures `blender_crate_*`
 - [x] #173 The player can walk on a ground exported from Blender: `--ground`, `tools/terr.py`, captures `blender_ground_*`
 - [x] #176 Grow an existing scene from Blender: `export --scene`, captures `blender_scene_*`
-- [ ] #177 Export a whole new level from Blender
+- [x] #177 Export a whole new level from Blender
 
 ## REPRENDRE ICI
 
-Next: #177 (a whole new level from Blender). The merged harbor takes no tenth scene, and a scene of its own
-loaded as an extra scene drew nothing (`docs/blender-editor.md`, "What did not work"): start from a small level of
-the game whose files can all be replaced through PATCH.DAT, and grow it in place with `export --scene`.
-
-Worktree setup (not committed): `extracted/` and `build/teague/` are junctions to the main folder's; `captures/` of
-the worktree holds the session's captures (move them to the main folder's `captures/` at the end).
+All nine tickets done. Left: end of session (HANDOFF.md, cleanup of the game copy and build/blender-editor/, captures
+moved to the main folder's captures/, shutdown). Before the rebase onto dev, remove this file and HANDOFF.md.
