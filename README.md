@@ -607,6 +607,9 @@ When the player is in a game, `dev.sh` and `game.py` refuse to act (exit code 3)
   In a worktree it takes what it only reads from the main folder, without writing there: `extracted/` and the SDL3
   kit through junctions removed at the end, the generated HD packs as copies in the worktree's `build/ui` (1.7 GB).
   A `ui` or `pack` failure there can mean the main folder's pack and the branch are not at the same commit.
+- `python tools/worktree_cleanup.py <worktree>`: once its work is on `dev`, removes a worktree, its branch and its
+  isolated game copy `<worktree>-game`, junction targets untouched; it refuses while anything would be lost. `--sweep`
+  clears what earlier sessions left behind, sparing anything touched in the last 6 hours.
 - `pick <x> <y>` in `remaster/cmd.txt` (fractions of the image), or F8 with `inspect=1` under `[dev]`: the development
   inspector shows which draw covers that point, its shaders, textures and print key. `pick tint` paints it pink,
   `pick off` clears. Details in [the SDK guide](docs/sdk.md). Absent from the release build.

@@ -136,6 +136,7 @@ last released version.
 - **When the task ends** (commit on `dev`, issue closed, branch abandoned), the session that created them deletes its
   `build/<task>/` folder, its isolated game copy, its worktree (`git worktree remove`) and its merged branch. Keep only
   what a commit or a document needs; proposals waiting for a vote stay in `captures/`.
+  `python tools/worktree_cleanup.py <worktree>` does it safely; `--sweep` clears the leftovers of earlier sessions.
 - **Never delete what another session uses**: a worktree touched in the last hours, a game still running, a folder
   you did not create. Long-lived exceptions: the print lab worktree (`docs/print-lab.md`), `build/ui`,
   `build/ui-test`, `build/pads-game` and the downloaded tools (`build/SDL3-*`, `build/realesrgan`).

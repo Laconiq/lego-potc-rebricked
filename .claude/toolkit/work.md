@@ -14,18 +14,21 @@ To deliver from that worktree, without a PR: `git fetch origin && git rebase ori
 `git push origin HEAD:dev`. The main folder catches up with
 `git merge --ff-only origin/dev`; if git refuses because of changes in progress, do not force it and report it.
 
-**As soon as the work is on `dev`, clean up without asking**, only what this session created:
+**Before creating a worktree**, clear what earlier sessions left behind:
+`python tools/worktree_cleanup.py --sweep` (`--dry-run` to see first). It only removes a worktree whose commits are all on
+`origin/dev`, with nothing uncommitted, no game running from it and nothing touched in the last 6 hours, plus orphan game
+copies and empty shells. Name an isolated game copy `../lego-potc-<id>-game`, or put it in the worktree's `build/<task>/`,
+so that the cleanup finds it.
 
-1. Check that nothing is left behind: `git fetch origin`, then `git cherry origin/dev <branch>` prints no `+` line and
-   `git status --short` is empty in the worktree.
-2. Close the isolated copy of the game with `GAME=<copy> bash tools/dev.sh stop`.
-3. Move the captures worth keeping to the main folder's `captures/`: removing a worktree also deletes its ignored files.
-4. Remove any junction, such as `extracted/`, with `cmd //c rmdir <junction>`: it must go before the worktree, so that
-   its target is not emptied.
-5. From the main folder: `git worktree remove ../lego-potc-<id>` (never `--force`), `git branch -D <branch>`, and
-   `git push origin --delete <branch>` if it was pushed.
-6. Delete the isolated copy of the game, and any temporary worktree made for a build or a comparison. Its `GAME*.DAT`
-   files are usually hard links: deleting them does not affect the Steam-installed game.
+**As soon as the work is on `dev`, clean up without asking**, from the main folder:
+
+1. Close the isolated copy of the game with `GAME=<copy> bash tools/dev.sh stop`.
+2. `python tools/worktree_cleanup.py ../lego-potc-<id>`. It refuses if a commit is not on `origin/dev`, a change is
+   uncommitted or a game runs from it. Otherwise it moves the worktree's `captures/` to `captures/lego-potc-<id>/`
+   (sort them: keep only what a vote or a document needs), removes every junction on its own (`extracted/`,
+   `.agents/skills`, `build/*/ui`: their targets stay intact), then the worktree, the local and remote branch, and the
+   isolated copy `../lego-potc-<id>-game`. Never `git worktree remove --force` by hand.
+3. Delete any other temporary worktree or `build/<task>/` folder made for a build or a comparison.
 
 Work that is paused or not yet on `dev` keeps its worktree and its copy: say so in the issue.
 
@@ -47,5 +50,6 @@ Work that is paused or not yet on `dev` keeps its worktree and its copy: say so 
 
 ## Before closing the issue
 
-1. `CHANGELOG.md` up to date if the player sees a difference (rules in `AGENTS.md`).
-2. `Closes #<n>` in the commit message, then check that the issue is closed and remove the `in-progress` label.
+1. Worktree, branch and isolated copy removed with `tools/worktree_cleanup.py` (above), unless the work is paused.
+2. `CHANGELOG.md` up to date if the player sees a difference (rules in `AGENTS.md`).
+3. `Closes #<n>` in the commit message, then check that the issue is closed and remove the `in-progress` label.

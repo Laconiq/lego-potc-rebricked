@@ -7,7 +7,8 @@
     "flow": "direct",
     "merge": "agent",
     "branch": "{type}/{key}-{slug}",
-    "requiredChecks": []
+    "requiredChecks": [],
+    "afterMerge": "from the main folder, python tools/worktree_cleanup.py <worktree>: removes the worktree, its branch and its isolated game copy once nothing would be lost (.claude/toolkit/work.md)"
   },
   "tracker": {
     "kind": "github",
