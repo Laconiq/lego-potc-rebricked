@@ -20,5 +20,5 @@
 
 ## REPRENDRE ICI
 
-All nine tickets done. Left: end of session (HANDOFF.md, cleanup of the game copy and build/blender-editor/, captures
+All nine tickets done (toutes taches terminees). Left: end of session (HANDOFF.md, cleanup of the game copy and build/blender-editor/, captures
 moved to the main folder's captures/, shutdown). Before the rebase onto dev, remove this file and HANDOFF.md.
