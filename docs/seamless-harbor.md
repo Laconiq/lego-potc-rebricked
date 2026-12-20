@@ -185,9 +185,9 @@ as far as needed:
 
 | Field | Bytes |
 |---|---|
-| 3 floats (the trigger's size: width, height, 0.5 deep), 5 bytes of flags | 17 |
+| 3 floats (the trigger's size: width, height, 0.5 deep), a u8 flag, u16 heading, two u16 (small, tilts perhaps) | 17 |
 | path: u8 count, 5 zero bytes, per point x y z (LE floats), u16, u16 next index (not after the last) | |
-| target level, zero-terminated (`Hub_B`, `Hub_C`, `Hub_B_Freeplay`, `Hub_C_Freeplay`; empty for the map table's doors) | |
+| target level, zero-terminated (`Hub_B`, `Hub_C`, `Hub_B_Freeplay`, `Hub_C_Freeplay`; empty for the map table's doors), in a 16-byte field padded with leftovers when there is one | 1 or 16 |
 | three (level, character) pairs, `None` | |
 | 29 bytes, a position, -2.0, a u8 | 46 |
 | the door's name: u8 length with the zero, text (`BSTART_Day`, `CTOA_Day`, `Bstart_Night`, `CtoA_Night`) | |
@@ -202,6 +202,16 @@ zero bytes at the end, `tools/level.py` rebuilds the Door sections of Hub_A, Hub
 `seamless_patch.py` lifts only the trigger, 1000 up, for the four doors to B and C. Moving the whole door 1000 away, as a
 first version did, also moved the arrival: a player coming from the old `Hub_B` level landed at x 987 and fell.
 The level logic (`hub_a_tech.git`) names `BSTART_Day` and `Bstart_Night`, which it switches on by day and night.
+
+Two fields found with the new level of [blender-editor.md](blender-editor.md#a-level-of-its-own):
+
+- **The heading** (u16, 65536 a turn) turns the trigger. The player passes the door walking the way it faces: a door with
+  heading 0x4000 opens to a player walking towards +x, not towards -x, and a player standing in the trigger does not
+  pass it. `tools/level.py` sets it to atan2(x, z) of the way out: the A side of the gate to B has 0xc000 (towards -x),
+  the gate to C 0x4000. Both sides of one gate do not always agree (B's own `BSTART_Day` also has 0xc000).
+- **The target's field** is 16 bytes when there is a target. A door copied with a target of another length
+  (`Hub_B_Freeplay` made `Hub_R`, the rest written straight after it) put the record out of step, and the level holding
+  it closed the game on loading (crash at 0x921d7a).
 
 **The ground edges.** Each zone's ground was made for that zone alone: where two meet, the player can be stuck.
 

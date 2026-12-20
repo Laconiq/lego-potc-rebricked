@@ -18,8 +18,10 @@ What comes from Blender and what from the template:
 - **ground** (`<name>_terr.dno`): written from nothing (terr.build), with its tree, in Hub_D's file.
 - **camera** (`<name>_cam_nxg.gsc`): the .blend's rails (sock_a_NN, sock_b_NN, sock_cam_NN), in Hub_D's file; their
   settings are the `sock_start NN` blocks of `<name>.txt`, Hub_D's (01 and 02).
-- **door** (`tech/<name>_tech.giz`): one door, from the .blend's Door empty, in a .giz with only a Door section.
-  It has the name of the door of Hub_A that leads here: the player comes in on the path of the door of the same name.
+- **doors** (`tech/<name>_tech.giz`): two doors at the .blend's Door empty, in a .giz with only a Door section, one
+  to Hub_A (the harbor by day), one to Hub_A_Freeplay (by night). Each has the name of the door of that harbor that
+  leads here: the player comes in on the path of the door of the same name.
+- **logic** (`tech/<name>_tech.git`): turns on the day door by day and the night door by night (day_night_git).
 - `<name>.led`, `<name>_terr_nxg.gsc`, `<name>.txt`, `<name>.dno`, the AI files: Hub_D's, renamed.
 - a row of `levels/levels.txt` (`levels.txt.row`), appended by tools/props.py to the levels.txt of the PATCH.DAT or
   the game (rows are never inserted: the save counts levels by their row), and the level in the HUB area of
@@ -133,10 +135,11 @@ def camera(template, rails):
 
 def door_records(giz):
     """(start, end, [records]) of the Door section of a .giz: u32 4, `Door`, u32 size, then u32 version (9), u32 count
-    and the records. A record: 3 floats (the trigger's size: width, height, depth), 5 bytes of flags, the path (u8
-    count, 5 zero bytes, each point x y z and a u16, with a u16 index of the next point but after the last), the target
-    level (zero-terminated; empty for a board), three (level, character) pairs, `None`, 29 bytes, the arrival point,
-    -2.0, a u8, the name (u8 length with its zero), the trigger point, 10 zero bytes."""
+    and the records. A record: 3 floats (the trigger's size: width, height, depth), a u8 flag, the u16 heading (yaw,
+    see yaw()), two u16, the path (u8 count, 5 zero bytes, each point x y z and a u16, with a u16 index of the next
+    point but after the last), the target level (zero-terminated; empty for a board; a target is in a 16-byte field,
+    padded with leftovers), three (level, character) pairs, `None`, 29 bytes, the arrival point, -2.0, a u8, the name
+    (u8 length with its zero), the trigger point, 10 zero bytes."""
     s = giz.index(b"\x04\x00\x00\x00Door")
     size = struct.unpack_from("<I", giz, s + 8)[0]
     p, o, out = giz[s + 12:s + 12 + size], 8, []
@@ -175,11 +178,30 @@ def door_record(r):
             + bytes([len(name)]) + name + struct.pack("<3f", *r["trigger"]) + bytes(10))
 
 
+def yaw(way_out):
+    """The u16 heading of a door (bytes 1-2 of its flags; 65536 a turn) whose way out is way_out (game x, y, z): a
+    player leaves by it walking that way. atan2(x, z): Hub_A's BSTART_Day (out towards -x, to B) has 0xc000, its
+    CTOA_Day (towards +x, to C) 0x4000. With the template's heading, a door on another wall never fired."""
+    return int(round(np.degrees(np.arctan2(way_out[0], way_out[2])) / 360 * 65536)) & 0xFFFF
+
+
 def door(template, name, target, trigger, size, arrive, path):
-    """A record from one of template's (a record of door_records, its flags, pairs and 29 bytes kept)."""
+    """A record from one of template's (a record of door_records, its pairs and 29 bytes kept), turned the way out:
+    from its path's first point (where a player coming in stands) to the trigger. Its first flag byte is kept, the
+    other two u16 after the heading (small in the game, tilts perhaps) are zeroed."""
     r = dict(template)
+    out = np.asarray(trigger, "f8") - np.asarray(path[0], "f8")
+    # a target sits in a 16-byte field (the name, its zero, then whatever the editor left there), and what follows the
+    # field is at a fixed place: the template's bytes are kept after it (with the target written straight after a
+    # target of another length, the record was out of step and the level holding it closed the game on loading)
+    if not template["target"] or len(target) > 15:
+        raise ValueError("a door to a level is made from a door to a level, and a level name has 15 letters at most")
+    field = (template["target"] + b"\0" + template["pairs"])
+    field = target.encode("latin1").ljust(16, b"\0") + field[16:]
+    r["pairs"] = field[len(target) + 1:]
     r.update(name=name.encode("latin1"), target=target.encode("latin1"), trigger=tuple(trigger), size=tuple(size),
-             arrive=tuple(arrive), path=[(tuple(p), 0) for p in path])
+             arrive=tuple(arrive), path=[(tuple(p), 0) for p in path],
+             flags=template["flags"][:1] + struct.pack("<HH", yaw(out), 0))
     return r
 
 
@@ -216,6 +238,32 @@ def add_door(giz, record):
     return giz[:s + 8] + struct.pack("<I", len(body)) + body + giz[e:]
 
 
+def day_night_git(day, night):
+    """The level logic (`<name>_tech.git`, text, format in docs/seamless-harbor.md "Level logic") that turns on the
+    doors of day (names) and turns off those of night by day, and the other way by night. As Hub_A's and Hub_D's: a
+    loop per side, started by its group (Collapse), waits for the message `CurrentDayNight` (declared in hub.txt, set
+    by the clock rooms: 0 by day, 1 by night) on its output (0 or 1), then sets the doors."""
+    def box(i, parents, child, name, body):
+        lines = [f"\tBoxID {i}"] + [f"\tParent {p} {s}" for p, s in parents] + [f"\tChild {child}",
+                 f"\tx {1000 * (i % 4):.6f}", f"\ty {1000 * (i // 4):.6f}", f'\tName "{name}"'] + body
+        return "FlowBox {\n" + "\n".join(lines) + "\n}\n"
+
+    def doors(on, off):
+        return ["\tAction {"] + [f'\t\tActivateGizmo "type=Door" "name={n}" "{v}"'
+                                 for names, v in ((off, "FALSE"), (on, "TRUE")) for n in names] + ["\t}"]
+
+    out = ["GitOptions {\n\tCameraPos 0.000000 0.000000 1000.000000\n}\n",
+           "Collapse {\n\tBoxID -1\n\tChild 0\n\tChild 4\n\tx 0.000000\n\ty 2000.000000\n\tName \"DayNight Doors\"\n}\n"]
+    for side, (on, off) in enumerate(((day, night), (night, day))):
+        a = 4 * side  # start (empty action), message, doors, loop
+        out += [box(a, [(-1, 0), (a + 3, 0)], a + 1, f"Start {side + 1}", ["\tAction {", "\t}"]),
+                box(a + 1, [(a, 0)], a + 2, f"msg_CurrentDayNight_{side + 1}",
+                    ["\tNum_Gizmos 1", "\tGizmo {", '\t\tType "Message"', '\t\tName "msg_CurrentDayNight"', "\t}"]),
+                box(a + 2, [(a + 1, side)], a + 3, ("Day", "Night")[side] + " Doors", doors(on, off)),
+                box(a + 3, [(a + 2, 0)], a, f"Loop {side + 1}", ["\tCondition {", "\t\tType Loop", "\t}"])]
+    return "\n".join(out).encode()
+
+
 def row(name, folder):
     """The levels.txt row of the new level: its own folder and tech folder, a hub (no story, no completion), unlit
     like the harbor and Hub_D, with no background level."""
@@ -226,7 +274,8 @@ def row(name, folder):
 
 def files(name, parts, polygons, rails, doors):
     """{archive path: bytes} of the new level (name: as many letters as Hub_D), in levels/hub/<name>/.
-    parts: scene(); polygons: terr.build; rails: camera(); doors: [door()] for the room's .giz."""
+    parts: scene(); polygons: terr.build; rails: camera(); doors: [door()] for the room's .giz (with a door to a
+    _Freeplay level, a .git switches the doors by day and night: day_night_git)."""
     old, src = TEMPLATE
     folder = f"Hub/{name}"
     dst = f"levels/{folder.lower()}"
@@ -240,6 +289,11 @@ def files(name, parts, polygons, rails, doors):
     out[f"{dst}/{name.lower()}_terr.dno"] = terr.build(dat.load(f"{src}/{old.lower()}_terr.dno"), polygons)
     out[f"{dst}/{name.lower()}_cam_nxg.gsc"] = camera(dat.load(f"{src}/{old.lower()}_cam_nxg.gsc"), rails)
     out[f"{dst}/tech/{name.lower()}_tech.giz"] = door_giz(dat.load(f"{src}/tech/{old.lower()}_tech.giz"), doors)
+    # a door to a night level is on by night only, the others by day only (as Hub_D's)
+    night = [r["name"].decode("latin1") for r in doors if r["target"].endswith(b"_Freeplay")]
+    if night:
+        day = [r["name"].decode("latin1") for r in doors if not r["target"].endswith(b"_Freeplay")]
+        out[f"{dst}/tech/{name.lower()}_tech.git"] = day_night_git(day, night)
     out["levels/levels.txt.row"] = row(name, folder).encode()  # appended by tools/props.py to the levels.txt in use
     out["levels/areas.txt.area"] = f"HUB {name}".encode()  # the area the level joins (in_area), by tools/props.py
     return out

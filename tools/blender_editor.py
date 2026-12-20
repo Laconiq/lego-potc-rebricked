@@ -773,7 +773,8 @@ def level_from_blend(name, entrance=None):
     """{archive path: bytes} of a level made in the open .blend (tools/level.py): its rendered mesh objects (one part
     per material, lit by sun_light), its <name>.ground objects (the ground, every face), its curves sock_a_NN,
     sock_b_NN and sock_cam_NN (the camera), its empties Door (where the door's trigger is) and Door.arrive (where the
-    player comes in). The door leads to Hub_A; entrance: (trigger, arrival) of the door of Hub_A that leads here."""
+    player comes in). The door leads to Hub_A by day, Hub_A_Freeplay by night; entrance: (trigger, arrival) of the
+    door of the harbor (day and night) that leads here."""
     import level
     to_game = lambda v: [float(x) for x in GAME_AXES @ v]
     parts = {}
@@ -808,18 +809,25 @@ def level_from_blend(name, entrance=None):
     arrive = np.array(to_game(bpy.data.objects["Door.arrive"].matrix_world.translation))
     import dat
     _, _, records = level.door_records(dat.load(f"{level.TEMPLATE[1]}/tech/{level.TEMPLATE[0].lower()}_tech.giz"))
-    template = next(r for r in records if r["target"] == b"Hub_B")
+    templates = {}
+    for r in records:  # the first door to each level: DoorFromCustard_Day, DoorFromCustard_Night
+        templates.setdefault(r["target"], r)
     # both sides of a door share its name: leaving by it, the player comes in on the path of the door of that name
-    # in the other level (see docs/blender-editor.md, "A level of its own")
-    door_name = f"DoorTo{name}"
-    files = level.files(name, parts, polygons, rails, [level.door(template, door_name, "Hub_A", trig, template["size"],
-                                                                  *level.door_walks(trig, arrive))])
+    # in the other level (see docs/blender-editor.md, "A level of its own"). One door per harbor, day and night, at
+    # the same place: the level's logic turns on the one of the time of day (level.day_night_git)
+    sides = [(f"DoorTo{name}", "Hub_A", b"Hub_B", "levels/hub/hub_a/tech/hub_a_tech.giz", "BSTART_Day"),
+             (f"DoorTo{name}_Night", "Hub_A_Freeplay", b"Hub_B_Freeplay", "levels/hub/hub_a/tech/hub_a_nite.giz",
+              "Bstart_Night")]
+    doors = [level.door(templates[t], d, target, trig, templates[t]["size"], *level.door_walks(trig, arrive))
+             for d, target, t, _, _ in sides]
+    files = level.files(name, parts, polygons, rails, doors)
     if entrance:
         t, a = np.array(entrance[0]), np.array(entrance[1])
         out, path = level.door_walks(t, a)
-        files["levels/hub/hub_a/tech/hub_a_tech.giz.doors.json"] = json.dumps([{
-            "template": "BSTART_Day", "name": door_name, "target": name, "trigger": t.tolist(),
-            "arrive": list(out), "path": [list(p) for p in path]}]).encode()
+        for d, _, _, giz, template in sides:
+            files[giz + ".doors.json"] = json.dumps([{
+                "template": template, "name": d, "target": name, "trigger": t.tolist(),
+                "arrive": list(out), "path": [list(p) for p in path]}]).encode()
     return files
 
 

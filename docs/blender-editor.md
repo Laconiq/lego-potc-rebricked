@@ -169,10 +169,12 @@ Not yet: deleting an object, a new draw with a material or texture of its own (a
 
 ## A level of its own
 
-A room made only in Blender, as a new level of the harbor that a door of Hub_A leads to (and back). Checked in game:
+A room made only in Blender, as a new level of the harbor that a door of Hub_A leads to (and back), by day and by
+night. Checked in game:
 `captures/blender_level_room.jpg` (the room, lit), `blender_level_corner.jpg` and `blender_level_front.jpg` (the
 camera following, the walls holding), `blender_level_enter.jpg` (coming in from Hub_A), `blender_level_back.jpg`
-(back on Hub_A's pier).
+(back on Hub_A's pier); by night `blender_level_night_room.jpg` (come in from Hub_A_Freeplay, by a door on a
+side wall) and `blender_level_night_back.jpg` (back on the night harbor's pier).
 
 ### 1. Make the room in Blender
 
@@ -182,7 +184,7 @@ y). One unit is a metre, a minifigure about 0.4 high. The room tested was 4 by 4
 - **Rendered meshes**: every visible mesh object (not ending in `.ground`) is drawn. One part per material; a material
   with an image texture keeps it (resized to the slot's size, DXT1), otherwise its base colour. At most 5 materials
   (`level.SLOTS`, the draws of the template that can take one). The light is baked into the vertices from the
-  first sun of the .blend: 0.5 + 0.5 × the sun's light on the face, times its colour.
+  first sun of the .blend: 0.5 + 0.5 Ã— the sun's light on the face, times its colour.
 - **Ground**: one or more mesh objects named `<anything>.ground`, the faces the player stands on and is stopped by.
   The faces must face the walkable side (normal up for a floor, into the room for a wall). Leave out the side the
   camera looks from if the player should not hit it; a box with no ceiling is enough. Every face counts, at any size.
@@ -190,25 +192,28 @@ y). One unit is a metre, a minifigure about 0.4 high. The room tested was 4 by 4
   (the camera's rail), NN being `01` or `02` (the template's `sock_start` blocks, in `<name>.txt`). For a room seen
   from one side: A and B along the walls at either side, the cam rail out in front, above the floor.
 - **Door**: an empty `Door`, where the trigger is (on the door, a little in front of the wall), and an empty
-  `Door.arrive`, where a player coming in stands (inside, 0.5 to 1 m from the trigger).
+  `Door.arrive`, where a player coming in stands (inside, 0.5 to 1 m from the trigger). The door faces from
+  `Door.arrive` to `Door`: a player leaves walking that way, on any wall.
 
 ### 2. Export
 
 ```sh
 blender -b --python tools/blender_editor.py -- level room.blend --name Hub_R \
-    --entrance=-11.8,0.061,-4.9,-11.2,0.061,-4.4 --out build/level
+    --entrance=-5.0,0.061,-3.6,-6.0,0.061,-3.6 --out build/level
 python tools/props.py build/level/PATCH.DAT build/level [<base PATCH.DAT>]
 ```
 
-`--name`: the level, with as many letters as `Hub_D` (5), its template. `--entrance`: the door of Hub_A that leads to
-it, trigger x,y,z and where the player stands coming back, game coordinates (`tools/game.py state` gives the player's).
-The example's is on the pier near the map board. `tools/props.py` appends the level's row to `levels.txt`, adds it to
-the HUB area of `areas.txt` and the entrance door to Hub_A's `.giz`, all in the PATCH.DAT.
+`--name`: the level, with as many letters as `Hub_D` (5), its template. `--entrance`: the door of the harbor that leads
+to it, trigger x,y,z and where the player stands coming back, game coordinates (`tools/game.py state` gives the
+player's). The door faces from the second point to the first. The example's is on the pier east of the start, opened
+walking east. `tools/props.py` appends the level's row to `levels.txt`, adds it to the HUB area of `areas.txt` and the
+entrance door to the harbor's `.giz` by day (`hub_a_tech.giz`) and by night (`hub_a_nite.giz`), all in the PATCH.DAT.
 
 ### 3. Check in game
 
 `tools/game.py goto Hub_R` loads it directly (the player comes in at the door of the template's nearest to (0,0,0)
-when it has none of the name: check the ground holds there), or walk into the door on Hub_A's pier.
+when it has none of the name: check the ground holds there), or walk into the door on Hub_A's pier. By night:
+`game.py var CurrentDayNight 1`, then `goto Hub_A_Freeplay` (from a loaded save too), and the same door.
 
 ### What each file is
 
@@ -220,7 +225,8 @@ when it has none of the name: check the ground holds there), or walk into the do
 | `<name>_terr.dno` | written from nothing by `terr.build`: triangles, a new tree, each triangle's 12-bit value from its shape |
 | `<name>_cam_nxg.gsc` | Hub_D's camera file with the .blend's rails |
 | `<name>_lighting.led` | Hub_A's (by day): with Hub_D's candle-lit one the room is nearly black |
-| `tech/<name>_tech.giz` | a Door section only, the room's door, from one of Hub_D's |
+| `tech/<name>_tech.giz` | a Door section only: the room's door to Hub_A and the one to Hub_A_Freeplay, at the same place, from Hub_D's |
+| `tech/<name>_tech.git` | the level logic: by day the door to Hub_A on and the other off, by night the other way |
 | `.led`, `_terr_nxg.gsc`, `.txt`, `.dno`, AI | Hub_D's, renamed in place (same length) |
 
 ### What the game needs, found on the way
@@ -237,11 +243,17 @@ when it has none of the name: check the ground holds there), or walk into the do
 - **The face value of a ground decides whether it holds.** The 12-bit value of each face is not a material flag: it
   follows the shape (see `tools/terr.py`). A ground built with the template's values let the player fall through
   everything; with the value its shape gives, it holds.
+- **Day and night are two doors.** The harbor by night is another level (`Hub_A_Freeplay`, with its own `.giz`,
+  `hub_a_nite.giz` in the mod). Hub_D has a door to each harbor, and its level logic turns on the one of the time of
+  day, on the message `CurrentDayNight` (0 by day, 1 by night; set by the clock rooms). The room does the same.
+- **A door faces a way.** Its heading turns the trigger; the player passes it walking the way it faces. With the
+  template's heading, the room's door on a side wall never opened. The target's field is 16 bytes: copied from a
+  target of another length, the door broke the night harbor, which closed the game on loading. Both in
+  [seamless-harbor.md](seamless-harbor.md#walking-between-the-zones).
 - **The light is the level's `_lighting.led`**, not only the baked vertex light: 255 or 200 in the vertices changed
   little under Hub_D's.
 
 ### Not yet
 
-- The night harbor (Hub_A_Freeplay) has no door to the room; add the same record to its `.giz` for it.
 - A scene written from nothing (the template's draws carry the room), a sixth material, a level not in the HUB area.
 - The two u16 of a ground face (copied from a face turned the same way, which holds).
