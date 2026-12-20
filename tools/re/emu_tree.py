@@ -2,7 +2,9 @@
 by call depth, between two file offsets. A chunk's layout is read off it (then checked against the disassembly for the
 version tests): Rebricked Studio's grammars for the end of a scene were written this way.
 
-    python tools/re/emu_tree.py <scene file> <out.txt> <from> <to> [function addresses to add as roots...]
+    python tools/re/emu_tree.py <scene file> <out.txt> <from> <to> [--callers] [function addresses to add as roots...]
+
+--callers adds to each read the address it returns to, to tell apart reads of the same size in one function.
 
 <scene file> is a file on disk (`rebricked extract` gives one). Needs what tools/re/emu.py needs.
 """
@@ -46,7 +48,9 @@ def main():
     from unicorn import UC_HOOK_CODE
     from unicorn.x86_const import UC_X86_REG_ESP
     path, out_path, lo, hi = sys.argv[1], sys.argv[2], int(sys.argv[3], 0), int(sys.argv[4], 0)
-    functions = reachable(ROOTS + [int(a, 16) for a in sys.argv[5:]])
+    extra = sys.argv[5:]
+    callers = "--callers" in extra
+    functions = reachable(ROOTS + [int(a, 16) for a in extra if a != "--callers"])
     events = []
     base_init, base_read = emu.Emu.__init__, emu.Emu.read
 
@@ -69,7 +73,8 @@ def main():
             self.uc.hook_add(UC_HOOK_CODE, hit, begin=f, end=f)
 
     def read(self):
-        events.append(("read", self.pos, self.arg(1), self.uc.reg_read(UC_X86_REG_ESP)))
+        esp = self.uc.reg_read(UC_X86_REG_ESP)
+        events.append(("read", self.pos, (self.arg(1), self.u32(esp)), esp))
         return base_read(self)
 
     emu.Emu.__init__, emu.Emu.read = init, read
@@ -85,7 +90,9 @@ def main():
                 out.write(f"{pos:#09x} {'  ' * len(stack)}{x:#x}\n")
                 stack.append(esp)
             elif lo <= pos < hi:
-                out.write(f"{pos:#09x} {'  ' * len(stack)}{x} {data[pos:pos + min(x, 8)].hex()}\n")
+                size, caller = x
+                at = f" @{caller:x}" if callers else ""
+                out.write(f"{pos:#09x} {'  ' * len(stack)}{size} {data[pos:pos + min(size, 8)].hex()}{at}\n")
     print(f"{len(functions)} functions marked; {getattr(e, 'error', None) or 'read to the end'}")
 
 
