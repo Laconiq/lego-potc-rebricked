@@ -89,8 +89,7 @@ its own editor window. This mod is its first user.
   issue in the editor repository (label `mod`) and extend it, instead of writing a one-off script here.
 - **Tools move one at a time.** The format code of `tools/` (`dat.py`, `lz2k.py`, `patchdat.py`, `led.py`,
   `seamless_patch.py`, `characters.py`, the Blender add-on's scene and collision readers and writers, the Teague builders,
-  the archive reading of the pack scripts) moves to the editor. Format findings so far are in `docs/nu20.md`, on the
-  `feat/blender-editor` branch until it is merged.
+  the archive reading of the pack scripts) moves to the editor. Format findings so far are in `docs/nu20.md`.
   A Python tool is retired only once the editor gives byte-identical output. Game driving, captures, the HD pack
   pipeline, releases and the DLL stay here.
 - **The two projects file issues in each other.** The mod files what it needs from the editor in the editor
