@@ -16,6 +16,7 @@ stay open for Bastien.
 | #176 an imported scene written back, edited | cba1edd | done, checked in game (day and night) |
 | #177 a whole new level from Blender | a146fc3 | done, checked in game (room, camera, door both ways) |
 | #186 a door from the night harbor | 3c2107b | done, checked in game by day and night, both ways |
+| #185 a scene written from nothing | 18bd8dd | done, checked in game (7 materials, door back to the harbor) |
 
 ## After the first session (2026-12-20)
 
@@ -26,10 +27,17 @@ stay open for Bastien.
   `S:\Git\lego-potc-blender-game` (exe `LEGOPirates_blender.exe`, `pads=0`). Night test: `game.py load`,
   `var CurrentDayNight 1`, `goto Hub_A_Freeplay`; the door is opened walking east at (-5, 0.061, -3.6).
 
+- #185: `nu20.new_scene` / `nu20.Writer` (docs/nu20.md, "Writing a scene from nothing"). Test scripts in `build/185/`
+  (`roundtrip.py`: icon_torch rewritten against the game's bytes; `try.sh` + `door.sh`: load and leave in game).
+  #188 opened for the triangle size in the two older writers.
+- A session "Portage de BrickBench" relays Bastien's decision to move the format layer to a Rust crate (CLI + Python
+  module); no Python reader is to be added for #170 meanwhile. Cut-over point proposed: after this branch is merged.
+
 ## Captures
 
 Moved to the main folder's `captures/` (all `blender_*.jpg`). For #177: `blender_level_room.jpg`,
-`blender_level_corner.jpg`, `blender_level_front.jpg`, `blender_level_enter.jpg`, `blender_level_back.jpg`.
+`blender_level_corner.jpg`, `blender_level_front.jpg`, `blender_level_enter.jpg`, `blender_level_back.jpg`. For #185:
+`blender_level_scene_from_nothing.jpg`.
 
 ## To review before the rebase onto dev
 
@@ -43,5 +51,4 @@ Moved to the main folder's `captures/` (all `blender_*.jpg`). For #177: `blender
 
 ## Left for later (in the issue comments)
 
-- A scene written from nothing (the new level still uses the template's draws: five materials at most) (#185).
 - The two u16 of a ground face, deleting an object from a scene.
