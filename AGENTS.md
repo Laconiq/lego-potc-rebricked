@@ -80,8 +80,8 @@ The backlog is the issue list of `Laconiq/lego-potc-rebricked`. No parallel list
 ## The editor: a sister project
 
 Game-file work (archives, scenes, collision, level files, gizmos, characters) belongs to our own editor,
-[Rebricked Studio](https://github.com/Laconiq/rebricked-studio) (local clone `S:\Git\rebricked-studio`, private while
-it is tried out, public later). It is written in Rust: a format crate with one version layer per TT Games title, from
+[Rebricked Studio](https://github.com/Laconiq/rebricked-studio) (local clone `S:\Git\rebricked-studio`, public;
+`rebricked update` installs its latest release). It is written in Rust: a format crate with one version layer per TT Games title, from
 LEGO Star Wars: The Complete Saga to the newest title the formats allow, a CLI, a Python module for Blender and, later,
 its own editor window. This mod is its first user.
 
