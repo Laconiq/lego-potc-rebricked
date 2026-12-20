@@ -29,7 +29,48 @@ The HD pack adds the projected leather print and the temporary E4 portrait appro
 `node tools/prop_art.cjs`, `python tools/animals.py` and `python tools/ui_pack.py` after preparing the batch
 as described in the README. For the dedicated gallery and the private hub comparisons, see
 `tools/teague_lineup.py`. Use the same `--teague` option after the vote file when approving that gallery.
-The shared portrait capture tool is tracked in #164.
+A real render of him can replace it: see the portrait studio below.
+
+## Portrait studio
+
+`python -B tools/portrait_shot.py <name>...` renders HUD and selection portraits in game instead of upscaling the old
+ones: each character alone in the Port Royal courtyard of the `showroom.py` copy, facing the camera, under the same
+frozen light, with the same camera preset (`PRESET` in the script). A name is a spawn name (`showroom.py --list`) or a
+character the mod adds (`NEW_DEFS`). It needs the development DLL (`build.bat`), and Teague's art build for him (above).
+
+What the development DLL does for it (`src/portrait.h`, commands in its header):
+
+- **Alone**: only the draws whose middle stands near the character; the sky, the sea, the studs and every other object
+  are left out. The character casts no shadow (`portrait shadows off`), so no hat brim darkens the face.
+- **No animation**: the skinned body is drawn with its bone palettes (vertex constants 92-145, the previous frame's in
+  146-199) as identity, its bind pose: arms down, facing ahead. Head, hat, hair and torso are rigid parts carrying the
+  idle lean in their own matrix: their rotation is dropped. The face is skinned on the head's matrix with its own
+  expression bones, which put the eyes and mouth on the head: kept, with the head upright.
+- **The expression**: the clock is stopped (`still on`, which also stops the motion blur that would smear the moved
+  parts) and stepped a fixed amount between twelve samples (`clock step <seconds>`). The tool keeps the sample whose
+  face lines (a high-pass of the grey levels) are closest to today's portrait, or to the samples' median for a new
+  character: no blink, no grimace.
+- **Flat background**: `portrait key r g b z` paints everything farther than `z` from the camera in one colour before
+  grading and anti-aliasing. Each instant is taken on black and on white; the difference against the two backgrounds
+  alone gives the exact coverage of every edge, hair and feathers included, and the colour under it.
+
+The tool then crops the square fitted on Jack, Barbossa and Gibbs's original portraits around the head's pivot, cuts the
+game's lower circle (centre 256, 255, radius 189 in 512 px: everything below the centre; hats and hair go past it above)
+and writes, in `captures/portraits/shots/`: `<name>.png` (512 px, for the HD pack), `<name>.dds` and `<name>-128.png`
+(the game's own 128 px icon, block compressed as DXT5 as it ships, and how it decodes), `<name>-shot.png` (the whole
+frame), `<name>-samples.png` (the expression samples, the one kept outlined), `<name>.json` (preset, camera, hashes) and
+`index.html`, which compares today's portrait, the render and the render as the game shows it, plus `<name>.pose`. They
+are game content: never commit them. `--gallery` rebuilds only the page.
+
+`<name>.pose` is the kept pose as drawn, per draw of the character and per pass (shadow map, scene, outline): its world
+matrix, its bone palettes, the constants after the world matrices (56-61), its pixel shader constants (0-63: the light
+the game eases toward where the character stands, and the shader's clock), and the positions of the face, which the
+game morphs on the CPU into a dynamic buffer (stream 1: the mouth's shape lives there, not in the bones). `--again
+<name>` draws it again (`portrait pose load`) with the camera placed as last time, instead of choosing. While a
+portrait is shot, the sky's light holds still and no cloud shades the character. The 512 px PNG and the DDS then come
+back byte for byte; the whole frame differs only by a level or two on a few hundred pixels of the legs, outside the
+portrait. Using a render in
+the pack goes through [portrait-sync](../.claude/skills/portrait-sync/SKILL.md) and Bastien's vote like any portrait.
 
 ## Completion
 

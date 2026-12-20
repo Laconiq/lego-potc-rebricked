@@ -17,6 +17,9 @@ description: "Keeps HUD and selection portraits faithful to remastered character
 3. For an invisible change only, record the reason against its current bytes. For example, run
    `python -B .claude/hooks/portrait_sync.py --outside "Boots below the portrait crop" assets/outfits/boots.png`.
    Use exact paths. This local decision expires on a content change. Never mark an unexamined asset as outside.
+   When the portrait must be redone rather than patched (a new model, a new character), render it in game with
+   `python -B tools/portrait_shot.py <name>`: bind pose, neutral face, flat studio light, exact edges, in 512 px and as
+   the game's 128 px DXT5 icon. See "Portrait studio" in `docs/characters.md`.
 4. For a visible change, edit `assets/portraits/layouts.json`. List canonical names without the
    `portraits-` prefix or extension. Each plate gives a transparent image under `assets/`, its left, top,
    width and height in 512 px portrait space, clockwise degrees and brightness. Use the actual print

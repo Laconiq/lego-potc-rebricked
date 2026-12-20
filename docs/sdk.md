@@ -33,6 +33,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Measure the cost | `bash tools/dev.sh cmd "bench <name> 10"` | `bash tools/dev.sh log` |
 | Add or replace a texture | generator in `tools/`, then `python -B tools/ui_pack.py` | `python -B tools/pack_check.py [folder]`, `tools\test_ui.bat` |
 | Print on a model | [print lab](print-lab.md) | `tools/print_game.py`, both in-game angles |
+| Render a character's portrait | `python -B tools/portrait_shot.py <name>` ([portrait studio](characters.md#portrait-studio)) | `captures/portraits/shots/index.html` |
 | Add a setting | row of `g_opts` (`src/menu.h`), texts in `src/texts.h` | `tools\test_texts.bat`, then the menu in game |
 | Read the game's memory | `python tools/game.py peek <name>` | compare before and after one action in game |
 | Read the game's code | `python tools/re/exe.py dump`, then `dis`, `strings`, `xref` | add the address to `docs/memory/symbols.tsv` |

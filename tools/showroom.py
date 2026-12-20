@@ -131,8 +131,8 @@ def scene(names, angle, spacing, depth=14.67, actions=()):
     }
 
 
-def setup(private=PRIVATE):
-    """Build an isolated game once. Never open a shared archive for writing."""
+def setup(private=PRIVATE, ui=None):
+    """Build an isolated game once. Never open a shared archive for writing. ui: the HD pack to show, build/ui by default."""
     proxy = ROOT / "build/d3d9.dll"
     if not proxy.is_file() or b"animals on" not in proxy.read_bytes():
         raise ValueError("Build the development DLL with build.bat first")
@@ -175,7 +175,7 @@ def setup(private=PRIVATE):
     (remaster / "remaster.ini").write_text("[remaster]\nstart=1\nui=1\n")
     # The local HD pack is read-only to the renderer. Share it without
     # duplicating its PNGs each time a scene is assembled.
-    ui = ROOT / "build/ui"
+    ui = ui or ROOT / "build/ui"
     if ui.is_dir():
         for p in ui.rglob("*"):
             if not p.is_file():
