@@ -265,6 +265,138 @@ def meshes(d):
     return draws, r
 
 
+# --- TXGH (0x4d2580): the texture list; the images follow the serialized scene ----------------------------------------
+
+def texture_entry(r):
+    """One texture header (0x58 bytes in the game): a 16-byte hash, the size, flags, then the source path."""
+    t = {"hash": r.raw(16).hex(), "width": r.u32(), "height": r.u32(), "u_18": r.u32(), "flags": list(r.raw(4)),
+         "u_1c": r.u32(), "u_20": r.u32(), "u_28": r.u32(), "u_24": r.u32(), "u_flag": r.u8(), "u_38": r.u32()}
+    t["name"] = r.bytes_array().split(b"\0")[0].decode("latin-1")
+    t["u_3c"], t["u_40"], t["u_50"] = r.u32(), r.u32(), r.u16()
+    return t
+
+
+def textures(d):
+    """TXGH: one entry per texture, in the order the materials index them, each with its DDS image.
+
+    The serialized scene ends at 4 + the u32 at offset 0 of the file; the DDS files follow it, one per entry, back to
+    back and in the same order."""
+    r = Reader(d, find_chunk(d, "TXGH", 7))
+    r.chunk("TXGH")
+    r.raw(4 * r.u32())  # one u32 per texture, 0 in the files of the game
+    entries = r.array(lambda: texture_entry(r))
+    starts = []
+    at = struct.unpack_from(">I", d, 0)[0] + 4
+    while True:
+        i = d.find(b"DDS \x7c\0\0\0", at)
+        if i < 0:
+            break
+        starts.append(i)
+        at = i + 4
+    if len(starts) != len(entries):
+        raise ValueError(f"{len(entries)} textures listed, {len(starts)} images")
+    for t, a, b in zip(entries, starts, starts[1:] + [len(d)]):
+        t["dds"] = d[a:b]
+    return entries
+
+
+# --- UMTL (0x48c100): the materials, and the shaders they name (BCSH, nested) ------------------------------------------
+
+# One material (0x48b470), field by field, in the order the serializer reads it (0x38 in every scene of the game).
+# Names come from what changes between the materials of the harbor and what the shaders do with it; "u_xxx" is a field
+# whose role is not known yet, named after its offset in the game's 0xdd0-byte material (or its read order for values
+# that only pass through the stack). Codes: I u32, f float, B u8, H u16, x skipped bytes; a count repeats the field.
+MATERIAL = [
+    # 0x479cf0: blend and texture stage setup (+0xaa4 .. +0xb33)
+    ("u_aa4", "I"), ("stage_setup", "14I"), ("u_flag0", "B"), ("u_ad8", "I"), ("u_stage_a", "3I"),
+    ("u_b20", "B"), ("u_b21", "B"), ("stage_pairs", "28I"), ("stage_flags", "57B"),
+    ("u_b30", "4B"),
+    ("u_fc", "2I"), ("u_104", "B"), ("u_105", "I"), ("u_109", "14I"),
+    # texture ids: an index into the TXGH list of the scene, ffffffff for no texture. Slot 0 is the colour map.
+    ("textures", "16I"),
+    # 0x47e840: lighting and colour (+0xb98 .. +0xd70)
+    ("u_b98", "10I"), ("u_bc0", "10f"), ("u_be8", "14I"),
+    ("layers", "4L"),
+    ("colour", "I"), ("u_c94", "3I"), ("u_ca0", "B"), ("u_ca4", "4f"),
+    ("u_cb4", "6I"), ("u_ccc", "3f"), ("u_cd8", "I"),
+    ("u_cdc", "10f"), ("u_d0c", "4I"), ("u_d1c", "24f"),
+    ("name", "N"),
+    ("u_d74", "I"),
+    # shader hashes: the keys of the BCSH entries (vertex, pixel and other programs of this material)
+    ("shaders", "30I"),
+    ("declaration", "D"), ("declaration2", "D"), ("u_a8c", "I"), ("u_14c", "f"),
+    ("u_d88", "5B"), ("u_d89", "B"), ("render_bits", "17B"),
+    ("u_da0", "4I"), ("u_db0", "I"), ("u_db4", "B"), ("u_db5", "B"), ("u_db8", "2H"),
+    ("u_a90", "B"), ("u_a91", "B"), ("u_a94", "4f"), ("u_tail", "2I"), ("u_dbc", "8B"), ("id", "I"), ("u_dc0", "I"),
+]
+
+
+def declaration(r):
+    """0x4772a0: a vertex declaration, a u32 count then per element its key (u8) and format<<8 | offset (u16)."""
+    return [(r.u8(), r.u16()) for _ in range(r.u32())]
+
+
+def _field(r, code):
+    n = int(code[:-1] or 1)
+    t = code[-1]
+    if t == "N":
+        return r.bytes_array().split(b"\0")[0].decode("latin-1")
+    if t == "D":
+        return declaration(r)
+    if t == "L":  # a texture layer: two u8 then four floats (blend mode, uv set, factors)
+        v = [(r.u8(), r.u8(), [r.f32() for _ in range(4)]) for _ in range(n)]
+    else:
+        read = {"I": r.u32, "f": r.f32, "B": r.u8, "H": r.u16}[t]
+        v = [read() for _ in range(n)]
+    return v[0] if n == 1 and code[0] not in "0123456789" else v
+
+
+def material(r):
+    return {name: _field(r, code) for name, code in MATERIAL}
+
+
+TEXTURE_SLOTS = {0: "colour", 1: "colour2", 4: "specular", 5: "specular2", 6: "normal", 7: "normal2", 8: "cubemap",
+                 11: "height", 12: "normal3"}
+
+
+def look(m):
+    """What a viewer needs from a material. render_bits (0x474320, +0xd90): byte 0 is the blend (0 opaque, 1 alpha,
+    2 additive: caustics), bit 2 of byte 1 the alpha test with byte 3 as its reference, bit 1 of byte 4 two sides
+    (foliage, flags, water). Checked against the names of the harbor materials, not in the renderer."""
+    b = m["render_bits"]
+    return {
+        "name": m["name"],
+        "colour": [((m["colour"] >> s) & 255) / 255 for s in (16, 8, 0, 24)],  # ARGB in the file, RGBA here
+        "textures": {TEXTURE_SLOTS.get(i, f"slot{i}"): t for i, t in enumerate(m["textures"]) if t != 0xFFFFFFFF},
+        "blend": {0: "opaque", 1: "alpha", 2: "add"}.get(b[0], f"blend{b[0]}"),
+        "alpha_test": b[3] / 255 if b[1] & 4 else None,
+        "two_sided": bool(b[4] & 2),
+    }
+
+
+def shader_cache(r):
+    """BCSH (0x53bd10): the compiled shaders of the scene, keyed by hash. Each entry: u32 type, u32 hash, the vertex
+    and pixel program sizes, the two programs (Direct3D 9 bytecode), then a u32."""
+    version = r.chunk("BCSH")
+    out = {}
+    for _ in range(r.u32()):
+        kind, key, vs, ps = r.u32(), r.u32(), r.u32(), r.u32()
+        out[key] = {"type": kind, "vs": r.raw(vs), "ps": r.raw(ps), "tail": r.u32()}
+    return version, out
+
+
+def materials(d, at=None):
+    """The UMTL chunk: every material and the shader cache. Ends on the two u32 of the owner (+0x28, +0x2c)."""
+    at = find_chunk(d, "UMTL", 0x38) if at is None else at
+    r = Reader(d, at)
+    version = r.chunk("UMTL")
+    count = r.u32()
+    mats = r.array(lambda: material(r))
+    shaders = shader_cache(r)[1] if r.u8() else {}
+    tail = (r.u32(), r.u32())
+    return {"version": version, "count": count, "materials": mats, "shaders": shaders, "tail": tail, "end": r.p}
+
+
 def stream(d, vb, key, start=0, count=None):
     """One vertex element as float32 rows (bytes for formats 8 and 9, unchanged), or None."""
     count = vb["count"] - start if count is None else count
