@@ -59,7 +59,8 @@ seamless harbor's (one archive: the game reads a single `PATCH.DAT`).
    `names()`, in the 16 columns (English, American, French, German, Spanish, Italian, Danish, Russian, Czech, Polish,
    French Canadian, Latin American Spanish, Swedish, Norwegian, Brazilian, Dutch). Build a variant's name from the
    game's own words: its base name per column plus a suffix of the game (`CURSED` is `JACKSPARROWUNDEAD`'s), never
-   English in a column. A shared label: give the sheet its own in `RENAME`.
+   English in a column. A shared label: give the sheet its own in `RENAME`. Where each word comes from: "Names in
+   every language" below.
 3. **Sheet.** A definition without a sheet in `chars/charstxt.fpk` has no name and default moves: `NEW_SHEETS` copies a
    close one's under its own label.
 4. **Group.** Put it in its character's row of `kGroups` (`src/outfits.h`), in the order LB / RB should go. A
@@ -96,3 +97,33 @@ animations and combo were left in the game with no record). Proven first with `R
 
 The save has room for 704 characters, so about 300 new numbers. Without the patch, a save that owns a new character
 loads normally.
+
+## Names in every language
+
+Every word of a name, in each of the 16 columns, comes from the first of these sources that has it:
+
+1. **The game's own text** (`python tools/dat.py cat stuff/text/text.csv`): the same word on another character, in
+   that column, with its capital or small letter. The game writes the suffix with a capital in French, German, Spanish,
+   Italian, Swedish and Brazilian, in small letters in Danish, Russian, Czech, Polish, Norwegian and Dutch.
+2. **The films' official name in that language**, for a proper name the game never uses: the dub's spelling, as the
+   film's Wikipedia page or the franchise wiki in that language gives it. Note the source next to the name in
+   `names()`. Most languages keep the English spelling; Russian transliterates.
+3. **The ordinary word of that language**, for a common noun the game never uses, in the same form as the game's
+   suffixes (a noun in brackets after the name).
+
+Never English in a non-English column, never a word guessed without one of these sources. State of the names the
+mod adds (audit of 2026-12-20, `characters.py names()`):
+
+| Word | Source |
+|---|---|
+| Cursed (9 of the cursed crew, Barbossa) | the game: `JACKSPARROWUNDEAD` |
+| Young (Weatherby) | the game: `WILLTURNERCHILD`, `ELIZABETHCHILD` |
+| Lieutenant (Norrington) | the game: `LIEUTENANTGROVES`, `LIEUTENANTGILLETTE`, except Polish: the game writes *Pułkownik* (colonel) there, the mod the right rank, *Porucznik* |
+| Gold, Gown (Elizabeth) | the game: `GOLDBRICK` for gold, `PINTELLDRESS` for the dress |
+| Captain (Teague) | the game: `HECTORBRETHREN` |
+| Teague | the films: unchanged in every Latin alphabet; *Тиг* in the Russian dub |
+| Skeleton (Jack Sparrow) | not in the game: the ordinary word of each language |
+| King Ferdinand | the game: `KINGFERDINAND` (the sheet asks for `KINGFERDINARD`) |
+
+In Norwegian the game itself names several of Jack's outfits *Imaginær Jack* (Imaginary Jack) instead of *Jack
+Sparrow*: do not copy that into a name built on his.

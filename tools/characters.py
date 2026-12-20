@@ -166,6 +166,7 @@ def names(csv):
     out |= {'HECTOR_CURSED': suffixed('HECTORBRETHREN', CURSED), 'JACKSPARROWSKELETON': suffixed('JACKSPARROWGROOVY', SKELETON),
             'ELIZABETHGOLDGOWN': suffixed('ELIZABETHPIRATE', GOLD_GOWN), 'JAMESYOUNG': LIEUTENANT, 'WEATHERBY_YOUNG': YOUNG_WEATHERBY,
             'KINGFERDINARD': cols('KINGFERDINAND'),  # the sheet's typo
+            # Teague: the films' spelling in every Latin alphabet, Тиг in the Russian dub (docs/characters.md, names)
             'TEAGUE': [x.replace('Barbossa', 'Teague').replace('Барбосса', 'Тиг').replace('Barbarossa', 'Teague') for x in cols('HECTORBRETHREN')]}
     for k, v in out.items():
         if len(v) != 16: raise ValueError(f'{k}: {len(v)} columns')
