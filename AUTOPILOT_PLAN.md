@@ -12,7 +12,7 @@
 - [x] #175 Decode the display list (`DISP`) and its instances: decoded on 2,017 scenes; render vs game with #170
 - [x] #170 Blender add-on imports the harbor scenes with their textures: `tools/blender_editor.py`,
   `docs/blender-editor.md`; pier render vs game in `captures/blender_pier_side.jpg`
-- [ ] #171 Blender add-on shows ground collision, camera rails and gizmos
+- [x] #171 Blender add-on shows ground collision, camera rails and gizmos: `--logic`, captures `blender_logic_*`
 - [ ] #172 A new model made in Blender is drawn in the harbor
 - [ ] #173 The player can walk on a ground exported from Blender
 - [ ] #176 Grow an existing scene from Blender
@@ -20,11 +20,9 @@
 
 ## REPRENDRE ICI
 
-Next: #171 (ground collision `.dno`, camera rails, gizmos `.giz` in Blender). Start from `tools/seamless_patch.py`
-(`meshes(dno)`, `splines(gsc)`, `giz_sections`) and add them to `tools/blender_editor.py` as hidden-by-default
-collections. Import: `blender -b --factory-startup --python tools/blender_editor.py -- import <scenes> --harbor
---render out.png --view pier|top`. Isolated game: `S:/Git/lego-potc-blender-game` (exe `LEGOPiratesBlender.exe`),
-`GAME=/s/Git/lego-potc-blender-game python tools/game.py start level=Hub_A pads=0 pad=1`, then `state`, `tp`, `shot`.
+Next: #172 (a new model made in Blender drawn in the harbor): write a mesh, its material and texture into a scene
+(`hub_a_nxg.gsc` or a new scene listed in `hub_a_tech.led` with `led.add_scenes`), shipped in `remaster/PATCH.DAT`
+(`tools/patchdat.py`), checked in the isolated game. Writing needs a NU20 writer (the reader is symmetric; ids global).
 
 Worktree setup (not committed): `extracted/` and `build/teague/` are junctions to the main folder's; `captures/` of
 the worktree holds the session's captures (move them to the main folder's `captures/` at the end).

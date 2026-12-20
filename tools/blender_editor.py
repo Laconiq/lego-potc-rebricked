@@ -295,6 +295,246 @@ def harbor_cut(coll, zone):
     coll["harbor"] = {"zone": zone, "moved": moved, "cut": cut}
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Logic overlays (#171): what the level holds besides its scenery, each in its own collection.
+
+SURFACE_COLOURS = {  # ground collision, by surface type (the u8 per face of the .dno); names are guesses from where
+    0: (0.9, 0.1, 0.1), 1: (0.2, 0.8, 0.2), 2: (0.9, 0.9, 0.1), 3: (0.2, 0.5, 1.0),  # each type lies in the harbor
+    4: (1.0, 0.5, 0.0), 5: (0.7, 0.3, 0.9), 6: (0.1, 0.9, 0.9),
+}
+OVERLAY_COLOURS = {"rails": (1.0, 0.85, 0.1), "gizmos": (1.0, 0.2, 0.6), "doors": (0.2, 0.6, 1.0),
+                   "graph": (0.1, 1.0, 0.4), "ai": (1.0, 0.55, 0.1)}
+
+
+def flat(name, colour, alpha=1.0):
+    """An unlit overlay material, drawn over the scenery (see-through when alpha < 1)."""
+    mat = bpy.data.materials.get(name)
+    if mat:
+        return mat
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.remove(nt.nodes["Principled BSDF"])
+    emit = nt.nodes.new("ShaderNodeEmission")
+    emit.inputs["Color"].default_value = tuple(colour) + (1,)
+    shader = emit.outputs[0]
+    if alpha < 1:
+        mix = nt.nodes.new("ShaderNodeMixShader")
+        mix.inputs["Fac"].default_value = alpha
+        nt.links.new(nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+        nt.links.new(shader, mix.inputs[2])
+        shader = mix.outputs[0]
+    nt.links.new(shader, nt.nodes["Material Output"].inputs["Surface"])
+    mat.diffuse_color = tuple(colour) + (alpha,)
+    return mat
+
+
+def overlay(parent, name):
+    coll = bpy.data.collections.new(name)
+    parent.children.link(coll)
+    return coll
+
+
+def place(ob, coll):
+    ob.parent = root_object()
+    ob.matrix_parent_inverse = Matrix.Identity(4)
+    coll.objects.link(ob)
+    return ob
+
+
+def collision(coll, name, dno):
+    """Every mesh of a *_tech_terr.dno (tools/seamless_patch.py, meshes): one object, a material per surface type."""
+    import seamless_patch as sp
+    for k, (at, nv, nn, nf, nl) in enumerate(sp.meshes(dno)):
+        verts = np.frombuffer(dno, ">f4", nv * 3, at).reshape(-1, 3).astype(np.float32)
+        quads = np.frombuffer(dno, ">u2", nf * 5, at + nv * 12).reshape(-1, 5)[:, :4]
+        kinds = np.frombuffer(dno, "u1", nf, at + nv * 12 + nf * 10 + nl * 32 + nf * 4)
+        faces = [list(dict.fromkeys(q.tolist())) for q in quads]  # a triangle repeats an index
+        me = bpy.data.meshes.new(f"{name} collision {k}")
+        me.from_pydata(verts.tolist(), [], faces)
+        used = sorted(set(kinds.tolist()))
+        for t in used:
+            me.materials.append(flat(f"collision type {t}", SURFACE_COLOURS.get(t, (1, 1, 1)), 0.45))
+        me.polygons.foreach_set("material_index", np.array([used.index(t) for t in kinds], np.int32))
+        ob = place(bpy.data.objects.new(f"{name} collision {k}", me), coll)
+        ob["surface types"] = {str(t): int((kinds == t).sum()) for t in used}
+
+
+def tube(name, points, coll, colour, radius=0.03):
+    """A polyline drawn as a tube, so that it shows in renders."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = radius
+    sp_ = cu.splines.new("POLY")
+    sp_.points.add(len(points) - 1)
+    for p, v in zip(sp_.points, points):
+        p.co = (v[0], v[1], v[2], 1)
+    cu.materials.append(flat(f"overlay {colour}", OVERLAY_COLOURS[colour]))
+    return place(bpy.data.objects.new(name, cu), coll)
+
+
+def marker(name, at, coll, colour, size=0.12, shape="CUBE"):
+    """A named empty at a game position, with a small solid marker under it (empties do not render)."""
+    import bmesh
+    key = f"marker {shape} {colour}"
+    me = bpy.data.meshes.get(key)
+    if me is None:
+        me = bpy.data.meshes.new(key)
+        bm = bmesh.new()
+        (bmesh.ops.create_cube(bm, size=1) if shape == "CUBE" else bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.5))
+        bm.to_mesh(me)
+        bm.free()
+        me.materials.append(flat(f"overlay {colour}", OVERLAY_COLOURS[colour]))
+    em = place(bpy.data.objects.new(name, None), coll)
+    em.empty_display_type = "PLAIN_AXES"
+    em.empty_display_size = size * 2
+    em.location = at
+    solid = bpy.data.objects.new(f"{name} marker", me)
+    solid.parent = em
+    solid.scale = (size,) * 3
+    coll.objects.link(solid)
+    return em
+
+
+def rails(coll, cam_gsc):
+    """The camera rails: the HGXT splines of a *_tech_cam_nxg.gsc (tools/seamless_patch.py, splines)."""
+    import seamless_patch as sp
+    for name, pts in sp.splines(cam_gsc)[0]:
+        tube(name, np.frombuffer(pts, ">f4").reshape(-1, 3).tolist(), coll, "rails")
+
+
+def gizmos(coll, giz):
+    """The gizmos of a *_tech.giz: every instance at its position, every door with its arrival point and trigger, and
+    the templates of the placed sections that give a world position after their name."""
+    import struct
+    import seamless_patch as sp
+    secs, records = sp.giz_sections(giz)
+    for start, end, name, kind, template, after in sp.giz_instances(records):
+        at = struct.unpack_from("<3f", records, after)
+        ob = marker(f"{kind} {name}", at, coll, "gizmos")
+        ob["template"] = template
+    for target, name, first, trigger in sp.door_list(giz):
+        marker(f"Door {name} arrival", first, coll, "doors", shape="SPHERE")
+        ob = marker(f"Door {name} trigger", trigger, coll, "doors")
+        ob["target"] = target
+        tube(f"Door {name}", [first, trigger], coll, "doors", 0.015)
+    seen = set()
+    for sname, head, count, body in secs:
+        if sname not in sp.PLACED or sname == "Door":
+            continue
+        for m in sp.NAMED.finditer(body):
+            if m.group(1)[0] != len(m.group(2)) + 1 or m.end() + 12 > len(body):
+                continue
+            x, y, z = struct.unpack_from("<3f", body, m.end())
+            if all(v == 0 or 1e-3 < abs(v) < 200 for v in (x, y, z)) and -5 < y < 20 and (x, y, z) != (0, 0, 0):
+                label = f"{sname} {m.group(2).decode('latin1')}"
+                if (label, round(x, 2), round(z, 2)) not in seen:
+                    seen.add((label, round(x, 2), round(z, 2)))
+                    marker(label, (x, y, z), coll, "gizmos", 0.06, "SPHERE")
+
+
+def ai(coll, graph_led, ai_led):
+    """The walking graph (ConvexGraph of *_ai_graph.led: its convex nodes as faces) and the AI objects of *_ai.led:
+    locators, areas (boxes), wander paths, links between locators and creatures."""
+    import led
+    g = led.Led(graph_led).objects("ConvexGraph")[0]
+    me = bpy.data.meshes.new(f"{coll.name} walking graph")
+    me.from_pydata([list(v[:3]) for v in g["Vertices"]], [], [n["V2Verts"] for n in g["Nodes"]])
+    me.materials.append(flat("overlay graph", OVERLAY_COLOURS["graph"], 0.45))
+    ob = place(bpy.data.objects.new(f"{coll.name} walking graph", me), coll)
+    ob["nodes"] = len(g["Nodes"])
+    f = led.Led(ai_led)
+    lists = dict(f.lists)
+    locs = lists.get("Locator", [])
+    for x in locs:
+        marker(f"Locator {x['Name']}", x["Position"][:3], coll, "ai", 0.05, "SPHERE")
+    for x in lists.get("Area", []):
+        em = marker(f"Area {x['Name']}", x["Position"][:3], coll, "ai", 0.05)
+        em.empty_display_type = "CUBE"
+        em.scale = [v / 2 for v in x["Size"][:3]]
+        em.children[0].scale = [0.05 / max(v / 2, 1e-3) for v in x["Size"][:3]]
+    for x in lists.get("Wander", []):
+        if len(x["Points"]) > 1:
+            tube(f"Wander {x['Name']}", [p["Pos"][:3] for p in x["Points"]], coll, "ai", 0.015)
+    for x in lists.get("Link", []):
+        a, b = x["FromSaveID"], x["ToSaveID"]
+        if 0 <= a < len(locs) and 0 <= b < len(locs):
+            tube(f"Link {x['Name']}", [locs[a]["Position"][:3], locs[b]["Position"][:3]], coll, "ai", 0.01)
+    for x in lists.get("CreatureAI", []):
+        ob = marker(f"Creature {x['Name']}", x["Position"][:3], coll, "ai", 0.2, "SPHERE")
+        ob["script"] = x["Script Name"]
+        ob["type"] = x["AI Type Name"]
+
+
+def dyno(coll, dno):
+    """The dyno objects of a *_tech.dno (planks, gates, winches: what moves or breaks): the file holds pairs of
+    big-endian 4x4 matrices (rows, translation last), a world matrix then a small local offset. A marker per world
+    matrix, at its stored height: B's are not lowered with B in the merged harbor (docs/seamless-harbor.md)."""
+    import struct
+    o, n = 0, 0
+    while o < len(dno) - 64:
+        m = struct.unpack_from(">16f", dno, o)
+        if (m[3], m[7], m[11], m[15]) == (0, 0, 0, 1) and all(abs(v) <= 1.01 for v in m[:11]) \
+                and all(abs(v) < 300 for v in m[12:15]) and max(abs(v) for v in m[12:15]) > 0.5 \
+                and abs(abs(np.linalg.det(np.array(m).reshape(4, 4)[:3, :3])) - 1) < 0.05:
+            marker(f"dyno {n:03d}", m[12:15], coll, "doors", 0.05)
+            n += 1
+            o += 128
+            continue
+        o += 1
+
+
+def logic_files(zone, harbor):
+    """{kind: bytes} of a hub zone's logic files; with harbor, the ones the merged harbor reads (tools/seamless_patch.py
+    build_files): A's camera, gizmo and AI files then hold B's and C's too, and every ground is cut (B's lowered)."""
+    import dat
+    f = f"levels/hub/hub_{zone}/"
+    paths = {"collision": f + f"tech/hub_{zone}_tech_terr.dno", "rails": f + f"tech/hub_{zone}_tech_cam_nxg.gsc",
+             "gizmos": f + f"tech/hub_{zone}_tech.giz", "graph": f + f"hub_{zone}_ai_graph.led",
+             "ai": f + f"hub_{zone}_ai.led", "dyno": f + f"tech/hub_{zone}_tech.dno"}
+    if not harbor:
+        return {k: dat.load(p) for k, p in paths.items()}
+    import seamless_patch as sp
+    built = _built_harbor(sp)
+    out = {"collision": built[paths["collision"]], "dyno": dat.load(paths["dyno"])}
+    if zone == "a":
+        out |= {k: built.get(p) or dat.load(p) for k, p in paths.items() if k not in out}
+    return out
+
+
+_BUILT = {}
+
+
+def _built_harbor(sp):
+    if not _BUILT:
+        _BUILT.update(sp.build_files())
+    return _BUILT
+
+
+def import_logic(zone, harbor=False):
+    """One collection "<zone> logic" with a hidden child per overlay: collision, rails, gizmos, ai."""
+    name = f"hub_{zone} logic"
+    top = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(top)
+    files = logic_files(zone, harbor)
+    makers = {"collision": lambda c, b: collision(c, f"hub_{zone}", b), "rails": rails, "gizmos": gizmos, "dyno": dyno}
+    for kind in ("collision", "rails", "gizmos", "dyno"):
+        if kind in files:
+            makers[kind](overlay(top, f"hub_{zone} {kind}"), files[kind])
+    if "graph" in files:
+        ai(overlay(top, f"hub_{zone} ai"), files["graph"], files["ai"])
+    for c in top.children:
+        c["overlay"] = c.name.split(" ", 1)[1]
+    return top
+
+
+def show_overlays(kinds):
+    """Renders only these overlays (collision, rails, gizmos, dyno, ai) of the logic collections, every other one hidden."""
+    for c in bpy.data.collections:
+        if "overlay" in c:
+            c.hide_render = c["overlay"] not in kinds
+
+
 VIEWS = {
     # name: (camera position, target), game coordinates
     "top": ((18, 160, 45), (18, 0, 44)),
@@ -315,7 +555,8 @@ def is_sky(ob):
 def bounds():
     """Blender-space box of the scenery: 1st to 99th percentile of the object centres, the sky and sea left out."""
     c = np.array([ob.matrix_world @ (sum((Vector(v) for v in ob.bound_box), Vector()) / 8)
-                  for ob in bpy.data.objects if ob.type == "MESH" and not large(ob)])
+                  for ob in bpy.data.objects if ob.type == "MESH" and not large(ob)
+                  and not any("overlay" in u for u in ob.users_collection) and not ob.name.endswith(" marker")])
     return Vector(np.percentile(c, 1, axis=0)), Vector(np.percentile(c, 99, axis=0))
 
 
@@ -327,13 +568,18 @@ def render(out, view, width=1600, height=900):
     cam.data.clip_end = 5000
     for ob in bpy.data.objects:
         if ob.type == "MESH":
-            ob.hide_render = view == "top" and is_sky(ob)
-    if view == "top":  # orthographic, fitted to the scenery; the sky dome and the clouds are hidden
-        lo, hi = bounds()
-        c = (lo + hi) / 2
+            ob.hide_render = str(view).startswith("top") and is_sky(ob)
+    if str(view).startswith("top"):  # orthographic; the sky dome and the clouds are hidden
+        if view == "top":  # fitted to the scenery
+            lo, hi = bounds()
+            c = (lo + hi) / 2
+            scale = max((hi.x - lo.x) * 1.05, (hi.y - lo.y) * 1.05 * width / height)
+        else:  # top:x,z,width in game coordinates
+            x, z, scale = map(float, view.split(":")[1].split(","))
+            c = GAME_AXES @ Vector((x, 0, z))
         cam.data.type = "ORTHO"
-        cam.data.ortho_scale = max((hi.x - lo.x) * 1.05, (hi.y - lo.y) * 1.05 * width / height)
-        cam.location = (c.x, c.y, hi.z + 300)
+        cam.data.ortho_scale = scale
+        cam.location = (c.x, c.y, 300)
         cam.rotation_euler = (0, 0, 0)
     else:
         eye, target, *fov = view if isinstance(view, tuple) else VIEWS[view]
@@ -403,6 +649,10 @@ def main(argv):
     imp.add_argument("--render", action="append", default=[], help="out.png, one per --view")
     imp.add_argument("--view", action="append", default=[])
     imp.add_argument("--size", default="1600x900")
+    imp.add_argument("--logic", action="store_true",
+                     help="also the ground collision, camera rails, gizmos and AI of the hub zones imported")
+    imp.add_argument("--overlay", action="append", default=[],
+                     help="per --render: the overlays drawn, comma-separated (collision,rails,gizmos,dyno,ai), - for none")
     imp.add_argument("--harbor", action="store_true",
                      help="the merged harbor: each hub zone cut to its own area, as the mod draws it")
     a = p.parse_args(argv)
@@ -413,11 +663,17 @@ def main(argv):
         if a.harbor and zone_of(path) and not (zone_of(path) == "a" and "tech" in path.lower()):
             harbor_cut(coll, zone_of(path))
         print(path, dict(coll["nu20"]), dict(coll.get("harbor", {})))
+    if a.logic:
+        zones = sorted({zone_of(p) for p in a.paths if zone_of(p)})
+        for z in (["a"] if a.harbor and "a" in zones else []) + [z for z in zones if not (a.harbor and z == "a")]:
+            print("logic", z, [c.name for c in import_logic(z, a.harbor).children])
     if a.blend:
         bpy.ops.wm.save_as_mainfile(filepath=str(pathlib.Path(a.blend).resolve()))
     w, h = map(int, a.size.split("x"))
-    for out, view in zip(a.render, a.view or ["top"] * len(a.render)):
-        if ":" in view:  # eye x,y,z : target x,y,z [: vertical field of view in degrees], game coordinates
+    overlays = a.overlay + ["collision,rails,gizmos,dyno,ai"] * (len(a.render) - len(a.overlay))
+    for out, view, shown in zip(a.render, a.view or ["top"] * len(a.render), overlays):
+        show_overlays(set(shown.split(",")))
+        if ":" in view and not view.startswith("top"):  # eye x,y,z : target x,y,z [: vertical field of view in degrees], game coordinates
             parts = view.split(":")
             view = tuple(tuple(map(float, v.split(","))) for v in parts[:2]) + tuple(float(v) for v in parts[2:])
         render(pathlib.Path(out).resolve(), view, w, h)
