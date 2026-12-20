@@ -166,7 +166,7 @@ static IDirect3DPixelShader9 *PS(Dev *d, const char *n, const char *prof = "ps_3
 #include "particles.h"
 
 struct Target { IDirect3DTexture9 *t = nullptr; IDirect3DSurface9 *s = nullptr; };
-static Target g_rt[18];                          // 6..11: bloom, 12..14: sky source and shafts, 15: cloud noise, 16..17: photo mode
+static Target g_rt[19];                          // 6..11: bloom, 12..14: sky source and shafts, 15: cloud noise, 16..17: photo mode, 18: portrait
 static struct WetView {
     bool water, rain;
     float view[4][4];
@@ -705,8 +705,10 @@ static bool PostPass(Dev *d, D3DPRIMITIVETYPE t, UINT s, UINT n) {
     } else if (input == L.t) input = scene;
     Ambient::Draw(d, input, T, w, h);
     Dive::Draw(d, input, w, h);
-    auto shafts = SkyRays(d, input, bw, bh);
-    auto bloom = BloomPass(d, input, w, h);
+    // Portrait studio: a flat background behind the character, without the glow or the rays the scenery would bring.
+    bool keyed = Portrait::Key(d, input, depth, g_waterReady, w, h);
+    auto shafts = keyed ? nullptr : SkyRays(d, input, bw, bh);
+    auto bloom = keyed ? nullptr : BloomPass(d, input, w, h);
     float k[4] = {bloom ? 1.f : 0.f, shafts ? 1.f : 0.f, 0, 0}; d->SetPixelShaderConstantF(223, k, 1);
     Samp(d, 2, shafts, D3DTEXF_LINEAR);
     o_SetRT(d, 0, L.s); Samp(d, 0, input, D3DTEXF_LINEAR); Samp(d, 1, bloom, D3DTEXF_LINEAR); o_SetPS(d, grade); Quad(d, w, h);

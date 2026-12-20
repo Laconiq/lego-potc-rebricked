@@ -28,7 +28,9 @@ static void Update() {
     }
     if (!kind) return;
     if (kind == Harbor && g_sunCol[2] > g_sunCol[0] * 1.24f) kind = Night;
-    double t = Ticks() * 0.001 * (kind == Storm ? 2.4 : 1);
+    // Portrait studio: the sky's light stops drifting, the same for every portrait, and no cloud shades the character.
+    if (Portrait::Shooting()) dimming = 0.f;
+    double t = Portrait::Shooting() ? 0. : Ticks() * 0.001 * (kind == Storm ? 2.4 : 1);
     // Reduce each coordinate separately before conversion to float.
     // CirrusUV rotates the upper sheet. Apply the same transform to
     // the wind and let that sheet travel at a quarter of the apparent speed.

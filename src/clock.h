@@ -35,12 +35,15 @@ static void Still(bool on) {
     else Menu::Game(Menu::G_BLUR) = keptBlur;
     g_still = on; Set(on ? 0 : 1);
 }
-static bool Command(const std::string &s) {
-    if (s == "still on" || s == "still off") { Still(s == "still on"); return true; }
-    double want; return sscanf(s.c_str(), "clock %lf", &want) == 1 && want >= 0 && want <= 10 && Set(want);
-}
 // With the clock stopped: moves it on by that many seconds at once.
 static void Advance(double seconds) {
     LARGE_INTEGER f; QueryPerformanceFrequency(&f); EnterCriticalSection(&lock); shown += (LONGLONG)(f.QuadPart * seconds); LeaveCriticalSection(&lock);
+}
+static bool Command(const std::string &s) {
+    if (s == "still on" || s == "still off") { Still(s == "still on"); return true; }
+    double want;
+    // "clock step <seconds>", in a still scene: the next image shows that much later, the same way each time.
+    if (sscanf(s.c_str(), "clock step %lf", &want) == 1) { if (!g_still || !(want > 0 && want <= 10)) return false; Advance(want); return true; }
+    return sscanf(s.c_str(), "clock %lf", &want) == 1 && want >= 0 && want <= 10 && Set(want);
 }
 }  // namespace Clock

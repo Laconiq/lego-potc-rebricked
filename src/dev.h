@@ -142,9 +142,23 @@ template<class F> static HRESULT ThinSurface(Dev *, F);
 namespace Seam { static int ownNow; template <class F> static HRESULT DrawOwn(Dev *, F); static int Passes(Dev *, UINT, UINT, INT, UINT, UINT); static void Pass(Dev *, int); static void Rebind(Dev *); static void Done(Dev *); }
 static HRESULT DrawIndexed(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n);
 #ifdef RELEASE
-namespace Portrait { static bool Hidden(Dev *, INT, UINT, UINT, UINT) { return false; } }
+namespace Portrait {
+static bool Hidden(Dev *, INT, UINT, UINT, UINT) { return false; }
+static bool Shooting() { return false; }
+struct Straight { Straight(Dev *, INT, UINT, UINT, UINT) {} };
+static bool Key(Dev *, IDirect3DBaseTexture9 *&, IDirect3DBaseTexture9 *, bool, UINT, UINT) { return false; }
+}
 #else
-namespace Portrait { static bool Hidden(Dev *, INT, UINT, UINT, UINT); static bool Command(const std::string &); static void Frame(); }  // portrait.h
+namespace Portrait {  // portrait.h
+static bool Hidden(Dev *, INT, UINT, UINT, UINT); static bool Command(const std::string &); static void Frame();
+static bool Key(Dev *, IDirect3DBaseTexture9 *&, IDirect3DBaseTexture9 *, bool, UINT, UINT);
+static bool Shooting();  // a portrait is being shot: one character in its bind pose
+struct Straight {
+    Dev *device = nullptr; float saved[8][4], bones[108][4], extra[6][4], time[4], light[64][4]; bool skin = false;
+    IDirect3DVertexBuffer9 *streamVB = nullptr; int stream = 0; UINT streamOff = 0, streamStride = 0;  // the stream swapped for a recorded morph
+    Straight(Dev *, INT, UINT, UINT, UINT); ~Straight();
+};
+}
 #endif
 static HRESULT STDMETHODCALLTYPE H_DIP(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UINT s, UINT n) {
     int passes = Seam::Passes(d, s, n, b, m, v);  // seamless harbor: the scenery of each zone cut to its own ground
@@ -165,6 +179,7 @@ static HRESULT DrawIndexed(Dev *d, D3DPRIMITIVETYPE t, INT b, UINT m, UINT v, UI
     TraceDraw(d, "DIP", n);
     WaterCount(d, n);
     if (Skip() || Portrait::Hidden(d, b, m, v, n)) return S_OK;
+    Portrait::Straight straight(d, b, m, v, n);  // portrait studio: the character in its bind pose
     Inspect::Start();
     auto again = [&] { o_DIP(d, t, b, m, v, s, n); };
     auto draw = [&] { o_DIP(d, t, b, m, v, s, n); Inspect::Drawn(d, "DIP", n, b, v, s, again); };
