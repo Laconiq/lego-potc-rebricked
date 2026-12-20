@@ -171,7 +171,7 @@ harbor the game saves by itself when one changes. `vars.find` creates the variab
 | `<level>/tech/*.giz` | objects of the logic: name, then position (3 floats one byte after the name) |
 | `<level>/ai/*.scp` | text: behavior of the characters, states, conditions and actions |
 | `<level>/*_ai.led` | `LZ2K`: creatures and their positions |
-| `*_nxg.gsc`, `*_lr.gsc` | models of the level, enhanced and standard graphics |
+| `*_nxg.gsc`, `*_lr.gsc` | models of the level, enhanced and standard graphics: [nu20.md](../nu20.md), `tools/nu20.py` |
 
 The archive format, its path hash and how the mod replaces a file (`remaster/PATCH.DAT`): [seamless-harbor.md](../seamless-harbor.md#replacing-game-files).
 

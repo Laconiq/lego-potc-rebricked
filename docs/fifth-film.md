@@ -174,5 +174,5 @@ See #168. In short: scenes (`.gsc`, NU20 version 18) and ground collision (`_ter
 the same size; nothing is written from scratch or grown. Chunk order of every scene: `NU20, INFO, NTBL, TXGH, BNDS,
 MESH, UMTL, BCSH, LMDT, CPUS, DISP, DLGT, TANB, ALA3, PORT, BSCB, IVOL, IVL5, (IVL4, DLGT), META`, then the DDS
 textures. Chunks have no size field. `BCSH` holds compiled vs_3_0 / ps_3_0 shaders; `DISP` holds every instance
-matrix. No community tool writes this version; BrickBench (Java, no license, reading reference only) writes the older
+matrix. The format as decoded so far: [nu20.md](nu20.md). No community tool writes this version; BrickBench (Java, no license, reading reference only) writes the older
 one of The Complete Saga.

@@ -101,7 +101,7 @@ with backslashes, each character sign-extended: `LEVELS\HUB\HUB_A\HUB_A.TXT`. Ch
 `*.gsc` starts with a big-endian u32 (size?), u32 1, then `02UN` (NU20 read backward) and `0x12` (version 18?), `OFNI`
 (INFO), `LBTN` (NTBL, names: `default_string`...), author and date (`ukewhittak`, `Mon Apr 04 18:46:42 2011`).
 BrickBench (github.com/BrickBench/BrickBench) reads NU20 of LEGO Star Wars: The Complete Saga, an older version.
-Being decoded.
+Decoded so far: [nu20.md](nu20.md).
 
 ## Loading B and C inside A's level
 
