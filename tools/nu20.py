@@ -209,37 +209,44 @@ def morph(r, version):
 
 
 def draw(r, version):
-    """0x51e310: one draw of the scene (array items of 0xb0 bytes in memory)."""
+    """0x51e310: one draw of the scene (array items of 0xb0 bytes in memory). m["pos"] holds the file offset of every
+    scalar field, for the writer (replace_geometry)."""
     streams = lambda: r.array(lambda: (r.pointer(lambda: vertex_buffer(r), "vb"), r.u32()))
     m = {"at": r.p}
+    pos = m["pos"] = {}
+
+    def field(name, read):
+        pos[name] = r.p
+        m[name] = read()
+
     m["streams"] = streams()  # +0x20: vertex streams, each with an unknown u32
     m["instance_streams"] = streams()  # +0x64
     m["ib"] = r.pointer(lambda: index_buffer(r), "ib")  # +0x08
-    m["first"] = r.u32()  # +0x0c: first index in the index buffer
-    m["count"] = r.u32()  # +0x10: index count (a triangle list: 3 per triangle)
-    m["base"] = r.u32()  # +0x14: base vertex, added to each index
-    m["primitive"] = r.u16()  # +0x2c: 0 in every scene read so far: a triangle list
-    m["vertices"] = r.u32()  # +0x30: vertices used from the base (NumVertices of the draw)
-    m["u1c"] = r.u32()
+    field("first", r.u32)  # +0x0c: first index in the index buffer
+    field("count", r.u32)  # +0x10: index count (a triangle list: 3 per triangle)
+    field("base", r.u32)  # +0x14: base vertex, added to each index
+    field("primitive", r.u16)  # +0x2c: 0 in every scene read so far: a triangle list
+    field("vertices", r.u32)  # +0x30: vertices used from the base (NumVertices of the draw)
+    field("u1c", r.u32)
     m["bytes"] = r.bytes_array()  # +0x54
     m["morph"] = r.pointer(lambda: morph(r, version), "morph")  # +0x60
     if version >= 6:
-        m["u70"] = r.u32()
-        m["center"] = vec4(r)  # +0x80
-        m["extent"] = vec4(r)  # +0x90
+        field("u70", r.u32)
+        field("center", lambda: vec4(r))  # +0x80
+        field("extent", lambda: vec4(r))  # +0x90
     if version >= 8:
-        m["radius"] = r.f32()  # +0xa0
+        field("radius", r.f32)  # +0xa0
     if version >= 0x2F:
         # The depth-only copy of the draw (shadows): its own position stream and indices.
-        m["u34"] = r.u32()
+        field("u34", r.u32)
         m["shadow_vb"] = r.pointer(lambda: vertex_buffer(r), "vb")  # +0x38
-        m["u3c"] = r.u32()
-        m["u40"] = r.u32()
+        field("u3c", r.u32)
+        field("u40", r.u32)  # +0x40: vertices of the depth copy
         m["shadow_ib"] = r.pointer(lambda: index_buffer(r), "ib")  # +0x44
         # The depth copy draws the same number of indices; they follow the draw's own in a shared index buffer.
-        m["shadow_base"] = r.u32()  # +0x48: base vertex in the depth stream
-        m["shadow_first"] = r.u32()  # +0x4c: first index
-        m["shadow_base2"] = r.u32()  # +0x48 again in the code (0x51e514): the same value
+        field("shadow_base", r.u32)  # +0x48: base vertex in the depth stream
+        field("shadow_first", r.u32)  # +0x4c: first index
+        field("shadow_base2", r.u32)  # +0x48 again in the code (0x51e514): the same value
     return m
 
 
@@ -352,7 +359,13 @@ def _field(r, code):
 
 
 def material(r):
-    return {name: _field(r, code) for name, code in MATERIAL}
+    """One material; m["pos"] holds the file offset of every field."""
+    m, pos = {}, {}
+    for name, code in MATERIAL:
+        pos[name] = r.p
+        m[name] = _field(r, code)
+    m["pos"] = pos
+    return m
 
 
 TEXTURE_SLOTS = {0: "colour", 1: "colour2", 4: "specular", 5: "specular2", 6: "normal", 7: "normal2", 8: "cubemap",
@@ -425,8 +438,10 @@ def _floats(r):
 
 def special(r):
     """0x4d1a30: one entry of the third list (712 in hub_a). Guess: the objects of the scene that move or animate."""
-    return {"u_b4": r.u32(), "floats": [r.f32() for _ in range(44)], "u_b0": r.u32(), "u_b8": r.u32(),
-            "values": _floats(r), "u_c8": r.u32(), "u_cc": r.u32(), "u_d0": r.u16(), "u_d2": r.u16()}
+    out = {"u_b4": r.u32(), "floats_at": r.p}
+    out.update({"floats": [r.f32() for _ in range(44)], "u_b0": r.u32(), "u_b8": r.u32(),
+                "values": _floats(r), "u_c8": r.u32(), "u_cc": r.u32(), "u_d0": r.u16(), "u_d2": r.u16()})
+    return out
 
 
 def display(d, at=None):
@@ -452,7 +467,8 @@ def display(d, at=None):
     out["u_a0"] = r.bytes_array()
     out["u_ac"] = r.array(lambda: (r.f32(), r.f32()))
     out["u_b8"] = _u32s(r)
-    out["matrices"] = r.array(lambda: [r.f32() for _ in range(12)])
+    out["matrices_at"] = []
+    out["matrices"] = r.array(lambda: (out["matrices_at"].append(r.p), [r.f32() for _ in range(12)])[1])
     # 0x4d1aa0: glow sprites (lamp beams, candles, fire): two u32, then points of x, y, z, two sizes, ARGB colour
     out["sprites"] = r.array(lambda: (r.u32(), r.u32(), r.array(lambda: ([r.f32() for _ in range(5)], r.u32()))))
     out["end"] = r.p
@@ -525,6 +541,242 @@ def geometry(d, m):
     if len(out["faces"]) and out["faces"].max() >= n:
         raise ValueError("index outside the draw")
     return out
+
+
+# --- Writing: a scene rewritten in place, every size and count kept consistent (#172) --------------------------------
+
+def pack_vertices(elements, stride, columns):
+    """Rows of a vertex buffer: columns = {key: array (n, k)} in the reader's units (floats for formats 1-6, the bytes
+    for 8 and 9: a normal as round(127 * (n + 1)), a colour as B, G, R, A). A key the format has but columns lacks is 0."""
+    n = len(next(iter(columns.values())))
+    out = np.zeros((n, stride), "u1")
+    for key, fmt, off in elements:
+        if key not in columns:
+            continue
+        t, k = FORMATS.get(fmt, ("u1", 4))
+        v = np.asarray(columns[key], "f8")[:, :k]
+        if v.shape[1] < k:  # a normal's or a colour's fourth byte: 255, as in the game's files
+            v = np.c_[v, np.full((n, k - v.shape[1]), 255.0 if np.dtype(t) == np.uint8 else 0.0)]
+        if np.dtype(t) == np.uint8:
+            out[:, off:off + k] = np.clip(np.rint(v), 0, 255)
+        else:
+            out[:, off:off + k * np.dtype(t).itemsize] = np.ascontiguousarray(v.astype(t)).view("u1").reshape(n, -1)
+    return out.tobytes()
+
+
+def _bnds(d):
+    """(offset of the first item, item count) of BNDS v18: u32 count, u32 count, u32 0, u32 4, then per draw 8 floats:
+    world centre x y z, radius, half extent x y z, 1.0."""
+    at = find_chunk(d, "BNDS", 0x12) + 8
+    n = struct.unpack_from(">I", d, at)[0]
+    return at + 16, n
+
+
+def replace_geometry(d, parts, place=None):
+    """The scene d with the geometry of its draws replaced: parts[i] = (vertex rows for the draw's first stream, as
+    pack_vertices gives them, positions (n, 3), triangles (m, 3) local to the draw). Every draw must share one vertex
+    buffer, one depth buffer and one index buffer (icon_torch_nxg.gsc and the other small scenes). The index buffer
+    holds each draw's indices then its depth copy's; counts, bases, firsts, centres, extents, radii and BNDS follow,
+    and the u32 at offset 0. place[i] (a 4x4 row matrix, the draw's placement) puts its BNDS item in the world."""
+    draws, _ = meshes(d)
+    vb, ib, svb = draws[0]["streams"][0][0], draws[0]["ib"], draws[0]["shadow_vb"]
+    if len(parts) != len(draws) or any(m["streams"][0][0] is not vb or m["ib"] is not ib or m["shadow_vb"] is not svb
+                                       or len(m["streams"]) != 1 for m in draws):
+        raise ValueError("replace_geometry needs one shared stream, depth stream and index buffer, a part per draw")
+    b = bytearray(d)
+    rows, depth, idx = [], [], []
+    base = first = 0
+    bounds = []
+    for m, (vrows, pos, tris) in zip(draws, parts):
+        pos, tris = np.asarray(pos, "f4"), np.asarray(tris, np.int64).reshape(-1, 3)
+        n = len(pos)
+        if len(vrows) != n * vb["stride"] or (len(tris) and tris.max() >= n):
+            raise ValueError("a part's rows, positions and triangles do not agree")
+        lo, hi = pos.min(0), pos.max(0)
+        centre, half = (lo + hi) / 2, (hi - lo) / 2
+        radius = float(np.linalg.norm(pos - centre, axis=1).max())
+        values = {"first": first, "count": tris.size, "base": base, "vertices": n, "u40": n, "shadow_base": base,
+                  "shadow_first": first + tris.size, "shadow_base2": base}
+        for k, v in values.items():
+            struct.pack_into(">I", b, m["pos"][k], v)
+        struct.pack_into(">4f", b, m["pos"]["center"], *centre, 1.0)
+        struct.pack_into(">4f", b, m["pos"]["extent"], *half, 0.0)
+        struct.pack_into(">f", b, m["pos"]["radius"], radius)
+        bounds.append((centre, radius, half))
+        rows.append(vrows)
+        depth.append(pos.astype(">f4").tobytes())
+        flat = tris.ravel().astype(">u2" if ib["size"] == 2 else ">u4").tobytes()
+        idx += [flat, flat]
+        base += n
+        first += 2 * tris.size
+    if base > 0xFFFF and ib["size"] == 2:
+        raise ValueError("more than 65,535 vertices for 16-bit indices")
+    at, count = _bnds(b)
+    for i, (centre, radius, half) in enumerate(bounds[:count]):
+        c = centre if place is None else (np.r_[centre, 1] @ np.asarray(place[i]))[:3]
+        struct.pack_into(">7f", b, at + 32 * i, *c, radius * (1 if place is None else 1), *half)
+
+    def buffer(start, count_at, size, data, n):
+        return count_at, start + size, struct.pack(">I", n) + bytes(b[count_at + 4:start]) + data
+
+    edits = [buffer(vb["at"], vb["at"] - 3 * len(vb["elements"]) - 8, vb["stride"] * vb["count"], b"".join(rows), base),
+             buffer(svb["at"], svb["at"] - 3 * len(svb["elements"]) - 8, svb["stride"] * svb["count"], b"".join(depth), base),
+             buffer(ib["at"], ib["at"] - 8, ib["size"] * ib["count"], b"".join(idx), first)]
+    for start, end, data in sorted(edits, reverse=True):
+        b[start:end] = data
+    struct.pack_into(">I", b, 0, struct.unpack_from(">I", d, 0)[0] + len(b) - len(d))
+    return bytes(b)
+
+
+def extend_draw(d, k, pos, nor, uv, tris):
+    """The scene d with a model added to draw k: positions, normals and UVs (n, 3/3/2) in the draw's own space, and
+    triangles local to them. The draw keeps its material, placement and display list entry, and draws its old
+    geometry and the model. Its rows are copied to the end of its vertex buffer with the model's after them; each
+    model vertex starts as a copy of the nearest old one (baked colour, light and lightmap coordinates, so it is lit
+    like what it stands on), then gets its own position, normal, tangent and UV. Its indices, and its depth copy's,
+    go to the end of the index buffer, its depth positions to the end of the depth buffer. No other draw moves: they
+    keep their bases and firsts. Counts and the u32 at offset 0 follow."""
+    draws, _ = meshes(d)
+    m = draws[k]
+    if len(m["streams"]) != 1:
+        raise ValueError("extend_draw: a draw with one vertex stream only")
+    vb, ib, svb = m["streams"][0][0], m["ib"], m["shadow_vb"]
+    n_old, s_old = m["vertices"], m["u40"]
+    pos, nor, uv = np.asarray(pos, "f4"), np.asarray(nor, "f4"), np.asarray(uv, "f4")
+    tris = np.asarray(tris, np.int64).reshape(-1, 3)
+    stride = vb["stride"]
+    old_rows = np.frombuffer(d, "u1", n_old * stride, vb["at"] + m["base"] * stride).reshape(n_old, stride)
+    old_pos = stream(d, vb, 0, m["base"], n_old)
+    near = np.argmin(((pos[:, None, :] - old_pos[None, :, :]) ** 2).sum(2), 1)
+    rows = old_rows[near].copy()
+    tangent = np.cross(nor, np.where(np.abs(nor[:, 1:2]) > 0.9, [[1, 0, 0]], [[0, 1, 0]]))
+    tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
+    for key, fmt, off in vb["elements"]:
+        t, w = FORMATS.get(fmt, ("u1", 4))
+        if key == 0:
+            rows[:, off:off + 12] = pos.astype(">f4").view("u1").reshape(-1, 12)
+        elif key in (1, 3) and np.dtype(t) == np.uint8:
+            rows[:, off:off + 3] = np.clip(np.rint(127 * ((nor if key == 1 else tangent) + 1)), 0, 255)
+        elif key == 5:
+            size = np.dtype(t).itemsize
+            rows[:, off:off + 2 * size] = np.ascontiguousarray(uv.astype(t)).view("u1").reshape(-1, 2 * size)
+    old_idx = indices(d, ib, m["first"], m["count"])
+    old_sidx = indices(d, ib, m["shadow_first"], m["count"])
+    old_spos = np.frombuffer(d, ">f4", s_old * 3, svb["at"] + m["shadow_base"] * 12)
+    idx = np.r_[old_idx, (tris + n_old).ravel()]
+    sidx = np.r_[old_sidx, (tris + s_old).ravel()]
+    t = ">u2" if ib["size"] == 2 else ">u4"
+    if max(n_old, s_old) + len(pos) > (0xFFFF if ib["size"] == 2 else 0xFFFFFFFF):
+        raise ValueError("too many vertices for the draw's index size")
+    b = bytearray(d)
+    every = np.r_[old_pos, pos]
+    lo, hi = every.min(0), every.max(0)
+    centre, half = (lo + hi) / 2, (hi - lo) / 2
+    values = {"first": ib["count"], "count": idx.size, "base": vb["count"], "vertices": n_old + len(pos),
+              "u40": s_old + len(pos), "shadow_base": svb["count"], "shadow_first": ib["count"] + idx.size,
+              "shadow_base2": svb["count"]}
+    for name, v in values.items():
+        struct.pack_into(">I", b, m["pos"][name], v)
+    struct.pack_into(">4f", b, m["pos"]["center"], *centre, 1.0)
+    struct.pack_into(">4f", b, m["pos"]["extent"], *half, 0.0)
+    struct.pack_into(">f", b, m["pos"]["radius"], float(np.linalg.norm(every - centre, axis=1).max()))
+    edits = []
+    for buf, data, n_new in ((vb, old_rows.tobytes() + rows.tobytes(), n_old + len(pos)),
+                             (svb, old_spos.astype(">f4").tobytes() + pos.astype(">f4").tobytes(), s_old + len(pos)),
+                             (ib, idx.astype(t).tobytes() + sidx.astype(t).tobytes(), 2 * idx.size)):
+        size = buf["stride"] if buf["kind"] == "vb" else buf["size"]
+        count_at = buf["at"] - (3 * len(buf["elements"]) + 8 if buf["kind"] == "vb" else 8)
+        edits.append((buf["at"] + size * buf["count"], count_at, buf["count"] + n_new, data))
+    for end, count_at, count, data in sorted(edits, reverse=True):
+        b[end:end] = data
+        struct.pack_into(">I", b, count_at, count)
+    struct.pack_into(">I", b, 0, struct.unpack_from(">I", d, 0)[0] + len(b) - len(d))
+    return bytes(b)
+
+
+def set_matrix(d, k, m):
+    """The scene with DISP matrix k replaced: m is 12 floats, 4 rows of 3 (the axes, then the position)."""
+    b = bytearray(d)
+    struct.pack_into(">12f", b, display(d)["matrices_at"][k], *m)
+    return bytes(b)
+
+
+def set_special(d, k, world, lo, hi, radius):
+    """Special k of DISP placed: its two 4x4 matrices (rows, translation last) set to world, its box to lo..hi and its
+    radius: the specials hold their own copy of the placement of the draws past the 0x87."""
+    b = bytearray(d)
+    at = display(d)["specials"][k]["floats_at"]
+    m = np.asarray(world, "f4").ravel().tolist()
+    struct.pack_into(">44f", b, at, *m, *m, *lo, 1.0, *hi, 1.0, 0.0, 0.0, 0.0, radius)
+    return bytes(b)
+
+
+def set_blend(d, k, blend):
+    """Material k with its blend (byte 0 of render_bits): 0 opaque, 1 alpha, 2 additive."""
+    b = bytearray(d)
+    b[materials(d)["materials"][k]["pos"]["render_bits"]] = blend
+    return bytes(b)
+
+
+def dxt1(rgb):
+    """DXT1 (BC1) blocks of an RGB image (h, w, 3) of uint8, h and w multiples of 4 or below 4: per 4 x 4 block the
+    brightest and darkest colours as endpoints (565, the first above the second: four-colour mode), then for each pixel
+    the nearest of the four colours, 2 bits, row by row. Little-endian, as DDS stores it."""
+    rgb = np.asarray(rgb, np.float32)
+    h, w = rgb.shape[:2]
+    if h < 4 or w < 4:
+        rgb = np.pad(rgb, ((0, max(4 - h, 0)), (0, max(4 - w, 0)), (0, 0)), mode="edge")
+        h, w = rgb.shape[:2]
+    blocks = rgb.reshape(h // 4, 4, w // 4, 4, 3).transpose(0, 2, 1, 3, 4).reshape(-1, 16, 3)
+    lum = blocks @ np.array([0.299, 0.587, 0.114], np.float32)
+    hi = blocks[np.arange(len(blocks)), lum.argmax(1)]
+    lo = blocks[np.arange(len(blocks)), lum.argmin(1)]
+
+    def to565(c):
+        c = np.rint(c / 255 * [31, 63, 31]).astype(np.uint32)
+        return (c[:, 0] << 11) | (c[:, 1] << 5) | c[:, 2]
+
+    def from565(v):
+        return np.stack([(v >> 11) & 31, (v >> 5) & 63, v & 31], 1) * (255 / np.array([31, 63, 31]))
+
+    c0, c1 = to565(hi), to565(lo)
+    swap = c0 < c1
+    c0[swap], c1[swap] = c1[swap], c0[swap]
+    same = c0 == c1
+    c1[same & (c0 > 0)] -= 1  # keep the four-colour mode
+    c0[same & (c0 == 0)] = 1
+    e0, e1 = from565(c0), from565(c1)
+    palette = np.stack([e0, e1, (2 * e0 + e1) / 3, (e0 + 2 * e1) / 3], 1)  # (n, 4, 3)
+    idx = ((blocks[:, :, None, :] - palette[:, None, :, :]) ** 2).sum(3).argmin(2).astype(np.uint32)
+    bits = (idx << (2 * np.arange(16, dtype=np.uint32))).sum(1).astype(np.uint32)
+    out = np.zeros((len(blocks), 8), np.uint8)
+    out[:, 0:2] = c0.astype("<u2").view(np.uint8).reshape(-1, 2)
+    out[:, 2:4] = c1.astype("<u2").view(np.uint8).reshape(-1, 2)
+    out[:, 4:8] = bits.astype("<u4").view(np.uint8).reshape(-1, 4)
+    return out.tobytes()
+
+
+def dxt1_mips(rgb, size, mips):
+    """The DXT1 data of a square image resampled to size, with mips levels (each half the last, by 2 x 2 means)."""
+    rgb = np.asarray(rgb, np.float32)[..., :3]
+    h, w = rgb.shape[:2]
+    ys, xs = (np.arange(size) + 0.5) * h / size, (np.arange(size) + 0.5) * w / size
+    level = rgb[ys.astype(int)[:, None], xs.astype(int)[None, :]]
+    out = b""
+    for i in range(mips):
+        out += dxt1(np.clip(np.rint(level), 0, 255).astype(np.uint8))
+        if level.shape[0] > 1:
+            level = level.reshape(level.shape[0] // 2, 2, level.shape[1] // 2, 2, 3).mean((1, 3))
+    return out
+
+
+def replace_image(d, k, dds):
+    """Texture k's DDS image replaced by dds, of the same size (same dimensions, format and mip count)."""
+    t = textures(d)
+    start = 4 + struct.unpack_from(">I", d, 0)[0] + sum(len(x["dds"]) for x in t[:k])
+    if len(dds) != len(t[k]["dds"]):
+        raise ValueError(f"image of {len(dds)} bytes for {len(t[k]['dds'])}")
+    return d[:start] + dds + d[start + len(dds):]
 
 
 def stats(path):

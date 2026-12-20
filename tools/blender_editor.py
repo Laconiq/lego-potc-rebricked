@@ -207,7 +207,8 @@ def import_scene(path, d=None):
     """One scene into its own collection: a mesh per draw, an object per placement of the display list."""
     import dat
     import nu20
-    d = dat.load(path) if d is None else d
+    if d is None:  # a file on disk (an exported scene), else an archive path
+        d = pathlib.Path(path).read_bytes() if pathlib.Path(path).is_file() else dat.load(path)
     name = _short(path)
     draws, _ = nu20.meshes(d)
     umtl = nu20.materials(d)
@@ -534,6 +535,99 @@ def show_overlays(kinds):
         if "overlay" in c:
             c.hide_render = c["overlay"] not in kinds
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Export (#172): a Blender object added to a scene of the game (tools/nu20.py, extend_draw).
+
+def object_geometry(ob):
+    """(positions, normals, uvs, colours, triangles) of a Blender mesh object, in game coordinates relative to its
+    origin (rotation and scale applied), one vertex per face corner."""
+    import bmesh
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = ob.evaluated_get(dg).to_mesh()
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    me.calc_loop_triangles() if hasattr(me, "calc_loop_triangles") else None
+    rot = ob.matrix_world.to_3x3()
+    to_game = GAME_AXES.to_3x3()
+    n = len(me.loops)
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    vi = np.empty(n, np.int64)
+    me.loops.foreach_get("vertex_index", vi)
+    m = np.array(to_game @ rot)
+    pos = co.reshape(-1, 3)[vi] @ m.T
+    nor = np.empty(n * 3, np.float32)
+    me.corner_normals.foreach_get("vector", nor) if hasattr(me, "corner_normals") else me.loops.foreach_get("normal", nor)
+    nor = nor.reshape(-1, 3) @ np.array(to_game @ rot.inverted_safe().transposed()).T
+    nor /= np.maximum(np.linalg.norm(nor, axis=1, keepdims=True), 1e-9)
+    uv = np.zeros((n, 2), np.float32)
+    if me.uv_layers.active:
+        me.uv_layers.active.data.foreach_get("uv", uv.ravel())
+    uv[:, 1] = 1 - uv[:, 1]
+    col = np.ones((n, 4), np.float32)
+    attr = me.color_attributes.active_color
+    if attr is not None and attr.domain == "CORNER":
+        attr.data.foreach_get("color", col.ravel())
+    tris = np.empty(len(me.polygons) * 3, np.int64)
+    me.polygons.foreach_get("loop_start", tris[::3])
+    tris[1::3], tris[2::3] = tris[::3] + 1, tris[::3] + 2  # Blender's order: checked in game, the other one shows
+    # the inside of a box (the mirror of GAME_AXES and the game's culling cancel out)
+    ob.evaluated_get(dg).to_mesh_clear()
+    return pos, nor, uv, col, tris.reshape(-1, 3)
+
+
+def ground_draw(d, x, y, z):
+    """(draw index, 4x4 row placement) of the scene's draw the point stands on: the opaque draw with the highest
+    triangle under x, z that is not above y + 0.05 (a vertical ray down, in the world through each placement)."""
+    import nu20
+    draws, _ = nu20.meshes(d)
+    disp, umtl = nu20.display(d), nu20.materials(d)
+    best = None
+    for di, mi, ma, lm in nu20.placements(disp):
+        m = draws[di]
+        if ma is None or nu20.look(umtl["materials"][ma])["blend"] != "opaque" or len(m["streams"]) != 1:
+            continue
+        place = nu20.matrix4(disp["matrices"][mi])
+        g = nu20.stream(d, m["streams"][0][0], 0, m["base"], m["vertices"])
+        w = (np.c_[g, np.ones(len(g))] @ place)[:, :3]
+        lo, hi = w.min(0), w.max(0)
+        if not (lo[0] <= x <= hi[0] and lo[2] <= z <= hi[2]):
+            continue
+        a, b, c = (w[nu20.indices(d, m["ib"], m["first"], m["count"]).reshape(-1, 3)[:, i]] for i in range(3))
+        det = (b[:, 0] - a[:, 0]) * (c[:, 2] - a[:, 2]) - (c[:, 0] - a[:, 0]) * (b[:, 2] - a[:, 2])
+        ok = np.abs(det) > 1e-9
+        u = ((x - a[:, 0]) * (c[:, 2] - a[:, 2]) - (c[:, 0] - a[:, 0]) * (z - a[:, 2])) / np.where(ok, det, 1)
+        v = ((b[:, 0] - a[:, 0]) * (z - a[:, 2]) - (x - a[:, 0]) * (b[:, 2] - a[:, 2])) / np.where(ok, det, 1)
+        inside = ok & (u >= 0) & (v >= 0) & (u + v <= 1)
+        h = (a[:, 1] + u * (b[:, 1] - a[:, 1]) + v * (c[:, 1] - a[:, 1]))[inside]
+        h = h[h <= y + 0.05]
+        if len(h) and (best is None or h.max() > best[0]):
+            best = (h.max(), di, place)
+    if best is None:
+        raise ValueError(f"no draw under ({x}, {z})")
+    return best[1], best[2]
+
+
+def export_into(ob, path, d=None):
+    """A scene of the game (archive path, or its bytes d after an earlier export) with the object added to the draw
+    it stands on (nu20.extend_draw): drawn with that draw's material, texture, baked light and fog, in the scene's
+    own display list. The object's UVs map onto that texture. Checked in game on Hub_A's pier, day and night."""
+    import dat
+    import nu20
+    d = dat.load(path) if d is None else d
+    pos, nor, uv, col, tris = object_geometry(ob)
+    origin = np.array(GAME_AXES @ ob.matrix_world.translation)
+    k, place = ground_draw(d, *origin)
+    inv = np.linalg.inv(place)
+    local = (np.c_[pos + origin, np.ones(len(pos))] @ inv)[:, :3]
+    local_n = nor @ inv[:3, :3]
+    local_n /= np.linalg.norm(local_n, axis=1, keepdims=True)
+    print(f"{ob.name} -> draw {k} of {path}")
+    return nu20.extend_draw(d, k, local, local_n, uv, tris)
+
 
 VIEWS = {
     # name: (camera position, target), game coordinates
@@ -655,7 +749,26 @@ def main(argv):
                      help="per --render: the overlays drawn, comma-separated (collision,rails,gizmos,dyno,ai), - for none")
     imp.add_argument("--harbor", action="store_true",
                      help="the merged harbor: each hub zone cut to its own area, as the mod draws it")
+    exp = sub.add_parser("export", help="objects of a .blend added to scenes of the game")
+    exp.add_argument("blend")
+    exp.add_argument("--object", action="append", required=True,
+                     help="<object>=<archive path of a scene>, once per object and scene (the day and night harbor "
+                          "are two scenes)")
+    exp.add_argument("--out", required=True, help="folder for the .gsc files (archive paths kept); then "
+                     "tools/props.py builds the PATCH.DAT that loads them")
     a = p.parse_args(argv)
+    if a.cmd == "export":
+        bpy.ops.wm.open_mainfile(filepath=str(pathlib.Path(a.blend).resolve()))
+        scenes = {}
+        for spec in a.object:
+            name, _, path = spec.partition("=")
+            d = scenes.get(path)
+            scenes[path] = export_into(bpy.data.objects[name], path, d)
+            print("exported", name, "->", path, len(scenes[path]), "bytes")
+            f = pathlib.Path(a.out) / path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(scenes[path])
+        return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for path in a.paths:
         coll = import_scene(path)

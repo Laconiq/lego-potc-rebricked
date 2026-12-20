@@ -84,6 +84,45 @@ What the overlays show of the harbor's known defects:
   hidden `stand-ins` collections.
 - `captures/blender_logic_pier.jpg`: rails, gizmos, walking graph and locators over A's pier.
 
+## Export: a new model in a scene of the game
+
+```sh
+blender -b --python tools/blender_editor.py -- export my.blend \
+    --object Crate=levels/hub/hub_a/hub_a_nxg.gsc \
+    --object Crate=levels/hub/hub_a/freeplay/hub_a_freeplay_nxg.gsc --out build/props
+python tools/props.py build/props/PATCH.DAT build/props [<base PATCH.DAT>]
+```
+
+Each `--object` adds a Blender mesh object to a scene of the game, written under its archive path in `--out` (the
+day and the night harbor are two scenes: name both). `tools/props.py` then builds a PATCH.DAT with them (the mod's
+own files, or those of a base PATCH.DAT, with the scenes replaced). Blender's Python has no PIL: the PATCH.DAT is
+built by the system Python.
+
+The object is added to the draw it stands on (`ground_draw`: the opaque draw with the highest triangle under its
+origin), with `nu20.extend_draw`: it gets that draw's material and texture, its UVs map onto that texture, and each of
+its vertices takes the baked colour and light of the nearest vertex of the draw, so it is lit like what it stands on.
+Positions, normals and tangents are its own, in the draw's space (through the draw's placement). The draw's box and
+`BNDS` entry grow to hold it; no other draw moves. Blender's triangle order is kept: checked in game, the other one
+shows the inside of a box.
+
+Checked: a crate of 0.16 on Hub_A's pier, before (`captures/blender_crate_before.jpg`), after by day
+(`blender_crate_after.jpg`, `blender_crate_close.jpg`) and by night (`blender_crate_night.jpg`), and its Blender
+render (`import` of the exported scene). The player still walks on the pier.
+
+Not yet: a texture or material of its own (the draw's are used), collision (#173: the player walks through it).
+
+**What did not work**, kept for whoever tries again:
+
+- A scene of its own, written from the torch compass icon (`levels/compassicons/icon_torch_nxg.gsc`, two draws, one
+  shared buffer set) and added as a scene resource of `hub_a_tech.led`: the game loads it (`seam file` in
+  `remaster.log`) and draws nothing, even 30 times bigger. Its draws are specials (past the `0x87`, see
+  [nu20.md](nu20.md)), drawn only on request; moved into its material block, still nothing.
+- **The merged harbor takes no tenth scene.** Its `hub_a_tech.led` lists nine (A_TECH, B, B_TECH, B_TERR, C, C_TECH,
+  C_TERR, A_TERR, A_CAM). A tenth before A_TERR, even the torch icon unchanged, loads but A's ground is gone: the
+  player falls through the pier at (-10.3, -4.3). After A_TERR the game crashes on load (`seam crash at 7f80d7`).
+  The game's original three-scene `hub_a_tech.led` with a fourth works. The size of that list in the exe is not
+  found yet: adding to a scene already loaded avoids it.
+
 ## Not yet
 
-Export (#172, #173, #176, #177).
+Collision (#173), growing an existing scene byte for byte (#176), a whole new level (#177).

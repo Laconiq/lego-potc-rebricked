@@ -20,6 +20,29 @@ def path_hash(path):
     return h
 
 
+def read(data):
+    """{archive path: bytes} of a PATCH.DAT (stored files only, as build writes them), for a patch made on top of an
+    existing one."""
+    o, z = struct.unpack_from('<II', data, 0)
+    t = data[o:o + z]
+    n = struct.unpack_from('<I', t, 4)[0]; q = 8
+    entries = [struct.unpack_from('<4I', t, q + i * 16) for i in range(n)]; q += 16 * n
+    m = struct.unpack_from('<I', t, q)[0]; q += 4; r = q + m * 8 + 4
+    parent, full, out = {}, '', {}
+    for i in range(m):
+        nx, pv, no = struct.unpack_from('<hhi', t, q + i * 8)
+        nm = t[r + no:t.index(b'\0', r + no)].decode('latin1') if no >= 0 else ''
+        if pv: full = parent[pv]
+        parent[i] = full
+        if nx > 0: full += nm + '/' if nm else ''
+        else:
+            a, size, u, flags = entries[-nx]
+            if size != u: raise ValueError('compressed file in a PATCH.DAT')
+            at = (a << 8) + (flags >> 24)
+            out[full + nm] = data[at:at + size]
+    return out
+
+
 def build(files):
     """files: {archive path: bytes}. Returns the archive."""
     order = sorted(files, key=path_hash)

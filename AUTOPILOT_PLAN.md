@@ -13,16 +13,17 @@
 - [x] #170 Blender add-on imports the harbor scenes with their textures: `tools/blender_editor.py`,
   `docs/blender-editor.md`; pier render vs game in `captures/blender_pier_side.jpg`
 - [x] #171 Blender add-on shows ground collision, camera rails and gizmos: `--logic`, captures `blender_logic_*`
-- [ ] #172 A new model made in Blender is drawn in the harbor
+- [x] #172 A new model made in Blender is drawn in the harbor: `export` + `tools/props.py`, captures `blender_crate_*`
 - [ ] #173 The player can walk on a ground exported from Blender
 - [ ] #176 Grow an existing scene from Blender
 - [ ] #177 Export a whole new level from Blender
 
 ## REPRENDRE ICI
 
-Next: #172 (a new model made in Blender drawn in the harbor): write a mesh, its material and texture into a scene
-(`hub_a_nxg.gsc` or a new scene listed in `hub_a_tech.led` with `led.add_scenes`), shipped in `remaster/PATCH.DAT`
-(`tools/patchdat.py`), checked in the isolated game. Writing needs a NU20 writer (the reader is symmetric; ids global).
+Next: #173 (walk on a ground exported from Blender): add the crate's top (or a ramp) to the collision of A
+(`hub_a_tech_terr.dno` in the merged PATCH, or the original's for the plain test); start from
+`seamless_patch.meshes` (the reader of `_terr.dno`) and write a mesh into it. Test PATCH base:
+`build/blender-editor/PATCH.orig.DAT` (the game copy's), crate scenes in `build/blender-editor/out/`.
 
 Worktree setup (not committed): `extracted/` and `build/teague/` are junctions to the main folder's; `captures/` of
 the worktree holds the session's captures (move them to the main folder's `captures/` at the end).
