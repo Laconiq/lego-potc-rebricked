@@ -275,11 +275,12 @@ def meshes(d):
 # --- TXGH (0x4d2580): the texture list; the images follow the serialized scene ----------------------------------------
 
 def texture_entry(r):
-    """One texture header (0x58 bytes in the game): a 16-byte hash, the size, flags, then the source path."""
+    """One texture header (0x58 bytes in the game): a 16-byte hash, the size, flags, then the source path. number:
+    1, 2, 3... in the order of the named textures, 0 for the lightmaps (no name), in Hub_A, Hub_D and icon_torch."""
     t = {"hash": r.raw(16).hex(), "width": r.u32(), "height": r.u32(), "u_18": r.u32(), "flags": list(r.raw(4)),
          "u_1c": r.u32(), "u_20": r.u32(), "u_28": r.u32(), "u_24": r.u32(), "u_flag": r.u8(), "u_38": r.u32()}
     t["name"] = r.bytes_array().split(b"\0")[0].decode("latin-1")
-    t["u_3c"], t["u_40"], t["u_50"] = r.u32(), r.u32(), r.u16()
+    t["u_3c"], t["u_40"], t["number"] = r.u32(), r.u32(), r.u16()
     return t
 
 
@@ -319,7 +320,8 @@ MATERIAL = [
     ("u_b20", "B"), ("u_b21", "B"), ("stage_pairs", "28I"), ("stage_flags", "57B"),
     ("u_b30", "4B"),
     ("u_fc", "2I"), ("u_104", "B"), ("u_105", "I"), ("u_109", "14I"),
-    # texture ids: an index into the TXGH list of the scene, ffffffff for no texture. Slot 0 is the colour map.
+    # texture ids: an index into the TXGH list of the scene, ffffffff for no texture. Slot 0 is the colour map, also in
+    # colour_texture (equal in every material of the harbor and Hub_D: a new material must set both)
     ("textures", "16I"),
     # 0x47e840: lighting and colour (+0xb98 .. +0xd70)
     ("u_b98", "10I"), ("u_bc0", "10f"), ("u_be8", "14I"),
@@ -333,7 +335,7 @@ MATERIAL = [
     ("shaders", "30I"),
     ("declaration", "D"), ("declaration2", "D"), ("u_a8c", "I"), ("u_14c", "f"),
     ("u_d88", "5B"), ("u_d89", "B"), ("render_bits", "17B"),
-    ("u_da0", "4I"), ("u_db0", "I"), ("u_db4", "B"), ("u_db5", "B"), ("u_db8", "2H"),
+    ("u_da0", "4I"), ("colour_texture", "I"), ("u_db4", "B"), ("u_db5", "B"), ("u_db8", "2H"),
     ("u_a90", "B"), ("u_a91", "B"), ("u_a94", "4f"), ("u_tail", "2I"), ("u_dbc", "8B"), ("id", "I"), ("u_dc0", "I"),
 ]
 
@@ -840,6 +842,349 @@ def replace_image(d, k, dds):
     if len(dds) != len(t[k]["dds"]):
         raise ValueError(f"image of {len(dds)} bytes for {len(t[k]['dds'])}")
     return d[:start] + dds + d[start + len(dds):]
+
+
+# --- Writing a scene from nothing (#185) ------------------------------------------------------------------------------
+
+class Writer:
+    """Write side of the serializer, big-endian: what Reader reads. Every new array, pointer or byte array takes the
+    next object id, from 0 (the game registers it right after its header, before its items); a reference is written
+    0xc0000000 | (id + 1), then a count of 1, as the game writes them: its lookup (0x468140) takes the value minus 1
+    (icon_torch rewritten by new_scene gives the game's own MESH bytes)."""
+
+    def __init__(self, first_id):
+        self.b = bytearray()
+        self.next_id = first_id
+
+    def u8(self, v):
+        self.b += struct.pack(">B", v)
+
+    def u16(self, v):
+        self.b += struct.pack(">H", v)
+
+    def u32(self, v):
+        self.b += struct.pack(">I", v & 0xFFFFFFFF)
+
+    def f32(self, v):
+        self.b += struct.pack(">f", v)
+
+    def raw(self, v):
+        self.b += v
+
+    def chunk(self, tag, version):
+        self.raw(tag[::-1].encode())
+        self.u32(version)
+
+    def new(self, count):
+        """The header of a new array of count items (or of a pointer, count 1): its id, or None when empty."""
+        self.u32(count)
+        if not count:
+            return None
+        self.next_id += 1
+        return self.next_id - 1
+
+    def ref(self, n):
+        self.u32(0xC0000000 | (n + 1))
+        self.u32(1)
+
+    def array(self, items, write):
+        if self.new(len(items)) is not None:
+            for x in items:
+                write(x)
+
+    def bytes_array(self, v):
+        self.new(len(v))
+        self.raw(v)
+
+
+def _write_vb(w, vb):
+    """vb = {usage, elements [(key, format, offset)], count, data}: 0x518c00."""
+    w.u32(vb["usage"])
+    w.u32(vb["count"])
+    w.u32(len(vb["elements"]))
+    for key, fmt, off in vb["elements"]:
+        w.u8(key)
+        w.u16(fmt << 8 | off)
+    w.raw(vb["data"])
+
+
+def _write_ib(w, ib):
+    w.u32(0)
+    w.u32(len(ib) // 2)
+    w.u32(2)
+    w.raw(ib)
+
+
+def _write_mesh(w, draws):
+    """MESH v0x2f as a pointer (the u32 1 before the tag). Each draw names its vertex buffer, depth buffer and index
+    buffer (m["vb"], m["svb"], m["ib"]): the first draw to use one writes it, the next ones reference it (as
+    icon_torch's two draws)."""
+    w.new(1)
+    w.chunk("MESH", 0x2F)
+    ids = {}
+
+    def pointer(obj, write):
+        if id(obj) in ids:
+            w.ref(ids[id(obj)])
+        else:
+            ids[id(obj)] = w.new(1)
+            write(w, obj)
+
+    def draw(m):
+        w.new(1)  # the streams: one, at offset 0
+        pointer(m["vb"], _write_vb)
+        w.u32(0)
+        w.u32(0)  # no instance streams
+        pointer(m["ib"], _write_ib)
+        for k in ("first", "count", "base"):
+            w.u32(m[k])
+        w.u16(0)  # a triangle list
+        w.u32(m["vertices"])
+        w.u32(0)
+        w.u32(0)  # no bytes
+        w.u32(0)  # no morph
+        w.u32(m["u70"])
+        for v in (*m["center"], 1.0, *m["extent"], 0.0, m["radius"]):
+            w.f32(v)
+        w.u32(m["u34"])
+        pointer(m["svb"], _write_vb)
+        w.u32(0)
+        w.u32(m["vertices"])
+        pointer(m["ib"], _write_ib)
+        for v in (m["base"], m["first"] + m["count"], m["base"]):
+            w.u32(v)
+
+    w.array(draws, draw)
+
+
+def triangle_size(pos, tris):
+    """What a draw holds at +0xa0 (read as "radius"): sqrt(mean triangle area / pi), the radius of a disc as big as
+    its average triangle (every draw of hub_d and icon_torch). Not the bounding radius, which BNDS holds."""
+    t = np.asarray(pos, "f8")[np.asarray(tris, np.int64).reshape(-1, 3)]
+    area = 0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1)
+    return float(np.sqrt(area.mean() / np.pi)) if len(area) else 0.0
+
+
+def _write_txgh(w, entries):
+    """TXGH v7 as a pointer: an array of a u32 0 per texture, then the headers (texture_entry). 3 + n objects, as
+    the game counts them on hub_d and icon_torch."""
+    w.new(1)
+    w.chunk("TXGH", 7)
+    w.array([0] * len(entries), w.u32)
+
+    def entry(t):
+        w.raw(bytes.fromhex(t["hash"]))
+        for k in ("width", "height", "u_18"):
+            w.u32(t[k])
+        w.raw(bytes(t["flags"]))
+        for k in ("u_1c", "u_20", "u_28", "u_24"):
+            w.u32(t[k])
+        w.u8(t["u_flag"])
+        w.u32(t["u_38"])
+        w.bytes_array(t["name"].encode("latin-1") + b"\0")
+        w.u32(t["u_3c"])
+        w.u32(t["u_40"])
+        w.u16(t["number"])
+
+    w.array(entries, entry)
+
+
+def _write_bnds(w, boxes):
+    """BNDS v0x12 (inline): u32 n twice, an empty vec4 array, then two vec4 per box: centre and radius, half extent
+    and 1.0."""
+    w.chunk("BNDS", 0x12)
+    w.u32(len(boxes))
+    w.u32(len(boxes))
+    w.u32(0)
+    if w.new(2 * len(boxes)) is not None:
+        for lo, hi in boxes:
+            lo, hi = np.asarray(lo, "f8"), np.asarray(hi, "f8")
+            for v in (*(lo + hi) / 2, np.linalg.norm(hi - lo) / 2, *(hi - lo) / 2, 1.0):
+                w.f32(float(v))
+
+
+def _write_disp(w, source, groups, draws):
+    """DISP v8 (inline). groups: [(material, [draw])], each a material block as hub_d's: 0x85 (the next block), 0x80
+    (its material), 0x8b, 0xb0 (lightmap 0 of LMDT: none), then per draw 0x83 (its matrix, the identity) and 0xb3; then 0x84, 0x87 and 0x8e. One block
+    of the lists after the commands per draw (draws: their count): its material and its 0xb3, one BNDS item, flag
+    0x25, not a special. One entry of u_5c per material block (its 0x8b and 0x85), one group of every material block
+    (u_68)."""
+    w.chunk("DISP", 8)
+    w.bytes_array(source.encode("latin-1") + b"\0")
+    commands, u5c, block = [], [], {}
+    for material, ds in groups:
+        start = len(commands)
+        commands += [(0x85, 1, start + 4 + 2 * len(ds)), (0x80, 3, material), (0x8B, 1, 0), (0xB0, 3, 0)]
+        for di in ds:
+            commands += [(0x83, 0, di), (0xB3, 0, di)]
+            block[di] = (material, len(commands) - 1)
+        u5c.append((start + 2, start))
+    commands += [(0x84, 4, 0), (0x87, 0, 0), (0x8E, 0, 0)]
+    w.array(commands, lambda c: (w.u8(c[0]), w.u8(c[1]), w.u32(c[2])))
+    blocks = [block[di] for di in range(draws)]
+
+    def write_block(b):
+        w.u16(0)
+        w.array([b[0]], w.u32)
+        w.array([b[1]], w.u32)
+
+    w.array(blocks, write_block)
+    w.array([1] * draws, w.u16)
+    w.array([b[0] for b in blocks], w.u32)
+    for _ in range(3):
+        w.array([0.0] * draws, w.f32)
+    w.array(u5c, lambda p: (w.u32(p[0]), w.u32(p[1])))
+    w.array([(0, 0, len(groups), 0, 0)], lambda g: (w.u32(g[0]), w.u32(g[1]), w.u16(g[2]), w.u16(g[3]), w.u32(g[4])))
+    w.u32(0)  # no specials
+    w.u32(0)  # +0x80, empty in every scene
+    w.u8(0)
+    w.u32(draws)
+    w.bytes_array(bytes((draws + 7) // 8))  # the blocks that are specials: none
+    w.bytes_array(bytes([0x25] * draws))
+    w.array(range(draws), lambda _: (w.f32(0.0), w.f32(0.0)))
+    w.u32(0)
+    identity = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0]
+    w.array(range(draws), lambda _: [w.f32(v) for v in identity])
+    w.u32(0)  # no sprites
+
+
+def _txgh_end(d):
+    r = Reader(d, find_chunk(d, "TXGH", 7))
+    r.chunk("TXGH")
+    r.raw(4 * r.u32())
+    r.array(lambda: texture_entry(r))
+    return r.p
+
+
+def _segments(d):
+    """Offsets of a scene's top-level parts, from its readers: TXGH (its pointer) and its end, BNDS, MESH (its
+    pointer), UMTL (its pointer), its materials and their end, its end, DISP and its end, the end of the serialized
+    part."""
+    umtl = find_chunk(d, "UMTL", 0x38)
+    r = Reader(d, umtl)
+    r.chunk("UMTL")
+    r.u32()
+    starts = []
+    r.array(lambda: (starts.append(r.p), material(r))[1])
+    return {"txgh": find_chunk(d, "TXGH", 7) - 4, "after_txgh": _txgh_end(d), "bnds": find_chunk(d, "BNDS", 0x12),
+            "mesh": find_chunk(d, "MESH", 0x2F) - 4, "umtl": umtl - 4, "materials": starts, "materials_end": r.p,
+            "umtl_end": materials(d)["end"], "disp": find_chunk(d, "DISP", 8), "disp_end": display(d)["end"],
+            "end": 4 + struct.unpack_from(">I", d, 0)[0]}
+
+
+def new_scene(template, minimal, parts, material, size=256, looks=None):
+    """A scene written from nothing: one draw per part, one material and one texture per look, nothing of the
+    template's.
+
+    parts: [{columns {key: (n, k)} for the template draw's vertex format (pack_vertices), pos (n, 3), tris (m, 3),
+    look (an index into looks)}], in the space of the level (identity placements). looks: [{rgb (h, w, 3) 0-255}];
+    without it, each part is its own look and holds its rgb. From template (a scene's bytes): its
+    head (INFO, NTBL), material number material (cloned, its colour texture set to the part's), the vertex format of
+    a draw of that material, its colour texture's header (resized to size, DXT1) and its shader cache. From minimal (a
+    small scene: levels/compassicons/icon_torch_nxg.gsc), the parts of a scene no part needs, copied as they are: CPUS
+    (after LMDT) and everything after DISP. No chunk but MESH holds a reference (checked with tools/re/emu.py on
+    hub_d), so only MESH's ids must be right: Writer counts every object as the game does (checked with
+    build-time emulation: the head's 3, TXGH's 3 + one per texture, the item list's 2, BNDS's 1).
+
+    A count copied from another scene breaks the level only later: the game loads it, then crashes on the next
+    level (heap) or never leaves it. Every list sized by the draws, materials or textures is written here."""
+    import hashlib
+    if looks is None:
+        looks, parts = parts, [{**p, "look": i} for i, p in enumerate(parts)]
+    seg, small = _segments(template), _segments(minimal)
+    mats = materials(template)["materials"]
+    tex = textures(template)[mats[material]["textures"][0]]
+    disp = display(template)
+    draw = next(meshes(template)[0][di] for di, _, ma, _ in placements(disp) if ma == material)
+    vb_t = draw["streams"][0][0]
+    mips = int(np.log2(size)) + 1
+    dds_head = bytearray(tex["dds"][:128])
+    struct.pack_into("<III", dds_head, 12, size, size, size * size // 2)
+    struct.pack_into("<I", dds_head, 28, mips)
+    # the draws share one vertex, depth and index buffer (at their own base and first), a new one past 65,535
+    # vertices, as the game's files do: a buffer of its own per draw broke the game's heap (a crash on the next level)
+    draws, boxes, sets = [], [], []
+    for p in parts:
+        pos, tris = np.asarray(p["pos"], "f4"), np.asarray(p["tris"], np.int64).reshape(-1, 3)
+        n = len(pos)
+        if n > 0xFFFF:
+            raise ValueError("more than 65,535 vertices in one material, for 16-bit indices")
+        if not sets or sets[-1]["vertices"] + n > 0xFFFF:
+            sets.append({"vertices": 0, "indices": 0, "rows": [], "depth": [], "ib": []})
+        b = sets[-1]
+        flat = tris.ravel().astype(">u2").tobytes()
+        lo, hi = pos.min(0), pos.max(0)
+        draws.append({"first": b["indices"], "count": tris.size, "base": b["vertices"], "vertices": n,
+                      "u70": draw["u70"], "u34": draw["u34"], "center": (lo + hi) / 2 + 0.0, "extent": (hi - lo) / 2,
+                      "radius": triangle_size(pos, tris), "set": len(sets) - 1})
+        b["rows"].append(pack_vertices(vb_t["elements"], vb_t["stride"], {0: pos, **p["columns"]}))
+        b["depth"].append(pos.astype(">f4").tobytes())
+        b["ib"] += [flat, flat]  # the draw's indices, then its depth copy's
+        b["vertices"] += n
+        b["indices"] += 2 * tris.size
+        boxes.append((lo, hi))
+    made = [{"vb": {"usage": vb_t["usage"], "elements": vb_t["elements"], "count": b["vertices"],
+                    "data": b"".join(b["rows"])},
+             "svb": {"usage": draw["shadow_vb"]["usage"], "elements": [(0, 3, 0)], "count": b["vertices"],
+                     "data": b"".join(b["depth"])},
+             "ib": b"".join(b["ib"])} for b in sets]
+    for m in draws:
+        m.update(made[m.pop("set")])
+    # textures: the template's header, a hash of its own (the game may share textures by hash)
+    entries, images = [], []
+    for i, p in enumerate(looks):
+        dds = bytes(dds_head) + dxt1_mips(p["rgb"], size, mips)
+        entries.append({**tex, "hash": hashlib.md5(dds).hexdigest(), "width": size, "height": size, "u_20": mips,
+                        "name": f"blender/part{i}.nut", "number": i + 1})
+        images.append(dds)
+    w = Writer(3)
+    w.raw(template[4:seg["txgh"]])  # NU20, INFO, NTBL: objects 0 to 2
+    _write_txgh(w, entries)
+    # between TXGH and BNDS, a pointer (u32 1), u32 1 and 0, then an array of the items (BNDS, DISP u_90): a
+    # permutation of them in the game's files, 0, 1, 2... here
+    w.new(1)
+    w.raw(struct.pack(">2I", 1, 0))
+    w.array(range(len(parts)), w.u16)
+    _write_bnds(w, boxes)
+    _write_mesh(w, draws)
+    # UMTL: the template's header, n clones of the material, then its shader cache and tail as they are
+    start, end = seg["materials"][material], (seg["materials"] + [seg["materials_end"]])[material + 1]
+    raw = template[start:end]
+    at = mats[material]["pos"]["textures"] - start
+    at2 = mats[material]["pos"]["colour_texture"] - start
+    w.new(1)
+    w.chunk("UMTL", 0x38)
+    w.u32(len(looks))
+    w.new(len(looks))
+    for i in range(len(looks)):
+        m = bytearray(raw)
+        struct.pack_into(">16I", m, at, i, *[0xFFFFFFFF] * 15)
+        struct.pack_into(">I", m, at2, i)
+        w.raw(bytes(m))
+    w.raw(template[seg["materials_end"]:seg["umtl_end"]])
+    # LMDT v2 with one lightmap, entry 0 of hub_d's: none (type 6, no texture, scale 1, 1); then minimal's CPUS
+    w.new(1)
+    w.chunk("LMDT", 2)
+    w.u32(1)
+    w.raw(struct.pack(">9I2f", 6, *[0xFFFFFFFF, 0, 0, 0] * 2, 1.0, 1.0))
+    w.raw(minimal[find_chunk(minimal, "CPUS", 1) - 4:small["disp"]])
+    groups = [(k, [i for i, p in enumerate(parts) if p["look"] == k]) for k in range(len(looks))]
+    _write_disp(w, disp["source"], [g for g in groups if g[1]], len(parts))
+    # minimal's tail, its META (v0x12: a name per texture, "Lightmap" for a lightmap, then the rest) rewritten
+    tail = minimal[small["disp_end"]:small["end"]]
+    at = tail.find(b"ATEM\0\0\0\x12")
+    if at < 0:
+        raise ValueError("no META in the minimal scene")
+    p = at + 12
+    for _ in range(struct.unpack_from(">I", tail, at + 8)[0]):
+        p += 4 + struct.unpack_from(">I", tail, p)[0]
+    w.raw(tail[:at + 8])
+    w.u32(len(entries))
+    for t in entries:
+        w.bytes_array(t["name"].encode("latin-1") + b"\0")
+    w.raw(tail[p:])
+    out = struct.pack(">I", len(w.b)) + bytes(w.b)
+    return out + b"".join(images)
 
 
 def stats(path):

@@ -182,8 +182,8 @@ Blender's axes (z up) become the game's through `GAME_AXES` (game x = Blender x,
 y). One unit is a metre, a minifigure about 0.4 high. The room tested was 4 by 4 with walls 1.2 high.
 
 - **Rendered meshes**: every visible mesh object (not ending in `.ground`) is drawn. One part per material; a material
-  with an image texture keeps it (resized to the slot's size, DXT1), otherwise its base colour. At most 5 materials
-  (`level.SLOTS`, the draws of the template that can take one). The light is baked into the vertices from the
+  with an image texture keeps it (256 × 256, DXT1), otherwise its base colour, any number of them (up to 65,535
+  vertices per material). The light is baked into the vertices from the
   first sun of the .blend: 0.5 + 0.5 × the sun's light on the face, times its colour.
 - **Ground**: one or more mesh objects named `<anything>.ground`, the faces the player stands on and is stopped by.
   The faces must face the walkable side (normal up for a floor, into the room for a wall). Leave out the side the
@@ -221,7 +221,7 @@ when it has none of the name: check the ground holds there), or walk into the do
 
 | File | From |
 | --- | --- |
-| `<name>_nxg.gsc` | Hub_D's scene, every draw emptied (its indices zeroed), the room added to 5 of its draws (one per material), their textures replaced |
+| `<name>_nxg.gsc` | written from nothing by `nu20.new_scene`: one draw, material (a clone of Hub_D's material 7) and texture per Blender material; Hub_D's header and shader cache, the empty chunks of a small scene (`icon_torch`) |
 | `<name>_terr.dno` | written from nothing by `terr.build`: triangles, a new tree, each triangle's 12-bit value from its shape |
 | `<name>_cam_nxg.gsc` | Hub_D's camera file with the .blend's rails |
 | `<name>_lighting.led` | Hub_A's (by day): with Hub_D's candle-lit one the room is nearly black |
@@ -250,10 +250,16 @@ when it has none of the name: check the ground holds there), or walk into the do
   template's heading, the room's door on a side wall never opened. The target's field is 16 bytes: copied from a
   target of another length, the door broke the night harbor, which closed the game on loading. Both in
   [seamless-harbor.md](seamless-harbor.md#walking-between-the-zones).
+- **A scene written from nothing must count like the game.** Every count copied from another scene broke the level, and
+  most only later: the game loaded the room, then crashed on the next level (its heap) or never left it. A reference
+  is the object's id plus one; a material holds its colour texture twice; a texture has a running number and a name in
+  `META`; the list before `BNDS` has an entry per item. Rewriting `icon_torch` from its own geometry gives the game's
+  `MESH` bytes. Details in [nu20.md](nu20.md#writing-a-scene-from-nothing).
 - **The light is the level's `_lighting.led`**, not only the baked vertex light: 255 or 200 in the vertices changed
   little under Hub_D's.
 
 ### Not yet
 
-- A scene written from nothing (the template's draws carry the room), a sixth material, a level not in the HUB area.
+- A level not in the HUB area. Hub_D's `.dno` and name table still name its three moving objects, absent from the room
+  (harmless in the tests).
 - The two u16 of a ground face (copied from a face turned the same way, which holds).

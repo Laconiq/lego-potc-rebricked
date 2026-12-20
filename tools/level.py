@@ -7,12 +7,9 @@ path inside the copied files is renamed in place.
 
 What comes from Blender and what from the template:
 
-- **scene** (`<name>_nxg.gsc`): Hub_D's scene with every triangle of every draw made degenerate (its index buffers
-  zeroed, so it draws nothing), and the room added to some of its draws (nu20.extend_draw), one per Blender material:
-  their textures are replaced by the material's image, their specular map by black and their normal map by a flat one.
-  The small scenes of the game whose draws sit in material blocks have no UV or baked light (debug stand-ins) and a
-  scene of icon draws draws nothing (docs/blender-editor.md, "What did not work"), so a scene is not written from
-  nothing yet. The light is baked into the vertices (key 6), from the .blend's sun.
+- **scene** (`<name>_nxg.gsc`): written from nothing (nu20.new_scene), one draw, material and texture per Blender
+  material, any number of them. Each material is a clone of Hub_D's MATERIAL, with the Blender material's image (or
+  colour) as its texture. The light is baked into the vertices (key 6), from the .blend's sun.
 - **light** (`<name>_lighting.led`): Hub_A's (the harbor by day). With Hub_D's, a dark room lit by candles, the room
   came out nearly black whatever its vertex colours.
 - **ground** (`<name>_terr.dno`): written from nothing (terr.build), with its tree, in Hub_D's file.
@@ -37,9 +34,6 @@ import nu20
 import terr
 
 TEMPLATE = ("Hub_D", "levels/hub/hub_d")
-# Hub_D materials whose draw can take a Blender material: opaque, one stream with baked light (key 6), placed once in
-# a material block, and textures of their own (none shared between two of these)
-SLOTS = [7, 12, 13, 17, 34]
 LIGHTING = "levels/hub/hub_a/hub_a_lighting.led"
 COLOUR, LIGHT = 255, 255  # vertex colour and full baked light, out of 255
 COPIED = ["{n}.led", "{n}_terr_nxg.gsc", "{n}.txt", "{n}.dno", "{n}_ai.led", "{n}_ai_graph.led",
@@ -55,67 +49,32 @@ def renamed(b, old, new):
     return b
 
 
-def emptied(d):
-    """The scene with every index of every index buffer set to 0: each triangle degenerate, nothing drawn, every size
-    kept (vertex buffers, display list, materials and textures stay)."""
-    b = bytearray(d)
-    draws, _ = nu20.meshes(d)
-    for ib in {id(m["ib"]): m["ib"] for m in draws}.values():
-        b[ib["at"]:ib["at"] + ib["count"] * ib["size"]] = bytes(ib["count"] * ib["size"])
-    return bytes(b)
-
-
-def slot(d, material):
-    """(draw index, 4x4 row placement) of the draw a material is drawn with, in the material blocks."""
-    disp = nu20.display(d)
-    commands = nu20.placement_commands(disp)
-    first_special = next(i for i, (op, _, _) in enumerate(disp["commands"]) if op == 0x87)
-    for c, (di, mi, ma, _) in zip(commands, nu20.placements(disp)):
-        if ma == material and c < first_special:
-            return di, nu20.matrix4(disp["matrices"][mi])
-    raise ValueError(f"material {material} is not drawn")
-
-
-def image(d, k, rgb):
-    """Texture k of the scene replaced by rgb (h, w, 3, 0-255), at its own size and mip count (DXT1)."""
-    dds = nu20.textures(d)[k]["dds"]
-    h, w, mips = *struct.unpack_from("<II", dds, 12), max(1, struct.unpack_from("<I", dds, 28)[0])
-    if dds[84:88] != b"DXT1" or h != w:
-        raise ValueError(f"texture {k}: {w} x {h} {dds[84:88]}, a square DXT1 is needed")
-    return nu20.replace_image(d, k, dds[:128] + nu20.dxt1_mips(rgb, w, mips))
-
-
-def flat(colour):
-    return np.full((4, 4, 3), colour, np.float32)
+MINIMAL = "levels/compassicons/icon_torch_nxg.gsc"  # the parts of a scene a level of rooms does not use (nu20.new_scene)
+MATERIAL = 7  # Hub_D's material cloned for each Blender material: opaque, a colour texture only, baked light (key 6)
+SIZE = 256  # each material's texture, DXT1
 
 
 def scene(template, parts):
-    """The level's scene: template's (a scene's bytes) emptied, then for each part {rgb, pos, nor, uv, tris, light} (game
-    space; light: (n, 3) 0-1) one slot's draw grown with it and its textures replaced."""
-    d = emptied(template)
-    umtl = nu20.materials(d)["materials"]
-    if len(parts) > len(SLOTS):
-        raise ValueError(f"{len(parts)} materials, {len(SLOTS)} slots in the template")
-    for part, material in zip(parts, SLOTS):
-        k, place = slot(d, material)
-        inv = np.linalg.inv(place)
-        pos = (np.c_[part["pos"], np.ones(len(part["pos"]))] @ inv)[:, :3]
-        nor = part["nor"] @ inv[:3, :3]
-        nor /= np.linalg.norm(nor, axis=1, keepdims=True)
-        # as bright as Hub_D's own: its colours (key 2) are about 0.7 and its baked light (key 6) 0.4 to 0.65; 1 and 1
-        # came out four times too bright in game. Key 2's alpha (1 to 9 there) is the template draw's.
-        alpha = np.median(nu20.geometry(d, nu20.meshes(d)[0][k])[2][:, 3])
+    """The level's scene written from nothing (nu20.new_scene): for each part {rgb, pos, nor, uv, tris, light} (game
+    space; light: (n, 3) 0-1) one draw, one material (a clone of template's MATERIAL) and one texture, and nothing
+    of the template's. The vertex values the template draw has and Blender does not are its own: colour (key 2) white
+    with its alpha, the lightmap coordinates (key 12), the last two halves of the UV (1, 1)."""
+    draws, _ = nu20.meshes(template)
+    disp = nu20.display(template)
+    k = next(di for di, _, ma, _ in nu20.placements(disp) if ma == MATERIAL)
+    g = nu20.geometry(template, draws[k])
+    alpha, lightmap = np.median(g[2][:, 3]), np.median(g[12], 0)
+    out = []
+    for part in parts:
+        n = len(part["pos"])
         light = np.clip(np.rint(np.asarray(part["light"]) * LIGHT), 0, 255)
-        bgra = np.c_[light[:, ::-1], np.full(len(light), 255)]
-        colour = np.tile([COLOUR, COLOUR, COLOUR, alpha], (len(light), 1))
-        d = nu20.extend_draw(d, k, pos, nor, part["uv"], part["tris"], {2: colour, 6: bgra})
-        tex = nu20.look(umtl[material])["textures"]
-        d = image(d, tex["colour"], part["rgb"])
-        if "specular" in tex:
-            d = image(d, tex["specular"], flat(0))
-        if "normal" in tex:
-            d = image(d, tex["normal"], flat((128, 128, 255)))
-    return d
+        nor = np.asarray(part["nor"], "f8")
+        nor = nor / np.linalg.norm(nor, axis=1, keepdims=True)
+        columns = {1: np.rint(127 * (nor + 1)), 2: np.tile([COLOUR, COLOUR, COLOUR, alpha], (n, 1)),
+                   5: np.c_[part["uv"], np.ones((n, 2))], 6: np.c_[light[:, ::-1], np.full(n, 255)],
+                   12: np.tile(lightmap, (n, 1))}
+        out.append({"rgb": part["rgb"], "pos": part["pos"], "tris": part["tris"], "columns": columns})
+    return nu20.new_scene(template, dat.load(MINIMAL), out, MATERIAL, SIZE)
 
 
 def camera(template, rails):
