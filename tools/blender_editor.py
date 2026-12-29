@@ -172,7 +172,7 @@ def mesh(name, d, draw):
     import nu20
     g = nu20.geometry(d, draw)
     me = bpy.data.meshes.new(name)
-    pos = g[0].astype(np.float64)
+    pos = g[0][:, :3].astype(np.float64)  # a character stores x, y, z, 1 as four halves
     faces = g["faces"]
     me.vertices.add(len(pos))
     me.vertices.foreach_set("co", pos.ravel())
@@ -244,6 +244,110 @@ def import_scene(path, d=None):
     coll["nu20"] = {"path": path, "draws": len(draws), "placements": len(coll.objects),
                     "materials": len(mats), "textures": len(imgs)}
     return coll
+
+
+def _blender_matrix(m):
+    """A game matrix (row vectors) as a Blender one (column vectors)."""
+    return Matrix(np.asarray(m).T.tolist())
+
+
+def armature(name, skel, coll, root):
+    """The skeleton of a character as a Blender armature. Each bone keeps the game's rest matrix (its axes are the
+    joint's, so an animation of the game applies as it is); its length is only for display."""
+    arm = bpy.data.objects.new(f"{name} skeleton", bpy.data.armatures.new(f"{name} skeleton"))
+    coll.objects.link(arm)
+    arm.parent = root
+    arm.matrix_parent_inverse = Matrix.Identity(4)
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    bones = []
+    for j, world in zip(skel["joints"], skel["world"]):
+        b = arm.data.edit_bones.new(j["name"])
+        b.head, b.tail = (0, 0, 0), (0, 0.02, 0)
+        b.matrix = _blender_matrix(world)
+        if j["parent"] >= 0:
+            b.parent = bones[j["parent"]]
+        b["nu20_flags"] = j["flags"]
+        bones.append(b)
+    names = [b.name for b in bones]  # Blender renames a second bone of the same name
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for x in skel["locators"]:
+        em = bpy.data.objects.new(f"{name}:{x['name']}", None)
+        em.empty_display_size = 0.02
+        coll.objects.link(em)
+        em.parent = root
+        em.matrix_parent_inverse = Matrix.Identity(4)
+        em.matrix_basis = _blender_matrix(x["matrix"] @ skel["world"][x["joint"]])
+        em["nu20_joint"] = names[x["joint"]]
+    return arm, names
+
+
+def import_character(path, lod=0, d=None):
+    """A character (.ghg) into its own collection: the armature of one level of detail, a child collection per layer
+    (what a character definition turns on and off), an object per draw of each part. A skinned part gets a vertex
+    group per joint and an Armature modifier; a rigid part is moved to its joint and weighted to it alone."""
+    import dat
+    import nu20
+    if d is None:
+        d = pathlib.Path(path).read_bytes() if pathlib.Path(path).is_file() else dat.load(path)
+    name = _short(path)
+    skels = nu20.skeletons(d)
+    if not skels:
+        raise ValueError(f"{path}: no version 6 skeleton (an older character file, not read yet)")
+    skel = skels[min(lod, len(skels) - 1)]
+    draws, _ = nu20.meshes(d)
+    umtl = nu20.materials(d)
+    imgs = images(name, nu20.textures(d))
+    specials = nu20.special_draws(nu20.display(d))
+    part_name = nu20.names(d)
+    coll = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(coll)
+    root = root_object()
+    arm, joints = armature(name, skel, coll, root)
+    mats = [material(name, nu20.look(m), imgs) for m in umtl["materials"]]
+    count = 0
+    for layer, first, rigid, skinned in skel["layers"]:
+        sub = bpy.data.collections.new(f"{name}:{layer}")
+        coll.children.link(sub)
+        for flags, joint, special in skel["parts"][first:first + rigid + skinned]:
+            offset, pairs = specials[special]
+            for di, ma in pairs:
+                draw = draws[di]
+                me = mesh(f"{name}:draw{di}", d, draw)
+                me.materials.append(mats[ma])
+                ob = bpy.data.objects.new(f"{name}:{part_name(offset)} draw{di}", me)
+                sub.objects.link(ob)
+                ob.parent = arm
+                ob.matrix_parent_inverse = Matrix.Identity(4)
+                ob["nu20"] = {"draw": di, "material": ma, "special": special, "flags": flags, "joint": joint}
+                g = nu20.geometry(d, draw)
+                if 9 in g and 10 in g:
+                    palette = nu20.deref(draw["bytes"])
+                    index, weight = g[9].astype(int), g[10] / 255
+                    for slot in np.unique(index[weight > 0]):
+                        vg = ob.vertex_groups.new(name=joints[palette[slot]])
+                        for column in range(index.shape[1]):
+                            rows = np.nonzero((index[:, column] == slot) & (weight[:, column] > 0))[0]
+                            for w in np.unique(weight[rows, column]):
+                                vg.add(rows[weight[rows, column] == w].tolist(), float(w), "ADD")
+                else:
+                    # rigid: vertices in the joint's space, moved to the rest pose and bound to that joint
+                    me.transform(_blender_matrix(skel["world"][joint]))
+                    ob["nu20_joint_space"] = True
+                    ob.vertex_groups.new(name=joints[joint]).add(range(len(me.vertices)), 1.0, "REPLACE")
+                ob.modifiers.new("skeleton", "ARMATURE").object = arm
+                count += 1
+        # breakup and blow-up layers hold the loose pieces of a character that falls apart: hidden by default
+        if rigid and not skinned and any(w in layer.lower() for w in ("breakup", "blowup", "blowups")):
+            sub.hide_render = sub.hide_viewport = True
+    coll["nu20"] = {"path": path, "lod": lod, "lods": len(skels), "joints": len(joints), "objects": count,
+                    "layers": len(skel["layers"]), "materials": len(mats), "textures": len(imgs)}
+    return coll
+
+
+def import_any(path, lod=0):
+    """A character (.ghg) with its skeleton, or a scene."""
+    return import_character(path, lod) if path.lower().endswith(".ghg") else import_scene(path)
 
 
 def zone_of(path):
@@ -917,7 +1021,7 @@ class ImportScene(bpy.types.Operator):
     path: bpy.props.StringProperty(name="Archive path", default="levels/hub/hub_a/hub_a_nxg.gsc")
 
     def execute(self, context):
-        import_scene(self.path)
+        import_any(self.path)
         return {"FINISHED"}
 
     def invoke(self, context, event):
@@ -948,6 +1052,7 @@ def main(argv):
     imp.add_argument("--render", action="append", default=[], help="out.png, one per --view")
     imp.add_argument("--view", action="append", default=[])
     imp.add_argument("--size", default="1600x900")
+    imp.add_argument("--lod", type=int, default=0, help="a character's level of detail, 0 the most detailed")
     imp.add_argument("--logic", action="store_true",
                      help="also the ground collision, camera rails, gizmos and AI of the hub zones imported")
     imp.add_argument("--overlay", action="append", default=[],
@@ -1013,7 +1118,7 @@ def main(argv):
         return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for path in a.paths:
-        coll = import_scene(path)
+        coll = import_any(path, a.lod)
         # the mod cuts the zone scenes and the tech scenes of B and C, never A's tech (docs/seamless-harbor.md)
         if a.harbor and zone_of(path) and not (zone_of(path) == "a" and "tech" in path.lower()):
             harbor_cut(coll, zone_of(path))

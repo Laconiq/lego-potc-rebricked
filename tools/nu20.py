@@ -15,7 +15,7 @@ import numpy as np
 FORMATS = {1: (">f4", 1), 2: (">f4", 2), 3: (">f4", 3), 4: (">f4", 4), 5: (">f2", 2), 6: (">f2", 4)}
 # Element keys: what the shaders read (checked against the vertex shaders and the colours of the harbor).
 KEYS = {0: "position", 1: "normal", 2: "colour", 3: "tangent", 4: "colour2", 5: "uv", 6: "uv2", 7: "uv3",
-        8: "uv4", 9: "weights", 10: "bones", 12: "lightmap", 13: "extra"}
+        8: "uv4", 9: "bones", 10: "weights", 12: "lightmap", 13: "extra"}
 
 
 class Ref:
@@ -439,7 +439,8 @@ def _floats(r):
 
 
 def special(r):
-    """0x4d1a30: one entry of the third list (712 in hub_a). Guess: the objects of the scene that move or animate."""
+    """0x4d1a30: one entry of the third list (712 in hub_a). Guess: the objects of the scene that move or animate.
+    In a character file, one per part of the model: u_b4 is its name (an offset into NTBL), u_b0 its block."""
     out = {"u_b4": r.u32(), "floats_at": r.p}
     out.update({"floats": [r.f32() for _ in range(44)], "u_b0": r.u32(), "u_b8": r.u32(),
                 "values": _floats(r), "u_c8": r.u32(), "u_cc": r.u32(), "u_d0": r.u16(), "u_d2": r.u16()})
@@ -496,6 +497,68 @@ def placements(disp):
             out.append((arg, matrix, named.get(i, material), lightmap))
         elif op not in OPCODES:
             raise ValueError(f"unknown display opcode {op:#x}")
+    return out
+
+
+# --- Characters (.ghg): the same scene, plus a skeleton per level of detail (HGOL) ------------------------------------
+
+def names(d):
+    """NTBL: the name table of the file. Returns a function giving the name at a byte offset of the table."""
+    at = d.find(b"LBTN")
+    if at < 0:
+        raise ValueError("no NTBL")
+    size = struct.unpack_from(">I", d, at + 8)[0]
+    table = d[at + 12:at + 12 + size]
+    # An empty layer of a character can carry a stale value instead of an offset (0xe8c26f90 in the elephant): no name.
+    return lambda offset: table[offset:table.index(b"\0", offset)].decode("latin-1") if offset < size else ""
+
+
+def _matrix(r):
+    """0x4701f0: sixteen floats, a 4x4 matrix of row vectors (translation in the last row)."""
+    return np.array([r.f32() for _ in range(16)]).reshape(4, 4)
+
+
+def skeletons(d):
+    """The HGOL chunks of a character file (0x4d38f0, version 6), one per level of detail, most detailed first.
+
+    joints: name, parent (-1 for the root), `orient` (a rotation; its use is not known) and flags.
+    rest: each joint's matrix relative to its parent. world: the rest pose, rest @ world of the parent.
+    inverse: the inverse of world, as the file stores it (checked equal on the horse and the minifig).
+    locators: named points hung from a joint (hands, hat, feet).
+    parts: (flags, joint, special): a special of DISP, skinned when bit 0 of flags is set (its vertices carry bone
+    indices into the draw's own palette), otherwise rigid, with its vertices in the space of `joint`.
+    layers: (name, first part, rigid parts, skinned parts): what a character definition turns on and off.
+    What follows the layers in the chunk is not read."""
+    name = names(d)
+    end = struct.unpack_from(">I", d, 0)[0] + 4
+    out, at = [], d.find(b"LOGH\0\0\0\x06", 0, end)
+    while at >= 0:
+        r = Reader(d, at)
+        h = {"at": at, "version": r.chunk("HGOL")}
+        h["joints"] = r.array(lambda: {"name": name(r.u32()), "orient": _matrix(r), "u_vec": (r.f32(), r.f32(), r.f32()),
+                                       "parent": (r.u8() + 1) % 256 - 1, "flags": r.u8()})  # 0xff: no parent
+        h["rest"] = r.array(lambda: _matrix(r))
+        h["inverse"] = r.array(lambda: _matrix(r))
+        h["u_bytes"] = r.bytes_array()
+        h["locators"] = r.array(lambda: {"name": name(r.u32()), "matrix": _matrix(r), "joint": r.u8()})
+        h["locator_order"] = r.bytes_array()
+        h["parts"] = r.array(lambda: (r.u8(), r.u8(), r.u16()))
+        h["layers"] = r.array(lambda: (name(r.u32()), r.u16(), r.u16(), r.u16()))
+        h["world"] = []
+        for j, m in zip(h["joints"], h["rest"]):
+            h["world"].append(m if j["parent"] < 0 else m @ h["world"][j["parent"]])
+        out.append(h)
+        at = d.find(b"LOGH\0\0\0\x06", r.p, end)
+    return out
+
+
+def special_draws(disp):
+    """For each special of DISP, its name offset (NTBL) and its (draw, material) pairs: a special names a block
+    (`u_b0`), a block lists the draw commands of the part, one per material."""
+    out = []
+    for s in disp["specials"]:
+        _, materials, commands = disp["blocks"][s["u_b0"]]
+        out.append((s["u_b4"], [(disp["commands"][c][2], m) for m, c in zip(materials, commands)]))
     return out
 
 

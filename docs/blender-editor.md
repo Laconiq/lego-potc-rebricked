@@ -44,6 +44,23 @@ The whole harbor (about 10 s, a 14 MB `.blend`): the six scenes `levels/hub/hub_
   middle of its vertices is outside its zone; baked geometry (at the origin) loses its faces outside. B is lowered by
   0.14, as in the merge. A's tech scene is not cut.
 
+## Characters (`.ghg`)
+
+`import chars/creatures/lego_horse/lego_horse_nxg.ghg [--lod N]` opens a character with its skeleton (format in
+[nu20.md](nu20.md#hgol-the-skeleton-of-a-character)):
+
+- An armature `<name> skeleton`: one bone per joint, with the game's names and rest matrices (a bone's axes are the
+  joint's, its length is only for display). Empties for the locators (`Hat_Locator`, `RightHand_Locator`...).
+- A child collection per layer (`lego_horse:TT0_Horse`), an object per draw of each part, named after the part. A
+  skinned object has a vertex group per joint; a rigid one is moved to its joint and weighted to it alone. All follow
+  the armature through an Armature modifier: pose a bone and the model moves.
+- The breakup and blow-up layers (the loose pieces of a character that falls apart) are hidden.
+- `--lod` picks the level of detail: 0 the most detailed (the horse has 3, a face up to 6).
+
+`super_minifig` holds every variant of a minifigure at once (peg leg, skeleton limbs, eight hairs) with a placeholder
+texture: hide what you do not want. Checked in Blender only (rest pose, bones inside the model, a pose per bone), not
+against the game. Not yet: animations, writing a character back, the 13 older files with a version 5 skeleton.
+
 ## Checked against the game
 
 `captures/blender_pier_side.jpg`: the game on Hub_A's pier (left) and Blender from the same camera (right; camera read
