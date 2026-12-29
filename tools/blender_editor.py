@@ -219,9 +219,14 @@ def mesh(name, d, draw):
 
 def is_caster(draw, m):
     """A shadow caster: drawn into the shadow map only (the grey copy of the pier in hub_a, the TreeCaster meshes).
-    Its vertices have neither UVs nor baked light, its material no texture and the unlit model (u_105 4)."""
+    Its vertices have neither UVs nor baked light, its material no texture and the unlit model (u_105 4). One kind
+    has a texture, to cut the shape of leaves out of the shadow: no field found tells it from an unlit object of the
+    scene (candles), so it is known by its name."""
     keys = {k for vb, _ in draw["streams"] for k, _, _ in vb["elements"]}
-    return m is not None and not (keys & {5, 6}) and m["u_105"] == 4 and all(t == 0xFFFFFFFF for t in m["textures"])
+    if m is None or m["u_105"] != 4 or LIGHT_KEY in keys:
+        return False
+    plain = 5 not in keys and all(t == 0xFFFFFFFF for t in m["textures"])
+    return plain or "caster" in str(m.get("name", "")).lower()
 
 
 def import_scene(path, d=None, baked=None):
@@ -243,10 +248,14 @@ def import_scene(path, d=None, baked=None):
     mats = [material(name, nu20.look(m), imgs, baked) for m in umtl["materials"]]
     for i, mat in enumerate(mats):
         mat["nu20_index"] = i  # a new object with this material is added to a draw of it (export_scene)
-    meshes = {}
+    meshes, skipped = {}, set()
     # a model without baked light (a prop, a hat, a builder model) has no shadow copy: its plain bricks look like one
     lit = any(k == LIGHT_KEY for m in draws for vb, _ in m["streams"] for k, _, _ in vb["elements"])
     for n, (di, mi, ma, lm) in enumerate(nu20.placements(disp)):
+        if not any(k == 0 for vb, _ in draws[di]["streams"] for k, _, _ in vb["elements"]):
+            # no positions in the file (normals and colours only): the sea of a "tech" scene, shaped as the game runs
+            skipped.add(di)
+            continue
         if di not in meshes:
             me = mesh(f"{name}:draw{di}", d, draws[di])
             if ma is not None:
@@ -265,7 +274,7 @@ def import_scene(path, d=None, baked=None):
         (casters if caster else coll).objects.link(ob)
     casters.hide_render = casters.hide_viewport = True
     coll["nu20"] = {"path": path, "draws": len(draws), "placements": len(coll.objects),
-                    "materials": len(mats), "textures": len(imgs)}
+                    "materials": len(mats), "textures": len(imgs), "without_positions": sorted(skipped)}
     return coll
 
 
@@ -584,6 +593,31 @@ def _tinted(image, colour):
     return bpy.data.images.load(str(file), check_existing=True)
 
 
+def _faded(image, opacity, added):
+    """A copy of a texture whose alpha holds what the format cannot say otherwise: the opacity its vertices give it
+    and, for a texture added to what is behind (caustics, a glow), its brightness."""
+    source = pathlib.Path(bpy.path.abspath(image.filepath))
+    file = CACHE / "tinted" / f"{source.parent.name} {source.stem} {'add' if added else 'alpha'} {opacity}.png"
+    if not file.exists():
+        w, h = image.size
+        px = np.empty(w * h * 4, np.float32)
+        image.pixels.foreach_get(px)
+        px = px.reshape(-1, 4)
+        if added:
+            px[:, 3] = px[:, :3].max(1)
+        px[:, 3] *= opacity / 16
+        new = bpy.data.images.new(file.stem, w, h, alpha=True)
+        new.alpha_mode = "CHANNEL_PACKED"
+        new.pixels.foreach_set(px.ravel())
+        part = file.with_name(f"{file.stem}.{os.getpid()}.png")
+        part.parent.mkdir(parents=True, exist_ok=True)
+        new.filepath_raw, new.file_format = str(part), "PNG"
+        new.save()
+        bpy.data.images.remove(new)
+        os.replace(part, file)
+    return bpy.data.images.load(str(file), check_existing=True)
+
+
 def export_fbx(out, scale=1.0):
     """The open scene as one FBX for other tools: what is shown, one skeleton per character, every action, the
     textures inside the file. It changes the scene to fit the format, so save the .blend before:
@@ -650,10 +684,24 @@ def export_fbx(out, scale=1.0):
             values = np.empty(len(me.vertices) * 4, np.float32)
             light.data.foreach_get("color", values)
             lit = bool((values < 0.99).any())
+        blend = look.get("blend", "opaque")
+        if node is not None and blend != "opaque" and node.image.size[0]:
+            # an overlay (foam, clouds, caustics): the opacity of its vertices and material goes into its texture
+            opacity = int(round(float(np.clip(faces[:, 3].mean() * base[3], 0, 1)) * 16))
+            if blend == "add" or opacity < 16:
+                key = (mat.name, f"{blend} {opacity}")
+                if key not in made:
+                    made[key] = new = mat.copy()
+                    new.name = f"{mat.name} {key[1]}"
+                    copy = next(n for n in new.node_tree.nodes if n.type == "TEX_IMAGE" and n.image == node.image)
+                    copy.image = _faded(node.image, max(opacity, 1), blend == "add")
+                me.materials.clear()
+                me.materials.append(made[key])
+            continue
         if node is not None and node.image.size[0] * node.image.size[1] > TINTED_PIXELS:
             continue  # a real texture (ground, wood, a face), shaded by its vertices: kept as it is
         tint = np.clip(faces * base * (1.0 if lit else CHARACTER_COLOUR_SCALE), 0, 1)
-        if node is not None or look.get("blend", "opaque") == "opaque":
+        if node is not None or blend == "opaque":
             tint[:, 3] = 1  # see-through only where the material blends (the shadows laid on the ground of hub_a)
         steps, which = np.unique(np.round(tint * 32).astype(int), axis=0, return_inverse=True)
         if len(steps) > 24:  # a gradient, not a few colours: its average

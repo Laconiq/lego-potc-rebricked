@@ -108,8 +108,11 @@ the export changes three things (after the .blend is saved, which keeps the full
   whole file: `colour <rrggbb>`, or `<material> x <rrggbb>` with a copy of its mask texture in that colour (textures
   up to 256 x 256; a larger one is a real texture and is kept as it is). Colours are multiplied as the game does,
   as display values. The vertex colours themselves stay in the mesh, as colour layers;
-- a plain overlay that fades by its vertices (a shadow laid on the ground) keeps its opacity. A textured one cannot:
-  the caustics and the foam of the harbor come out opaque.
+- an overlay keeps its opacity: a plain one (a shadow laid on the ground) in its material, a textured one (foam,
+  clouds) in the alpha of a copy of its texture. A texture added to what is behind (caustics, a glow) gets its
+  brightness as alpha: close to the game on a dark ground, not the same blend.
+
+A draw without positions (the sea of the "tech" scene of seven levels, shaped as the game runs) is left out.
 
 The expressions of a face are shape keys (`shape 00` to `shape 19`: closed eyes, looks, brows, mouths), kept in the
 FBX as blend shapes. They are the blend shapes of the model (`nu20.morph_targets`); what gives them their weight in
