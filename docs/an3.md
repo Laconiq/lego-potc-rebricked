@@ -121,4 +121,5 @@ clip of Jack Sparrow blinks four times with them. **Verified** by rendering his 
 
 Not known: the byte of each key and the per-key table (slopes, probably: weights are joined by straight lines
 here), the first float of a curve, why some weights leave 0 to 1 (seen from -0.98 to 2.75), and which meshes the
-`hands` files and the 386 others move.
+386 others move. The `hands` files drive the four grips of each hand of a minifig (first object the right hand):
+`tools/blender_editor.py --anims` puts them on the action too.

@@ -50,6 +50,13 @@ sizes of the table at `0xa89e34`), the size of a block of keys does not match th
 for most clips, whichever start is taken for the codes and the joint flags. The version 8 evaluator is therefore
 not the one at `0x4dc3c0`; finding it in the executable is the next step (issue #204).
 
+Measured on one clip of 114 joints and 792 keys (block of 204 bytes), between the five offsets: a table of 680
+bytes (170 floats); 3,072 bytes of codes (128 x 12 words: the first 114 x 9 hold codes 6, 7, 14, 15 and above 16,
+with 22 zeros, in rows like `a, b, 15, 15, 15, c, d, e, f`; the rest mostly zeros); 372 bytes of pairs; a stream
+of 40,600 bytes, 199 blocks of 204, so one block for 4 keys; 114 bytes of joint flags (0, 1, 2, 3, 16, 18, 56,
+73). No choice of sizes per code, of a shift of the rows or of a mask of the flags gives 204 bytes for more than
+12 of the 188 clips tried.
+
 ## Checked
 
 - All 228 files read; every name resolves; every clip pointer lands on `8INA`.

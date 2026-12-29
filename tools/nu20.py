@@ -269,6 +269,11 @@ def morph_targets(draw):
             if len(rows) != draw["vertices"]:
                 raise ValueError(f"blend shape {m['a']}: {len(rows)} rows for {draw['vertices']} vertices")
             out[m["a"]] = rows
+        elif len(m.get("points") or ()) == draw["vertices"]:
+            # the other way a target is stored (the four grips of a minifig's hand): one offset per vertex
+            rows = np.asarray(m["points"], "f8")
+            if rows.any():
+                out[m["a"]] = rows
         m = deref(m["next"]) if m.get("next") is not None else None
     return out
 

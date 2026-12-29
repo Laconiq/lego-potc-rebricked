@@ -437,7 +437,7 @@ def import_animations(arm, skel, pac, only=None):
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
     actions = []
-    faces, shapes = cbs.files(data), _face_drivers(arm)
+    faces, shapes, hands = cbs.files(data), _face_drivers(arm), _hand_drivers(arm)
     faces = {n.lower(): v for n, v in faces.items()}
     for name, packed in an3.clips(data).items():
         if only and not re.search(only, name, re.I):
@@ -477,6 +477,11 @@ def import_animations(arm, skel, pac, only=None):
         # them, so that an expression does not stay on from the action played before.
         face = faces.get(cbs.partner(name))
         keyed = cbs.Shapes(cbs.inflate(face)).keys() if face and shapes else {}
+        if not face and shapes:
+            # a creature has no "_face" file: its clip's own .cbs moves its body's shapes, when it has one object
+            own = faces.get(re.sub(r"(_ps3)?\.an3$", "", name.lower()) + ".cbs")
+            own = cbs.Shapes(cbs.inflate(own)) if own else None
+            keyed = own.keys() if own and own.objects == 1 and own.targets == len(shapes) else {}
         for target in shapes:
             fc = _fcurve(action, arm, f'["shape {target:02d}"]', 0, "face")
             points = keyed.get(target, [(0, 0.0)])
@@ -485,8 +490,21 @@ def import_animations(arm, skel, pac, only=None):
             for point in fc.keyframe_points:
                 point.interpolation = "LINEAR"
             fc.update()
+        # the grips of the hands the same way: the clip's "_hands" file, one object per hand
+        grip = faces.get(cbs.partner(name, "hands"))
+        grip = cbs.Shapes(cbs.inflate(grip)) if grip and hands else None
+        for number, side in enumerate(HAND_OBJECTS):
+            held = grip.keys(number) if grip and number < grip.objects else {}
+            for target in hands.get(side, ()):
+                fc = _fcurve(action, arm, f'["{side} hand {target:02d}"]', 0, "hands")
+                points = held.get(target, [(0, 0.0)])
+                fc.keyframe_points.add(len(points))
+                fc.keyframe_points.foreach_set("co", np.array([(f + 1, w) for f, w in points], np.float64).ravel())
+                for point in fc.keyframe_points:
+                    point.interpolation = "LINEAR"
+                fc.update()
         action["nu20"] = {"clip": name, "frames": clip.frames, "keys": clip.keys, "flags": clip.flags,
-                          "face": bool(keyed)}
+                          "face": bool(keyed), "hands": bool(grip)}
         actions.append(action)
     return actions
 
@@ -494,19 +512,19 @@ def import_animations(arm, skel, pac, only=None):
 def _face_drivers(arm):
     """The numbers of the face's blend shapes, each driven from now on by a property "shape NN" of the armature: an
     action of the armature can then hold the face's animation beside the bones'. The face is the mesh with the most
-    shape keys among those hanging from the armature (the hands have two to six of their own, left alone)."""
+    shape keys among those hanging from the armature; on a creature it is its body (a monkey has 12, a donkey one).
+    The hands of a minifig have their own properties (_hand_drivers)."""
     def hangs(o):
         while o is not None:
             if o == arm:
                 return True
             o = o.parent
         return False
-    keyed = [o for o in bpy.data.objects if o.type == "MESH" and o.data.shape_keys and hangs(o)]
+    keyed = [o for o in bpy.data.objects if o.type == "MESH" and o.data.shape_keys and hangs(o)
+             and not any(s in c.name.lower() for c in o.users_collection for s in ("lefthand", "righthand"))]
     if not keyed:
         return []
     most = max(len(o.data.shape_keys.key_blocks) for o in keyed)
-    if most < 10:
-        return []
     targets = set()
     for o in keyed:
         blocks = o.data.shape_keys.key_blocks
@@ -530,6 +548,43 @@ def _face_drivers(arm):
             var.targets[0].id = arm
             var.targets[0].data_path = f'["{prop}"]'
     return sorted(targets)
+
+
+HAND_OBJECTS = ("right", "left")  # the objects of a "_hands" file, in its order
+
+
+def _hand_drivers(arm):
+    """{"left": [targets], "right": [targets]}: the grips of each hand of a minifig (the meshes of its hand layers
+    that have shape keys), each driven from now on by a property "<side> hand NN" of the armature."""
+    out = {}
+    for o in bpy.data.objects:
+        if o.type != "MESH" or not o.data.shape_keys:
+            continue
+        side = next((s for s in ("left", "right") if any(f"{s}hand" in c.name.lower() for c in o.users_collection)),
+                    None)
+        p = o
+        while p is not None and p != arm:
+            p = p.parent
+        if side is None or p is None:
+            continue
+        for block in o.data.shape_keys.key_blocks[1:]:
+            target = int(block.name.split()[-1])
+            out.setdefault(side, set()).add(target)
+            prop = f"{side} hand {target:02d}"
+            if prop not in arm:
+                arm[prop] = 0.0
+                arm.id_properties_ui(prop).update(min=-1.0, max=3.0, soft_min=0.0, soft_max=1.0)
+            block.slider_min, block.slider_max = -1.0, 3.0
+            if o.data.shape_keys.animation_data and o.data.shape_keys.animation_data.drivers.find(
+                    f'key_blocks["{block.name}"].value'):
+                continue
+            driver = block.driver_add("value").driver
+            driver.type = "AVERAGE"
+            var = driver.variables.new()
+            var.type = "SINGLE_PROP"
+            var.targets[0].id = arm
+            var.targets[0].data_path = f'["{prop}"]'
+    return {side: sorted(targets) for side, targets in out.items()}
 
 
 def _definition_image(file):

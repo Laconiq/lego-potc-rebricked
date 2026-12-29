@@ -156,6 +156,10 @@ tool keeps the files already there.
 | `textures/` | the texture files (`.tex`) and the textures inside every scene and character, as PNG (`.dds` when the pixel format is not converted) ({count('textures')}) | `python -B tools/extract_all.py textures` |
 | `packs/` | what each character pack (`.pac`) holds: animation clips (`.an3`, and inflated as `.ani9`), sounds (`.wav`), scripts ({count('packs')}) | `python -B tools/extract_all.py packs` |
 | `fbx/` | characters, animations, models and scenes as FBX, textures inside ({count('fbx', '*.fbx')}) | `python -B tools/extract_fbx.py run` |
+| `audio/` | the sounds, voices and music as the game stores them (WAV, Ogg), with `sounds.tsv` ({count('audio')}) | `python -B tools/extract_audio.py` |
+| `animations/` | tables: the actions of every animation set, what each triggers (footsteps, sounds, particles) and the sounds of each character | `python -B tools/animset.py table extracted/animations` |
+| `cutscenes/` | tables: every cutscene with its length, and its cast with their placements | `python -B tools/cu2.py table extracted/cutscenes` |
+| `fbx/review/` | contact sheets: every FBX opened again in Blender and rendered, with `review.tsv` | `python -B tools/review_fbx.py` |
 | `blender/` | the importer's texture cache (DDS), by scene | `tools/blender_editor.py` |
 | `cache/` | decompressed archive files under hashed names: a shortcut for the tools, not for browsing | `tools/dat.py` |
 | `ui/`, `*.hlsl` | the interface textures and the game's shader sources, from earlier work | see `docs/` |
@@ -174,8 +178,11 @@ tool keeps the files already there.
 - `fbx/report.tsv`: every file with its result; a failure carries the reason (most are scenes and characters in an
   older version of the format, which the reader does not know yet).
 
+- An FBX of 0.0 MB is a scene the game keeps without geometry (cameras, terrain, the crowd's stand-ins): the
+  review sheets mark it `empty`.
+
 Sizes are the game's: a minifig is 0.4 unit tall. Guide and limits: `docs/blender-editor.md`, `docs/an3.md`,
-`docs/nu20.md` in the repository.
+`docs/nu20.md`, `docs/audio.md`, `docs/cutscenes.md` in the repository.
 
 ## Where things are in game/
 

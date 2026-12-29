@@ -109,7 +109,10 @@ the export changes three things (after the .blend is saved, which keeps the full
   up to 256 x 256; a larger one is a real texture and is kept as it is). Colours are multiplied as the game does,
   as display values. The vertex colours themselves stay in the mesh, as colour layers;
 - an overlay keeps its opacity: a plain one (a shadow laid on the ground) in its material, a textured one (foam,
-  clouds) in the alpha of a copy of its texture. A texture added to what is behind (caustics, a glow) gets its
+  clouds) in the alpha of a copy of its texture (`<texture> alpha N.png`, N sixteenths). On a mesh without baked
+  light (an icon, a prop) the vertex alpha counts twice, like its colour: `0x80` is opaque. What the file itself
+  keeps fainter stays fainter: the character icons of `stuff/icons` are at half opacity, the pictures of the
+  credits fade towards their edges. The texture at full opacity is in `extracted/textures/`. A texture added to what is behind (caustics, a glow) gets its
   brightness as alpha: close to the game on a dark ground, not the same blend.
 
 A draw without positions (the sea of the "tech" scene of seven levels, shaped as the game runs) is left out.
@@ -118,6 +121,12 @@ The expressions of a face are shape keys (`shape 00` to `shape 19`: closed eyes,
 FBX as blend shapes. They are the blend shapes of the model (`nu20.morph_targets`). With `--anims`, each action also holds the face of its
 clip (`tools/cbs.py`, docs/an3.md): curves of the armature's `shape NN` properties, which drive the shape keys, so one
 action plays body and face together. In the FBX each take has its blend shape curves.
+
+A minifig's hands have four shape keys each (`shape 00` to `shape 03`: the grips, stored as one offset per
+vertex), driven by the armature's `right hand NN` and `left hand NN` properties. With `--anims` an action holds
+the curves of its clip's `_hands` file, whose first object is the right hand (the skeleton lists the right hand's
+locator first, and a clip with a sword closes that one). Seen on Jack with his sword drawn; not compared with the
+game.
 
 Checked by reading the FBX back in an empty Blender scene and rendering it: characters with their skeleton, actions,
 textures and the 20 shape keys of the face; props, hats, a minikit and a builder model of the older versions; the
@@ -141,6 +150,19 @@ there is kept; `report.tsv` lists each file with its result and the reason of a 
 `extract_all.py` lays out the rest in `extracted/`: `game/` (every archive file under its path), `textures/` (the
 `.tex` files and the textures inside every scene and character, as PNG), `packs/` (the clips, sounds and scripts of
 each `.pac`; a clip also inflated) and a `README.md` of what each folder holds. Nothing of `extracted/` is committed.
+The sounds are laid out by `extract_audio.py` ([audio.md](audio.md)), the tables of the animation sets by
+`animset.py` and those of the cutscenes by `cu2.py` ([cutscenes.md](cutscenes.md)).
+
+`python -B tools/review_fbx.py [--only <regex>] [--jobs 6]` opens every FBX again in an empty Blender scene, renders
+it and lays the pictures out as contact sheets in `extracted/fbx/review/`, with `review.tsv` (meshes, materials,
+textures missing, result). In a level it hides the few objects far larger than the rest (sky domes, the sea) so the
+level itself fills the picture. What the sheets show and is the game's own data, not a fault of the export:
+
+- 241 files are `empty`: scenes without a single draw (`_cam`, `_terr`, the stand-ins of the crowd `krawly_*`,
+  a few dummies);
+- about 25 definitions are stubs without textures or layers (`bailiff`, `barmaid`, `skeleton_setup`...): the
+  bare minifig with its yellow head and placeholder torso;
+- a hat or a hair piece exported alone is white: its colour comes from the definition that wears it.
 ### Animations (`--anims`)
 
 ```sh
