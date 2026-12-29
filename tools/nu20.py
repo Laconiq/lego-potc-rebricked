@@ -763,7 +763,7 @@ def geometry(d, m):
 
 def pack_vertices(elements, stride, columns):
     """Rows of a vertex buffer: columns = {key: array (n, k)} in the reader's units (floats for formats 1-6, the bytes
-    for 8 and 9: a normal as round(127 * (n + 1)), a colour as B, G, R, A). A key the format has but columns lacks is 0."""
+    for 8 and 9: a normal as round(127 * (n + 1)), a colour as R, G, B, A). A key the format has but columns lacks is 0."""
     n = len(next(iter(columns.values())))
     out = np.zeros((n, stride), "u1")
     for key, fmt, off in elements:

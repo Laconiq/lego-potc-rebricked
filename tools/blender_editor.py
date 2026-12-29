@@ -39,14 +39,14 @@ CACHE = ROOT / "extracted" / "blender"
 # Game (x, y, z), Y up, left-handed, row vectors -> Blender (x, z, y), Z up. A mirror: Blender draws it the right way
 # round and flips the faces of an object with a negative determinant by itself.
 GAME_AXES = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
-# Vertex colours (format 9, D3DCOLOR) are stored B, G, R, A. Key 2 is the colour the materials multiply, key 6 the
+# Vertex colours (format 9) are stored R, G, B, A in the file (the other order made the sky of hub_a yellow, a chest dark blue and brows blue: captures/t_Hub_A_0.jpg). Key 2 is the colour the materials multiply, key 6 the
 # light baked per vertex (alpha always 255). Compared with the pier in game (captures/blender_cmp_a1.jpg), the scenery
 # matches with colour x texture x baked light, unlit: BAKED. Set it to False to light the scene in Blender instead.
 COLOUR_KEY = 2
 CHARACTER_COLOUR_SCALE = 2.0  # a character's vertex colour 0x80 is "no change" (material())
 LIGHT_KEY = 6
 LIGHT_SCALE = 1.0
-COLOUR_ORDER = (2, 1, 0, 3)
+COLOUR_ORDER = (0, 1, 2, 3)
 BAKED = True
 SEA = (0.08, 0.32, 0.40)  # stand-in colour of the water materials, which have no colour texture
 
