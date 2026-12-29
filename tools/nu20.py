@@ -251,15 +251,27 @@ def draw(r, version):
 
 
 def find_chunk(d, tag, version):
-    i = d.find(tag[::-1].encode() + struct.pack(">I", version))
-    if i < 0:
-        raise ValueError(f"no {tag} {version}")
-    return i
+    """The offset of a chunk, by its tag and its version (or one of several versions)."""
+    versions = (version,) if isinstance(version, int) else version
+    found = [i for i in (d.find(tag[::-1].encode() + struct.pack(">I", v)) for v in versions) if i >= 0]
+    if not found:
+        raise ValueError(f"no {tag} {'/'.join(str(v) for v in versions)}")
+    return min(found)
+
+
+# The versions the readers know. Not every file of the game is of the last one: 233 of its 1,265 scenes and characters
+# (props, cutscene objects, hats, hair, some characters) were exported earlier and never again. The writers only know
+# the last one.
+MESH_VERSIONS = (0x2E, 0x2F)
+TXGH_VERSIONS = (5, 6, 7)
+UMTL_VERSIONS = tuple(range(0x2F, 0x39))
+DISP_VERSIONS = (7, 8)
+HGOL_VERSIONS = (5, 6)
 
 
 def meshes(d):
     """Every draw of the MESH chunk. Object ids are counted from the MESH array, calibrated on the first reference."""
-    at = find_chunk(d, "MESH", 0x2F)
+    at = find_chunk(d, "MESH", MESH_VERSIONS)
     r = Reader(d, at)
     version = r.chunk("MESH")
     draws = r.array(lambda: draw(r, version))
@@ -268,19 +280,22 @@ def meshes(d):
         m["streams"] = [(deref(vb), u) for vb, u in deref(m["streams"])]
         m["instance_streams"] = [(deref(vb), u) for vb, u in deref(m["instance_streams"])]
         for k in ("ib", "shadow_vb", "shadow_ib", "morph"):
-            m[k] = deref(m[k])
+            m[k] = deref(m[k]) if k in m else None  # no depth copy before version 47
+        m["split"] = version < 0x2F  # version 46: positions in one stream, the rest in another, both from the base
     return draws, r
 
 
 # --- TXGH (0x4d2580): the texture list; the images follow the serialized scene ----------------------------------------
 
-def texture_entry(r):
+def texture_entry(r, version=7):
     """One texture header (0x58 bytes in the game): a 16-byte hash, the size, flags, then the source path. number:
-    1, 2, 3... in the order of the named textures, 0 for the lightmaps (no name), in Hub_A, Hub_D and icon_torch."""
+    1, 2, 3... in the order of the named textures, 0 for the lightmaps (no name), in Hub_A, Hub_D and icon_torch.
+    Version 5 ends at the name and version 6 has no number (0x4cf3bd to 0x4cf3fc): 0 here."""
     t = {"hash": r.raw(16).hex(), "width": r.u32(), "height": r.u32(), "u_18": r.u32(), "flags": list(r.raw(4)),
          "u_1c": r.u32(), "u_20": r.u32(), "u_28": r.u32(), "u_24": r.u32(), "u_flag": r.u8(), "u_38": r.u32()}
     t["name"] = r.bytes_array().split(b"\0")[0].decode("latin-1")
-    t["u_3c"], t["u_40"], t["number"] = r.u32(), r.u32(), r.u16()
+    t["u_3c"], t["u_40"] = (r.u32(), r.u32()) if version >= 6 else (0, 0)
+    t["number"] = r.u16() if version >= 7 else 0
     return t
 
 
@@ -289,10 +304,10 @@ def textures(d):
 
     The serialized scene ends at 4 + the u32 at offset 0 of the file; the DDS files follow it, one per entry, back to
     back and in the same order."""
-    r = Reader(d, find_chunk(d, "TXGH", 7))
-    r.chunk("TXGH")
+    r = Reader(d, find_chunk(d, "TXGH", TXGH_VERSIONS))
+    version = r.chunk("TXGH")
     r.raw(4 * r.u32())  # one u32 per texture, 0 in the files of the game
-    entries = r.array(lambda: texture_entry(r))
+    entries = r.array(lambda: texture_entry(r, version))
     starts = []
     at = struct.unpack_from(">I", d, 0)[0] + 4
     while True:
@@ -360,12 +375,47 @@ def _field(r, code):
     return v[0] if n == 1 and code[0] not in "0123456789" else v
 
 
-def material(r):
-    """One material; m["pos"] holds the file offset of every field."""
+def _render_bits_old(old):
+    """The 30 bytes of a material before version 50 (0x4747a9), as the 17 of the later ones: the same bit fields of
+    +0xd90, read in another order, matched by the bits each read sets. Bytes 6 and 14 to 16 of the later layout have
+    no counterpart found: 0."""
+    new = [0] * 17
+    for n, o in ((0, 0), (1, 10), (2, 12), (3, 11), (4, 5), (5, 6), (7, 1), (8, 3), (9, 4), (10, 8), (11, 9),
+                 (12, 19), (13, 22)):
+        new[n] = old[o]
+    return new
+
+
+def material(r, version=0x38):
+    """One material; m["pos"] holds the file offset of every field.
+
+    Versions 47 to 55 (the game holds files of 47, 48, 49, 50, 52 and 55) lack some fields, given 0 here so that a
+    material has one shape whatever its version, and hold a few values the game reads then drops, skipped here. Read
+    off the version tests of 0x479cf0, 0x47e840, 0x48b470 and 0x474320, and checked against the reads of the game's
+    own reader on one file of each version. Nothing writes an older version."""
     m, pos = {}, {}
     for name, code in MATERIAL:
+        if version < 0x31 and name in ("u_ca0", "u_da0", "colour_texture"):
+            r.raw({"u_ca0": 16, "u_da0": 12, "colour_texture": 4}[name])  # floats the game narrows or drops
+        if version < 0x32 and name == "u_db4":
+            r.raw(4)
         pos[name] = r.p
-        m[name] = _field(r, code)
+        if version >= 0x38:
+            m[name] = _field(r, code)
+        elif (name == "u_flag0" and version < 0x30) or (name == "u_a8c" and version < 0x34):
+            m[name] = 0
+        elif name == "stage_flags" and version < 0x33:  # byte 9 comes with version 51, byte 56 with version 50
+            v = [r.u8() for _ in range(56 if version >= 0x32 else 55)]
+            m[name] = v[:9] + [0] + v[9:] + [0] * (56 - len(v))
+        elif name == "shaders" and version < 0x33:
+            m[name] = [r.u32() for _ in range(24)]  # three lists of 8; 30 values in another order from 51 on
+        elif name == "render_bits" and version < 0x32:
+            m[name] = _render_bits_old([r.u8() for _ in range(30)])
+        elif name == "u_dbc" and version < 0x37:  # byte 3 comes with version 55
+            v = [r.u8() for _ in range(7)]
+            m[name] = v[:3] + [0] + v[3:]
+        else:
+            m[name] = _field(r, code)
     m["pos"] = pos
     return m
 
@@ -402,11 +452,11 @@ def shader_cache(r):
 
 def materials(d, at=None):
     """The UMTL chunk: every material and the shader cache. Ends on the two u32 of the owner (+0x28, +0x2c)."""
-    at = find_chunk(d, "UMTL", 0x38) if at is None else at
+    at = find_chunk(d, "UMTL", UMTL_VERSIONS) if at is None else at
     r = Reader(d, at)
     version = r.chunk("UMTL")
     count = r.u32()
-    mats = r.array(lambda: material(r))
+    mats = r.array(lambda: material(r, version))
     shaders = shader_cache(r)[1] if r.u8() else {}
     tail = (r.u32(), r.u32())
     return {"version": version, "count": count, "materials": mats, "shaders": shaders, "tail": tail, "end": r.p}
@@ -450,7 +500,7 @@ def special(r):
 def display(d, at=None):
     """The DISP chunk. Commands, then lists indexed by them, then the matrices (4 rows of 3 floats: the three axes then
     the position). Ends at the u32 1 before DLGT."""
-    at = find_chunk(d, "DISP", 8) if at is None else at
+    at = find_chunk(d, "DISP", DISP_VERSIONS) if at is None else at
     r = Reader(d, at)
     out = {"version": r.chunk("DISP")}
     out["source"] = r.bytes_array().split(b"\0")[0].decode("latin-1")
@@ -458,7 +508,8 @@ def display(d, at=None):
     out["blocks"] = r.array(lambda: (r.u16(), _u32s(r), _u32s(r)))  # 0x4d1960: u16, then material and command
     out["u_20"] = r.array(r.u16)
     out["u_2c"] = _u32s(r)
-    out["u_38"], out["u_44"], out["u_50"] = _floats(r), _floats(r), _floats(r)
+    out["u_38"], out["u_44"] = _floats(r), _floats(r)
+    out["u_50"] = _floats(r) if out["version"] >= 8 else []  # 0x4d2407: version 7 has one list fewer
     out["u_5c"] = r.array(lambda: (r.u32(), r.u32()))
     out["u_68"] = r.array(lambda: (r.u32(), r.u32(), r.u16(), r.u16(), r.u32()))
     out["specials"] = r.array(lambda: special(r))
@@ -482,8 +533,10 @@ def placements(disp):
     """Walk the commands: every (draw index, matrix index, material index, lightmap index) the game draws.
 
     The material blocks come first (0x85, 0x80, draws). After them, past the 0x87, come draws with no 0x80 of their
-    own (712 in hub_a, the specials): the blocks list names the material of each draw command, by command index."""
-    named = {cmds[0]: mats[0] for _, mats, cmds in disp["blocks"] if cmds and mats}
+    own (712 in hub_a, the specials): the blocks list names the material of each draw command, by command index. A
+    block holds one pair in a level, and one per piece in a model made of several (a builder model, a minikit, a hat:
+    25 pairs in builder_pirateaccess)."""
+    named = {c: m for _, mats, cmds in disp["blocks"] for m, c in zip(mats, cmds)}
     material = matrix = lightmap = None
     out = []
     for i, (op, _, arg) in enumerate(disp["commands"]):
@@ -531,7 +584,24 @@ def skeletons(d):
     What follows the layers in the chunk is not read."""
     name = names(d)
     end = struct.unpack_from(">I", d, 0)[0] + 4
-    out, at = [], d.find(b"LOGH\0\0\0\x06", 0, end)
+
+    def find(start):
+        found = [i for i in (d.find(b"LOGH" + struct.pack(">I", v), start, end) for v in HGOL_VERSIONS) if i >= 0]
+        return min(found) if found else -1
+
+    def layer_v5(parts):
+        """Version 5 (13 character files) has no list of parts. A layer holds them: per joint the special of its
+        rigid part (ffffffff for none, or an empty list), the special of a skinned part, a second list per joint
+        (empty or all ffffffff in the game's files) and a second skinned special. Given as the parts and layers of
+        version 6."""
+        label, rigid, skin, rigid2, skin2 = name(r.u32()), r.array(r.u32), r.u32(), r.array(r.u32), r.u32()
+        first = len(parts)
+        parts.extend((0, j, s) for group in (rigid, rigid2) for j, s in enumerate(group) if s != 0xFFFFFFFF)
+        rigid_count = len(parts) - first
+        parts.extend((1, 0, s) for s in (skin, skin2) if s != 0xFFFFFFFF)
+        return label, first, rigid_count, len(parts) - first - rigid_count
+
+    out, at = [], find(0)
     while at >= 0:
         r = Reader(d, at)
         h = {"at": at, "version": r.chunk("HGOL")}
@@ -542,13 +612,17 @@ def skeletons(d):
         h["u_bytes"] = r.bytes_array()
         h["locators"] = r.array(lambda: {"name": name(r.u32()), "matrix": _matrix(r), "joint": r.u8()})
         h["locator_order"] = r.bytes_array()
-        h["parts"] = r.array(lambda: (r.u8(), r.u8(), r.u16()))
-        h["layers"] = r.array(lambda: (name(r.u32()), r.u16(), r.u16(), r.u16()))
+        if h["version"] >= 6:
+            h["parts"] = r.array(lambda: (r.u8(), r.u8(), r.u16()))
+            h["layers"] = r.array(lambda: (name(r.u32()), r.u16(), r.u16(), r.u16()))
+        else:
+            h["parts"] = []
+            h["layers"] = r.array(lambda: layer_v5(h["parts"]))
         h["world"] = []
         for j, m in zip(h["joints"], h["rest"]):
             h["world"].append(m if j["parent"] < 0 else m @ h["world"][j["parent"]])
         out.append(h)
-        at = d.find(b"LOGH\0\0\0\x06", r.p, end)
+        at = find(r.p)
     return out
 
 
@@ -645,11 +719,12 @@ def geometry(d, m):
 
     Indices are relative. The first stream is read from the draw's base vertex. Another stream starts at its own
     byte offset (the u32 beside it): it holds per-vertex colour and lighting, one copy per placement of a shared mesh
-    (see docs/nu20.md)."""
+    (see docs/nu20.md). In a file of MESH version 46 the vertices are split in two streams of the same rows, the
+    positions and the rest: both are read from the base vertex."""
     n = m["vertices"]
     out = {}
     for i, (vb, offset) in enumerate(m["streams"]):
-        start = m["base"] + offset // vb["stride"] if i == 0 else offset // vb["stride"]
+        start = offset // vb["stride"] + (m["base"] if i == 0 or m.get("split") else 0)
         for key, _, _ in vb["elements"]:
             if key not in out:
                 out[key] = stream(d, vb, key, start, n)
