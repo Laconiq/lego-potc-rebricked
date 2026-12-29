@@ -1,0 +1,207 @@
+"""The game's content laid out in extracted/, to browse and work on: files, textures, packs, and a README of it all.
+
+    python -B tools/extract_all.py [files] [textures] [packs] [readme] [--out <folder>]     (no step: all of them)
+
+- files      game/<archive path>             every file of the GAME*.DAT archives, as it is (decompressed)
+- textures   textures/<archive path>.png     the texture files (.tex, which are DDS), and
+             textures/<scene>/<n> <name>.png  the textures held inside each scene (.gsc) and character (.ghg)
+- packs      packs/<pack>/<file>             what a character's .pac holds (clips, sounds, scripts); a clip (.an3)
+                                             is also written inflated (.ani9, docs/an3.md)
+- readme     README.md                       what each folder holds, with counts, and how each was made
+
+The FBX files (fbx/) are made by tools/extract_fbx.py. A file already there with the same size is kept. extracted/
+is the game's content: never committed.
+"""
+import guard; guard.limit(gb=60, space=60, minutes=360)  # noqa: E702 (the archives are several GB once laid out)
+
+import io
+import pathlib
+import struct
+import sys
+import time
+
+import dat
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "extracted"
+
+
+def write(file, data):
+    if file.exists() and file.stat().st_size == len(data):
+        return False
+    file.parent.mkdir(parents=True, exist_ok=True)
+    part = file.with_name(file.name + ".part")
+    part.write_bytes(data)
+    part.replace(file)
+    return True
+
+
+def safe(name):
+    return "".join(c if c.isalnum() or c in "._- " else "_" for c in name)
+
+
+def png(dds):
+    """A DDS as PNG bytes, or None when Pillow does not read that pixel format (the .dds is then kept instead)."""
+    from PIL import Image
+    try:
+        im = Image.open(io.BytesIO(dds))
+        im.load()
+        out = io.BytesIO()
+        im.save(out, "PNG")
+        return out.getvalue()
+    except Exception:  # noqa: BLE001 (any format Pillow refuses)
+        return None
+
+
+def picture(target, dds):
+    """Writes target.png, or target.dds when it cannot be converted. True when converted."""
+    if target.with_suffix(".png").exists() or target.with_suffix(".dds").exists():
+        return target.with_suffix(".png").exists()
+    data = png(dds)
+    write(target.with_suffix(".png" if data else ".dds"), data or dds)
+    return data is not None
+
+
+def files():
+    done = size = 0
+    for n, path in enumerate(sorted(dat.A), 1):
+        data = dat.load(path)
+        done += write(OUT / "game" / path, data)
+        size += len(data)
+        if n % 1000 == 0:
+            print("files", n, "/", len(dat.A), flush=True)
+    print("files:", len(dat.A), "in the archives,", done, "written,", size >> 20, "MB")
+
+
+def textures():
+    import nu20
+    counts = {"files": 0, "inside": 0, "kept as dds": 0, "scenes not read": 0}
+    paths = sorted(dat.A)
+    for path in (p for p in paths if p.endswith(".tex")):
+        counts["files"] += 1
+        counts["kept as dds"] += not picture(OUT / "textures" / path[:-4], dat.load(path))
+    models = [p for p in paths if p.endswith(("_nxg.gsc", "_nxg.ghg"))]
+    for n, path in enumerate(models, 1):
+        try:
+            inside = nu20.textures(dat.load(path))
+        except Exception:  # noqa: BLE001 (an older scene: reported in the count)
+            counts["scenes not read"] += 1
+            continue
+        for k, t in enumerate(inside):
+            name = pathlib.PurePosixPath(t["name"].replace("\\", "/")).stem
+            counts["inside"] += 1
+            counts["kept as dds"] += not picture(OUT / "textures" / path[:-8] / safe(f"{k:03d} {name}"), t["dds"])
+        if n % 100 == 0:
+            print("textures", n, "/", len(models), counts, flush=True)
+    print("textures:", counts)
+
+
+def pack_entries(pac):
+    """[(name, data)] of a character's .pac: a count at 4, then 28-byte entries from 24 (name, data, size)."""
+    out = []
+    if len(pac) < 24:
+        return out
+    for k in range(struct.unpack_from("<I", pac, 4)[0]):
+        name_at, at, size = struct.unpack_from("<3I", pac, 24 + k * 28)
+        out.append((pac[name_at:pac.index(b"\0", name_at)].decode("latin-1"), pac[at:at + size]))
+    return out
+
+
+def packs():
+    import an3
+    counts = {"packs": 0, "files": 0, "clips": 0, "sounds": 0, "not read": 0}
+    for path in (p for p in sorted(dat.A) if p.endswith(".pac")):
+        try:
+            entries = pack_entries(dat.load(path))
+        except (struct.error, ValueError):
+            counts["not read"] += 1
+            continue
+        counts["packs"] += 1
+        for name, data in entries:
+            target = OUT / "packs" / path[:-4] / safe(name)
+            write(target, data)
+            counts["files"] += 1
+            counts["sounds"] += name.lower().endswith(".wav")
+            if name.lower().endswith(".an3"):
+                counts["clips"] += 1
+                try:
+                    write(target.with_suffix(".ani9"), an3.inflate(data))
+                except ValueError:
+                    pass
+    print("packs:", counts)
+
+
+def readme():
+    def count(folder, pattern="*"):
+        found = [f for f in (OUT / folder).rglob(pattern) if f.is_file()] if (OUT / folder).exists() else []
+        return f"{len(found)} files, {sum(f.stat().st_size for f in found) / 2**30:.1f} GB"
+
+    report = OUT / "fbx" / "report.tsv"
+    results = {}
+    if report.exists():
+        for line in report.read_text(encoding="utf-8").splitlines():
+            kind, _, result = line.split("\t")[:3]
+            results.setdefault(kind, {}).setdefault(result, 0)
+            results[kind][result] += 1
+    fbx = "\n".join(f"| `fbx/{k}/` | {', '.join(f'{n} {r}' for r, n in sorted(v.items()))} |" for k, v in sorted(results.items()))
+    text = f"""# extracted/: the game's content, laid out
+
+Made from the GAME*.DAT archives of LEGO Pirates of the Caribbean by the tools of this repository, on
+{time.strftime('%Y-%m-%d')}. Nothing here is committed: it is the game's content. Everything can be made again; a
+tool keeps the files already there.
+
+| Folder | What | Made by |
+|---|---|---|
+| `game/` | every file of the archives under its archive path, decompressed ({count('game')}) | `python -B tools/extract_all.py files` |
+| `textures/` | the texture files (`.tex`) and the textures inside every scene and character, as PNG (`.dds` when the pixel format is not converted) ({count('textures')}) | `python -B tools/extract_all.py textures` |
+| `packs/` | what each character pack (`.pac`) holds: animation clips (`.an3`, and inflated as `.ani9`), sounds (`.wav`), scripts ({count('packs')}) | `python -B tools/extract_all.py packs` |
+| `fbx/` | characters, animations, models and scenes as FBX, textures inside ({count('fbx', '*.fbx')}) | `python -B tools/extract_fbx.py run` |
+| `blender/` | the importer's texture cache (DDS), by scene | `tools/blender_editor.py` |
+| `cache/` | decompressed archive files under hashed names: a shortcut for the tools, not for browsing | `tools/dat.py` |
+| `ui/`, `*.hlsl` | the interface textures and the game's shader sources, from earlier work | see `docs/` |
+
+## fbx/
+
+| Folder | Result |
+|---|---|
+{fbx}
+
+- `fbx/characters/<definition>.fbx`: a character as the game dresses it (model, layers, textures, face, hat), with
+  the clips of its own packs as takes. The faces alone are in `fbx/characters/chars/minifigs/super_characters/faces/`.
+- `fbx/animations/<pack>.fbx`: a pack shared by several characters, on one of them. The bones have the same names on
+  every character of that skeleton (114 joints for every minifig), so the takes play on the others.
+- `fbx/models/`: character files no definition uses. `fbx/scenes/`: the levels, props, hats and hair.
+- `fbx/report.tsv`: every file with its result; a failure carries the reason (most are scenes and characters in an
+  older version of the format, which the reader does not know yet).
+
+Sizes are the game's: a minifig is 0.4 unit tall. Guide and limits: `docs/blender-editor.md`, `docs/an3.md`,
+`docs/nu20.md` in the repository.
+
+## Where things are in game/
+
+| Path | What |
+|---|---|
+| `chars/minifigs/<character>/` | definitions (`.cd`), sheets (`.txt`), animation packs (`.pac`), scripts (`.as`) |
+| `chars/minifigs/super_characters/` | the shared minifig model, and the faces, hats, hair, bodies, legs, colours |
+| `chars/creatures/`, `chars/vehicles/` | animals, boats, carts |
+| `levels/<film>/<level>/` | scenes (`.gsc`), level editor files (`.led`), scripts (`.scp`), gizmos (`.giz`), text |
+| `audio/`, `*.wav`, `*.ogg` | sounds and music |
+| `stuff/` | icons, fonts, interface |
+"""
+    write(OUT / "README.md", text.encode("utf-8"))
+    print("readme:", OUT / "README.md")
+
+
+def main():
+    global OUT
+    args = sys.argv[1:]
+    if "--out" in args:
+        OUT = pathlib.Path(args[args.index("--out") + 1]).resolve()
+        del args[args.index("--out"):args.index("--out") + 2]
+    dat.load(next(p for p in dat.A if p.endswith(".txt")))
+    for step in args or ["files", "textures", "packs", "readme"]:
+        {"files": files, "textures": textures, "packs": packs, "readme": readme}[step]()
+
+
+if __name__ == "__main__":
+    main()

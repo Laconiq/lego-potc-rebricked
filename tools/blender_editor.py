@@ -12,6 +12,7 @@ space into Blender's Z-up one, so an object's own matrix is the one stored in th
 """
 import math
 import json
+import os
 import pathlib
 import sys
 
@@ -63,6 +64,13 @@ def root_object():
     return root
 
 
+def _write_cache(file, data):
+    """A cache file written whole or not at all: several Blender processes may import the same texture at once."""
+    part = file.with_name(f"{file.name}.{os.getpid()}.part")
+    part.write_bytes(data)
+    os.replace(part, file)
+
+
 def images(name, textures):
     """Every texture of a scene as a Blender image, from its DDS bytes (cached in extracted/blender/<scene>/)."""
     folder = CACHE / name
@@ -71,7 +79,7 @@ def images(name, textures):
     for i, t in enumerate(textures):
         file = folder / f"{i:03d}.dds"
         if not file.exists() or file.stat().st_size != len(t["dds"]):
-            file.write_bytes(t["dds"])
+            _write_cache(file, t["dds"])
         img = bpy.data.images.load(str(file), check_existing=True)
         img.name = f"{name}:{i:03d} {pathlib.PureWindowsPath(t['name']).name}"
         out.append(img)
@@ -236,6 +244,8 @@ def import_scene(path, d=None, baked=None):
     for i, mat in enumerate(mats):
         mat["nu20_index"] = i  # a new object with this material is added to a draw of it (export_scene)
     meshes = {}
+    # a model without baked light (a prop, a hat, a builder model) has no shadow copy: its plain bricks look like one
+    lit = any(k == LIGHT_KEY for m in draws for vb, _ in m["streams"] for k, _, _ in vb["elements"])
     for n, (di, mi, ma, lm) in enumerate(nu20.placements(disp)):
         if di not in meshes:
             me = mesh(f"{name}:draw{di}", d, draws[di])
@@ -251,7 +261,8 @@ def import_scene(path, d=None, baked=None):
         # the matrix as Blender keeps it (it stores location, rotation and scale, so not the file's bits): an export
         # writes a matrix only where the object moved from this
         ob["nu20_basis"] = [v for row in ob.matrix_basis for v in row]
-        (casters if is_caster(draws[di], umtl["materials"][ma] if ma is not None else None) else coll).objects.link(ob)
+        caster = lit and is_caster(draws[di], umtl["materials"][ma] if ma is not None else None)
+        (casters if caster else coll).objects.link(ob)
     casters.hide_render = casters.hide_viewport = True
     coll["nu20"] = {"path": path, "draws": len(draws), "placements": len(coll.objects),
                     "materials": len(mats), "textures": len(imgs)}
@@ -452,7 +463,7 @@ def _definition_image(file):
     target.parent.mkdir(parents=True, exist_ok=True)
     data = dat.load(path)
     if not target.exists() or target.stat().st_size != len(data):
-        target.write_bytes(data)
+        _write_cache(target, data)
     return bpy.data.images.load(str(target), check_existing=True)
 
 
@@ -522,13 +533,51 @@ def import_definition(path, lod=0):
     return coll
 
 
+TINTED_PIXELS = 256 * 256  # the largest texture copied in a colour: the masks of bricks are 16 to 256 pixels wide
+
+
+def _linear(colour):
+    """A display (sRGB) colour as the linear value Blender's shaders work in."""
+    c = np.asarray(colour, float)
+    return tuple(np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4).tolist())
+
+
+def _hex(colour):
+    return "".join(f"{round(float(c) * 255):02x}" for c in colour)
+
+
+def _tinted(image, colour):
+    """A copy of a texture multiplied by a colour, as a PNG of the cache: what a brick's mask looks like on a brick
+    of that colour. One file per texture and colour, shared by every scene."""
+    if not image.size[0] or (np.asarray(colour) >= 0.9).all():
+        return image
+    source = pathlib.Path(bpy.path.abspath(image.filepath))
+    file = CACHE / "tinted" / f"{source.parent.name} {source.stem} x {_hex(colour)}.png"
+    if not file.exists():
+        w, h = image.size
+        px = np.empty(w * h * 4, np.float32)
+        image.pixels.foreach_get(px)
+        px = px.reshape(-1, 4)
+        px[:, :3] *= np.asarray(colour, np.float32)
+        new = bpy.data.images.new(file.stem, w, h, alpha=True)
+        new.pixels.foreach_set(px.ravel())
+        part = file.with_name(f"{file.stem}.{os.getpid()}.png")
+        part.parent.mkdir(parents=True, exist_ok=True)
+        new.filepath_raw, new.file_format = str(part), "PNG"
+        new.save()
+        bpy.data.images.remove(new)
+        os.replace(part, file)
+    return bpy.data.images.load(str(file), check_existing=True)
+
+
 def export_fbx(out, scale=1.0):
-    """The characters of the open scene as one FBX for other tools: what is shown, one skeleton per character, every
-    action, the textures inside the file. It changes the scene to fit the format, so save the .blend before:
+    """The open scene as one FBX for other tools: what is shown, one skeleton per character, every action, the
+    textures inside the file. It changes the scene to fit the format, so save the .blend before:
     - an attachment (a face, a character of its own; a hat, a scene under an empty) becomes a mesh of the main
       armature bound to the bone it hangs from: Blender's own FBX importer fails on an armature hung on a bone;
-    - a material's texture is wired straight into Base Color, the only place the exporter looks for one (the vertex
-      colour and material colour it was multiplied by are not in the file)."""
+    - a material's texture is wired straight into Base Color, the only place the exporter looks for one;
+    - the vertex colour and material colour a surface is multiplied by become materials: one per colour of the mesh,
+      plain or with a tinted copy of its texture (the vertex colours themselves stay in the mesh, as colour layers)."""
     for arm in [o for o in bpy.data.objects if o.type == "ARMATURE" and o.parent_type != "BONE"]:
         arm.data.pose_position = "REST"
         bpy.context.view_layer.update()
@@ -558,31 +607,65 @@ def export_fbx(out, scale=1.0):
         arm.data.pose_position = "POSE"
         if arm.animation_data:
             arm.animation_data.action = None  # every action is exported, none as "the" animation
-    # a mesh without a texture is coloured by its vertices (a hat and its feather): one plain material per colour
+    # The colour of a brick is in its vertices (x the material's colour), not in a texture: the texture of a LEGO
+    # piece is a mask of studs or of its underside. The format has no vertex colour in a material, so a mesh of a few
+    # colours gets one material per colour: plain, or with a copy of its texture tinted by it.
+    done, made = set(), {}  # meshes seen, and the material of each colour: one for the whole file
     for o in [o for o in bpy.data.objects if o.type == "MESH" and o.visible_get() and o.data.materials]:
         me, mat = o.data, o.data.materials[0]
         attr = me.color_attributes.get(f"key{COLOUR_KEY}")
-        if mat is None or attr is None or any(n.type == "TEX_IMAGE" and n.image for n in mat.node_tree.nodes):
+        if mat is None or attr is None or me.name in done or not len(me.polygons):
             continue
+        done.add(me.name)
+        node = next((n for n in mat.node_tree.nodes if n.type == "TEX_IMAGE" and n.image
+                     and n.image.colorspace_settings.name != "Non-Color"), None)
         points = np.empty(len(me.vertices) * 4, np.float32)
         attr.data.foreach_get("color", points)
         corners = np.empty(len(me.loops), np.int32)
         me.loops.foreach_get("vertex_index", corners)
         starts = np.array([p.loop_start for p in me.polygons])
-        faces = np.add.reduceat(points.reshape(-1, 4)[corners, :3], starts) / np.array(
+        faces = np.add.reduceat(points.reshape(-1, 4)[corners], starts) / np.array(
             [p.loop_total for p in me.polygons])[:, None]
-        base = np.array(mat.get("nu20", {}).get("colour", (1, 1, 1, 1)))[:3]
-        steps, which = np.unique(np.round(faces * 16).astype(int), axis=0, return_inverse=True)
+        look = mat.get("nu20", {})
+        base = np.array(look.get("colour", (1, 1, 1, 1)))
+        # scenery carries its baked light in a second vertex colour and its own colour at full value; a character,
+        # a hat or a prop has none (the importer fills it with ones) and its colour is 0x80 for "no change". Assumed.
+        light = me.color_attributes.get(f"key{LIGHT_KEY}")
+        lit = False
+        if light is not None:
+            values = np.empty(len(me.vertices) * 4, np.float32)
+            light.data.foreach_get("color", values)
+            lit = bool((values < 0.99).any())
+        if node is not None and node.image.size[0] * node.image.size[1] > TINTED_PIXELS:
+            continue  # a real texture (ground, wood, a face), shaded by its vertices: kept as it is
+        tint = np.clip(faces * base * (1.0 if lit else CHARACTER_COLOUR_SCALE), 0, 1)
+        if node is not None or look.get("blend", "opaque") == "opaque":
+            tint[:, 3] = 1  # see-through only where the material blends (the shadows laid on the ground of hub_a)
+        steps, which = np.unique(np.round(tint * 32).astype(int), axis=0, return_inverse=True)
         if len(steps) > 24:  # a gradient, not a few colours: its average
-            steps, which = np.round(faces.mean(0, keepdims=True) * 16).astype(int), np.zeros(len(faces), int)
+            steps, which = np.round(tint.mean(0, keepdims=True) * 32).astype(int), np.zeros(len(faces), int)
+        if node is not None and (steps[:, :3] >= 29).all():
+            continue  # a texture that nothing tints
         me.materials.clear()
-        for k, step in enumerate(steps):
-            plain = bpy.data.materials.new(f"{o.name} colour{k}")
-            plain.use_nodes = True
-            colour = np.clip(step / 16 * base * CHARACTER_COLOUR_SCALE, 0, 1)
-            plain.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*colour, 1)
-            plain.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.8
-            me.materials.append(plain)
+        for step in steps:
+            colour = step / 32  # as the game multiplies them: display values, not linear light
+            key = (None if node is None else mat.name,
+                   _hex(colour[:3]) + (f" alpha {step[3]}" if step[3] < 32 else ""))
+            if key not in made and node is None:
+                made[key] = new = bpy.data.materials.new(f"colour {key[1]}")
+                new.use_nodes = True
+                bsdf = new.node_tree.nodes["Principled BSDF"]
+                bsdf.inputs["Base Color"].default_value = (*_linear(colour[:3]), 1)
+                bsdf.inputs["Roughness"].default_value = 0.8
+                bsdf.inputs["Alpha"].default_value = colour[3]
+                if colour[3] < 1 and hasattr(new, "surface_render_method"):
+                    new.surface_render_method = "BLENDED"
+            elif key not in made:
+                made[key] = new = mat.copy()
+                new.name = f"{mat.name} x {key[1]}"
+                copy = next(n for n in new.node_tree.nodes if n.type == "TEX_IMAGE" and n.image == node.image)
+                copy.image = _tinted(node.image, colour[:3])
+            me.materials.append(made[key])
         me.polygons.foreach_set("material_index", which.ravel().astype(np.int32))
     for mat in bpy.data.materials:
         nt = mat.node_tree
@@ -591,6 +674,10 @@ def export_fbx(out, scale=1.0):
         bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
         tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image
                     and n.image.colorspace_settings.name != "Non-Color"), None)
+        if tex and bsdf is None and any(n.type == "OUTPUT_MATERIAL" for n in nt.nodes):
+            # scenery, drawn as its own light (BAKED): the format only knows a lit surface with a texture
+            bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+            bsdf.inputs["Roughness"].default_value = 0.8
         if bsdf and tex:
             nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
             # ... and only on a Principled BSDF that is the surface itself (a cut-out goes through a mix shader)
@@ -1322,7 +1409,9 @@ def main(argv):
     imp.add_argument("--view", action="append", default=[])
     imp.add_argument("--size", default="1600x900")
     imp.add_argument("--lod", type=int, default=0, help="a character's level of detail, 0 the most detailed")
-    imp.add_argument("--anims", help="archive path of the character's .pac: its clips become actions on the armature")
+    imp.add_argument("--anims", action="append", default=[],
+                     help="archive path of a .pac of the character, as many times as needed: its clips become actions "
+                          "on the armature")
     imp.add_argument("--clip", help="with --anims: only the clips whose name matches this regular expression")
     imp.add_argument("--fbx", help="out.fbx: the characters imported, with their actions and textures, for other tools")
     imp.add_argument("--fbx-scale", type=float, default=1.0, help="with --fbx: the size (a minifig is 0.4 unit tall)")
@@ -1399,8 +1488,9 @@ def main(argv):
             import nu20
             skel = nu20.skeletons(dat.load(coll["nu20"]["path"]))[coll["nu20"]["lod"]]
             arm = next(o for o in coll.objects if o.type == "ARMATURE")
-            actions = import_animations(arm, skel, a.anims, a.clip)
-            print("animations", a.anims, len(actions), [x.name for x in actions][:12])
+            for pac in a.anims:
+                actions = import_animations(arm, skel, pac, a.clip)
+                print("animations", pac, len(actions), [x.name for x in actions][:12])
         # the mod cuts the zone scenes and the tech scenes of B and C, never A's tech (docs/seamless-harbor.md)
         if a.harbor and zone_of(path) and not (zone_of(path) == "a" and "tech" in path.lower()):
             harbor_cut(coll, zone_of(path))
@@ -1420,6 +1510,12 @@ def main(argv):
             view = tuple(tuple(map(float, v.split(","))) for v in parts[:2]) + tuple(float(v) for v in parts[2:])
         render(pathlib.Path(out).resolve(), view, w, h)
     if a.fbx:  # last: it changes the scene
+        for coll in bpy.data.collections:  # a prop whose every mesh was taken for a shadow caster: it is the model
+            hidden = [c for c in coll.children if c.name.endswith(" shadow casters") and c.hide_viewport]
+            if hidden and not any(o.type == "MESH" for o in coll.objects):
+                for c in hidden:
+                    c.hide_viewport = c.hide_render = False
+        bpy.context.view_layer.update()  # what is shown decides what is exported
         out = export_fbx(a.fbx, a.fbx_scale)
         print("fbx", out, out.stat().st_size, "bytes", len(bpy.data.actions), "actions")
 
