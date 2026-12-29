@@ -361,6 +361,15 @@ def import_character(path, lod=0, d=None, definition=None):
                 ob.parent = arm
                 ob.matrix_parent_inverse = Matrix.Identity(4)
                 ob["nu20"] = {"draw": di, "material": ma, "special": special, "flags": flags, "joint": joint}
+                # the expressions of a face: one shape key per blend shape, by its number in the file
+                shapes = nu20.morph_targets(draw)
+                if shapes:
+                    rest = np.empty(len(me.vertices) * 3, np.float32)
+                    me.vertices.foreach_get("co", rest)
+                    ob.shape_key_add(name="Basis")
+                    for number in sorted(shapes):
+                        key = ob.shape_key_add(name=f"shape {number:02d}")
+                        key.data.foreach_set("co", (rest.reshape(-1, 3) + shapes[number]).ravel())
                 g = nu20.geometry(d, draw)
                 if 9 in g and 10 in g:
                     palette = nu20.deref(draw["bytes"])
@@ -373,7 +382,7 @@ def import_character(path, lod=0, d=None, definition=None):
                                 vg.add(rows[weight[rows, column] == w].tolist(), float(w), "ADD")
                 else:
                     # rigid: vertices in the joint's space, moved to the rest pose and bound to that joint
-                    me.transform(_blender_matrix(skel["world"][joint]))
+                    me.transform(_blender_matrix(skel["world"][joint]), shape_keys=True)
                     ob["nu20_joint_space"] = True
                     ob.vertex_groups.new(name=joints[joint]).add(range(len(me.vertices)), 1.0, "REPLACE")
                 ob.modifiers.new("skeleton", "ARMATURE").object = arm
@@ -385,6 +394,11 @@ def import_character(path, lod=0, d=None, definition=None):
             hidden = rigid and not skinned and any(w in layer.lower() for w in ("breakup", "blowup", "blowups"))
         if hidden:
             sub.hide_render = sub.hide_viewport = True
+    subs = [c for c in coll.children if c.objects]
+    if subs and all(c.hide_viewport for c in subs):
+        # a face's own definition turns its one layer off (the character wearing it turns it on): shown when alone
+        for c in subs:
+            c.hide_render = c.hide_viewport = False
     coll["nu20"] = {"path": path, "lod": min(lod, len(skels) - 1), "lods": len(skels), "joints": len(joints),
                     "objects": count,
                     "layers": len(skel["layers"]), "materials": len(mats), "textures": len(imgs)}
@@ -590,7 +604,7 @@ def export_fbx(out, scale=1.0):
                 continue
             world = o.matrix_world.copy()
             o.data = o.data.copy()
-            o.data.transform(arm.matrix_world.inverted() @ world)
+            o.data.transform(arm.matrix_world.inverted() @ world, shape_keys=True)
             o.parent, o.parent_type = arm, "OBJECT"
             o.matrix_parent_inverse = Matrix.Identity(4)
             o.matrix_basis = Matrix.Identity(4)

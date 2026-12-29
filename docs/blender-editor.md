@@ -100,15 +100,43 @@ inside the file. The scale is the game's (a minifig is 0.4 unit tall). The forma
 the export changes three things (after the .blend is saved, which keeps the full version):
 
 - an attachment becomes a mesh of the main skeleton bound to the bone it hangs from (the face to `Head`, a hat to
-  `Hat`): Blender's own FBX importer fails on a skeleton hung on a bone. A face's own animation is not exported;
-- a mesh without a texture, coloured by its vertices (a hat, the eyes and brows of a face), gets one plain material
-  per colour;
-- a texture is wired straight into the material's colour, a cut-out (stubble) into its alpha.
+  `Hat`): Blender's own FBX importer fails on a skeleton hung on a bone;
+- a texture is wired straight into the material's colour, a cut-out (stubble) into its alpha. Scenery, which Blender
+  shows as its own light, gets a lit material for that;
+- the colour of a brick is in its vertices (times the material's colour), not in a texture: the texture of a LEGO
+  piece is a mask of studs or of its underside. A mesh of a few colours gets one material per colour, shared by the
+  whole file: `colour <rrggbb>`, or `<material> x <rrggbb>` with a copy of its mask texture in that colour (textures
+  up to 256 x 256; a larger one is a real texture and is kept as it is). Colours are multiplied as the game does,
+  as display values. The vertex colours themselves stay in the mesh, as colour layers;
+- a plain overlay that fades by its vertices (a shadow laid on the ground) keeps its opacity. A textured one cannot:
+  the caustics and the foam of the harbor come out opaque.
 
-Checked by reading the FBX back in an empty Blender scene: Jack Sparrow (5 actions), Barbossa with his hat (3) and
-the horse (3) come back with their skeleton, actions and textures, and render like the .blend. Not tried in another
-program. A skeleton read back from FBX shows very long bones: the format does not keep their length.
+The expressions of a face are shape keys (`shape 00` to `shape 19`: closed eyes, looks, brows, mouths), kept in the
+FBX as blend shapes. They are the blend shapes of the model (`nu20.morph_targets`); what gives them their weight in
+the game is not known, so no clip animates them.
 
+Checked by reading the FBX back in an empty Blender scene and rendering it: characters with their skeleton, actions,
+textures and the 20 shape keys of the face; props, hats, a minikit and a builder model of the older versions; the
+harbor (1,531 meshes, 46 MB). Not tried in another program. A skeleton read back from FBX shows very long bones: the
+format does not keep their length.
+
+### The whole game (`extract_fbx.py`, `extract_all.py`)
+
+```sh
+python -B tools/extract_fbx.py plan                       # what would be written
+python -B tools/extract_fbx.py run [--only <regex>] [--kind characters,animations,models,scenes] [--jobs 6]
+python -B tools/extract_all.py [files] [textures] [packs] [readme]
+```
+
+`extract_fbx.py` runs one Blender per file, several at once, and writes under `extracted/fbx/`: `characters/` (one
+per definition, dressed, with the clips of its own packs), `animations/` (one per pack shared by several characters,
+on one of them: the bones have the same names on every character of that skeleton, so the takes play on the
+others), `models/` (character files no definition uses) and `scenes/` (levels, props, hats, hair). A file already
+there is kept; `report.tsv` lists each file with its result and the reason of a failure.
+
+`extract_all.py` lays out the rest in `extracted/`: `game/` (every archive file under its path), `textures/` (the
+`.tex` files and the textures inside every scene and character, as PNG), `packs/` (the clips, sounds and scripts of
+each `.pac`; a clip also inflated) and a `README.md` of what each folder holds. Nothing of `extracted/` is committed.
 ### Animations (`--anims`)
 
 ```sh

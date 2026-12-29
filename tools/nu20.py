@@ -250,6 +250,29 @@ def draw(r, version):
     return m
 
 
+def morph_targets(draw):
+    """The blend shapes of a draw (the expressions of a face): {number: (vertices, 3) offsets of the positions}.
+
+    A draw's `morph` is a chain of targets, each with a number (0 to 19 in a face) and a block of 16-byte records:
+    a count of vertices, then the x, y, z they all move by. The runs follow the draw's vertices in order; a record
+    of count 0 ends a range of them. A target without a block (the teeth of a face) moves nothing and is left out.
+    Read off the data of the 68 faces, where every block covers its draw's vertices exactly; what gives a target its
+    weight in the game is not known."""
+    out, m = {}, draw.get("morph")
+    while isinstance(m, dict):
+        block = m.get("bytes") or b""
+        if block:
+            records = np.frombuffer(block, ">u4").reshape(-1, 4)
+            counts = records[:, 0].astype(np.int64)
+            moves = records[:, 1:].copy().view(">f4").astype("f8")
+            rows = np.repeat(moves, counts, axis=0)
+            if len(rows) != draw["vertices"]:
+                raise ValueError(f"blend shape {m['a']}: {len(rows)} rows for {draw['vertices']} vertices")
+            out[m["a"]] = rows
+        m = deref(m["next"]) if m.get("next") is not None else None
+    return out
+
+
 def find_chunk(d, tag, version):
     """The offset of a chunk, by its tag and its version (or one of several versions)."""
     versions = (version,) if isinstance(version, int) else version
