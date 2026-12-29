@@ -22,7 +22,6 @@ class Definition:
         try:
             self._read(b)
         except (struct.error, KeyError, IndexError) as e:
-            # 8 of the game's 428 files describe their classes another way (super_minifig.cd, the builder's three...)
             raise ValueError("a character definition in an older layout, not read") from e
 
     def _read(self, b):
@@ -40,12 +39,21 @@ class Definition:
             fields = []
             for xo, xs, xn, xb in led.inside(b, q, ko + ks):
                 if xn == "Types":
-                    p = xb + 4
-                    for _ in range(struct.unpack_from("<I", b, xb)[0]):
-                        t = struct.unpack_from("<I", b, p)[0]
-                        fname, p = led.text(b, p + 4)
-                        fields.append((self.types[t][0], fname, struct.unpack_from("<i", b, p + 12)[0] >= 0))
-                        p += 16
+                    # a field ends in four numbers, or in three in 8 of the game's 428 files (an older layout,
+                    # none of whose fields is a list): the one that fills the chunk exactly
+                    for tail in (16, 12):
+                        fields, p = [], xb + 4
+                        try:
+                            for _ in range(struct.unpack_from("<I", b, xb)[0]):
+                                t = struct.unpack_from("<I", b, p)[0]
+                                fname, p = led.text(b, p + 4)
+                                many = tail == 16 and struct.unpack_from("<i", b, p + 12)[0] >= 0
+                                fields.append((self.types[t][0], fname, many))
+                                p += tail
+                        except (struct.error, IndexError, UnicodeDecodeError):
+                            continue
+                        if p == xo + xs:
+                            break
             self.classes.append((cname, fields))
         self.lists = {}
         end = o + size
