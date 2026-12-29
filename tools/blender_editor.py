@@ -367,9 +367,9 @@ def import_character(path, lod=0, d=None, definition=None):
                     rest = np.empty(len(me.vertices) * 3, np.float32)
                     me.vertices.foreach_get("co", rest)
                     ob.shape_key_add(name="Basis")
-                    for number in sorted(shapes):
-                        key = ob.shape_key_add(name=f"shape {number:02d}")
-                        key.data.foreach_set("co", (rest.reshape(-1, 3) + shapes[number]).ravel())
+                    for target in sorted(shapes):
+                        key = ob.shape_key_add(name=f"shape {target:02d}")
+                        key.data.foreach_set("co", (rest.reshape(-1, 3) + shapes[target]).ravel())
                 g = nu20.geometry(d, draw)
                 if 9 in g and 10 in g:
                     palette = nu20.deref(draw["bytes"])
