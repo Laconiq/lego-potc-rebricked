@@ -59,7 +59,24 @@ The whole harbor (about 10 s, a 14 MB `.blend`): the six scenes `levels/hub/hub_
 
 `super_minifig` holds every variant of a minifigure at once (peg leg, skeleton limbs, eight hairs) with a placeholder
 texture: hide what you do not want. Checked in Blender only (rest pose, bones inside the model, a pose per bone), not
-against the game. Not yet: animations, writing a character back, the 13 older files with a version 5 skeleton.
+against the game. Not yet: writing a character back, the 13 older files with a version 5 skeleton.
+
+### Animations (`--anims`)
+
+```sh
+blender -b --python tools/blender_editor.py -- import chars/creatures/lego_horse/lego_horse_nxg.ghg \
+    --anims chars/creatures/lego_horse/lego_horse.pac --blend horse.blend
+blender -b --python tools/blender_editor.py -- import chars/minifigs/super_characters/super_minifig/super_minifig_nxg.ghg \
+    --anims chars/minifigs/jacksparrow/jacksparrow_captain_default.pac --clip "^(Run|WALK)_DEF" --blend jack.blend
+```
+
+`--anims` takes the archive path of a `.pac` and turns its clips into actions on the armature, named after the clip
+(`run_DEF`, `Swordcombo1_DEF`); `--clip` keeps those matching a regular expression (a minifig pack has dozens, each
+takes a few seconds). One key per frame of the game, 30 a second, on the location, rotation and scale of every bone
+the clip drives; each action has a fake user, so it stays in the file. Pick one in the Action editor to play it. A
+minifig's clips are spread over its own pack and the shared ones (`chars/minifigs/sharedanims/`), all for the 114
+joints of `super_minifig`. Format in [an3.md](an3.md). Checked by eye (a gallop, a run, a sword swing), not against
+the game; writing an edited action back is not done.
 
 ## Checked against the game
 

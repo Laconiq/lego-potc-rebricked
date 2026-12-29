@@ -40,6 +40,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Search the game's text files | `python -B tools/dat.py grep <word>` | |
 | Read the models of a scene (`.gsc`) | `python -B tools/nu20.py stats <archive path>`, `nu20.meshes()` | [nu20.md](nu20.md) |
 | Open a scene or the whole harbor in Blender, render it headless | `tools/blender_editor.py` (add-on and command line) | [blender-editor.md](blender-editor.md) |
+| Open a character in Blender with its skeleton and its animations | `tools/blender_editor.py import <.ghg> --anims <.pac>`, `python -B tools/an3.py list <.pac>` | [blender-editor.md](blender-editor.md#characters-ghg), [an3.md](an3.md) |
 | Add a model made in Blender to a scene of the game, and its collision to a ground, in a PATCH.DAT | `tools/blender_editor.py export`, `tools/props.py`, `tools/terr.py` | [blender-editor.md](blender-editor.md#export-a-new-model-in-a-scene-of-the-game) |
 | Make a new level in Blender (a room, its ground, camera and door), reached from the harbor | `tools/blender_editor.py level`, `tools/level.py`, `tools/props.py` | [blender-editor.md](blender-editor.md#a-level-of-its-own) |
 | Replace or add a file of the game's archives | `python -B tools/patchdat.py remaster/PATCH.DAT <archive path>=<file>...`: the game reads it before `GAME*.DAT` | `[dev] files=1` lists every file the game opens in `remaster.log` |

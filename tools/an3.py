@@ -1,0 +1,222 @@
+"""Reader of the game's animation clips (.an3, `ANI9`), following the game's own evaluator. Format notes: docs/an3.md.
+
+A character's clips are packed in its .pac (tools/characters.py, fpk_read). Each clip is deflated ("Deflate_v1.0");
+inflated, it is the big-endian memory image of the game's animation structure, with pointers stored relative to
+their own position. The game evaluates it joint by joint (0x4dc3c0): three groups of three channels per joint,
+translation, rotation (Euler angles) and scale.
+
+    python tools/an3.py list <archive path of a .pac>
+    python tools/an3.py dump <archive path of a .pac> <clip> [frame]
+"""
+import math
+import struct
+import sys
+
+import numpy as np
+
+GROUPS = ("translation", "rotation", "scale")
+MASKS = (0x02, 0x01, 0x08)  # 0xa89e30: the bit of a joint's flags that says a group is animated
+STREAM_BYTES = (3, 4, 4, 3, 4, 3, 4, 8, 4, 8, 4, 16)  # 0xa89e34: bytes a channel of that code takes in a block
+PAIRS = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0)  # 0xa89e44: (scale, offset) pairs a channel of that code takes
+ZERO, ONE = 14, 15
+
+
+class Clip:
+    def __init__(self, data):
+        """data: the inflated clip (inflate() gives it)."""
+        d = self.d = data
+        if d[4:7] != b"ANI":
+            raise ValueError(f"not an animation: {d[4:8]!r}")
+        self.version = d[7] - 0x30
+        (self.joints, self.keys, self.block, self.frames, self.channels,
+         self.start) = struct.unpack_from(">5Hh", d, 8)
+        self.flags = d[0x17]
+        self.minimum, self.step = struct.unpack_from(">2f", d, 0x20)
+        self.name = d[0x54:d.index(b"\0", 0x54)].decode("latin-1")
+        ptr = lambda at: at + struct.unpack_from(">I", d, at)[0] if struct.unpack_from(">I", d, at)[0] else None
+        self.pairs_at, self.table_at, self.codes_at, self.stream_at, self.joint_flags_at = (
+            ptr(a) for a in (0x28, 0x2c, 0x30, 0x34, 0x38))
+        self.has_scale = not self.flags & 0x40
+        self.code_mask = 0x7FFF if self.flags & 0x20 else 0xFFFF
+        if self.flags & 0x80:
+            self.rate, self.origin = struct.unpack_from(">2f", d, 0x4c)
+        self.joint_flags = d[self.joint_flags_at:self.joint_flags_at + self.joints]
+        per_joint = 9 if self.has_scale else 6
+        self.codes = np.frombuffer(d, ">u2", self.joints * per_joint, self.codes_at).reshape(self.joints, -1, 3)
+
+    def position(self, frame):
+        """0x4daa10: a time in frames to a position in keys (the stream holds one block per four keys)."""
+        if self.keys == 1:
+            return 0.0
+        if self.flags & 0x80:
+            p = (frame - self.origin) * self.rate
+        else:
+            p = (frame - self.start) * (self.keys - 1)
+            if self.frames > 1:
+                p /= self.frames - 1
+        return min(max(p, 0.0), float(self.keys - 1))
+
+    def _pair(self, k):
+        return struct.unpack_from(">2f", self.d, self.pairs_at + 8 * k)
+
+    def _curve6(self, at, pair, i, t):
+        """0x4da7a0: a byte key per block and four 6-bit positions between this key and the next block's."""
+        d, size = self.d, self.block
+        cur, nxt = struct.unpack_from(">I", d, at)[0], struct.unpack_from(">I", d, at + size)[0]
+        a, b = cur & 0xFF, nxt & 0xFF
+        s = lambda w, n: ((w >> 8) >> (6 * n) & 0x3F) / 63
+        p = a + (b - a) * s(cur, i)
+        if i < 3:
+            q = a + (b - a) * s(cur, i + 1)
+        else:
+            c = struct.unpack_from(">I", d, at + 2 * size)[0] & 0xFF
+            q = b + (c - b) * s(nxt, 0)
+        scale, offset = self._pair(pair)
+        if i < 3:  # the game interpolates the position, then the value: the same thing
+            return (a + (b - a) * (s(cur, i) + (s(cur, i + 1) - s(cur, i)) * t)) * scale + offset
+        return (p + (q - p) * t) * scale + offset
+
+    def _curve7(self, at, pair, i, t):
+        """0x4da570: a 16-bit key per block and four 12-bit positions (the fourth in the top bits of the others)."""
+        d, size = self.d, self.block
+        w = struct.unpack_from(">4H", d, at)
+        n = struct.unpack_from(">2H", d, at + size)
+        a, b = w[0], n[0]
+        s = [w[1] & 0xFFF, w[2] & 0xFFF, w[3] & 0xFFF, (w[1] >> 12) | (w[2] >> 12) << 4 | (w[3] >> 12) << 8]
+        scale, offset = self._pair(pair)
+        if i < 3:
+            return (a + (b - a) * (s[i] + (s[i + 1] - s[i]) * t) / 4095) * scale + offset
+        c = struct.unpack_from(">H", d, at + 2 * size)[0]
+        p = a + (b - a) * s[3] / 4095
+        q = b + (c - b) * (n[1] & 0xFFF) / 4095
+        return (p + (q - p) * t) * scale + offset
+
+    def _floats(self, at, i, t):
+        """Code 11: a float per key."""
+        a = struct.unpack_from(">f", self.d, at + 4 * i)[0]
+        b = struct.unpack_from(">f", self.d, at + 4 * i + 4 if i < 3 else at + self.block)[0]
+        return a + (b - a) * t
+
+    def _constant(self, code):
+        if self.flags & 0x20:
+            return code * self.step + self.minimum
+        if self.flags & 0x10:
+            return struct.unpack_from(">f", self.d, ((self.table_at + 3) & ~3) - 0x40 + 4 * code)[0]
+        return struct.unpack_from(">H", self.d, self.table_at - 0x20 + 2 * code)[0] * self.step + self.minimum
+
+    def pose(self, frame):
+        """0x4dc3c0: (joints, 3, 3) floats, the translation, Euler angles and scale of each joint at a frame."""
+        p = self.position(frame)
+        key = int(math.floor(p))
+        t, i, block = p - key, key & 3, key >> 2
+        at = (self.stream_at or 0) + block * self.block  # no stream when every channel is constant
+        pair = 0
+        out = np.zeros((self.joints, 3, 3), np.float32)
+        out[:, 2] = 1.0
+        for j in range(self.joints):
+            for g in range(3 if self.has_scale else 2):
+                animated = self.joint_flags[j] & MASKS[g]
+                for c in range(3):
+                    code = int(self.codes[j, g, c]) & self.code_mask
+                    if not animated:
+                        continue
+                    if code == 6:
+                        v = self._curve6(at, pair, i, t)
+                    elif code == 7:
+                        v = self._curve7(at, pair, i, t)
+                    elif code == 11:
+                        v = self._floats(at, i, t)
+                    elif code == ZERO:
+                        v = 0.0
+                    elif code == ONE:
+                        v = 1.0
+                    elif code < 14:
+                        raise NotImplementedError(f"channel code {code}")
+                    else:
+                        v = self._constant(code)
+                    if code < 12:
+                        at += STREAM_BYTES[code]
+                        pair += PAIRS[code]
+                    out[j, g, c] = v
+        return out
+
+    def animated(self):
+        """(joints, 3) booleans: which groups of each joint the clip drives (the others keep the rest pose)."""
+        groups = 3 if self.has_scale else 2
+        return np.array([[g < groups and bool(f & MASKS[g]) for g in range(3)] for f in self.joint_flags])
+
+    def stats(self):
+        import collections
+        used = collections.Counter()
+        for j in range(self.joints):
+            for g in range(self.codes.shape[1]):
+                if self.joint_flags[j] & MASKS[g]:
+                    for c in self.codes[j, g]:
+                        code = int(c) & self.code_mask
+                        used[code if code < 16 else "constant"] += 1
+        return used
+
+
+def _axis(axis, angle):
+    c, s = math.cos(angle), math.sin(angle)
+    m = np.eye(3)
+    i, k = ((1, 2), (2, 0), (0, 1))[axis]
+    m[i, i] = m[k, k] = c
+    m[i, k], m[k, i] = -s, s
+    return m
+
+
+MIRROR = np.diag([1.0, 1.0, -1.0])
+
+
+def local_matrices(pose, animated, rest):
+    """The pose of Clip.pose as one 4x4 matrix per joint, relative to its parent, in the skeleton's own convention
+    (row vectors, nu20.skeletons' `rest`). The clip is in the exporter's right-handed space: z is negated and the
+    Euler angles, applied x then y then z, are mirrored with it. Found by comparing the idle clip of the horse with
+    its rest pose (translations equal to 1 mm, rotations close). A group the clip does not drive keeps the rest pose."""
+    out = []
+    for j, m in enumerate(rest):
+        t, e, s = pose[j]
+        local = np.array(m, dtype=np.float64)
+        if animated[j, 1] or animated[j, 2]:
+            r = (MIRROR @ _axis(2, e[2]) @ _axis(1, e[1]) @ _axis(0, e[0]) @ MIRROR).T if animated[j, 1] else \
+                local[:3, :3] / np.linalg.norm(local[:3, :3], axis=1)[:, None]
+            local[:3, :3] = r * (np.asarray(s, dtype=np.float64)[:, None] if animated[j, 2] else 1.0)
+        if animated[j, 0]:
+            local[3, :3] = (t[0], t[1], -t[2])
+        out.append(local)
+    return out
+
+
+def inflate(data):
+    """A packed clip to its bytes: a 0x24-byte head ("Deflate_v1.0", the inflated size at 0x20), then the stream."""
+    import deflate_v1
+    if data[4:7] == b"ANI":  # some .pac hold their clips as they are
+        return data
+    return deflate_v1.inflate(data)
+
+
+def clips(pac):
+    """{name: packed clip} of a character's .pac, in file order."""
+    n = struct.unpack_from("<I", pac, 4)[0]
+    out = {}
+    for k in range(n):
+        name_at, at, size = struct.unpack_from("<3I", pac, 24 + k * 28)
+        name = pac[name_at:pac.index(b"\0", name_at)].decode("latin-1")
+        if name.lower().endswith(".an3"):  # a pack also holds .cbs, .cd, .as and .wav files
+            out[name] = pac[at:at + size]
+    return out
+
+
+if __name__ == "__main__":
+    import dat
+    np.set_printoptions(precision=4, suppress=True, linewidth=150)
+    packed = clips(dat.load(sys.argv[2]))
+    if sys.argv[1] == "list":
+        for name, data in packed.items():
+            c = Clip(inflate(data))
+            print(f"{name:<40} {c.joints:3d} joints {c.keys:4d} keys {c.frames:4d} frames flags {c.flags:#04x} "
+                  f"{dict(c.stats())}")
+    elif sys.argv[1] == "dump":
+        c = Clip(inflate(packed[sys.argv[3]]))
+        print(c.pose(float(sys.argv[4]) if len(sys.argv) > 4 else 0.0))

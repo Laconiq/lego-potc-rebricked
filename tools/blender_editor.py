@@ -340,9 +340,70 @@ def import_character(path, lod=0, d=None):
         # breakup and blow-up layers hold the loose pieces of a character that falls apart: hidden by default
         if rigid and not skinned and any(w in layer.lower() for w in ("breakup", "blowup", "blowups")):
             sub.hide_render = sub.hide_viewport = True
-    coll["nu20"] = {"path": path, "lod": lod, "lods": len(skels), "joints": len(joints), "objects": count,
+    coll["nu20"] = {"path": path, "lod": min(lod, len(skels) - 1), "lods": len(skels), "joints": len(joints),
+                    "objects": count,
                     "layers": len(skel["layers"]), "materials": len(mats), "textures": len(imgs)}
     return coll
+
+
+def _fcurve(action, arm, path, index, group):
+    if hasattr(action, "fcurve_ensure_for_datablock"):  # Blender 4.4 and later: actions with slots
+        return action.fcurve_ensure_for_datablock(arm, path, index=index, group_name=group)
+    return action.fcurves.new(path, index=index, action_group=group)
+
+
+def import_animations(arm, skel, pac, only=None):
+    """The clips of a character's .pac as Blender actions on its armature, one key per frame of the game (30 a
+    second), each named after its clip. Every bone gets location, rotation (quaternion) and scale curves: what the
+    clip gives relative to the bone's rest pose. Returns the actions; the last one is left playing."""
+    import re
+    import an3
+    import dat
+    data = pathlib.Path(pac).read_bytes() if pathlib.Path(pac).is_file() else dat.load(pac)
+    rest = [np.asarray(m, dtype=np.float64) for m in skel["rest"]]
+    inverse = [np.linalg.inv(m.T) for m in rest]  # Blender's column vectors
+    bones = [b.name for b in arm.data.bones]  # the armature's bones are in joint order
+    if not arm.animation_data:
+        arm.animation_data_create()
+    for pb in arm.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+    actions = []
+    for name, packed in an3.clips(data).items():
+        if only and not re.search(only, name, re.I):
+            continue
+        clip = an3.Clip(an3.inflate(packed))
+        if clip.joints > len(rest):
+            print("skipped", name, f"{clip.joints} joints for a skeleton of {len(rest)}")
+            continue
+        animated = clip.animated()
+        frames = max(clip.frames, 1)
+        keys = np.zeros((clip.joints, frames, 10))
+        last = [None] * clip.joints
+        for f in range(frames):
+            locals_ = an3.local_matrices(clip.pose(clip.start + f), animated, rest[:clip.joints])
+            for j, m in enumerate(locals_):
+                loc, rot, scale = Matrix((inverse[j] @ m.T).tolist()).decompose()
+                if last[j] is not None and rot.dot(last[j]) < 0:
+                    rot.negate()  # the same rotation, on the side of the previous key
+                last[j] = rot
+                keys[j, f] = (*loc, *rot, *scale)
+        action = bpy.data.actions.new(name.removesuffix(".an3").removesuffix("_ps3"))
+        action.use_fake_user = True
+        arm.animation_data.action = action
+        times = np.arange(1, frames + 1, dtype=np.float64)
+        for j in range(clip.joints):
+            if not animated[j].any():
+                continue
+            base = f'pose.bones["{bones[j]}"].'
+            for path, first, count in (("location", 0, 3), ("rotation_quaternion", 3, 4), ("scale", 7, 3)):
+                for k in range(count):
+                    fc = _fcurve(action, arm, base + path, k, bones[j])
+                    fc.keyframe_points.add(frames)
+                    fc.keyframe_points.foreach_set("co", np.column_stack((times, keys[j, :, first + k])).ravel())
+                    fc.update()
+        action["nu20"] = {"clip": name, "frames": clip.frames, "keys": clip.keys, "flags": clip.flags}
+        actions.append(action)
+    return actions
 
 
 def import_any(path, lod=0):
@@ -1053,6 +1114,8 @@ def main(argv):
     imp.add_argument("--view", action="append", default=[])
     imp.add_argument("--size", default="1600x900")
     imp.add_argument("--lod", type=int, default=0, help="a character's level of detail, 0 the most detailed")
+    imp.add_argument("--anims", help="archive path of the character's .pac: its clips become actions on the armature")
+    imp.add_argument("--clip", help="with --anims: only the clips whose name matches this regular expression")
     imp.add_argument("--logic", action="store_true",
                      help="also the ground collision, camera rails, gizmos and AI of the hub zones imported")
     imp.add_argument("--overlay", action="append", default=[],
@@ -1119,6 +1182,13 @@ def main(argv):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for path in a.paths:
         coll = import_any(path, a.lod)
+        if a.anims and path.lower().endswith(".ghg"):
+            import dat
+            import nu20
+            skel = nu20.skeletons(dat.load(path))[coll["nu20"]["lod"]]
+            arm = next(o for o in coll.objects if o.type == "ARMATURE")
+            actions = import_animations(arm, skel, a.anims, a.clip)
+            print("animations", a.anims, len(actions), [x.name for x in actions][:12])
         # the mod cuts the zone scenes and the tech scenes of B and C, never A's tech (docs/seamless-harbor.md)
         if a.harbor and zone_of(path) and not (zone_of(path) == "a" and "tech" in path.lower()):
             harbor_cut(coll, zone_of(path))
