@@ -505,6 +505,7 @@ def import_definition(path, lod=0):
     skel = nu20.skeletons(dat.load(model))[coll["nu20"]["lod"]]
     sets = [p for s in definition.anim_sets for p in sorted(dat.A) if p.endswith(f"/{s.lower()}.pac")]
     coll["nu20"] = {**coll["nu20"].to_dict(), "definition": path, "anim_sets": sets}
+    _tint(coll.all_objects, definition.fields.get("Default Tint Colour"))
     for a in definition.attachments:
         file = a.get("Resource File")
         order = list(skel["locator_order"])  # a locator's number in the game's files to its place in the skeleton
@@ -553,7 +554,24 @@ def import_definition(path, lod=0):
             np.asarray(locator["matrix"]) @ skel["world"][locator["joint"]])
         hung.matrix_basis = Matrix.Identity(4)
         child["nu20_attachment"] = {"name": a["Attachment Name"], "locator": locator["name"], "layer": a["Layer"]}
+        _tint(child.all_objects, a.get("Tint Colour"))
     return coll
+
+
+def _tint(objects, colour):
+    """The tint a definition gives a character or an attachment (the red of a pirate's rag, on a hat stored without
+    colour): multiplied into the vertex colour, which every material multiplies by. Assumed to multiply."""
+    if colour is None or all(abs(c - 1) < 1e-3 for c in colour):
+        return
+    for me in {o.data for o in objects if o.type == "MESH"}:
+        attr = me.color_attributes.get(f"key{COLOUR_KEY}")
+        if attr is None:
+            continue
+        values = np.empty(len(attr.data) * 4, np.float32)
+        attr.data.foreach_get("color", values)
+        values = values.reshape(-1, 4)
+        values[:, :3] *= np.asarray(colour[:3], np.float32)
+        attr.data.foreach_set("color", values.ravel())
 
 
 TINTED_PIXELS = 256 * 256  # the largest texture copied in a colour: the masks of bricks are 16 to 256 pixels wide
