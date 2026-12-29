@@ -92,6 +92,9 @@ blender -b --python tools/blender_editor.py -- import chars/minifigs/jacksparrow
     --blend jack.blend --fbx jack.fbx [--fbx-scale 100]
 ```
 
+A character's material counts its vertex colour twice: that colour is `0x80` wherever it changes nothing (assumed
+from that, not read in the game's shader).
+
 `--fbx` writes what was imported as one FBX: the meshes shown, one skeleton, every action as a take, the textures
 inside the file. The scale is the game's (a minifig is 0.4 unit tall). The format cannot hold all the .blend does, so
 the export changes three things (after the .blend is saved, which keeps the full version):
