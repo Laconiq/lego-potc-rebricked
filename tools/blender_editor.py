@@ -42,6 +42,7 @@ GAME_AXES = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 # light baked per vertex (alpha always 255). Compared with the pier in game (captures/blender_cmp_a1.jpg), the scenery
 # matches with colour x texture x baked light, unlit: BAKED. Set it to False to light the scene in Blender instead.
 COLOUR_KEY = 2
+CHARACTER_COLOUR_SCALE = 2.0  # a character's vertex colour 0x80 is "no change" (material())
 LIGHT_KEY = 6
 LIGHT_SCALE = 1.0
 COLOUR_ORDER = (2, 1, 0, 3)
@@ -113,11 +114,20 @@ def material(name, look, imgs, baked=None):
     attr = nt.nodes.new("ShaderNodeVertexColor")
     attr.layer_name = f"key{COLOUR_KEY}"
     out = _multiply(nt, out, attr.outputs["Color"])
+    if not baked:
+        # a character's vertex colour is 0x80 where it changes nothing (every vertex of the minifig, the faces'
+        # stubble and teeth): twice the value. Assumed from that, not read in the shader.
+        twice = nt.nodes.new("ShaderNodeVectorMath")
+        twice.operation = "SCALE"
+        twice.inputs["Scale"].default_value = CHARACTER_COLOUR_SCALE
+        nt.links.new(out, twice.inputs[0])
+        out = twice.outputs[0]
     # alpha: texture x vertex colour x material colour (the shadow-like overlays of hub_a are vertex alpha 6/255)
     a = nt.nodes.new("ShaderNodeMath")
     a.operation = "MULTIPLY"
+    a.use_clamp = True
     nt.links.new(attr.outputs["Alpha"], a.inputs[0])
-    a.inputs[1].default_value = look["colour"][3]
+    a.inputs[1].default_value = look["colour"][3] * (1 if baked else CHARACTER_COLOUR_SCALE)
     if alpha is not None:
         a2 = nt.nodes.new("ShaderNodeMath")
         a2.operation = "MULTIPLY"
@@ -510,6 +520,95 @@ def import_definition(path, lod=0):
         hung.matrix_basis = Matrix.Identity(4)
         child["nu20_attachment"] = {"name": a["Attachment Name"], "locator": locator["name"], "layer": a["Layer"]}
     return coll
+
+
+def export_fbx(out, scale=1.0):
+    """The characters of the open scene as one FBX for other tools: what is shown, one skeleton per character, every
+    action, the textures inside the file. It changes the scene to fit the format, so save the .blend before:
+    - an attachment (a face, a character of its own; a hat, a scene under an empty) becomes a mesh of the main
+      armature bound to the bone it hangs from: Blender's own FBX importer fails on an armature hung on a bone;
+    - a material's texture is wired straight into Base Color, the only place the exporter looks for one (the vertex
+      colour and material colour it was multiplied by are not in the file)."""
+    for arm in [o for o in bpy.data.objects if o.type == "ARMATURE" and o.parent_type != "BONE"]:
+        arm.data.pose_position = "REST"
+        bpy.context.view_layer.update()
+        holders = [o for o in bpy.data.objects if o.parent == arm and o.parent_type == "BONE"]
+        for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+            holder = o
+            while holder is not None and holder not in holders:
+                holder = holder.parent
+            if holder is None:
+                continue
+            world = o.matrix_world.copy()
+            o.data = o.data.copy()
+            o.data.transform(arm.matrix_world.inverted() @ world)
+            o.parent, o.parent_type = arm, "OBJECT"
+            o.matrix_parent_inverse = Matrix.Identity(4)
+            o.matrix_basis = Matrix.Identity(4)
+            o.vertex_groups.clear()
+            o.vertex_groups.new(name=holder.parent_bone).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+            for m in list(o.modifiers):
+                o.modifiers.remove(m)
+            o.modifiers.new("skeleton", "ARMATURE").object = arm
+        for holder in holders:
+            for child in list(holder.children_recursive):
+                if child.type != "MESH":
+                    bpy.data.objects.remove(child)
+            bpy.data.objects.remove(holder)
+        arm.data.pose_position = "POSE"
+        if arm.animation_data:
+            arm.animation_data.action = None  # every action is exported, none as "the" animation
+    # a mesh without a texture is coloured by its vertices (a hat and its feather): one plain material per colour
+    for o in [o for o in bpy.data.objects if o.type == "MESH" and o.visible_get() and o.data.materials]:
+        me, mat = o.data, o.data.materials[0]
+        attr = me.color_attributes.get(f"key{COLOUR_KEY}")
+        if mat is None or attr is None or any(n.type == "TEX_IMAGE" and n.image for n in mat.node_tree.nodes):
+            continue
+        points = np.empty(len(me.vertices) * 4, np.float32)
+        attr.data.foreach_get("color", points)
+        corners = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", corners)
+        starts = np.array([p.loop_start for p in me.polygons])
+        faces = np.add.reduceat(points.reshape(-1, 4)[corners, :3], starts) / np.array(
+            [p.loop_total for p in me.polygons])[:, None]
+        base = np.array(mat.get("nu20", {}).get("colour", (1, 1, 1, 1)))[:3]
+        steps, which = np.unique(np.round(faces * 16).astype(int), axis=0, return_inverse=True)
+        if len(steps) > 24:  # a gradient, not a few colours: its average
+            steps, which = np.round(faces.mean(0, keepdims=True) * 16).astype(int), np.zeros(len(faces), int)
+        me.materials.clear()
+        for k, step in enumerate(steps):
+            plain = bpy.data.materials.new(f"{o.name} colour{k}")
+            plain.use_nodes = True
+            colour = np.clip(step / 16 * base * CHARACTER_COLOUR_SCALE, 0, 1)
+            plain.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*colour, 1)
+            plain.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.8
+            me.materials.append(plain)
+        me.polygons.foreach_set("material_index", which.ravel().astype(np.int32))
+    for mat in bpy.data.materials:
+        nt = mat.node_tree
+        if nt is None:
+            continue
+        bsdf = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        tex = next((n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image
+                    and n.image.colorspace_settings.name != "Non-Color"), None)
+        if bsdf and tex:
+            nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+            # ... and only on a Principled BSDF that is the surface itself (a cut-out goes through a mix shader)
+            nt.links.new(bsdf.outputs[0], next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL").inputs["Surface"])
+            look = mat.get("nu20", {})
+            if look.get("alpha_test") is not None or look.get("blend", "opaque") != "opaque":
+                nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])  # a cut-out (stubble, a feather)
+    for img in bpy.data.images:
+        if img.filepath and not img.packed_file and pathlib.Path(bpy.path.abspath(img.filepath)).exists():
+            img.pack()
+    out = pathlib.Path(out).resolve()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.fbx(
+        filepath=str(out), use_visible=True, object_types={"ARMATURE", "MESH", "EMPTY"}, global_scale=scale,
+        add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False,
+        bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, path_mode="COPY", embed_textures=True,
+        mesh_smooth_type="FACE")
+    return out
 
 
 def import_any(path, lod=0):
@@ -1225,6 +1324,8 @@ def main(argv):
     imp.add_argument("--lod", type=int, default=0, help="a character's level of detail, 0 the most detailed")
     imp.add_argument("--anims", help="archive path of the character's .pac: its clips become actions on the armature")
     imp.add_argument("--clip", help="with --anims: only the clips whose name matches this regular expression")
+    imp.add_argument("--fbx", help="out.fbx: the characters imported, with their actions and textures, for other tools")
+    imp.add_argument("--fbx-scale", type=float, default=1.0, help="with --fbx: the size (a minifig is 0.4 unit tall)")
     imp.add_argument("--logic", action="store_true",
                      help="also the ground collision, camera rails, gizmos and AI of the hub zones imported")
     imp.add_argument("--overlay", action="append", default=[],
@@ -1318,6 +1419,9 @@ def main(argv):
             parts = view.split(":")
             view = tuple(tuple(map(float, v.split(","))) for v in parts[:2]) + tuple(float(v) for v in parts[2:])
         render(pathlib.Path(out).resolve(), view, w, h)
+    if a.fbx:  # last: it changes the scene
+        out = export_fbx(a.fbx, a.fbx_scale)
+        print("fbx", out, out.stat().st_size, "bytes", len(bpy.data.actions), "actions")
 
 
 if __name__ == "__main__":

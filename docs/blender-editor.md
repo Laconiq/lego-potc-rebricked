@@ -84,6 +84,28 @@ light). Checked by eye on Jack Sparrow, Barbossa, Elizabeth, Blackbeard, Davy Jo
 the 8 definitions in an older layout (`super_minifig.cd` itself, the builder's), tint colours, an attachment's own
 offset, what a character holds (weapons come from the game's code, not from the definition).
 
+### To another tool (`--fbx`)
+
+```sh
+blender -b --python tools/blender_editor.py -- import chars/minifigs/jacksparrow/jacksparrow_captain.cd \
+    --anims chars/minifigs/jacksparrow/jacksparrow_captain_default.pac --clip "^(Run|WALK|IDLE1)_DEF" \
+    --blend jack.blend --fbx jack.fbx [--fbx-scale 100]
+```
+
+`--fbx` writes what was imported as one FBX: the meshes shown, one skeleton, every action as a take, the textures
+inside the file. The scale is the game's (a minifig is 0.4 unit tall). The format cannot hold all the .blend does, so
+the export changes three things (after the .blend is saved, which keeps the full version):
+
+- an attachment becomes a mesh of the main skeleton bound to the bone it hangs from (the face to `Head`, a hat to
+  `Hat`): Blender's own FBX importer fails on a skeleton hung on a bone. A face's own animation is not exported;
+- a mesh without a texture, coloured by its vertices (a hat, the eyes and brows of a face), gets one plain material
+  per colour;
+- a texture is wired straight into the material's colour, a cut-out (stubble) into its alpha.
+
+Checked by reading the FBX back in an empty Blender scene: Jack Sparrow (5 actions), Barbossa with his hat (3) and
+the horse (3) come back with their skeleton, actions and textures, and render like the .blend. Not tried in another
+program. A skeleton read back from FBX shows very long bones: the format does not keep their length.
+
 ### Animations (`--anims`)
 
 ```sh
