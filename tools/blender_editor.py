@@ -86,11 +86,13 @@ def _multiply(nt, a, b):
     return node.outputs[0]
 
 
-def material(name, look, imgs):
+def material(name, look, imgs, baked=None):
     """colour texture x vertex colour x material colour, with alpha blend, alpha test or addition.
 
     BAKED (default): the surface is its own light, colour x the baked light of the second vertex colour, as the game
-    draws its scenery. Otherwise a Principled BSDF lit by the scene, with the specular map."""
+    draws its scenery. Otherwise (baked=False: characters, which the game lights) a Principled BSDF lit by the scene,
+    with the specular map."""
+    baked = BAKED if baked is None else baked
     mat = bpy.data.materials.new(f"{name}:{look['name']}")
     mat.use_nodes = True
     nt = mat.node_tree
@@ -123,7 +125,7 @@ def material(name, look, imgs):
         nt.links.new(alpha, a2.inputs[1])
         a = a2
     alpha = a.outputs[0]
-    if BAKED:
+    if baked:
         light = nt.nodes.new("ShaderNodeVertexColor")
         light.layer_name = f"key{LIGHT_KEY}"
         surface = nt.nodes.new("ShaderNodeEmission")
@@ -204,7 +206,7 @@ def is_caster(draw, m):
     return m is not None and not (keys & {5, 6}) and m["u_105"] == 4 and all(t == 0xFFFFFFFF for t in m["textures"])
 
 
-def import_scene(path, d=None):
+def import_scene(path, d=None, baked=None):
     """One scene into its own collection: a mesh per draw, an object per placement of the display list."""
     import dat
     import nu20
@@ -220,7 +222,7 @@ def import_scene(path, d=None):
     casters = bpy.data.collections.new(f"{name} shadow casters")
     coll.children.link(casters)
     root = root_object()
-    mats = [material(name, nu20.look(m), imgs) for m in umtl["materials"]]
+    mats = [material(name, nu20.look(m), imgs, baked) for m in umtl["materials"]]
     for i, mat in enumerate(mats):
         mat["nu20_index"] = i  # a new object with this material is added to a draw of it (export_scene)
     meshes = {}
@@ -282,7 +284,7 @@ def armature(name, skel, coll, root):
     return arm, names
 
 
-def import_character(path, lod=0, d=None):
+def import_character(path, lod=0, d=None, definition=None):
     """A character (.ghg) into its own collection: the armature of one level of detail, a child collection per layer
     (what a character definition turns on and off), an object per draw of each part. A skinned part gets a vertex
     group per joint and an Armature modifier; a rigid part is moved to its joint and weighted to it alone."""
@@ -304,13 +306,31 @@ def import_character(path, lod=0, d=None):
     bpy.context.scene.collection.children.link(coll)
     root = root_object()
     arm, joints = armature(name, skel, coll, root)
-    mats = [material(name, nu20.look(m), imgs) for m in umtl["materials"]]
+    looks = [nu20.look(m) for m in umtl["materials"]]
+    shown, picked = None, {}
+    if definition is not None:
+        # the definition gives a texture to a material by its slot number, and names the part to show in a layer
+        name = definition.name
+        coll.name = name
+        for slot, stage, file in definition.textures:
+            img = _definition_image(file)
+            if img is None or stage != 0:
+                continue
+            imgs.append(img)
+            for m, look in zip(umtl["materials"], looks):
+                if m["definition_slot"] == slot:
+                    look["textures"]["colour"] = len(imgs) - 1
+        shown = definition.fields["Default Layers"]
+        picked = {layer: part.lower() for layer, part in definition.layer_specials}
+    mats = [material(name, look, imgs, baked=False) for look in looks]
     count = 0
-    for layer, first, rigid, skinned in skel["layers"]:
+    for number, (layer, first, rigid, skinned) in enumerate(skel["layers"]):
         sub = bpy.data.collections.new(f"{name}:{layer}")
         coll.children.link(sub)
         for flags, joint, special in skel["parts"][first:first + rigid + skinned]:
             offset, pairs = specials[special]
+            if number in picked and part_name(offset).lower() != picked[number]:
+                continue  # another variant of this layer (one of the eight hairs, a peg leg...)
             for di, ma in pairs:
                 draw = draws[di]
                 me = mesh(f"{name}:draw{di}", d, draw)
@@ -338,7 +358,11 @@ def import_character(path, lod=0, d=None):
                 ob.modifiers.new("skeleton", "ARMATURE").object = arm
                 count += 1
         # breakup and blow-up layers hold the loose pieces of a character that falls apart: hidden by default
-        if rigid and not skinned and any(w in layer.lower() for w in ("breakup", "blowup", "blowups")):
+        if shown is not None:
+            hidden = not shown >> number & 1
+        else:
+            hidden = rigid and not skinned and any(w in layer.lower() for w in ("breakup", "blowup", "blowups"))
+        if hidden:
             sub.hide_render = sub.hide_viewport = True
     coll["nu20"] = {"path": path, "lod": min(lod, len(skels) - 1), "lods": len(skels), "joints": len(joints),
                     "objects": count,
@@ -406,9 +430,94 @@ def import_animations(arm, skel, pac, only=None):
     return actions
 
 
+def _definition_image(file):
+    """A texture a character definition names (a .tex file, which is a DDS), as a Blender image."""
+    import chardef
+    import dat
+    path = chardef.archive_path(file, "_nxg.tex")
+    if path not in dat.A:
+        print("missing texture", path)
+        return None
+    target = CACHE / "definitions" / (pathlib.PurePosixPath(path).stem + ".dds")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    data = dat.load(path)
+    if not target.exists() or target.stat().st_size != len(data):
+        target.write_bytes(data)
+    return bpy.data.images.load(str(target), check_existing=True)
+
+
+def import_definition(path, lod=0):
+    """A character as the game puts it together from its definition (.cd): the model the definition names, with the
+    layers it turns on, the part it picks in each, its textures, and its attachments (a minifig's face is one: a
+    character of its own, hung on a locator)."""
+    import chardef
+    import dat
+    import nu20
+    definition = chardef.Definition(dat.load(path))
+    definition.name = pathlib.PurePosixPath(path).stem
+    model = chardef.archive_path(definition.model, "_nxg.ghg")
+    coll = import_character(model, lod, definition=definition)
+    arm = next(o for o in coll.objects if o.type == "ARMATURE")
+    skel = nu20.skeletons(dat.load(model))[coll["nu20"]["lod"]]
+    sets = [p for s in definition.anim_sets for p in sorted(dat.A) if p.endswith(f"/{s.lower()}.pac")]
+    coll["nu20"] = {**coll["nu20"].to_dict(), "definition": path, "anim_sets": sets}
+    for a in definition.attachments:
+        file = a.get("Resource File")
+        order = list(skel["locator_order"])  # a locator's number in the game's files to its place in the skeleton
+        if not file or a["Locator"] >= len(order) or order[a["Locator"]] >= len(skel["locators"]):
+            continue
+        base = chardef.archive_path(file, "")
+        try:
+            if base + ".cd" in dat.A:
+                child = import_definition(base + ".cd", lod)
+            elif base + "_nxg.ghg" in dat.A:
+                child = import_character(base + "_nxg.ghg", lod)
+            else:  # a hat: a scene
+                child = import_scene(base + "_nxg.gsc", baked=False)
+        except (ValueError, KeyError) as e:
+            print("attachment not imported:", a["Attachment Name"], e)
+            continue
+        bpy.context.scene.collection.children.unlink(child)
+        coll.children.link(child)
+        locator = skel["locators"][order[a["Locator"]]]
+        hung = next((o for o in child.objects if o.type == "ARMATURE"), None)
+        if hung is None:  # a scene: its objects under one empty
+            hung = bpy.data.objects.new(f"{definition.name}:{a['Attachment Name']}", None)
+            hung.empty_display_size = 0.02
+            child.objects.link(hung)
+            # the scene also holds the object's other levels of detail: keep the draws of the object named
+            scene = dat.load(base + "_nxg.gsc")
+            name_of = nu20.names(scene)
+            keep = {di for offset, pairs in nu20.special_draws(nu20.display(scene))
+                    if name_of(offset).lower() == a["Object Name"].lower() for di, _ in pairs}
+            for o in list(child.all_objects):
+                if o is hung or o.type != "MESH":
+                    continue
+                if keep and o["nu20"]["draw"] not in keep:
+                    bpy.data.objects.remove(o)
+                    continue
+                for c in o.users_collection:  # out of the scene importer's hidden "shadow casters"
+                    c.objects.unlink(o)
+                child.objects.link(o)
+                o.parent = hung
+                o.matrix_parent_inverse = Matrix.Identity(4)
+        bone = arm.data.bones[locator["joint"]]
+        hung.parent, hung.parent_type, hung.parent_bone = arm, "BONE", bone.name
+        # a child of a bone hangs from the bone's tail: cancel that, then place it on the locator
+        tail = arm.matrix_world @ bone.matrix_local @ Matrix.Translation((0, bone.length, 0))
+        hung.matrix_parent_inverse = tail.inverted() @ root_object().matrix_world @ _blender_matrix(
+            np.asarray(locator["matrix"]) @ skel["world"][locator["joint"]])
+        hung.matrix_basis = Matrix.Identity(4)
+        child["nu20_attachment"] = {"name": a["Attachment Name"], "locator": locator["name"], "layer": a["Layer"]}
+    return coll
+
+
 def import_any(path, lod=0):
-    """A character (.ghg) with its skeleton, or a scene."""
-    return import_character(path, lod) if path.lower().endswith(".ghg") else import_scene(path)
+    """A character from its definition (.cd), a character file (.ghg) with its skeleton, or a scene."""
+    low = path.lower()
+    if low.endswith(".cd"):
+        return import_definition(path, lod)
+    return import_character(path, lod) if low.endswith(".ghg") else import_scene(path)
 
 
 def zone_of(path):
@@ -1182,10 +1291,12 @@ def main(argv):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for path in a.paths:
         coll = import_any(path, a.lod)
-        if a.anims and path.lower().endswith(".ghg"):
+        if "anim_sets" in coll["nu20"]:
+            print("animation sets", list(coll["nu20"]["anim_sets"]))
+        if a.anims and path.lower().endswith((".ghg", ".cd")):
             import dat
             import nu20
-            skel = nu20.skeletons(dat.load(path))[coll["nu20"]["lod"]]
+            skel = nu20.skeletons(dat.load(coll["nu20"]["path"]))[coll["nu20"]["lod"]]
             arm = next(o for o in coll.objects if o.type == "ARMATURE")
             actions = import_animations(arm, skel, a.anims, a.clip)
             print("animations", a.anims, len(actions), [x.name for x in actions][:12])

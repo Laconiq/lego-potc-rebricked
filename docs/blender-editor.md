@@ -61,6 +61,29 @@ The whole harbor (about 10 s, a 14 MB `.blend`): the six scenes `levels/hub/hub_
 texture: hide what you do not want. Checked in Blender only (rest pose, bones inside the model, a pose per bone), not
 against the game. Not yet: writing a character back, the 13 older files with a version 5 skeleton.
 
+### A character as the game shows it (`.cd`)
+
+```sh
+blender -b --python tools/blender_editor.py -- import chars/minifigs/jacksparrow/jacksparrow_captain.cd --blend jack.blend
+```
+
+Give the character's definition instead of a model (`python -B tools/dat.py ls "jacksparrow.*\.cd"` lists them;
+`python -B tools/chardef.py <.cd>` prints one). The importer then does what the game does with it:
+
+- opens the model the definition names (`super_minifig` for every minifig);
+- shows the layers of `Default Layers` and hides the others, and in a layer the definition names a part for (one of
+  the eight hairs, a peg leg, a claw) keeps that part only;
+- gives each material the texture the definition sets for its slot (`.tex` files, which are DDS);
+- hangs the attachments on their locator's bone: the face (a character of its own) on `Head_Locator`, a hat (a
+  scene) on `Hat_Locator`. They follow the head in an animation.
+
+The collection is named after the definition; its `nu20` property lists the character's animation packs
+(`anim_sets`), also printed at import. Characters get a material lit by Blender's lights (the scenery keeps its baked
+light). Checked by eye on Jack Sparrow, Barbossa, Elizabeth, Blackbeard, Davy Jones and the horse
+(`captures/blender_characters_five.png`, `blender_characters_lit.png`), not side by side with the game. Not done:
+the 8 definitions in an older layout (`super_minifig.cd` itself, the builder's), tint colours, an attachment's own
+offset, what a character holds (weapons come from the game's code, not from the definition).
+
 ### Animations (`--anims`)
 
 ```sh

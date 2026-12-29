@@ -335,7 +335,7 @@ MATERIAL = [
     ("shaders", "30I"),
     ("declaration", "D"), ("declaration2", "D"), ("u_a8c", "I"), ("u_14c", "f"),
     ("u_d88", "5B"), ("u_d89", "B"), ("render_bits", "17B"),
-    ("u_da0", "4I"), ("colour_texture", "I"), ("u_db4", "B"), ("u_db5", "B"), ("u_db8", "2H"),
+    ("u_da0", "4I"), ("colour_texture", "I"), ("u_db4", "B"), ("definition_slot", "B"), ("u_db8", "2H"),
     ("u_a90", "B"), ("u_a91", "B"), ("u_a94", "4f"), ("u_tail", "2I"), ("u_dbc", "8B"), ("id", "I"), ("u_dc0", "I"),
 ]
 
