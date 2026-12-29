@@ -115,8 +115,9 @@ the export changes three things (after the .blend is saved, which keeps the full
 A draw without positions (the sea of the "tech" scene of seven levels, shaped as the game runs) is left out.
 
 The expressions of a face are shape keys (`shape 00` to `shape 19`: closed eyes, looks, brows, mouths), kept in the
-FBX as blend shapes. They are the blend shapes of the model (`nu20.morph_targets`); what gives them their weight in
-the game is not known, so no clip animates them.
+FBX as blend shapes. They are the blend shapes of the model (`nu20.morph_targets`). With `--anims`, each action also holds the face of its
+clip (`tools/cbs.py`, docs/an3.md): curves of the armature's `shape NN` properties, which drive the shape keys, so one
+action plays body and face together. In the FBX each take has its blend shape curves.
 
 Checked by reading the FBX back in an empty Blender scene and rendering it: characters with their skeleton, actions,
 textures and the 20 shape keys of the face; props, hats, a minikit and a builder model of the older versions; the

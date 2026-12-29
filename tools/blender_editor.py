@@ -426,6 +426,7 @@ def import_animations(arm, skel, pac, only=None):
     clip gives relative to the bone's rest pose. Returns the actions; the last one is left playing."""
     import re
     import an3
+    import cbs
     import dat
     data = pathlib.Path(pac).read_bytes() if pathlib.Path(pac).is_file() else dat.load(pac)
     rest = [np.asarray(m, dtype=np.float64) for m in skel["rest"]]
@@ -436,6 +437,8 @@ def import_animations(arm, skel, pac, only=None):
     for pb in arm.pose.bones:
         pb.rotation_mode = "QUATERNION"
     actions = []
+    faces, shapes = cbs.files(data), _face_drivers(arm)
+    faces = {n.lower(): v for n, v in faces.items()}
     for name, packed in an3.clips(data).items():
         if only and not re.search(only, name, re.I):
             continue
@@ -469,9 +472,64 @@ def import_animations(arm, skel, pac, only=None):
                     fc.keyframe_points.add(frames)
                     fc.keyframe_points.foreach_set("co", np.column_stack((times, keys[j, :, first + k])).ravel())
                     fc.update()
-        action["nu20"] = {"clip": name, "frames": clip.frames, "keys": clip.keys, "flags": clip.flags}
+        # the face during the clip (its blinks, its mouths): the clip's blend shape animation, as curves of the
+        # armature's "shape NN" properties, which drive the shape keys of the face. Every action keys every one of
+        # them, so that an expression does not stay on from the action played before.
+        face = faces.get(cbs.partner(name))
+        keyed = cbs.Shapes(cbs.inflate(face)).keys() if face and shapes else {}
+        for target in shapes:
+            fc = _fcurve(action, arm, f'["shape {target:02d}"]', 0, "face")
+            points = keyed.get(target, [(0, 0.0)])
+            fc.keyframe_points.add(len(points))
+            fc.keyframe_points.foreach_set("co", np.array([(f + 1, w) for f, w in points], np.float64).ravel())
+            for point in fc.keyframe_points:
+                point.interpolation = "LINEAR"
+            fc.update()
+        action["nu20"] = {"clip": name, "frames": clip.frames, "keys": clip.keys, "flags": clip.flags,
+                          "face": bool(keyed)}
         actions.append(action)
     return actions
+
+
+def _face_drivers(arm):
+    """The numbers of the face's blend shapes, each driven from now on by a property "shape NN" of the armature: an
+    action of the armature can then hold the face's animation beside the bones'. The face is the mesh with the most
+    shape keys among those hanging from the armature (the hands have two to six of their own, left alone)."""
+    def hangs(o):
+        while o is not None:
+            if o == arm:
+                return True
+            o = o.parent
+        return False
+    keyed = [o for o in bpy.data.objects if o.type == "MESH" and o.data.shape_keys and hangs(o)]
+    if not keyed:
+        return []
+    most = max(len(o.data.shape_keys.key_blocks) for o in keyed)
+    if most < 10:
+        return []
+    targets = set()
+    for o in keyed:
+        blocks = o.data.shape_keys.key_blocks
+        if len(blocks) < most:
+            continue
+        for block in blocks[1:]:
+            target = int(block.name.split()[-1])
+            targets.add(target)
+            prop = f"shape {target:02d}"
+            if prop not in arm:
+                arm[prop] = 0.0
+                arm.id_properties_ui(prop).update(min=-1.0, max=3.0, soft_min=0.0, soft_max=1.0)
+            block.slider_min, block.slider_max = -1.0, 3.0  # the game's weights leave 0 to 1 (seen: -0.98 to 2.75)
+            if o.data.shape_keys.animation_data and o.data.shape_keys.animation_data.drivers.find(
+                    f'key_blocks["{block.name}"].value'):
+                continue
+            driver = block.driver_add("value").driver
+            driver.type = "AVERAGE"
+            var = driver.variables.new()
+            var.type = "SINGLE_PROP"
+            var.targets[0].id = arm
+            var.targets[0].data_path = f'["{prop}"]'
+    return sorted(targets)
 
 
 def _definition_image(file):

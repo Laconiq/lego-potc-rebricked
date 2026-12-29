@@ -89,3 +89,36 @@ the rest pose.
 - All 2293 clips decode at their first, middle and last frame.
 - Not compared with the running game pose for pose. Not decoded: the fields at 0x10 to 0x12, 0x38 to 0x44, and what
   follows the joint flags. Writing a clip back is not done.
+
+## Blend shape animations (`.cbs`)
+
+What moves a face during a clip (blinks, brows, mouths), and the hands. A character's `.pac` holds them beside its
+clips: `IDLE1_face_DEF.cbs` goes with `Idle1_DEF_ps3.an3` (the names differ in case), `JUMP_hands_DEF.cbs` with the
+hands. 3,744 in the game: 1,665 for faces (1,590 with a clip of the same pack, 1,569 of those of the same length),
+1,693 for hands, 386 others. `tools/cbs.py` reads them all; `tools/blender_editor.py --anims` puts the face's on the
+action of its clip.
+
+Deflated like a clip (224 are stored as they are); inflated, a big-endian memory image. Its pointers are absolute
+and share one base, the first of them (at 4).
+
+| Offset | Field |
+|---|---|
+| 0x00 | u32 version: 3 (3,535 files) or 2 (209), read the same way |
+| 0x04 | pointer to the start of the file: the base of the others |
+| 0x10 | float: the length in frames, the same as the clip's |
+| 0x14 | u16 objects, u16 targets per object: 1 x 19 for a face, 2 x 4 for the hands |
+| 0x18 | 2 u16, not read |
+| 0x1c | pointers: the table (one u32 per object and target), the flags (one byte each), a third block not read |
+
+A target whose flag has bit 2 is animated: its table entry points to a curve. Otherwise the entry is a float, the
+weight it holds through the clip (0 for most). A curve is three pointers (a byte per key, an index of the keys per
+32 frames, the keys), and the keys are two floats (the second is the scale of the weights, 1/32768) then one u32
+per key: the weight in the high 16 bits, a byte not read, the low byte of the frame (a frame smaller than the one
+before is past a multiple of 256). Every curve of the game starts at frame 0 and ends at the last frame.
+
+Target `n` of a face is blend shape `n` of its model (`nu20.morph_targets`): 0 and 1 close the eyes, and the idle
+clip of Jack Sparrow blinks four times with them. **Verified** by rendering his face through three clips.
+
+Not known: the byte of each key and the per-key table (slopes, probably: weights are joined by straight lines
+here), the first float of a curve, why some weights leave 0 to 1 (seen from -0.98 to 2.75), and which meshes the
+`hands` files and the 386 others move.
