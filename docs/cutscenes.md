@@ -34,7 +34,7 @@ A **prop** entry is 92 bytes, an **actor** entry 100:
 | 80 | pointer to something else, or 0 | |
 
 Names are those of the cutscene's own cast: characters (`JackSparrow_Captain`, `RedCoat`), animals, ships,
-ropes, and props made for the scene (`CUT_HatTricorner`). 187 of the 1,022 names are also the name of a
+ropes, and props made for the scene (`CUT_HatTricorner`). 510 of the 3,197 names are also the name of a
 character definition or of a model file; the others (`CUT_*` mostly) are not matched to a file yet.
 
 ## Clips

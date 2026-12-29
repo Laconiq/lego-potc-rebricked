@@ -8,6 +8,7 @@ actions and shape keys, and what the picture measures (how much of it the model 
 A file already rendered and not changed since is kept.
 """
 import os
+import pathlib
 import sys
 
 try:
@@ -40,7 +41,8 @@ def render(jobs):
         boxes = [[o.matrix_world @ Vector(c) for c in o.bound_box] for o in ms]
         centres = [sum(b, Vector()) / 8 for b in boxes]
         hidden = 0
-        if len(ms) > 60:  # a level: its sky dome and far sea would shrink the rest to a dot
+        level = "scenes" in pathlib.PurePath(fbx).parts and "levels" in pathlib.PurePath(fbx).parts
+        if level and len(ms) > 60:  # its sky dome and far sea would shrink the rest to a dot
             cut = len(centres) // 20
             extent = max(sorted(c[i] for c in centres)[-cut - 1] - sorted(c[i] for c in centres)[cut] for i in range(3))
             for o, b in zip(ms, boxes):

@@ -763,7 +763,10 @@ def export_fbx(out, scale=1.0):
         blend = look.get("blend", "opaque")
         if node is not None and blend != "opaque" and node.image.size[0]:
             # an overlay (foam, clouds, caustics): the opacity of its vertices and material goes into its texture
-            opacity = int(round(float(np.clip(faces[:, 3].mean() * base[3], 0, 1)) * 16))
+            # like its colour, the alpha of a mesh without baked light is 0x80 for "all of it" (assumed, from the
+            # game's own interface pieces: opaque pictures whose vertices all say 0x80)
+            scale = 1.0 if lit else CHARACTER_COLOUR_SCALE
+            opacity = int(round(float(np.clip(faces[:, 3].mean() * base[3] * scale, 0, 1)) * 16))
             if blend == "add" or opacity < 16:
                 key = (mat.name, f"{blend} {opacity}")
                 if key not in made:
