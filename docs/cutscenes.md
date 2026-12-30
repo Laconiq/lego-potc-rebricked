@@ -128,9 +128,13 @@ and its focal length from the lens clip. The horizontal field of view is `2 atan
 - Played in Blender (`blender_editor.py import <cutscene>`, [blender-editor.md](blender-editor.md#cutscenes-cu2)):
   on `1-1portroyal_introa3` the actors stand on the battlement of the set, posed, hats on, framed by the cameras.
   That settles that a body clip gives every joint whole, in the order of the skeleton's joints.
-- The blend shape animations (entry + 76) are those of [an3.md](an3.md#blend-shape-animations-cbs) from their
-  length on, little-endian, their pointers those of the image: `Cutscene.shapes(entry)`. All 2,410 read, keys in
-  order and weights between 0 and 1. An actor without a body is a face (19 or 20 targets); a body's own are its
-  two hands (2 x 4), or a creature's shapes.
+- The blend shape animations (entry + 76) have the header of [an3.md](an3.md#blend-shape-animations-cbs) from
+  its length on, little-endian, with the pointers of the image: `Cutscene.shapes(entry)`. Two differences: a curve
+  is marked by bit 1 of its flag, and a key is four floats: its frame (the first is 1), 1 / the frames to the next
+  key, its weight, and the weight gained per frame up to the next key. On the 13,998 curves of the 2,410
+  animations: frames rise, the second float is that inverse, the last key is at the length. An actor without a
+  body is a face (19 or 20 targets); a body's own are its two hands (2 x 4), or a creature's shapes.
+- A take holds more keys than it plays: `1-1portroyal_introa1a` has 792 and hands over at frame 744, where the
+  cuts of the next take start.
 - Not read: the lists of the camera block at 0x28 to 0x38.
 - Not checked against the game: neither the placements nor a camera have been drawn over a capture yet.

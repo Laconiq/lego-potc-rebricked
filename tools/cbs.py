@@ -14,7 +14,8 @@ import sys
 class Shapes:
     def __init__(self, data, at=None, base=0):
         """data: the inflated file (an3.inflate gives it). With `at`, the same structure as a cutscene holds it
-        (tools/cu2.py): little-endian, from its length on, at that offset of data, its pointers minus `base`."""
+        (tools/cu2.py): little-endian, from its length on, at that offset of data, its pointers minus `base`; there
+        a curve is marked by bit 1 of its flag and a key is four floats."""
         d = self.d = data
         e = ">" if at is None else "<"
         if at is None:
@@ -24,6 +25,7 @@ class Shapes:
             start = 0x10
         else:
             start = at
+        packed = at is None
         at = lambda p: p - base if p else None
         self.frames = struct.unpack_from(e + "f", d, start)[0]
         self.objects, self.targets, self.u18, self.u1a = struct.unpack_from(e + "4H", d, start + 4)
@@ -33,7 +35,7 @@ class Shapes:
         self.curves = {}  # (object, target) -> [(frame, weight)]
         self.constants = {}  # (object, target) -> the weight of a target held through the clip
         for k, p in enumerate(struct.unpack_from(f"{e}{count}I", d, table)):
-            if not self.flags[k] & 2:  # not a curve: the weight itself, as a float
+            if not self.flags[k] & (2 if packed else 1):  # not a curve: the weight itself, as a float
                 weight = struct.unpack("<f", struct.pack("<I", p))[0]
                 if weight:
                     self.constants[divmod(k, self.targets)] = weight
@@ -42,6 +44,12 @@ class Shapes:
             _, index, keys = (at(q) for q in struct.unpack_from(e + "3I", d, c))
             # the keys run from their own start to the first of the two tables that follow them
             end = min(at(q) for q in struct.unpack_from(e + "2I", d, c))
+            if not packed:
+                # a key: its frame (from 1), 1 / the frames to the next key, its weight, the weight gained per frame
+                # up to the next key (so the line between two keys)
+                rows = struct.iter_unpack("<4f", d[keys:keys + (end - keys) // 16 * 16])
+                self.curves[divmod(k, self.targets)] = [(frame, weight) for frame, _, weight, _ in rows]
+                continue
             _, scale = struct.unpack_from(e + "2f", d, keys)
             words = struct.unpack_from(f"{e}{(end - keys - 8) // 4}I", d, keys + 8)
             out, turn = [], 0

@@ -118,7 +118,8 @@ and share one base, the first of them (at 4).
 | 0x18 | 2 u16, not read |
 | 0x1c | pointers: the table (one u32 per object and target), the flags (one byte each), a third block not read |
 
-A cutscene holds the same structure from 0x10 on, little-endian ([cutscenes.md](cutscenes.md)).
+A cutscene holds the same header from 0x10 on, little-endian, with keys of its own
+([cutscenes.md](cutscenes.md#checked)).
 
 A target whose flag has bit 2 is animated: its table entry points to a curve. Otherwise the entry is a float, the
 weight it holds through the clip (0 for most). A curve is three pointers (a byte per key, an index of the keys per
