@@ -253,6 +253,13 @@ camera	0xf79308	ptr	main camera: +0xc0 matrix (4x4, position at +0xf0), +0x130 p
 camera.sway_hook	0xf7f630	u32	function called every frame on the camera, cdecl(?, camera), after it is placed and before the view is built: 0x42cbb0; skipped when null. Photo mode's free camera goes through it (src/photo.h)
 camera.sway	0x42cbb0	code	adds three sines to the camera position, 3 to 4 times wider with cam_wobble
 camera.look	0x7fb9a0	code	right stick, then random angles after 10 s without playing (0x7fc1d2)
+camera.sock_read	0x69a590	code	reads the `sock_start NN` ... `sock_end` blocks of a level text file (the camera zones), each line through camera.sock_words; docs/paths.md
+camera.sock_words	0xe0a010	table	70 rows {char* name, function}: the settings of a camera zone, circuit to split_cam_pullback_ratio_xz
+camera.sock_prefixes	0xe09fdc	table	12 char*: sock_cam_, sock_a_, sock_b_, sock_c_, sock_d_, sock_mid_, sock_left_, sock_right_, sock_look_, sock_lateral_, sock_trackin_, sock_limit_: the rails of a camera zone
+camera.sock_rails	0x69d510	code	builds `<prefix><NN>` (%s%.2i) for each of camera.sock_prefixes and looks the spline up: 0x574c60 first, then scene.spline_find in the camera scene
+scene.splines_read	0x4d18f0	code	reads the spline list of a scene, after TXGH: 0x14-byte items, each read by 0x4ce290 (key: u32 from NU20 version 12, u16 before; then an array of float3 points); docs/paths.md
+scene.spline_find	0xa01760	code	cdecl(scene, name): the spline of a scene by name, case ignored; the list is at scene+0x4f0; 34 calls
+level.spline_names	0xe1b5a8	table	30 rows of 16 bytes {u32, char* name, u32, i32 -1}: the splines the game looks for by name in a level (start, point_cam, turn_around_*...), given to 0x7f29e0
 exposure.views	0xf27074	f32	5 views, 12 bytes each: exposure in use, exposure being adapted, third float not identified; the main view is the second one. Adapts with the game's clock, stays put when it stops
 clock.read	0x46fb10	code	the only place where the game reads QueryPerformanceCounter for its time, through the import at 0xa321f4 (hooked by src/clock.h)
 ats.words	0xd1bc78	table	21 rows {char* name, parser function}: the words of a texture script (stuff/ats/*.ats), scriptmask to xref; docs/small-files.md
