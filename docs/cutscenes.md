@@ -67,9 +67,20 @@ What differs from a character's clip:
 
 - **Every channel takes its bytes of a block**, whether the joint's flags mark its group as animated or not: the
   size of a block is the sum over all codes below 12 (true for the 14,704 clips of the 228 files).
-- **Channels beyond nine.** A skeleton has 6 or 9 channels per joint; a one-joint clip has 6, 7, 10, 11, 12 or 13.
-  The first nine are translation, rotation and scale. The seventh channel of a root clip without scale is a 0 or 1
-  that does not blend (code 8), most likely "shown".
+- **Channels of a one-joint clip.** A skeleton has 6 or 9 channels per joint (translation, rotation, scale). A
+  clip that moves a whole object has more, by its count:
+
+  | Channels | Content |
+  | --- | --- |
+  | 6 | translation, rotation |
+  | 7 | the same, then "shown": 0 or 1, never blended (code 8) |
+  | 10 | translation, rotation, scale, then shown (a prop; a few fade between 0 and 1) |
+  | 12 | translation, rotation, shown, two zeros, two ones, then the layers of the character drawn, one bit each (`0x43ff`, `0x83ff`, -1 for all; code 10) |
+  | 13 | the same, then a copy of "shown" |
+
+- **A clip has its own span**, from its origin (0x4c) to its last frame (0x16). A character that leaves and comes
+  back is two entries of the same name, each with its stretch: in `1-1portroyal_midtro1` Mr Brown is one entry for
+  frames 61 to 89 and another from 89 on. An actor is drawn during its body clip's span, when "shown" is 1.
 - **Codes 7, 8 and 10** are used (a character's clips only use 6).
 - Time is `(frame - origin) * rate` (flag `0x80`), with a rate of 1: one key per frame.
 

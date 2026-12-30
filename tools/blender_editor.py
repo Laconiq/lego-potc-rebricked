@@ -525,10 +525,12 @@ def _face_drivers(arm):
     if not keyed:
         return []
     most = max(len(o.data.shape_keys.key_blocks) for o in keyed)
+    # the face can be several meshes (the skin, and what shows through the mouth): those of its collection follow
+    beside = {c for o in keyed if len(o.data.shape_keys.key_blocks) == most for c in o.users_collection}
     targets = set()
     for o in keyed:
         blocks = o.data.shape_keys.key_blocks
-        if len(blocks) < most:
+        if len(blocks) < most and not beside & set(o.users_collection):
             continue
         for block in blocks[1:]:
             target = int(block.name.split()[-1])
@@ -932,6 +934,26 @@ def _placement_keys(ob, name, frames, matrices, shown=None):
     return action
 
 
+def _builder_objects():
+    """{object name: builder scene that holds it}, for the scenes of levels/builder; kept in the cache folder."""
+    import dat
+    import nu20
+    file = CACHE / "builder_objects.json"
+    if file.exists():
+        return json.loads(file.read_text())
+    out = {}
+    for scene in sorted(p for p in dat.A if p.startswith("levels/builder/") and p.endswith("_nxg.gsc")):
+        data = dat.load(scene)
+        try:
+            for offset, _ in nu20.special_draws(nu20.display(data)):
+                out.setdefault(nu20.names(data)(offset).lower(), scene)
+        except (ValueError, KeyError, IndexError):
+            continue
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(out))
+    return out
+
+
 CAMERA_AXES = Matrix.Diagonal((1, 1, -1, 1))  # a camera of the game looks along +z, Blender's along -z
 
 
@@ -965,18 +987,27 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
 
     def moved(ob, label, entry):
         clip = c.clip(entry["root"]["at"]) if entry["root"] else None
+        body = c.clip(entry["clip"]["at"]) if entry["clip"] else None
         if clip is None:
             ob.matrix_basis = _blender_matrix(entry["matrix"])
             return
         values = [clip.values(f)[0] for f in frames]
-        _placement_keys(ob, label, frames, [_blender_matrix(c.matrix(v[:9] if clip.channels >= 9 else v[:6]))
-                                             for v in values], [c.shown(clip, v) for v in values])
+        _placement_keys(ob, label, frames, [_blender_matrix(c.placement(clip, v)) for v in values],
+                        [c.shown(clip, v, f, body) for v, f in zip(values, frames)])
 
     # the set, and the prop scenes: an object of the game ("special") is named, a prop takes those of its name
     sets = [files[f"{x.lower()}_nxg.gsc"] for x in script.get("level", []) if f"{x.lower()}_nxg.gsc" in files]
     props = [files[f"{x.lower()}_nxg.gsc"] for x in script.get("commonobject", []) if f"{x.lower()}_nxg.gsc" in files]
     wanted = {x["name"].lower() for x in c.props}
     named = {}  # prop name -> (scene collection, draws)
+    # a prop the list's scenes do not hold (a sword, a rifle, a chest) is an object of the builder scenes, which the
+    # game always has loaded: those that hold one are imported like a prop scene
+    listed = set()
+    for scene in sets + props:
+        data = dat.load(scene)
+        listed |= {nu20.names(data)(o).lower() for o, _ in nu20.special_draws(nu20.display(data))}
+    always = _builder_objects()
+    props += sorted({always[n] for n in wanted - listed if n in always})
     for scene in (sets if scenery else []) + props:
         coll = adopt(import_scene(scene, baked=None if scene in sets else False))
         data = dat.load(scene)

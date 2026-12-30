@@ -194,12 +194,14 @@ A cutscene plays in Blender, one frame of the game per frame (30 a second, from 
 - **each actor** from its definition, under the name `<cutscene>:actor NNN <name>`: one action holds its body clip
   (every bone whole: a cutscene clip does not lean on the rest pose) and its root clip on the armature object;
 - **each prop**: the objects of that name in the prop scenes of the list or in the set, under an empty the clip
-  moves;
+  moves. A prop none of them holds (a sword, a rifle, a chest) is an object of the builder scenes
+  (`levels/builder/`), which the game always has loaded: the one that holds it is imported too;
 - **the cameras**, one object each, with the focal length and the film back of the file (36 mm wide, fitted
   across), moved and zoomed by their clips, and **a timeline marker per cut** bound to its camera: Blender changes
   camera at such a marker, in the viewport and in a render of the animation.
 
-An actor or a prop that is not shown at a frame has a scale of zero there. `--view frame:N` renders frame N through
+An actor or a prop has a scale of zero at the frames where it is not drawn: outside the span of its clip, or when
+its clip says "not shown" (the animators hide a character between its shots). `--view frame:N` renders frame N through
 the camera of its cut. The collection's `nu20` property lists what was not placed (`not_placed`). `--fbx` writes one
 animation the length of the take, with the cameras; the cuts are not in the file (the format has no place for
 them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every cutscene without its set.
@@ -210,14 +212,15 @@ them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every c
   the armature's `shape NN` and `<side> hand NN` properties, as with `--anims`.
 
 Over the 228 cutscenes: 3,002 of the 3,029 bodies have a definition of their name (the 27 others are leftovers,
-`KingGeorge_OLD`, `TheEmpress_TEMP`, a bare `horse`), and 6,317 props are found. 1,138 props of the takes the game
-plays are in no scene of their list: the weapons (`RapierSword`, `Rifle`, `Spear`, `PirateSword`), which come from
-somewhere else, the sync marks of the animators (`Synch_0` to `Synch_9`) and effects (water, splashes). All 228
-export to FBX (19 GB).
+`KingGeorge_OLD`, `TheEmpress_TEMP`, a bare `horse`). Of the props of the takes the game plays, 6,317 are in a
+scene of their list and 520 in a builder scene; 618 are in neither: a long tail of 482 names (a soldier's hat, a
+chair, oars, the sync marks of the animators, water and splashes). All 228 export to FBX.
 
-Not done: those props, and the picture settings of the list (blur, fades, clip planes). Checked by eye on `1-1portroyal_introa3` (Elizabeth faints on the battlement,
-`captures/blender_cutscene_a3_*.png`, and the opening, `blender_cutscene_a1a_sheet.jpg`): poses, placements, hats, closed eyes, open and closed hands and framings are
-plausible; not yet laid over a capture of the game.
+Not done: those props, the layers a root clip turns on and off (a hat taken off, a sword drawn), and the picture
+settings of the list (blur, fades, clip planes). Checked by eye on `1-1portroyal_introa3` (Elizabeth faints on the battlement,
+`captures/blender_cutscene_a3_*.png`), the opening (`blender_cutscene_a1a_sheet.jpg`) and the smithy
+(`blender_cutscene_midtro1_sheet.jpg`): poses, placements, hats, expressions, open and closed hands and framings
+are plausible; not yet laid over a capture of the game.
 
 ## Checked against the game
 

@@ -85,11 +85,28 @@ class Cutscene:
         return m
 
     @staticmethod
-    def shown(clip, v):
-        """Whether the object a one-joint clip moves is drawn: the channel after its placement (the seventh without
-        scale, the tenth with), 1 when the clip has none."""
-        at = 6 if clip.channels in (6, 7) else 9
-        return v[at] > 0 if clip.channels > at else True
+    def placement(clip, v):
+        """The matrix of the object a one-joint clip moves, from its channels: 9, 10 or 11 channels have a scale;
+        6, 7, 12 and 13 have none."""
+        return Cutscene.matrix(v[:9] if clip.channels in (9, 10, 11) else v[:6])
+
+    @staticmethod
+    def shown(clip, v, frame=None, body=None):
+        """Whether the object a one-joint clip moves is drawn at a frame. Its clip says so in the channel after its
+        placement (the seventh without scale, the tenth with; 1 when it has none), and a clip only lasts from its
+        origin to its last frame: the same character comes back as another entry for its next stretch. An actor
+        lasts as long as its body clip."""
+        at = 9 if clip.channels in (9, 10, 11) else 6
+        if clip.channels > at and not v[at] > 0:
+            return False
+        span = body or clip
+        return frame is None or span.keys == 1 or span.origin <= frame <= max(span.last_frame, span.origin + span.keys - 1)
+
+    @staticmethod
+    def layers(clip, v):
+        """The layers of the character drawn, one bit each (-1: all), for a root clip of 12 or 13 channels; None
+        otherwise."""
+        return int(v[11]) if clip.channels >= 12 else None
 
     def camera(self, frame):
         """The index of the camera that films a frame: the last cut of the list that is not after it."""
