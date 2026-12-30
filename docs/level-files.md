@@ -58,8 +58,9 @@ What reading all 153 files adds:
   "gizmo" part; what comes before is the type's own. The numbers are not named yet. Not laid out: the four
   sections of an older version (29, 32, 33, 34, in `levels/builder`) and two files the game's reader does not get
   through either (`builder_placeholder`, `vfx_gen`).
-- **Ten types are read the same way** (`gizmo_records.tsv`, 11,169 records; `LAYOUTS` in
-  `tools/level_tables.py`, with `T` a text and `U` a text with a u32 length):
+- **Thirteen types are read the same way** (`gizmo_records.tsv`, 11,466 records; `LAYOUTS` in
+  `tools/level_tables.py`, with `T` a text, `U` a text with a u32 length, `{ }` a list after its u8 count and `L` a
+  list of scene objects as in an obstacle):
 
   | Type | Version | Record, before the "gizmo" part |
   | --- | --- | --- |
@@ -72,21 +73,22 @@ What reading all 153 files adds:
   | `Ledge` | 9 | u16 angle, u8, T and T (the ledges before and after it), 2 u16, T (a scene object it hangs from; when there is one, a vec3 and a u16 angle follow) |
   | `GizmoPickup` | 13 | u8 its kind, a letter: `g` (4,493), `s` (3,035), `b` (633), `m` (291: the minikits, `m_pup` on a `KitCube`), `p` (56), `r` (21: the red hats, `Cheat_...`); the first three and `p` are likely the gold, silver, blue and purple studs; then u8, u8, u16, f32; 28 bytes come before the first record (7 f32, the same in every file) |
   | `Blowup` | 16, 17 | T (its name), T (the scene object that breaks), vec3, 2 f32, u8, 7 T (the explosion effects: `EXPLO_ORAN_1A`), 2 T (the debris: `PAR_ANVIL`, `CHROME_3`), vec3, 2 u8, T (`DefaultDecal`), u8, 2 f32, 2 u8, u16, 3 T (sounds: `B_WoodMed`, `FoliageMed`), 2 f32, u8, 2 f32 |
+  | `MiniCut` | 4 | T, u8, 5 f32, { T, 4 f32, 3 u16, 2 f32 } (its camera shots: a place, two angles, times), u8 |
+  | `GizSwitch` | 18, 19 | u16, L, T, 6 f32 (7 in version 19), 12 u8 (13), T, T, u8, vec3, u8, u8 |
+  | `GizDig` | 24 | 5 f32, L, f32, T, u8, 3 u16, 4 f32, 2 u8, u16, T; its section starts with a u8 version and a u16 count, like the obstacles |
   | `Grapple` | 15 | T, vec3, u16, f32, u8, f32, u16, u8, T, u8, u8, T, u8, u8 |
 
   Some of these gizmos ride a scene object (a minikit on its `KitCube`), named in the `rides` column. Every section
   is read to its last byte, but four `Blowup` sections (1,386 of 1,411 breakables read): three of an older version
   (12, 14) and `builder_signs1`.
-- **The record reader of the other types**, found by trying each candidate on every section until one ends on the
-  last byte (all of them sit at slot 46 of their record class): `GizDig` 0x6c3d50 (41 of 42), `MiniCut` 0x6c51a0 (61 of 61),
-  `GizSwitch` 0x6df2b0 (11 of 11), `GizCutscene` 0x726a40. Their records hold lists, so their layout is still to
-  write down from the emulator's read log, as are those of `PushBlocks2` (0x76a4e0) and `LightBeam` (0x72d160).
-  The readers of the types above: `Blowup` 0x6dd690, `Ledge` 0x6c1a20, `Grapple` 0x6c0e70, `Ladder` 0x6bece0,
-  `Techno` 0x6c6990, `TightRope` 0x73a8c0, `Zipup` 0x6c8a00, `Tube` 0x6bda40, `Pole` 0x6bdf10, `GizmoPickup`
-  0x6bf950. Not matched yet: `ComplexGizmo`, `GizSpellIt`,
-  `GizItem`, `Plug`, `Teleport`, `GizTurret` (0x755d70 names it), `GizHint`, `Socket`,
-  `GizmoGroup`, `SecurityDoor`, `ShadowEditor`: their reader needs more of the running level than the emulator
-  stands in for, or their record does not end like the others.
+- **The readers**, found by trying each candidate on every section until one ends on the last byte (all of them
+  sit at slot 46 of their record class): `GizObstacle` 0x6db7d0, `Door` 0x731c50, `Blowup` 0x6dd690, `Ledge`
+  0x6c1a20, `Grapple` 0x6c0e70, `Ladder` 0x6bece0, `Techno` 0x6c6990, `TightRope` 0x73a8c0, `Zipup` 0x6c8a00, `Tube`
+  0x6bda40, `Pole` 0x6bdf10, `GizmoPickup` 0x6bf950, `MiniCut` 0x6c51a0, `GizSwitch` 0x6df2b0, `GizDig` 0x6c3d50.
+  Found but not written down yet: `GizCutscene` 0x726a40, `PushBlocks2` 0x76a4e0, `LightBeam` 0x72d160. Not
+  matched yet: `ComplexGizmo`, `GizSpellIt`, `GizItem`, `Plug`, `Teleport`, `GizTurret` (0x755d70 names it),
+  `GizHint`, `Socket`, `GizmoGroup`, `SecurityDoor`, `ShadowEditor`: their reader needs more of the running level
+  than the emulator stands in for, or their record does not end like the others.
 - `gizmo_placed.tsv` (33,068 rows) is every name followed by a world position inside the templates of the types that
   have one. It is found by that pattern, not by the layout of each type: a row can be a point of a path as well as the
   gizmo itself.

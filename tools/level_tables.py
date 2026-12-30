@@ -176,7 +176,8 @@ def obstacles(payload):
 
 # The record of a gizmo type, by section version, in the order the game reads it (the type's reader run in
 # tools/re/emu_giz.py): f f32, I u32, H u16, B u8, T a text (u8 length with its zero, the characters), U a text with
-# a u32 length, <n>s that many bytes, O a scene object it hangs from (a text, then a vec3 and a u16 angle when the text is not empty). Every
+# a u32 length, <n>s that many bytes, O a scene object it hangs from (a text, then a vec3 and a u16 angle when the text is not empty), { } a list (a u8
+# count, then the group that many times), L a list of scene objects (u8 version, then { T f f I H }). Every
 # record then ends with the part gizmo_end reads. PREAMBLE: bytes between the count and the first record.
 LAYOUTS = {
     ("Ladder", 5): "16s H B B",
@@ -189,6 +190,10 @@ LAYOUTS = {
     ("Ledge", 9): "H B T T H H O",
     ("Grapple", 15): "T f f f H f B f H B T B B T B B",
     ("GizmoPickup", 13): "B B B H f",
+    ("MiniCut", 4): "T B f f f f f { T f f f f H H H f f } B",
+    ("GizSwitch", 18): "H L T f f f f f f B B B B B B B B B B B B T T B f f f B B",
+    ("GizSwitch", 19): "H L T f f f f f f f B B B B B B B B B B B B B T T B f f f B B",
+    ("GizDig", 24): "f f f f f L f T B H H H f f f f B B H T",
     ("Blowup", 17): "T T f f f f f B T T T T T T T T T f f f B B T B f f B B H T T T f f B f f",
     ("Blowup", 16): "T T f f f f f B T T T T T T T T T f f f B B T B f f B B H T T T f f B f f",
 }
@@ -199,11 +204,12 @@ PREAMBLE = {"GizmoPickup": 28}  # seven f32, the same in every file: 0, 10, 1, 1
 
 def type_records(kind, payload):
     """[{"name", "position", "values"}] of a section whose type is in LAYOUTS, read to the section's last byte."""
-    version, count = struct.unpack_from("<II", payload, 0)
+    small = kind in ("GizDig", "GizSpellIt")  # like the obstacles: a u8 version and a u16 count
+    version, count = struct.unpack_from("<BH" if small else "<II", payload, 0)
     layout = LAYOUTS.get((kind, version))
     if layout is None:
         raise ValueError(f"{kind} section of version {version}")
-    at, out = 8 + PREAMBLE.get(kind, 0), []
+    at, out = (3 if small else 8) + PREAMBLE.get(kind, 0), []
 
     def text(size="B"):
         nonlocal at
@@ -215,9 +221,12 @@ def type_records(kind, payload):
             raise ValueError(f"no text at {at - n}")
         return s.split(b"\0")[0].decode("latin-1")  # most end with a zero, a few do not
 
-    for _ in range(count):
-        values = []
-        for token in layout.split():
+    def fields(tokens):
+        nonlocal at
+        values, k = [], 0
+        while k < len(tokens):
+            token = tokens[k]
+            k += 1
             if token in "TU":
                 values.append(text("B" if token == "T" else "I"))
             elif token == "O":
@@ -225,12 +234,30 @@ def type_records(kind, payload):
                 if values[-1]:
                     values.append(struct.unpack_from("<fffH", payload, at))
                     at += 14
+            elif token in "{L":  # a list: a u8 count, then the group to the matching brace that many times
+                if token == "L":
+                    group = ["T", "f", "f", "I", "H"]
+                    values.append(payload[at])  # the list's version
+                    at += 1
+                else:
+                    depth, end = 1, k
+                    while depth:
+                        depth += {"{": 1, "}": -1}.get(tokens[end], 0)
+                        end += 1
+                    group, k = tokens[k:end - 1], end
+                n = payload[at]
+                at += 1
+                values.append([fields(group) for _ in range(n)])
             elif token.endswith("s"):
                 values.append(payload[at:at + int(token[:-1])].hex())
                 at += int(token[:-1])
             else:
                 values.append(struct.unpack_from("<" + token, payload, at)[0])
                 at += struct.calcsize(token)
+        return values
+
+    for _ in range(count):
+        values = fields(layout.split())
         name, position, _, on, offset, at = gizmo_end(payload, at)
         out.append({"name": name, "position": position, "values": values, "on": on, "offset": offset})
     if at != len(payload):
