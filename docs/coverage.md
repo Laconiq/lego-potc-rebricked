@@ -33,7 +33,7 @@ note gives the issue (`.giz` #213, `.dno` #226, `.ptl` and `.par` #210).
 | Extension | Files | Read | In part | In progress | Raw only |
 |---|---|---|---|---|---|
 | `.gsc` | 2,112 | 73 | 2,039 | 0 | 0 |
-| `.txt` | 1,488 | 523 | 396 | 0 | 569 |
+| `.txt` | 1,488 | 1,475 | 2 | 0 | 11 |
 | `.wav` | 950 | 950 | 0 | 0 | 0 |
 | `.tex` | 948 | 948 | 0 | 0 | 0 |
 | `.led` | 787 | 707 | 0 | 0 | 80 |
@@ -67,9 +67,9 @@ note gives the issue (`.giz` #213, `.dno` #226, `.ptl` and `.par` #210).
 | `.gil` | 1 | 1 | 0 | 0 | 0 |
 | `.png` | 1 | 0 | 0 | 0 | 1 |
 | `.tgd` | 1 | 1 | 0 | 0 | 0 |
-| all | 9,565 | 5,897 | 1,978 | 0 | 1,690 |
+| all | 9,565 | 6,890 | 2,583 | 0 | 92 |
 
-The 1,690 raw files are 2.3 GB of the 11.9 GB, nearly all of it the `_lr` scenes.
+The 92 raw files are 7.8 MB of the 11.9 GB: the 80 walk graphs, nine studio leftovers and three files with nothing to lay out.
 
 ## What is not read
 
