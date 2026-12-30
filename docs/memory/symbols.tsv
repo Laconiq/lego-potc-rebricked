@@ -120,6 +120,18 @@ grid.slot	0xf76730	i32	slot of each player (two i32) in the grid; 0xf778a4 (shor
 collection	0xe14004	ptr	characters of chars/collection.txt, 0x20 each: +0 number, +4 price, +0x10 code; count (u16) at 0xe1400a
 characters.find	0x6abf40	code	cdecl(name): character number, -1 if unknown
 characters.list	0xe39f54	ptr	the character list: +0x2c count, +0x6c array of definitions; a definition's name (char *) at +0x1c
+characters.projects	0xc8eb40	table	the suffixes of chars/pirates<suffix>.apj in loading order (char * each): _vehicles, _creatures, _faces, _misc, _small, _skirt, _minifig, _builder; used at 0x40d0e6
+collection.read	0x7d1462	code	inside the reader of chars/collection.txt: the words of a collect line (unlock kind at +2 of the entry, area at +3, flags at +8: 1 debug, 2 customiser_parts, 4 buy_in_shop, 8 no_progress, 0x10 only_in_hub, 0x20 funvehicle); 0x7d1916 decides flag 2 at +9, counted in the completion
+sheets.load	0x80adfa	code	inside the loader of the character sheets: opens chars\charstxt.fpk, then per definition chars\<folder><name>.txt (0x80af19) and the sheet its txt_file line names
+sheet.base	0x8010a0	code	finds the first txt_file line of a sheet: 0 none, 1 nothing else in the sheet, 2 other lines follow (the sheet is then read after its base)
+sheet.read	0x80a780	code	cdecl(number, ...): reads one sheet into the definition, word by word, with sheet.words then the game's own table
+sheet.words	0xe15f58	table	the 583 words of a character sheet, 8 bytes each: name, function (docs/memory/config-words.tsv); passed at 0x80aa0d
+sheet.words_game	0xc91190	table	this game's four sheet words, same rows: skeleton, crew, piratelord, AnimalRideon; used at 0x42c081
+sheet.name	0x801210	code	the name and name_char words: sets the text type to "char" (text.type), looks the label up (text.find) and stores the text number at +0xc of the definition; 5 when not found
+sheet.default_item	0x804e20	code	the default_item word: first free of five slots (4 bytes each at +0x198 of the character's data), always_got sets bit 1 of the slot
+sheet.ability	0x747760	code	the ability word: one bit per ability at +0x4c of the definition, a second word "off" clears it
+text.find	0x4738f0	code	cdecl(label, 0): number of a text of stuff/text/text.csv, among the texts of the type text.type when it is set
+text.type	0xe5779c	ptr	the TYPE (char *) text.find is limited to, set by 0x46b3b0
 characters.own	0x7d0510	code	cdecl(save.characters, number)
 area.put_on_sale	0x7cfdf0	code	cdecl(area): characters that a completed area puts on sale
 area.is_complete	0x89dc80	code	cdecl(area)

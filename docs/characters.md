@@ -16,6 +16,7 @@ this page is the recipe. The `new-character` skill (`.claude/skills/new-characte
 List the definitions with `python tools/characters.py list [<regex>]` while the game runs (number, roster or not,
 definition name, shown name, folder): about a hundred minifigs are in the list and not in `chars/collection.txt`. Look at each one in
 game before choosing it: some are unfinished (test slots, `Skeleton_Setup*`, two definitions with no sheet).
+Without the game running, [the character tables](#the-character-tables) lay all of them out side by side.
 
 ## Captain Teague
 
@@ -168,3 +169,73 @@ mod adds (audit of 2026-12-20, `characters.py names()`):
 
 In Norwegian the game itself names several of Jack's outfits *Imaginær Jack* (Imaginary Jack) instead of *Jack
 Sparrow*: do not copy that into a name built on his.
+
+## The character tables
+
+`python -B tools/character_tables.py table extracted/characters` writes five tables from the original game's archives
+(nothing of `remaster/PATCH.DAT`; what the mod adds is only named, in `mod_roster`). They are game content: never
+committed.
+
+| Table | One row per | Rows |
+|---|---|---|
+| `characters.tsv` | definition of the character list, in the game's order | 391 |
+| `character_names.tsv` | definition: its name label and the name in the 16 language columns | 391 |
+| `character_sheet_fields.tsv` | line of a sheet, base sheet included, plus the sheets no definition reads | 19 679 |
+| `character_parts.tsv` | object of a definition (`.cd`): animation set, texture, attachment, layer, sound, rag doll | 21 749 |
+| `character_uses.tsv` | character and place that names it: area file, script, cutscene | 3 646 |
+
+The tool prints the counts and fails when they disagree with `tools/characters.py` (what `check.py roster` uses):
+391 definitions, as [docs/memory](memory/README.md#the-character-list-and-the-roster) says; 91 roster lines, all kept
+by the game; 43 counted in the completion (`ORIGINAL_SOLD`); with the 23 lines of `ROSTER`, `points.total` 520
+(`EXPECTED_TOTAL`). 22 of the 23 have a row here (`mod_roster`): `Teague_Brethren` is a definition the mod creates.
+18 definitions have no sheet and one (`MONKEY`) no `.cd`; 43 sheets are read by no definition (the 13 base sheets all
+belong to one).
+
+### What is read in the game's code, and what is only copied
+
+"Read in the code" means the function was disassembled (`tools/re/exe.py`, addresses in `docs/memory/symbols.tsv`)
+and the tool does what it does. "Copied" means the value is written as the file gives it and its meaning is the
+file's word for it. "Inferred" is said where a rule comes from the data and not from the code.
+
+| Column of `characters.tsv` | From | Status |
+|---|---|---|
+| `number`, `project`, `folder`, `name` | "Char Def Files" of `chars/pirates_*.apj` | the order of the projects is read in the code: the suffix list at `0xc8eb40` (vehicles, creatures, faces, misc, small, skirt, minifig, builder; no `skirt` file exists). That a number is the place in that order is inferred, and agrees with what was seen in game (a definition added at the end of the minifig project got 391) |
+| `sheet`, `base_sheet` | `chars/charstxt.fpk` | read in the code (`0x80af19`, `0x8010a0`): the sheet is `chars\<folder><name>.txt`; its first `txt_file "<x>"` line names `<x>.txt` of the same folder, read first, then the sheet itself when it holds other lines. The tool reads the base then the sheet in every case |
+| `definition`, `model`, `animation_sets` | the `.cd` of `chars/animprojects.pac` | copied (`tools/chardef.py`); the path `<folder><name>.cd` is the one of docs/memory, not read again here |
+| `face`, `hat`, `hair` | attachments of the `.cd` named `Face`, `Hat`, `Hair`; for hair also the layers named `Hair*_Mesh` or `Beard*_Mesh` | inferred from the names |
+| `body`, `legs` | textures of the `.cd` in the folders `Body`, and `Hips`, `Leg`, `Skirts` | inferred from the folder names |
+| `name_label`, `name_en` | sheet word `name` or `name_char`, then `stuff/text/text.csv` | read in the code (`0x801210`): the label is looked up among the texts of type `Char` only (`0x46b3b0`, `0x4738f0`). That the lookup ignores case is inferred. 83 labels have no such text (vehicles, animals, townspeople the game never names on screen) |
+| `weapons` | sheet words `default_item`, `clear_default_items` | read in the code (`0x804e20`): five slots, a sixth item is not kept, `always_got` sets a flag of the slot. That `clear_default_items` empties them is inferred from its name. The item names are not checked against the game's item list |
+| `abilities` | sheet word `ability <name> [off]` | read in the code (`0x747760`): one bit per ability, `off` clears it. The names are not checked against the game's ability list |
+| `flags` | every sheet word given alone, or with `on` / `off` | copied. Which words the game knows is in `character_sheet_fields.tsv` |
+| `security_access`, `crew`, `side` (`baddie`, `neutral`), `hit_points`, `icon` | sheet words | copied. docs/memory: the `icon` line plays no part in the portrait shown |
+| `roster_line`, `unlock`, `area`, `price`, `cheat_code`, `roster_flags` | `chars/collection.txt` | read in the code (`0x7d1462`): the words of a `collect` line, the last unlock word wins, a code is kept only when six characters long, a name that is not in the character list is skipped. That `------` means no code is inferred |
+| `counts_for_completion` | the same line | read in the code (`0x7d1916`): an unlock word or `buy_in_shop`, a price above zero, no `no_progress`, and not `100_percent` nor `cheat_code_only` |
+| `playable` | roster line, and no `can_not_be_a_player` in the sheet | inferred. The roster feeds the selection grid (docs/memory, seen in game); `can_not_be_a_player` sets bit `0x400` at `+0x104` of the character's data (read, `0x808d80`), what that bit forbids was not traced. It only removes `MINIKIT_BLACKPEARL` |
+| `mod_roster` | `ROSTER` of `tools/characters.py` | the mod's own line: area, price, hub set |
+| `level_areas`, `cutscenes` | `character_uses.tsv` | copied: the areas of its area files and scripts, and the number of cutscenes |
+
+`character_names.tsv` names its columns after the locale keys of `tools/guides.json`, in the order of the columns of
+`text.csv` (ENGLISH `en`, AMERICAN `en-us`, FRENCH `fr`, GERMAN `de`, SPANISH `es`, ITALIAN `it`, DANISH `da`,
+RUSSIAN `ru`, CZECH `cs`, POLISH `pl`, FRENCH CANADIAN `fr-ca`, LA SPANISH `es-la`, SWEDISH `sv`, NORWEGIAN `nb`,
+BRAZILIAN `pt-br`, DUTCH `nl`): the pairing is inferred from the language names, which column the game shows for a
+`LanguageVal` was not read.
+
+`character_sheet_fields.tsv` keeps every line: `reader` is the function the game runs for the word, `column` the
+column of `characters.tsv` that carries it. The sheet reader (`0x80a780`) walks two word tables, read in the code:
+the engine's 583 words at `0xe15f58` and this game's four at `0xc91190` (`skeleton`, `crew`, `piratelord`,
+`AnimalRideon`); both are rows of `docs/memory/config-words.tsv`. `0x7e5ed0` is an empty function: the word is known
+and does nothing on PC (the `layers_*` lines, `anim_start`). `icon` and `txt_file` are read by code outside the
+tables. An empty `reader` (40 words and three stray marks, 1 345 lines) means the word is in neither table: 30 of them, such as
+`water_gravity`, `head_joint`, `hat_layer_index`, `builder_ability`, `slam_gravity`, appear nowhere in the exe, so
+the game cannot read them (read in the code: a string search); the ten others (`action`, `fpsec`, `cycle`, `anim_end`,
+`force2d`, `moving_icon_end`...) exist as strings used by other code, probably the readers of the `anim_start` and
+`moving_icon_start` blocks: not traced. How a line is cut into a word and a value (comments after `;` and `//`, the
+word ends at a space or `=`) is inferred from the sheets, not read in the game's tokenizer.
+
+`character_uses.tsv`: `area file` rows are the `character "<name>" player|resident|cutscene` lines of the `.txt`
+files under `levels/`, read from the archives; `script` rows are the character types of
+`extracted/levels/script_refs.tsv` (`tools/scripts.py`), `cutscene` rows the actors of
+`extracted/cutscenes/cast.tsv` (`tools/cu2.py`): run those two first, the tool says when one is missing. All copied:
+the game's readers of these lines were not traced. A name that is no definition keeps its row, with an empty number
+(131 rows: mostly the face rigs and stand-ins of the cutscenes, and typos such as `MalloCVt`).

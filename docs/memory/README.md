@@ -9,7 +9,7 @@ other addresses: the mod checks the bytes at an address before using it (`Menu::
 | `symbols.tsv` | addresses we understood: name, address, type, note. Read by the tools, so a line added there is usable at once |
 | `script-actions.tsv` | the 715 actions of the level scripts, with the function of each ([scripts.md](../scripts.md): the ones the game's scripts use) |
 | `script-conditions.tsv` | the 424 conditions of the level scripts, same format |
-| `config-words.tsv` | the 787 words read in the game's text files (`pcconfig.txt`, levels, physics), with the function that reads each |
+| `config-words.tsv` | the 791 words read in the game's text files (`pcconfig.txt`, levels, physics, character sheets), with the function that reads each |
 
 The last three are written by `python tools/re/exe.py tables` from the game's own tables: never edit them by hand.
 
@@ -58,7 +58,7 @@ Two lists, not one (checked in game on 2026-12-19, #149):
   name is not in the character list is skipped. Unlocks are kept per character number, so adding a line moves nothing
   in an existing save.
 
-113 minifig definitions are in the list but not in the roster: townspeople, soldiers, the cursed variants, Scarlett,
+114 minifig definitions (103 of the minifig project, 11 small ones) are in the list but not in the roster: townspeople, soldiers, the cursed variants, Scarlett,
 Giselle, Greenbeard, Elizabeth's gold gown, and unused test slots (`Test_Mocap1`, `Test_Mocap2`, `TestFaces_Poly`,
 `TestFaces_Tex`, `Skeleton_Setup1` to `5`). What was tried through `remaster/PATCH.DAT`, on the 100% save:
 

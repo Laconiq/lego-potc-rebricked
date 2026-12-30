@@ -43,6 +43,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the fonts (`.ft2`): picture, glyph boxes, kerning | `python -B tools/ft2.py list`, `python -B tools/ft2.py table <folder>` | [fonts.md](fonts.md) |
 | Read the videos (`.fmv`) and write them as MP4 | `python -B tools/fmv.py list`, `python -B tools/fmv.py table <folder>` | [video.md](video.md) |
 | Lay out the small files (frame budgets, texture scripts, lists of opened files) | `python -B tools/smallfiles.py table <folder>` | [small-files.md](small-files.md) |
+| Lay every character out side by side (sheet, parts, abilities, weapons, price, completion, names, uses) | `python -B tools/character_tables.py table <folder>` | [characters.md](characters.md#the-character-tables) |
 | Read a save: header, checksums, progress per category (read only, on a copy of the save) | `python -B tools/savefile.py list <save>`, `python -B tools/savefile.py table <save> <folder>` | [save.md](save.md) |
 | List the collectibles of every level (ships in a bottle, compass treasures, red hats, gold bricks), with totals | `python -B tools/collectibles.py list`, `python -B tools/collectibles.py table <folder>` | [collectibles.md](collectibles.md) |
 | Read the interface pages (`.gix`, `.gil`, `.gip`): objects, texts, textures, event functions | `python -B tools/gui.py list`, `python -B tools/gui.py table <folder>` | [gui.md](gui.md) |
