@@ -70,5 +70,5 @@ Trigger types and counts: Foot Step 1,317, SFX 1,106, Item Modifier 166, Trigger
 
 ## Videos
 
-Three `.fmv` files (logos and intro): header `FMV!`, version 18 or 19, 30 frames per second, 1280x720, audio in
-`FMA` chunks. The picture codec is TT Games' own; ffmpeg does not read it and it is not decoded (issue #205).
+Three `.fmv` files in TT Games' own format, 1280x720 at 30 frames a second, two of them with a 4-bit ADPCM track.
+`tools/fmv.py` reads them and writes MP4 files: [video.md](video.md).

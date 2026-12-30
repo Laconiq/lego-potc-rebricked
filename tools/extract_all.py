@@ -182,6 +182,7 @@ tool keeps the files already there.
 | `animations/projects.tsv`, `tags.tsv` | the animation sets and character definitions of each project (`.apj`), and the names of `cctags.tgd` | `python -B tools/apj.py table extracted/animations` |
 | `cutscenes/` | tables: every cutscene with its length, its cast with their placements, and the camera of every cut | `python -B tools/cu2.py table extracted/cutscenes` |
 | `fonts/` | every font: its picture, the box of each character in it, the kerning pairs; `buttons_wii_pc` is the one `.fnt`, the Wii buttons again | `python -B tools/ft2.py table extracted/fonts` |
+| `video/` | the videos (`.fmv`, the game's own codec) as MP4 with their sound, and `videos.tsv`: size, frames, length, sound of each | `python -B tools/fmv.py table extracted/video` |
 | `gui/` | tables: the interface projects (`.gix`, `.gil`) and their pages (`.gip`): every page with its objects (name, kind, parent, place, size, texture, text, event function), animation keys, timeline events, the functions the pages call and the `.lua` scripts | `python -B tools/gui.py table extracted/gui` |
 | `particles/` | tables: every particle effect with its fields and curves, the emitters placed in the levels, the brick debris types | `python -B tools/ptl.py table extracted/particles` |
 | `levels/` | tables: what each level places and wires: gizmos (25 types field by field, obstacles, doors, grouped objects), level editor objects (locators, areas, sounds, lights, AI), sounds on objects, rooms and their openings, effects on objects, collision meshes; `files.tsv` says which files are read | `python -B tools/level_tables.py table extracted/levels` |
@@ -219,7 +220,7 @@ tool keeps the files already there.
   (`Idle`, `Walk`, `Fly`...).
 
 Sizes are the game's: a minifig is 0.4 unit tall. Guide and limits: `docs/blender-editor.md`, `docs/an3.md`,
-`docs/nu20.md`, `docs/audio.md`, `docs/cutscenes.md`, `docs/particles.md`, `docs/fonts.md`,
+`docs/nu20.md`, `docs/audio.md`, `docs/cutscenes.md`, `docs/particles.md`, `docs/fonts.md`, `docs/video.md`,
 `docs/level-files.md`, `docs/scripts.md`, `docs/logic.md`, `docs/gui.md` in the repository.
 
 ## Where things are in game/
