@@ -217,6 +217,11 @@ files.resuffix	0x454480	code	cdecl(out, path, size, -1): the path with the suffi
 files.suffix_of	0x454540	code	cdecl(out, size, kind, platform): the suffix of a kind of file, first entry of files.suffixes that fits
 material.constants_fill	0x4bac90	code	fills the shader constants of a loaded material (esi), 16 bytes each: +0x280 fs_layer0_diffuse from the colour at +0xc90, +0x290 to +0x2b0 from +0xc94, +0xc98, +0xc9c; the rest in docs/nu20.md (which names it by 0x4bb170, an address inside it)
 material.colour_floats	0x4b9af0	code	thiscall(colour pointer, out): four bytes in memory order as x, y, z, w / 255, so a colour u32 is 0xAABBGGRR (red in the low byte)
+material.defines_build	0x47b980	code	thiscall(stage setup = material +0xaa4, define list): writes every #define of the material's shader, one per enumeration, texture stage and flag; only caller 0x53cf5d (NuUbershaderBytecodeCache). Field by field: docs/materials.md
+material.stage_setup_read	0x479cf0	code	thiscall(stage setup, serializer): reads or writes the stage setup of a material (enumerations, 14 stage pairs, 57 flag bytes into +0x80, +0x84, +0x88); on a stream tagged HASH (0x479d07) it feeds the shader key instead, called for that at 0x48780e
+material.lighting_read	0x47e840	code	thiscall(material part, serializer): the lighting and colour fields of a material (+0xb98 to +0xd70)
+material.read	0x48b470	code	thiscall(material, serializer): one UMTL record; calls 0x479cf0, 0x47e840 and 0x474320 (the render bit fields at +0xd90, +0xd94)
+material.constant_names	0xa71258	table	124 entries of 32 bytes: name, register, group, number, place in the group, count, byte offset in the group, type; vs_viewProj first, the material's pixel constants from fs_layer0_diffuse (0xa718b8), then the samplers
 #
 # --- vertex animation (BSCB, the crowd figures) and the time of what moves in a scene: docs/nu20.md
 game.time_step	0xf76670	f32	the time step of the game in seconds (0xf76674: its inverse); 1/60 by default (0xbffa94), set by 0x89e8c0 and the main loop

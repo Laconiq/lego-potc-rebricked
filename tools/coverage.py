@@ -151,7 +151,8 @@ class Coverage:
                 if sides == "lr only" and result in ("kept", "written"):
                     return (family, PART, "scene_pairs.py, extract_fbx.py, extract_all.py textures",
                             f"misc/scene_pairs.tsv, fbx/scenes/{path[:-7]}.fbx, textures/{path[:-7]}/",
-                            "the only copy of the scene: meshes and textures; materials are not laid out (#174)")
+                            "the only copy of the scene: meshes and textures; its materials are in materials/materials.tsv "
+                            "(materials.py); the display list is not laid out (#175)")
                 return (family, PART, "scene_pairs.py", "misc/scene_pairs.tsv, scene_pair_textures.tsv",
                         "counted and compared with its `_nxg` twin, which is the one written as FBX and PNG"
                         if sides == "both" else "counted; not written as FBX")
@@ -159,8 +160,9 @@ class Coverage:
             if result in ("kept", "written"):
                 return ("scene (NU20)", PART, "extract_fbx.py, extract_all.py textures",
                         f"fbx/scenes/{path[:-8]}.fbx, textures/{path[:-8]}/",
-                        "meshes, textures, object and vertex animations; materials, shaders and the display list "
-                        "are not laid out (#174, #175)")
+                        "meshes, textures, object and vertex animations; its materials are in "
+                        "materials/materials.tsv (materials.py), 35 of the fields that change in the harbor still "
+                        "unnamed (#174); the display list is not laid out (#175)")
             return "scene (NU20)", RAW, "", "", f"not written as FBX: {why or 'not in fbx/report.tsv'}"
         if ext == "ghg":
             name = path[:-8]
