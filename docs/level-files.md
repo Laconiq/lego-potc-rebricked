@@ -11,7 +11,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 | `.giz` | 153 | gizmos: obstacles, breakables, ledges, pickups, doors... | `gizmo_types`, `gizmo_instances`, `gizmo_placed`, `obstacles`, `gizmo_records`, `doors` |
 | `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` |
 | `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
-| `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
+| `.git` | 99 | the logic of the gizmos, as text (18 other zones keep it in a `_flow.led`) | `logic_boxes`, `logic_wires`, `logic_gizmos`, `logic_actions`, `logic_chains`, `logic_unresolved`: `tools/logic.py`, [logic.md](logic.md) |
 | `.dno` | 321 | collision | `collision_names`, `collision`; the faces: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
 | `.por` | 18 | the rooms of a level and the openings between them | `rooms`, `room_openings` |
 | `.anm` | 1 | the particle effects on named objects of `levels/builder/buildercore` | `object_effects` |
@@ -166,7 +166,8 @@ length).
   nine of them (position, rotation, scale), a colour track three.
 - **Flows** (`_flow.led`, 19 `GizFlow`): the graph that wires the gizmos of a level: 1,320 `FlowObjectGizmo` boxes,
   each naming its gizmo (type and name, e.g. `Blowup` `fuseEND_Bl`), with its place on the editor's sheet, its
-  inputs and what it does when they are true.
+  inputs and what it does when they are true. Laid out with the `.git` files in the `logic_*` tables:
+  [logic.md](logic.md).
 
 One file is of an older layout: `levels/2-deadmanschest/2-3dutchmankey/2-3dutchmankey_d/tech/2-3dutchmankey_a_tech.led`,
 a stray copy of Tortuga's tech file that no level asks for. In its class list a field has no last number (the list

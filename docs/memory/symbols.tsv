@@ -151,6 +151,12 @@ action.GoToNewLevel	0x9519b0	code
 action.CompleteLevel	0x9517d0	code
 action.GiveItem	0x953ad0	code
 action.TriggerAutoSave	0x9530f0	code
+logic.words	0xe1a7bc	table	words of a .git, {name, reader}: FlowBox and Collapse, then the lines of a box (0xe1a7d8), of a Collapse (0xe1a830), of a Gizmo block (0xe1a878) and of a Condition block (0xe1a8f0); docs/logic.md
+logic.conditions	0xe1a768	table	condition types, {number, name, reader of its number}: All 0, Any 1, None 2, Sum 3, loop 4, exactly 5
+logic.box.fires	0x8893f0	code	thiscall(box, level): false while a wire that comes in is false (each parent box's slot 3, with the output); then, unless the box is OutputOnly (+0x38 & 0x1000) or not for this mode, turns each of its gizmos visible and active (0x6af0f0). Read, not run
+logic.box.output	0x889480	code	thiscall(box, level, output), slot 3 of a gizmo box (table 0xbfd1ec): true when every gizmo of the box has that output (slot 32 of the gizmo); a box not for this mode answers true
+gizmo.output_name	0x6b7aa0	code	thiscall(gizmo, output), slot 34 of a gizmo class: the output's name. This one is GizmoObstacle's; the others are listed in docs/logic.md
+gizmo.message.output	0x6c5450	code	thiscall(gizmo, output, even_if_off), slot 32 of GizmoAIMessage (table 0xbea274): the variable's value (+0x38) equals the number of that output (+0x3c + output, 8 at most); the gizmo must be visible and active (+0x66 & 1 and & 2) unless even_if_off. Turning it on (slots 8 and 35) writes no value
 #
 # --- camera
 camera	0xf79308	ptr	main camera: +0xc0 matrix (4x4, position at +0xf0), +0x130 point looked at (the view is built from the position towards it, the matrix's rows do not count), +0x13c a copy of it, +0x244 idle time, +0x248 / +0x24c random angles when idle; +0x70, +0xb0, +0x124, +0x154 hold the position too. Rebuilt every frame, also when paused if the scene is drawn

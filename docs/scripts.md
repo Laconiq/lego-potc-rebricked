@@ -79,7 +79,8 @@ state Base                            ; the first state: `Base` in 696 scripts, 
   one with `SetMessage name=X value=1` (also `increment=`, `decrement=`) and reads it with `if message X == 1`.
   `level.X` in a script is the message `X`. The level's text file declares the ones the gizmo logic sees:
   `AIMessage "X" output0 0 output1 1` (359 lines) makes a gizmo named `msg_X` whose output 0 is on when the message
-  is 0, and so on; the logic sets a message with the action `SetAIMessage "Name=X" "Val=1"`.
+  is 0, and so on; the logic sets a message with the action `SetAIMessage "Name=X" "Val=1"`
+  ([logic.md](logic.md)). A wire that enters a `msg_X` box does not set the message.
 - **Gizmos** are read with `GizmoOutput0 "name" == 1` to `GizmoOutput6` (which output of the gizmo: a plug filled,
   an obstacle at its end, a lever pulled), `GizmoActive`, `BlowupBlownUp`..., and driven with `Interact gizmo=`,
   `GizmoActivate name=`, `PlayGizObstacle name=`, `GoThroughDoor name=`...
@@ -123,19 +124,19 @@ script line that reads or drives it.
 | Kind | Rows | Looked up in | Found, as its kind or another | Names nothing |
 | --- | --- | --- | --- | --- |
 | state | 5,587 | the states of the same script (and of the one it includes) | 5,546 | 41 |
-| message | 2,101 | who sets it and who reads it, in every zone of the level, scripts and logic | 1,727 | 174 never set, 200 never read |
+| message | 2,101 | who sets it and who reads it, in every zone of the level, scripts and logic | 1,741 | 157 never set, 203 never read |
 | locator, locator set | 2,015 | `Locator` and `Locator Set` of the level's `.led` | 1,933 | 81 |
 | character, character type, group | 1,834 | `CreatureAI` names and groups, the names `CreateCreatures` gives, the character list (`chars/*.txt`) | 1,465 (and 302 words: `player`, `nearest_player`...) | 58 |
-| gizmo | 1,125 | the gizmo tables, the logic (`.git`, `_flow.led`), the shared sets of `legosets.txt` | 1,014 | 109 |
+| gizmo | 1,125 | the gizmo tables, the logic (`.git`, `_flow.led`), the shared sets of `legosets.txt`, the `flowbox_start` blocks of the level's text files | 1,014 | 109 |
 | area | 730 | `Area` of the level's `.led` | 704 | 24 |
 | script | 496 | the level's `ai` folder, then `scripts/` | 474 | 20 |
 | node group, spawner, spline | 157 | walk graph groups, `Spawner`, `Wander` and `Spline` of the `.led` | 133 | 2 |
-| item, object, sound | 342 | gizmos and collision names, the sound samples (`extracted/audio`) | 151 | not settled: 191 |
+| item, object, sound | 342 | gizmos and collision names, the sound samples (`extracted/audio`) | 152 | not settled: 190 |
 | animation, context, icon, module, cutscene, label | 1,465 | not looked up: the level tables do not hold them | | |
 
-The `status` column says `found`, `other kind` (the name exists in the level as something else: 116 rows, mostly a
+The `status` column says `found`, `other kind` (the name exists in the level as something else: 117 rows, mostly a
 `character=` that gives a character type), `word` (a word of the game such as `player`), `not checked`, or
-`nothing`, `never set`, `never read`. The last three make `script_unresolved.tsv`: 709 rows in 207 scripts. A shared
+`nothing`, `never set`, `never read`. The last three make `script_unresolved.tsv`: 695 rows in 202 scripts. A shared
 script (`scripts/`) has no level:
 its names are not looked up (`not checked`).
 
@@ -145,14 +146,14 @@ its names are not looked up (`not checked`).
   `Interact gizmo=iSwordLever` in three scripts of two levels, `MoveTo locator=WillLoc` in Tortuga A and C, `goto
   KillQuick` in `1-3pearlvinter_a/ai/baddie.scp` (no such state), `IAm "MKmonkey1"`. A line copied from another zone or level is the
   likely cause; that was not checked name by name.
-- **174 reads of a message nobody sets** in the level. The three most frequent are names in the game's code, which
+- **157 reads of a message nobody sets** in the level. The three most frequent are names in the game's code, which
   most likely sets them itself: `Level.StartBoard` (52 rows), `Level.SpyglassOnTarget` (34), `MiniCutPlaying` (21).
   The others look like left-overs (`cannons`, `ShowBoatIcon`).
-- **200 messages set and never read**: counters and flags no line tests.
+- **203 messages set and never read**: counters and flags no line tests. A message counts as read by the logic when
+  a wire leaves its `msg_X` box.
 - A message is matched across the zones of a level: `AnamariaCollected` is set in Tortuga B and read in A and C.
-  `script_messages.tsv` has one row per message of each of the 22 levels (722): the text file that declares it
-  (334), who
-  sets it, the logic boxes that hold it and have inputs, who reads it.
+  `script_messages.tsv` has one row per message of each of the 22 levels (674): the text file that declares it
+  (334), who sets it and who reads it, scripts and logic boxes together.
 - A gizmo of a shared set is the level's own when its `tech/legosets.txt` names the set: `ConnectTeleports
   "From=SlurpFloor_Tele"` resolves in `levels/builder/builder_slurpaccess`.
 
@@ -306,8 +307,4 @@ All 246 actions:
   `docs/memory/script-actions.tsv`, not read here.
 - What the game does with a line outside the grammar, with a name it does not know, and with a `ReferenceScript`
   whose `Source` says `Global` when the level has a script of the same name.
-- Whether an input of a `msg_X` box of the logic sets the message (`fed_by` in `script_messages.tsv`): one message
-  only depends on it (`Level.FlowLoopStopper` in `4-5fountain_a`).
-- The gizmo logic itself (`.git`, `_flow.led`) has no table: its boxes are read here only for the gizmos they name
-  and the messages they set.
 - Items, scene objects that are in no collision file, animations, icons and modules are not looked up.

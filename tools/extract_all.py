@@ -186,6 +186,7 @@ tool keeps the files already there.
 | `particles/` | tables: every particle effect with its fields and curves, the emitters placed in the levels, the brick debris types | `python -B tools/ptl.py table extracted/particles` |
 | `levels/` | tables: what each level places and wires: gizmos (25 types field by field, obstacles, doors, grouped objects), level editor objects (locators, areas, sounds, lights, AI), sounds on objects, rooms and their openings, effects on objects, collision meshes; `files.tsv` says which files are read | `python -B tools/level_tables.py table extracted/levels` |
 | `levels/script_*.tsv` | tables: the scripts of the characters and levels (`.scp`): one row per state, per line and per name a line gives (gizmo, message, character, locator, area, sound, script), who runs each script, the messages of each level, the names that are nowhere in the level, the commands with counts | `python -B tools/scripts.py table extracted/levels` (after `level_tables.py`) |
+| `levels/logic_*.tsv` | tables: the gizmo logic of the levels (`.git`, `_flow.led`): one row per box, per wire, per gizmo and per action line, each effect with the gizmo outputs it waits for and the scripts at the far end, and what leads nowhere | `python -B tools/logic.py table extracted/levels` (after `scripts.py`) |
 | `fbx/review/` | contact sheets: every FBX opened again in Blender and rendered, with `review.tsv` | `python -B tools/review_fbx.py` |
 | `blender/` | the importer's texture cache (DDS), by scene | `tools/blender_editor.py` |
 | `cache/` | decompressed archive files under hashed names: a shortcut for the tools, not for browsing | `tools/dat.py` |
@@ -216,7 +217,7 @@ tool keeps the files already there.
 
 Sizes are the game's: a minifig is 0.4 unit tall. Guide and limits: `docs/blender-editor.md`, `docs/an3.md`,
 `docs/nu20.md`, `docs/audio.md`, `docs/cutscenes.md`, `docs/particles.md`, `docs/fonts.md`,
-`docs/level-files.md`, `docs/scripts.md`, `docs/gui.md` in the repository.
+`docs/level-files.md`, `docs/scripts.md`, `docs/logic.md`, `docs/gui.md` in the repository.
 
 ## Where things are in game/
 

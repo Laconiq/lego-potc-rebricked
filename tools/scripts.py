@@ -11,7 +11,7 @@
 - script_unresolved.tsv   the rows of script_refs.tsv that name nothing: `nothing` (no such name in the level),
                           `never set` and `never read` (a message with one end only)
 - script_messages.tsv     per area (a level and its zones), each message: the text file that declares it, who sets
-                          it, the logic boxes that feed it, who reads it: scripts and gizmo logic together
+                          it, who reads it: scripts and gizmo logic (tools/logic.py) together
 - script_users.tsv        who runs each script: a creature of the level, a CreateCreatures line, a module, another
                           script that refers to it, the game by its name (level, party, playercontrol)
 - script_commands.tsv     every keyword, condition and action met, with counts, its arguments and whether the game
@@ -349,53 +349,6 @@ def references(script):
     return out
 
 
-def logic_text(text):
-    """The boxes of a gizmo logic file (.git): [{"name", "gizmos": [(type, name)], "actions": [(command,
-    [arguments])], "inputs": the boxes that feed it, "output_only": the gizmo is only watched}]."""
-    boxes, stack = [], []
-    for raw in text.splitlines():
-        line = raw.strip()
-        if line.endswith("{"):
-            stack.append(line[:-1].strip())
-            if stack == ["FlowBox"]:
-                boxes.append({"gizmos": [], "actions": [], "name": "", "inputs": 0, "output_only": False})
-            elif stack == ["FlowBox", "Gizmo"]:
-                boxes[-1]["gizmos"].append(["", ""])
-        elif line == "}":
-            if stack:
-                stack.pop()
-        elif stack and stack[0] == "FlowBox" and line:
-            words = [w.replace('"', "") for w in TOKEN.findall(line)]
-            if len(stack) == 1 and words[0] == "Name":
-                boxes[-1]["name"] = " ".join(words[1:])
-            elif len(stack) == 1 and words[0] == "Parent" and not words[1].startswith("-"):
-                boxes[-1]["inputs"] += 1  # a negative number is a frame of the editor's sheet (Collapse), not a box
-            elif stack[-1] == "Gizmo" and words[0] == "OutputOnly":
-                boxes[-1]["output_only"] = True
-            elif stack[-1] == "Gizmo" and words[0] in ("Type", "Name"):
-                boxes[-1]["gizmos"][-1][words[0] == "Name"] = " ".join(words[1:])
-            elif stack[-1] == "Action":
-                boxes[-1]["actions"].append((words[0], words[1:]))
-    return boxes
-
-
-def logic_led(data):
-    """The same boxes from a `_flow.led`, the form the logic has in the levels without a .git."""
-    import led
-    boxes = []
-    for cls, objects in led.Led(data).lists:
-        for flow in objects if cls == "GizFlow" else []:
-            for box in flow.get("FlowObjectGizmo", []):
-                boxes.append({"name": box["FlowObject"]["Name"], "actions": [],
-                              "inputs": len(box["FlowObject"].get("ParentFlowLink", [])),
-                              "output_only": bool(box["FlowObject"].get("Output Only")),
-                              "gizmos": [(t["GizmoType"], t["GizmoName"]) for t in box.get("GizmoTarget", [])]})
-            for box in flow.get("Flow", {}).get("FlowObjectAction", []):
-                boxes.append({"name": box["FlowObject"]["Name"], "gizmos": [], "inputs": 0, "output_only": False,
-                              "actions": [(t["ActionDef"], list(t["ActionParams"])) for t in box.get("ActionTarget", [])]})
-    return boxes
-
-
 def level_of(path):
     """The level folder a script belongs to: the parent of its `ai` folder. "" for a script shared by all."""
     parts = path.split("/")
@@ -434,10 +387,10 @@ class Names:
 
     def __init__(self, tables, levels):
         import dat
+        import logic
         self.names = collections.defaultdict(lambda: collections.defaultdict(dict))
         self.sets = collections.defaultdict(lambda: collections.defaultdict(list))
         self.reads = collections.defaultdict(lambda: collections.defaultdict(list))
-        self.fed = collections.defaultdict(lambda: collections.defaultdict(list))  # a Message box that has inputs
         self.levels, self.missing = levels, []
         self.creatures = []  # (level, file, creature, type, script, group)
         # The shared sets a level loads (`level "Builder_Barrels"` in its tech/legosets.txt): their gizmos are its own.
@@ -510,7 +463,9 @@ class Names:
                 self.add(level, CLASS_KINDS.get(cls, "object"), r["name"], f"led {cls}")
         # The gizmo logic and the level's text files, read here: no table holds them.
         self.raw = collections.defaultdict(bytes)  # the level's .giz as they are, for a name no table holds
-        areas = {area_of(level) for level in levels}
+        areas = collections.defaultdict(list)
+        for level in sorted(levels):
+            areas[area_of(level)].append(level)
         self.declared = collections.defaultdict(dict)  # [area][message] = the text file that declares it
         for path in sorted(dat.A):
             if not path.endswith((".git", "_flow.led", ".txt", ".giz")) or not path.startswith("levels/"):
@@ -518,8 +473,12 @@ class Names:
             folder = path.rsplit("/", 1)[0]
             if path.endswith(".txt"):  # the area's own text file, or a zone's
                 area = folder if folder in areas else next((area_of(x) for x in levels_of(path, levels)), "")
-                for m in re.finditer(r'(?im)^\s*AIMessage\s+"?([^"\s]+)"?', dat.load(path).decode("latin-1") if area else ""):
+                text = dat.load(path).decode("latin-1") if area else ""
+                for m in re.finditer(r'(?im)^\s*AIMessage\s+"?([^"\s]+)"?', text):
                     self.declared[area].setdefault(m.group(1).lower(), path)
+                for kind, name in logic.text_names(text):  # the gizmos, camera zones and trails the text declares
+                    for level in areas[area] if folder in areas else levels_of(path, levels):
+                        self.add(level, kind, name, f"text {path.rsplit('/', 1)[1]}")
                 continue
             for level in levels_of(path, levels):
                 data = dat.load(path)
@@ -527,21 +486,20 @@ class Names:
                     self.raw[level] += data.lower() + b"\0"
                     continue
                 try:
-                    boxes = logic_text(data.decode("latin-1")) if path.endswith(".git") else logic_led(data)
+                    boxes, _ = logic.boxes_text(data.decode("latin-1")) if path.endswith(".git") else logic.boxes_led(data)
                 except (ValueError, struct.error, KeyError, IndexError):
                     continue
                 for box in boxes:
                     for kind, name in box["gizmos"]:
                         self.add(level, "gizmo", name, f"logic {kind}")
-                        if kind == "Message":  # the gizmo of the message X is named msg_X
-                            key = message_key(name)
-                            self.reads[area_of(level)][key].append((level, f"logic box {box['name']}"))
-                            if box["inputs"] and not box["output_only"]:
-                                self.fed[area_of(level)][key].append((level, f"logic box {box['name']}"))
+                        # The gizmo of the message X is named msg_X. A wire that leaves its box reads the message;
+                        # a wire that enters it does not set it (docs/logic.md).
+                        if kind == "Message" and box["children"]:
+                            self.reads[area_of(level)][message_key(name)].append((level, f"logic box {box['name']}"))
                     for command, arguments in box["actions"]:
                         if command.lower() == "setaimessage":
-                            name = next((a.split("=", 1)[1] for a in arguments if a.lower().startswith("name=")), "")
-                            self.sets[area_of(level)][name.lower()].append((level, f"logic box {box['name']}"))
+                            key = message_key(logic.parameter(arguments, "name"))
+                            self.sets[area_of(level)][key].append((level, f"logic box {box['name']}"))
         self.types = set()
         for path in ("chars/hgopathnames.txt", "chars/collection.txt", "chars/chardata.txt"):
             if path in dat.A:
@@ -654,7 +612,7 @@ def table(out):
          "script_lines": ["file\tstate\tline\tblock\tword\tcommand\targuments\tcompare\tthen"],
          "script_refs": ["file\tstate\tline\tcommand\thow\tkind\tname\tstatus\tfound"],
          "script_unresolved": ["file\tstate\tline\tcommand\thow\tkind\tname\tstatus"],
-         "script_messages": ["area\tmessage\tdeclared_in\tset_by\tfed_by\tread_by"],
+         "script_messages": ["area\tmessage\tdeclared_in\tset_by\tread_by"],
          "script_users": ["script\tlevel\trun_by\twho\twhere"],
          "script_commands": ["kind\tcommand\tuses\tfiles\tin_game\targuments"],
          "script_notes": ["file\tline\tnote"]}
@@ -784,15 +742,10 @@ def table(out):
                 else:
                     area = area_of(level)
                     others = tellers((reads if how == "sets" else sets)[area][key], level, area)
-                    fed = tellers(names.fed[area][key], level, area)
                     if others:
                         status, found = "found", ("read by " if how == "sets" else "set by ") + ", ".join(others[:4])
-                    elif how == "sets":
-                        status, found = "never read", ""
-                    elif fed:  # no line sets it, but a box of the logic that holds it has inputs
-                        status, found = "found", "fed by " + ", ".join(fed[:4])
                     else:
-                        status, found = "never set", ""
+                        status, found = ("never read" if how == "sets" else "never set"), ""
                     if key in names.declared[area]:
                         found = (found + "; " if found else "") + "declared in " + names.declared[area][key].rsplit("/", 1)[1]
             else:
@@ -811,8 +764,7 @@ def table(out):
             if area and name:
                 t["script_messages"].append("\t".join([
                     area, name, names.declared[area].get(name, "")[len(area) + 1:],
-                    ", ".join(tellers(sets[area][name], "", area)), ", ".join(tellers(names.fed[area][name], "", area)),
-                    ", ".join(tellers(reads[area][name], "", area))]))
+                    ", ".join(tellers(sets[area][name], "", area)), ", ".join(tellers(reads[area][name], "", area))]))
     for path in scripts:
         if path not in users:
             users[path].append((level_of(path), "nobody", "no creature, line or list names it", ""))
