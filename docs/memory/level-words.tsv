@@ -1,0 +1,627 @@
+# Written by tools/leveltext.py words: the words the readers of the level text files know. reader, word, kind (table: a row of a word table; line: compared in the reader's code, starts a line; argument: compared in its code, the rest), where (the row, or the instruction), handler
+before_load	in_space	table	0xe153ac	0x7f3870
+before_load	override_nopickupgravity	table	0xe153b4	0x7f3890
+before_load	max_railcreatures	table	0xe1d51c	0x8abdc0
+before_load	slide_speed	table	0xe1d524	0x8abde0
+before_load	lateral_slide_speed	table	0xe1d52c	0x8abe00
+before_load	KrawlieManager	table	0xc92860	0x4342f0
+before_load	BossFountainManager	table	0xc92868	0x413020
+before_load	BossCalypsoManager	table	0xc92870	0x413a60
+before_load	BossKraken	table	0xc92878	0x414fe0
+before_load	roll_axis	line	0x44ab9e	
+before_load	x	argument	0x44abcb	
+before_load	z	argument	0x44abff	
+before_load	roll_special	line	0x44ac3b	
+mid_load	AIMessage	table	0xe153c4	0x7f38b0
+mid_load	Message	table	0xe153cc	0x7f38b0
+mid_load	load_collection_icons	table	0xe153d4	0x7f1e20
+mid_load	Spyglass	table	0xe153dc	0x7f1da0
+mid_load	Cannon	table	0xe153e4	0x7f1dc0
+after_load	gizpainting_farclip	table	0xe153f8	0x7f20a0
+after_load	backr	table	0xe15400	0x7f1e30
+after_load	backg	table	0xe15408	0x7f1e60
+after_load	backb	table	0xe15410	0x7f1e90
+after_load	backr_top	table	0xe15418	0x7f1ec0
+after_load	backg_top	table	0xe15420	0x7f1ee0
+after_load	backb_top	table	0xe15428	0x7f1f00
+after_load	backr_bottom	table	0xe15430	0x7f1f20
+after_load	backg_bottom	table	0xe15438	0x7f1f40
+after_load	backb_bottom	table	0xe15440	0x7f1f60
+after_load	farclip_hack	table	0xe15448	0x7f20e0
+after_load	farclip	table	0xe15450	0x7f2150
+after_load	nearclip	table	0xe15458	0x7f2190
+after_load	farclip_pc	table	0xe15460	0x7f2150
+after_load	nearclip_pc	table	0xe15468	0x7f2190
+after_load	use_reflection_casts	table	0xe15470	0x7f1ff0
+after_load	cam_angle	table	0xe15478	0x7f1f80
+after_load	cam_roll	table	0xe15480	0x7f1fb0
+after_load	cam_wobble	table	0xe15488	0x7f1fd0
+after_load	fast_kill_water	table	0xe15490	0x7f2020
+after_load	doomed_splash	table	0xe15498	0x7f2040
+after_load	deadly_water_action_music	table	0xe154a0	0x7f2070
+after_load	use_vfx	table	0xe154a8	0x7f2260
+after_load	hover_height	table	0xe154b0	0x7f2200
+after_load	seacut_y	table	0xe154b8	0x7f2220
+after_load	sealevel_y	table	0xe154c0	0x7f2240
+after_load	blobshadow_alpha	table	0xe154c8	0x7f22d0
+after_load	blobshadow_fadenear	table	0xe154d0	0x7f22f0
+after_load	blobshadow_fadefar	table	0xe154d8	0x7f2310
+after_load	reflect_range	table	0xe154e0	0x7f2330
+after_load	reflect_y	table	0xe154e8	0x7f2350
+after_load	roof_y	table	0xe154f0	0x7f2370
+after_load	metal	table	0xe154f8	0x7f38d0
+after_load	sock_use_perspective_mid_pos	table	0xe15500	0x7f23a0
+after_load	hidden_icons	table	0xe15508	0x7f38f0
+after_load	underwater_hidden_icons	table	0xe15510	0x7f3980
+after_load	pickups_to_panel	table	0xe15518	0x7f3a10
+after_load	forget_takeovers	table	0xe15520	0x7f3a30
+after_load	narrow_socks	table	0xe15528	0x7f3a50
+after_load	camera_rain	table	0xe15530	0x7f3a70
+after_load	terrain_rain	table	0xe15538	0x7f3a90
+after_load	double_score	table	0xe15540	0x7f3ab0
+after_load	flat_terrain	table	0xe15548	0x7f3ad0
+after_load	side_view	table	0xe15550	0x7f3af0
+after_load	cam_tilt	table	0xe15558	0x7f23f0
+after_load	raycaststep	table	0xe15560	0x7f2410
+after_load	terlow	table	0xe15568	0x7f2430
+after_load	max_roll_chars	table	0xe15570	0x7f2470
+after_load	max_roll_ang	table	0xe15578	0x7f24b0
+after_load	max_ropeswing_ang	table	0xe15580	0x7f24f0
+after_load	tip_to_angle	table	0xe15588	0x7f2510
+after_load	tip_time	table	0xe15590	0x7f2530
+after_load	boatandrope	table	0xe15598	0x7f2560
+after_load	CacheVehicleSetup	table	0xe155a0	0x7f2610
+after_load	UseNightLevelVehiclePFX	table	0xe155a8	0x7f2640
+after_load	SpaceCombatMode	table	0xe155b0	0x7f2690
+after_load	SpaceCombatFlightLayerOffset	table	0xe155b8	0x7f2730
+after_load	SpaceCombatAtmosphereHeight	table	0xe155c0	0x7f2750
+after_load	SpaceCombatAtmosphereDamageHeight	table	0xe155c8	0x7f2770
+after_load	SpaceCombatDropOutDisappear	table	0xe155d0	0x7f26e0
+after_load	DEFAULTPLAYERVEHICLELIST_START	table	0xe155d8	0x7e5ed0
+after_load	Cam_Offset_Style_Default	table	0xe155e0	0x7f3b10
+after_load	Cam_Offset_Style_Backup	table	0xe155e8	0x7f3b70
+after_load	cam_lateral_dist	table	0xe155f0	0x7f2790
+after_load	cam_look_rot_mul	table	0xe155f8	0x7f27d0
+after_load	cam_look_rot_mul_x	table	0xe15600	0x7f2800
+after_load	cam_look_rot_mul_y	table	0xe15608	0x7f2820
+after_load	campos_seek	table	0xe15610	0x7f2840
+after_load	camang_seek	table	0xe15618	0x7f2860
+after_load	conveyor	table	0xe15620	0x7f2880
+after_load	special_draw_distance	table	0xe15628	0x7f2900
+after_load	blowup_los_max_range	table	0xe15630	0x7f3bd0
+after_load	blowup_los_vertical_range	table	0xe15638	0x7f3bf0
+after_load	blowup_los_horizontal_range	table	0xe15640	0x7f3c10
+after_load	blowup_los_vehicle_max_range	table	0xe15648	0x7f3c30
+after_load	blowup_los_vehicle_vertical_range	table	0xe15650	0x7f3c50
+after_load	blowup_los_vehicle_horizontal_range	table	0xe15658	0x7f3c70
+after_load	disable_z_prepass	table	0xe15660	0x7f2280
+after_load	disable_split_screen_motion_blur	table	0xe15668	0x7f2290
+after_load	disable_balancebeams	table	0xe15670	0x7f2390
+after_load	newshadowhack	table	0xe15678	0x7f1de0
+after_load	no_swim_awkwardshapes	table	0xe15680	0x7f22a0
+after_load	character_animframeratedistscale	table	0xe15688	0x7f1df0
+after_load	motion_blur_scenery	table	0xe15690	0x7f2270
+after_load	legostud_custom_clip_distance	table	0xe15698	0x7f2920
+after_load	legostud_custom_shadow_clip_distance	table	0xe156a0	0x7f2940
+characters	character	line	0x7c66b9	
+characters	player	argument	0x7c671c	
+characters	InFreeplayParty	argument	0x7c676a	
+characters	resident	argument	0x7c67a7	
+characters	expendable	argument	0x7c67f6	
+characters	boss	argument	0x7c681f	
+characters	replay_character	line	0x7c6869	
+characters	animset	line	0x7c69b6	
+characters	load_animset	line	0x7c69ce	
+characters	include	line	0x7c6acc	
+terrain	surface	line	0x82045e	
+terrain	layer	argument	0x8204e7	
+terrain	wii_only	argument	0x820146	
+terrain	turn_on	argument	0x820162	
+terrain	turn_off	argument	0x8201aa	
+terrain	phobia_on	argument	0x8201f4	
+terrain	phobia_off	argument	0x82023f	
+terrain	friction	argument	0x82028c	
+terrain	debris	argument	0x8202d4	
+terrain	sfx_footstep	argument	0x820320	
+terrain	sfx_land	argument	0x82035b	
+terrain	action	argument	0x820392	
+special_minikits	specialminikit	line	0x6c00b3	
+special_minikits	pickup	line	0x6c01c7	
+special_minikits	at_object	argument	0x6c0220	
+special_minikits	at_gizmo	argument	0x6c0280	
+special_minikits	draw_at_start	argument	0x6c02dd	
+special_minikits	draw_while_animating	argument	0x6c0303	
+special_minikits	draw_at_end	argument	0x6c0329	
+special_minikits	orientate	argument	0x6c034f	
+socks	circuit	table	0xe0a010	0x697590
+socks	current_speed	table	0xe0a018	0x6975a0
+socks	mid_range_inner	table	0xe0a020	0x6975c0
+socks	mid_range_outer	table	0xe0a028	0x6975e0
+socks	mid_force_yscale	table	0xe0a030	0x697630
+socks	mid_force	table	0xe0a038	0x697650
+socks	mid_force_down	table	0xe0a040	0x6976f0
+socks	mid_force_yscale	table	0xe0a048	0x697630
+socks	cam_scale_lateral	table	0xe0a050	0x697700
+socks	cam_look_ratio	table	0xe0a058	0x697710
+socks	cam_look_ratio_y	table	0xe0a060	0x697780
+socks	split_cam_look_ratio	table	0xe0a068	0x6977f0
+socks	split_cam_look_ratio_y	table	0xe0a070	0x697870
+socks	campos_seek	table	0xe0a078	0x6978d0
+socks	camang_seek	table	0xe0a080	0x697920
+socks	cam_segments_ahead	table	0xe0a088	0x697970
+socks	cam_lateral_ratio	table	0xe0a090	0x697990
+socks	cam_vertical_ratio	table	0xe0a098	0x6979c0
+socks	cam_offset	table	0xe0a0a0	0x6979e0
+socks	cam_x_offset	table	0xe0a0a8	0x697a20
+socks	cam_y_offset	table	0xe0a0b0	0x697a40
+socks	cam_z_offset	table	0xe0a0b8	0x697a60
+socks	veh_offset	table	0xe0a0c0	0x697a80
+socks	veh_x_offset	table	0xe0a0c8	0x697ac0
+socks	veh_y_offset	table	0xe0a0d0	0x697ae0
+socks	veh_z_offset	table	0xe0a0d8	0x697b00
+socks	Look_damp	table	0xe0a0e0	0x697b20
+socks	Veh_look_damp	table	0xe0a0e8	0x697b70
+socks	look_ahead	table	0xe0a0f0	0x697bc0
+socks	veh_look_ahead	table	0xe0a0f8	0x697be0
+socks	pull_back	table	0xe0a100	0x697c00
+socks	veh_pull_back	table	0xe0a108	0x697c20
+socks	split_cam_offset	table	0xe0a110	0x697cc0
+socks	split_cam_x_offset	table	0xe0a118	0x697d00
+socks	split_cam_y_offset	table	0xe0a120	0x697d20
+socks	split_cam_z_offset	table	0xe0a128	0x697d40
+socks	cam_raise_in_y	table	0xe0a130	0x697d80
+socks	cam_rail_offset	table	0xe0a138	0x697da0
+socks	cam_arena_offset	table	0xe0a140	0x697da0
+socks	offset_blend_ratio	table	0xe0a148	0x697dc0
+socks	offset_blend_x_ratio	table	0xe0a150	0x697e00
+socks	offset_blend_y_ratio	table	0xe0a158	0x697e20
+socks	offset_blend_z_ratio	table	0xe0a160	0x697e40
+socks	split_offset_blend_ratio	table	0xe0a168	0x697e60
+socks	split_offset_blend_x_ratio	table	0xe0a170	0x697ea0
+socks	split_offset_blend_y_ratio	table	0xe0a178	0x697ec0
+socks	split_offset_blend_z_ratio	table	0xe0a180	0x697ee0
+socks	cam_dist_to_target_xz	table	0xe0a188	0x697f00
+socks	cam_pullback_yref	table	0xe0a190	0x697f30
+socks	cam_offset_y_rail	table	0xe0a198	0x697f40
+socks	cam_dist_to_target	table	0xe0a1a0	0x697f50
+socks	veh_cam_dist_to_target	table	0xe0a1a8	0x697f70
+socks	split_cam_dist_to_target_xz	table	0xe0a1b0	0x697fb0
+socks	split_cam_dist_to_target	table	0xe0a1b8	0x697f90
+socks	cam_dist_ratio	table	0xe0a1c0	0x697fe0
+socks	split_cam_dist_ratio	table	0xe0a1c8	0x698000
+socks	ignore_socks	table	0xe0a1d0	0x69a4a0
+socks	y_limits	table	0xe0a1d8	0x698020
+socks	turn_off	table	0xe0a1e0	0x698270
+socks	name	table	0xe0a1e8	0x698280
+socks	tagname	table	0xe0a1f0	0x6982c0
+socks	drawname	table	0xe0a1f8	0x6982c0
+socks	move_angle	table	0xe0a200	0x698030
+socks	cam_behind_setting	table	0xe0a208	0x698080
+socks	cam_blend_time	table	0xe0a210	0x6980d0
+socks	cam_1player_zoom	table	0xe0a218	0x6980f0
+socks	cam_pullback_ratio	table	0xe0a220	0x698110
+socks	cam_pullback_ratio_xz	table	0xe0a228	0x698180
+socks	split_cam_pullback_ratio	table	0xe0a230	0x6981c0
+socks	split_cam_pullback_ratio_xz	table	0xe0a238	0x6981e0
+socks	cam_height_above_terrain	table	0xe0a240	0x698210
+socks	cam_shake	table	0xe0a248	0x698230
+socks	set_misc_1	table	0xe0a250	0x698250
+socks	set_misc_2	table	0xe0a258	0x698260
+socks	obj	table	0xe0a260	0x698320
+socks	blend	table	0xe0a268	0x69a4e0
+socks	CamCharCloseLift	table	0xe0a270	0x698430
+socks	CamMinDist	table	0xe0a278	0x698450
+socks	CamRangeOfEffect	table	0xe0a280	0x698470
+socks	CamTiltAngChange	table	0xe0a288	0x698490
+socks	CamTiltAngRate	table	0xe0a290	0x6984b0
+socks	CamTiltDist	table	0xe0a298	0x6984d0
+socks	CamTiltHeight	table	0xe0a2a0	0x6984f0
+socks	ManCam_MAX_X	table	0xe0a2a8	0x698530
+socks	ManCam_MAX_Y	table	0xe0a2b0	0x698550
+socks	TerrainCamInActive	table	0xe0a2b8	0x698570
+socks	MaxPoiCamBackoffDist	table	0xe0a2c0	0x698580
+socks	CamCutPlayerReset	table	0xe0a2c8	0x6985a0
+socks	split_backoff_dist	table	0xe0a2d0	0x698510
+socks	GAME	table	0xe0a2d8	0x698600
+socks	JBSock	table	0xe0a2e0	0x697c40
+socks	JBGetHeight	table	0xe0a2e8	0x697c60
+socks	JBTgtVelSampleSize	table	0xe0a2f0	0x697c80
+socks	JBAffectsVehicles	table	0xe0a2f8	0x697ca0
+socks	SlowMotionRate	table	0xe0a300	0x697d60
+socks	split_cam_judder_fix_hack	table	0xe0a308	0x6977e0
+socks	sock_end	line	0x69a60c	
+socks	sock_start	line	0x69a638	
+sock_game	one_player_only	table	0xe15c78	0x7f92a0
+sock_game	two_player_only	table	0xe15c80	0x7f92c0
+sock_game	AlwaysOff	table	0xe15c88	0x7f92e0
+sock_game	pvp_side1	table	0xe15c90	0x7f9320
+sock_game	pvp_side2	table	0xe15c98	0x7f9340
+sock_game	side_view	table	0xe15ca0	0x7f9300
+sock_game	split_off	table	0xe15ca8	0x7f9360
+sock_game	splitcoop_vertical	table	0xe15cb0	0x7f9380
+sock_game	splitcoop_horizontal	table	0xe15cb8	0x7f93a0
+sock_game	splitcoop_blend_to_vertical	table	0xe15cc0	0x7f93c0
+sock_game	splitcoop_blend_to_horizontal	table	0xe15cc8	0x7f93e0
+sock_game	double_score_sock	table	0xe15cd0	0x7f9400
+sock_game	no_hidden_icons	table	0xe15cd8	0x7f9420
+split_settings	Name	table	0xe18c18	0x825ad0
+split_settings	DynamicCoopSubMode	table	0xe18c20	0x825f60
+split_settings	RefCamSplitDistEffectRatio	table	0xe18c28	0x825fc0
+split_settings	RefCamPullbackClampDist	table	0xe18c30	0x825fe0
+split_settings	RefCamIgnoreDistDownCamDir	table	0xe18c38	0x826000
+split_settings	SockPullbackUseOffset	table	0xe18c40	0x826040
+split_settings	SplitSockSettingsEnabled	table	0xe18c48	0x826080
+split_settings	SplitCamCharacterExtraPullback	table	0xe18c50	0x8260e0
+split_settings	SplitCamVehicleExtraPullback	table	0xe18c58	0x8260c0
+split_settings	SplitCamUpperLookYRatioOverride	table	0xe18c60	0x826100
+split_settings	SplitCamLowerLookYRatioOverride	table	0xe18c68	0x826120
+split_settings	VerticalLeftSegChangeDistSqr	table	0xe18c70	0x826140
+split_settings	SplitEnabled	table	0xe18c78	0x826160
+split_settings	RequiresAllPlayers	table	0xe18c80	0x8261a0
+split_settings	area_split_settings_start	line	0x82a014	
+split_settings	area_split_settings_end	line	0x82a037	
+coop_override	Coop_Sub_Mode_Override_Start	line	0x828608	
+coop_override	Areas_Start	line	0x828648	
+coop_override	Area	line	0x828673	
+coop_override	Areas_End	line	0x8286a9	
+coop_override	Override_Entries_Start	line	0x8286d6	
+coop_override	OverrideEntry	line	0x82870c	
+coop_override	Override_Entries_End	line	0x828747	
+coop_override	Coop_Sub_Mode_Override_End	line	0x828776	
+flowbox	flowbox_end	line	0x82577f	
+flowbox	type	line	0x8257a4	
+flowbox	name	line	0x8257e2	
+flowbox	flowbox_start	line	0x825825	
+flowbox	gizmo	line	0x864746	
+flowbox	gizmo_output	line	0x8647b3	
+flowbox	match_count	line	0x8647e2	
+flowbox	wrong_count	line	0x864817	
+flowbox	group_size	line	0x864edc	
+backdrop	obj	table	0xe18e68	0x82d700
+backdrop	velx	table	0xe18e70	0x82d940
+backdrop	vely	table	0xe18e78	0x82d960
+backdrop	velz	table	0xe18e80	0x82d980
+backdrop	startposx	table	0xe18e88	0x82d9a0
+backdrop	startposy	table	0xe18e90	0x82d9c0
+backdrop	startposz	table	0xe18e98	0x82d9e0
+backdrop	useBB	table	0xe18ea0	0x82da60
+backdrop	sizex	table	0xe18ea8	0x82da00
+backdrop	sizey	table	0xe18eb0	0x82da20
+backdrop	sizez	table	0xe18eb8	0x82da40
+backdrop	deletedist	table	0xe18ec0	0x82da80
+backdrop	Sequential	table	0xe18ec8	0x82daa0
+backdrop	Seq_Active	table	0xe18ed0	0x82dad0
+backdrop	Seq_TransPiece	table	0xe18ed8	0x82db00
+backdrop	obj	table	0xe18ee8	0x82d770
+backdrop	followed_by	table	0xe18ef0	0x82d800
+backdrop	preceeded_by	table	0xe18ef8	0x82d8a0
+backdrop	backdrop_end	line	0x82dc73	
+backdrop	backdrop_start	line	0x82dc9d	
+ripples	texture_name	table	0xe1aad0	0x88c4b0
+ripples	effect_type	table	0xe1aad8	0x88cfe0
+ripples	start_colour	table	0xe1aae0	0x88c500
+ripples	end_colour	table	0xe1aae8	0x88c550
+ripples	life	table	0xe1aaf0	0x88c5a0
+ripples	start_radius	table	0xe1aaf8	0x88c5c0
+ripples	end_radius	table	0xe1ab00	0x88c5e0
+ripples	rippleeffects_start	line	0x88c663	
+ripples	rippleeffects_end	line	0x88c733	
+lightning	set_automate	table	0xe1ab24	0x88da70
+lightning	add_special	table	0xe1ab2c	0x88da90
+lightning	add_cutscene_strike	table	0xe1ab34	0x88dad0
+lightning	lightning_start	line	0x88e0a7	
+lightning	lightning_end	line	0x88e112	
+grabbers	radius	table	0xe1ab58	0x88e1b0
+grabbers	speed	table	0xe1ab60	0x88e1d0
+grabbers	rotate	table	0xe1ab68	0x88e1f0
+grabbers	scale	table	0xe1ab70	0x88e220
+grabbers	move_zy	table	0xe1ab78	0x88e240
+grabbers	move_x	table	0xe1ab80	0x88e250
+grabbers	character_rope	table	0xe1ab88	0x88e270
+grabbers	character_hand	table	0xe1ab90	0x88e2a0
+grabbers	invert_x	table	0xe1ab98	0x88e260
+grabbers	shadow	table	0xe1aba0	0x88e2d0
+grabbers	min_rot	table	0xe1aba8	0x88e320
+grabbers	max_rot	table	0xe1abb0	0x88e380
+grabbers	start_ang	table	0xe1abb8	0x88e3e0
+grabbers	not_active	table	0xe1abc0	0x88e4a0
+grabbers	hide_grabber	table	0xe1abc8	0x88e430
+grabbers	can_drop	table	0xe1abd0	0x88e440
+grabbers	can_bounce_heavy	table	0xe1abd8	0x88e450
+grabbers	seek_to_plug	table	0xe1abe0	0x88e460
+grabbers	magnet	table	0xe1abe8	0x88e470
+grabbers	crane	table	0xe1abf0	0x88e480
+grabbers	grab_from_top	table	0xe1abf8	0x88e490
+grabbers	grab_effect	table	0xe1ac00	0x88ea30
+grabbers	grab_sound_effect	table	0xe1ac08	0x88e4c0
+grabbers	swap_blowup	table	0xe1ac10	0x88e4b0
+grabbers	sfx	table	0xe1ac18	0x88e4f0
+grabbers	drop_when_disabled	table	0xe1ac20	0x88e670
+grabbers	grabber	argument	0x88f95e	
+grabbers	grabber_start	line	0x88fa34	
+grabbers	grabbercontrol	line	0x88fa70	
+grabbers	grabber_end	line	0x88fc61	
+grabbers	grabber_shadow	line	0x88fdac	
+audio	trackbank	table	0xe156b0	0x7f3c90
+audio	SampleOverride	table	0xe156b8	0x5cef50
+audio	Platform	table	0xe156c0	0x5c86b0
+audio	GroupOverride	table	0xe156c8	0x5cf020
+audio	SampleUngroup	table	0xe156d0	0x5d02d0
+audio	SampleDisable	table	0xe156d8	0x5d1260
+audio	SampleForceLoad	table	0xe156e0	0x5d0310
+audio	GlobalReverb	table	0xe156e8	0x7f3cd0
+audio	GlobalLowPassFilter	table	0xe156f0	0x7f3cf0
+audio	GlobalFarScale	table	0xe156f8	0x7f3d40
+audio	GlobalVolumeScale	table	0xe15700	0x7f3d10
+area	supercounter_start	line	0x6aaf64	
+area	character	line	0x6aafaa	
+area	<lastPlayer>	argument	0x6aafd7	
+area	player	argument	0x6ab043	
+area	stream	argument	0x6ab069	
+area	expendable	argument	0x6ab106	
+area	boss	argument	0x6ab125	
+area	music	line	0x6ab1a8	
+area	AIMessage	line	0x6ab278	
+area	Message	line	0x6ab294	
+area	Task	line	0x6ab2b0	
+area	name	argument	0x6ab317	
+area	icon	argument	0x6ab340	
+area	priority	argument	0x6ab36c	
+area	Guide	line	0x6ab3a3	
+area	door	argument	0x6ab487	
+area	,	argument	0x6ab49e	
+area	Script	argument	0x6ab542	
+area	Locator	argument	0x6ab58f	
+area	triallevel	line	0x6ab5df	
+area	story_coins	line	0x6ab631	
+area	freeplay_coins	line	0x6ab68d	
+area	timetrial_time	line	0x6ab6e9	
+area	change_mass	line	0x6ab723	
+area	mass	argument	0x6ab73f	
+area	icon_scale	argument	0x6ab75b	
+area	include	line	0x6ab794	
+area	includesBigParty	line	0x6ab7fb	
+area	ActivePartySize	argument	0x6ab832	
+supercounter	supercounter_end	line	0x86506b	
+supercounter	pickup	line	0x865099	
+supercounter	in_level	argument	0x865179	
+supercounter	in_area	argument	0x865206	
+supercounter	draw_at_gizmo	argument	0x865262	
+supercounter	character	argument	0x8652bb	
+supercounter	id	argument	0x86533e	
+supercounter	colour	line	0x86536f	
+supercounter	all_together	line	0x8653b7	
+supercounter	no_save	line	0x8653df	
+sets	Collection	line	0x7f16d3	
+sets	level	line	0x7f171f	
+sets	NXG_only	argument	0x7f17a7	
+sets	Wii_only	argument	0x7f17c4	
+sets	update_tex_anims	argument	0x7f17e0	
+sets	render_scene	argument	0x7f17fd	
+sets	process_scene	argument	0x7f181c	
+spellit	GoldBrickController	line	0x75d917	
+spellit	SpellItName=	argument	0x75d946	
+spellit	GoldBricksRequired	argument	0x75d979	
+items	gun	table	0xbe2948	
+items	bash	table	0xbe2958	
+items	throw	table	0xbe2968	
+items	ai_can_throw	table	0xbe2978	
+items	can_throw_with_attack_button	table	0xbe2988	
+items	smash	table	0xbe2998	
+items	dig	table	0xbe29a8	
+items	fix	table	0xbe29b8	
+items	paddle	table	0xbe29c8	
+items	banana	table	0xbe29d8	
+items	torch	table	0xbe29e8	
+items	crank_handle	table	0xbe29f8	
+items	explode	table	0xbe2a08	
+items	metal	table	0xbe2a18	
+items	spear	table	0xbe2a28	
+items	machinegun	table	0xbe2a38	
+items	book	table	0xbe2a48	
+items	compass	table	0xbe2a58	
+items	poison	table	0xbe2a68	
+items	lunge	table	0xbe2a78	
+items	supercarry	table	0xbe2a88	
+items	whip	table	0xbe2a98	
+items	can_destroy_shiny	table	0xbe2aa8	
+items	sword	table	0xbe2ab8	
+items	combo	table	0xbe2ac8	
+items	can_shoot_shiny	table	0xbe2ad8	
+items	targeting	table	0xbe2ae8	
+items	sharp	table	0xbe2af8	
+items	blunt	table	0xbe2b08	
+items	lightbeam	table	0xbe2b18	
+items	immune_to_phobia	table	0xbe2b28	
+items	blacksleep	table	0xbe2b38	
+items	Perfume	table	0xbe2b48	
+items	bash_when_behind	table	0xbe2b58	
+items	can_destroy_fire	table	0xbe2b68	
+items	lightsabre	table	0xbe2b78	
+items	RadioCommand	table	0xbe2b88	
+items	nodrop	table	0xbe2b98	
+items	part_physics_on	table	0xbe2ba8	
+items	can_magic_pull	table	0xbe2bb8	
+items	can_steal_with_grapple	table	0xbe2bc8	
+items	hat	table	0xbe2bd8	
+items	can_deflect_back	table	0xbe2be8	
+items	can_use_on_hold_switches	table	0xbe2bf8	
+items	use_item_to_grapple	table	0xbe2c08	
+items	sonar	table	0xbe2c18	
+items	sonar_disable_only	table	0xbe2c28	
+items	wand	table	0xbe2c38	
+items	minion	table	0xbe2c48	
+items	minion_can_retrieve	table	0xbe2c58	
+items	head	table	0xbe2c68	
+items	cannot_be_put_away	table	0xbe2c88	
+items	hide_inside	table	0xbe2c98	
+items	no_bounce	table	0xbe2ca8	
+items	throw_cant_stun	table	0xbe2cb8	
+items	can_pickup_thrown	table	0xbe2cc8	
+items	terrain	table	0xbe2cd8	
+items	cannot_snatch_off_opponent	table	0xbe2ce8	
+items	cannot_whip_grab	table	0xbe2cf8	
+items	no_jump_shoot	table	0xbe2d08	
+items	destroy_on_impact	table	0xbe2d18	
+items	target_auto_collects	table	0xbe2d28	
+items	can_shoot_and_run	table	0xbe2d38	
+items	pickup_glow	table	0xbe2d48	
+items	party_cant_use	table	0xbe2d58	
+items	pushbackactiveplayers	table	0xbe2d68	
+items	stun	table	0xbe2d78	
+items	deflect_bolts	table	0xbe2d88	
+items	ai_can_drop_default	table	0xbe2d98	
+items	destroy_target_impact	table	0xbe2da8	
+items	shake	table	0xbe2db8	
+items	stay_out	table	0xbe2dc8	
+items	cannot_be_taken_out	table	0xbe2dd8	
+items	respawn_invisible	table	0xbe2de8	
+items	throw_no_arc	table	0xbe2df8	
+items	can_shoot_and_walk	table	0xbe2e08	
+items	has_light	table	0xbe2e18	
+items	disguise	table	0xbe2e28	
+items	can_combat_roll	table	0xbe2e38	
+items	stick_to_shiny	table	0xbe2e48	
+items	no_flicker	table	0xbe2e58	
+items	prevent_party_ai_shoot	table	0xbe2e68	
+items	full_underwater_movement	table	0xbe2e78	
+items	no_horizontal_bounce	table	0xbe2e88	
+items	linkshoot_all	table	0xbe2e98	
+items	linkshoot_inc_act	table	0xbe2ea8	
+items	insta_use	table	0xbe2eb8	
+items	insta_targeting	table	0xbe2ec8	
+items	dont_take_through_doors	table	0xbe2ed8	
+items	axe	table	0xbe2ee8	
+items	takehit_overrides_only	table	0xbe2ef8	
+items	only_render_as_part	table	0xbe2f08	
+items	can_put_away_blaster	table	0xbe2f18	
+items	quick_reuse	table	0xbe2f28	
+items	can_shoot_rotate	table	0xbe2f38	
+items	awkward_locator	table	0xbe2f48	
+items	dont_target_blowups	table	0xbe2f58	
+items	prefer_target_enemy	table	0xbe2f68	
+items	show_takehere_arrow	table	0xbe2f78	
+items	change_layers	table	0xbe2f88	
+items	blockset1	table	0xbe2f98	
+items	blockset2	table	0xbe2fa8	
+items	trigger_on_player_throw	table	0xbe2fb8	
+items	seek_target	table	0xbe2fc8	
+items	can_put_away_default	table	0xbe2fd8	
+items	superstrength	table	0xbe2fe8	
+items	cant_be_blocked	table	0xbe2ff8	
+items	temp_item	table	0xbe3008	
+items	hide_when_swimming	table	0xbe3018	
+items	can_shoot_shiny	table	0xbe3028	
+items	act_idle	table	0xc8edf0	
+items	act_idle2	table	0xc8edf4	
+items	act_idle3	table	0xc8edf8	
+items	act_throw	table	0xc8edfc	
+items	act_target	table	0xc8ee00	
+items	act_sonar_idle	table	0xc8ee04	
+items	act_sonar_move	table	0xc8ee08	
+items	act_sonar_victim_deactivated	table	0xc8ee0c	
+items	act_bash	table	0xc8ee10	
+items	act_takehit1	table	0xc8ee14	
+items	act_takehit2	table	0xc8ee18	
+items	act_takehit3	table	0xc8ee1c	
+items	act_combatroll_jump	table	0xc8ee20	
+items	act_combatroll_fall	table	0xc8ee24	
+items	act_combatroll_land	table	0xc8ee28	
+items	act_combatroll_fire	table	0xc8ee2c	
+items	act_in	table	0xc8ee30	
+items	act_out	table	0xc8ee34	
+items	act_pickup	table	0xc8ee38	
+items	act_pickup_left	table	0xc8ee3c	
+items	act_grab	table	0xc8ee40	
+items	act_grab_left	table	0xc8ee44	
+items	act_plug	table	0xc8ee48	
+items	act_shoot	table	0xc8ee4c	
+items	act_shoot_back	table	0xc8ee50	
+items	act_shoot_left	table	0xc8ee54	
+items	act_shoot_right	table	0xc8ee58	
+items	act_shoot_quickdraw	table	0xc8ee5c	
+items	act_walk	table	0xc8ee60	
+items	act_run	table	0xc8ee64	
+items	act_tiptoe	table	0xc8ee68	
+items	act_walk_backwards	table	0xc8ee6c	
+items	act_jump	table	0xc8ee70	
+items	act_land	table	0xc8ee74	
+items	act_fall	table	0xc8ee78	
+items	act_fall_land	table	0xc8ee7c	
+items	act_jump2	table	0xc8ee80	
+items	act_land2	table	0xc8ee84	
+items	act_backflip	table	0xc8ee88	
+items	act_build	table	0xc8ee8c	
+items	act_die_air	table	0xc8ee90	
+items	act_slide	table	0xc8ee94	
+items	act_lunge	table	0xc8ee98	
+items	act_lunge_land	table	0xc8ee9c	
+items	act_block1	table	0xc8eea0	
+items	act_block2	table	0xc8eea4	
+items	act_block3	table	0xc8eea8	
+items	act_fight1	table	0xc8eeac	
+items	act_fight2	table	0xc8eeb0	
+items	act_fight3	table	0xc8eeb4	
+items	act_fight4	table	0xc8eeb8	
+items	act_fight5	table	0xc8eebc	
+items	sfx_pickup	table	0xc8eec8	
+items	sfx_putdown	table	0xc8eecc	
+items	sfx_shoot	table	0xc8eed0	
+items	sfx_destroy	table	0xc8eed4	
+items	sfx_putaway	table	0xc8eed8	
+items	sfx_takeout	table	0xc8eedc	
+items	sfx_sonar	table	0xc8eee0	
+items	sfx_bash	table	0xc8eee4	
+items	sfx_bash_gameobject	table	0xc8eee8	
+items	sfx_plug	table	0xc8eeec	
+items	sfx_block	table	0xc8eef0	
+items	sfx_lunge	table	0xc8eef4	
+items	sfx_lunge_hit	table	0xc8eef8	
+items	sfx_lunge_miss	table	0xc8eefc	
+items	sfx_update	table	0xc8ef00	
+items	sfx_impact	table	0xc8ef04	
+items	item_type	line	0x74e016	
+items	set_locator_defaults	line	0x74e031	
+items	}	line	0x74e132	
+items	obj	line	0x74e1c0	
+items	extra	line	0x74e213	
+items	reference	line	0x74e27f	
+items	char	line	0x74e369	
+items	defaultitem	argument	0x74e3ae	
+items	maya_special_offset	line	0x74e3c7	
+items	special_offset	line	0x74e414	
+items	maya_shoot_offset	line	0x74e44f	
+items	shoot_offset	line	0x74e49c	
+items	streak_offset	line	0x74e4d7	
+items	damage	line	0x74e58e	
+items	max_ammo	line	0x74e5ba	
+items	rating	line	0x74e5e6	
+items	lifetime	line	0x74e612	
+items	respawn_delay	line	0x74e63b	
+items	pickup_time	line	0x74e664	
+items	stopped_time	line	0x74e68d	
+items	hold_time	line	0x74e6b6	
+items	bolttype	line	0x74e6fc	
+items	plug_id	line	0x74e73f	
+items	gdeb_kill	line	0x74e782	
+items	pdeb_kill	line	0x74e7e6	
+items	rtl_vfx	line	0x74e847	
+items	hold_locator	line	0x74e8ae	
+items	putaway_locator	line	0x74e8d9	
+items	link_id	line	0x74e91e	
+items	link_type	line	0x74e973	
+items	from_icon_scene	argument	0x74ea02	
+items	SkeletonHead	argument	0x74ebe1	
+item_locator	}	line	0x6bad47	
+item_locator	locator	line	0x6bad63	
+item_locator	maya_offset	line	0x6baee1	
+item_locator	offset	line	0x6baf43	
+item_locator	maya_rot	line	0x6baf95	
+item_locator	rot	line	0x6bafff	
+item_locator	scale	line	0x6bb050	
+item_locator	also_occupies	line	0x6bb079	
+item_locator	layer_off	line	0x6bb0cd	
+item_locator	layer_on	line	0x6bb0fb	
+item_locator	not_current	line	0x6bb135	
+item_locator	not_carried	line	0x6bb153	
+item_locator	auto_take_out_default	line	0x6bb171	

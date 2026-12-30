@@ -43,7 +43,7 @@ BY_NAME = (
 # Level text files: the words some tool lays out, and the rest.
 LEVEL_TEXT = ("its characters (area_characters.tsv), messages (script_messages.tsv), track bank (levels.tsv) and "
               "collectible lines (collectibles.tsv) are laid out; its other settings (clip distances, background "
-              "colours, water, ripples, animation sets) are in no table (#257)")
+              "colours, water, ripples, animation sets) are in no table; run tools/leveltext.py")
 
 
 def key(path):
@@ -120,6 +120,7 @@ class Coverage:
         self.script_lists = m.column("levels/script_users.tsv", "where")
         self.declared = {f"{key(r['area'])}/{key(r['declared_in'])}" for r in m.rows("levels/script_messages.tsv")
                          if r.get("declared_in")}
+        self.level_text = {r["file"]: r["roles"] for r in m.rows("levels/level_text_files.tsv")}
         self.music, self.compass = set(), set()
         for r in m.rows("levels/levels.tsv"):
             if r.get("music") and r.get("dir"):
@@ -350,9 +351,18 @@ class Coverage:
                         "frame percentages per cutscene, character and prop; the game does not open the file")
             return ("cutscene settings", RAW, "", "",
                     "comments only: nothing to lay out" if name == "startcutscene.txt" else "")
+        if path in self.level_text:  # tools/leveltext.py lays out every line of these files
+            note = "" if self.level_text[path] != "none" else "no row of levels.txt or areas.txt names this file"
+            family, table = next(v for test, v in (
+                (name == "legosets.txt", ("shared sets a level loads", "level_sets.tsv")),
+                (path.startswith("levels/krawlies/"), ("crowd figure detail levels", "level_sets.tsv")),
+                (name.endswith("_audio.txt"), ("level sound settings", "sample_overrides.tsv")),
+                (name == "spellitcontrollers.txt", ("gold brick builds of the harbor", "spellit_controllers.tsv")),
+                (True, ("level settings", "level_text_lines.tsv, level_settings.tsv"))) if test)
+            return family, READ, "leveltext.py", "levels/" + table, note
         if name == "legosets.txt":
             return ("shared sets a level loads", PART, "scripts.py, logic.py", "levels/script_refs.tsv",
-                    "followed to find a level's gizmos (the `found` column); no table lists the sets of a level (#257)")
+                    "followed to find a level's gizmos (the `found` column); no table lists the sets of a level; run tools/leveltext.py")
         if path in ("chars/hgopathnames.txt", "chars/chardata.txt"):
             return ("character name list", PART, "scripts.py", "levels/script_refs.tsv",
                     "its names only, to tell a character in a script line; the paths beside them are in no table")
@@ -364,25 +374,25 @@ class Coverage:
             return "builder base map (studio leftover)", RAW, "", "", note + "; run tools/smallfiles.py"
         if path.startswith("levels/krawlies/"):
             return ("crowd figure detail levels", RAW, "", "",
-                    "text: the scenes of a crowd figure by level of detail (`Level \"Krawly_Crab_Hi\" NXG_only`) (#257)")
+                    "text: the scenes of a crowd figure by level of detail (`Level \"Krawly_Crab_Hi\" NXG_only`); run tools/leveltext.py")
         if path.startswith("levels/"):
             if name.endswith("_audio.txt"):
                 if path in self.music:
                     return ("level sound settings", PART, "levelmap.py", "levels/levels.tsv",
                             "its Trackbank line (the `music` column); the SampleOverride and SampleDisable lines "
-                            "are in no table (#257)")
+                            "are in no table; run tools/leveltext.py")
                 return ("level sound settings", RAW, "", "",
-                        "text: Trackbank, SampleOverride, SampleDisable lines (#257)")
+                        "text: Trackbank, SampleOverride, SampleDisable lines; run tools/leveltext.py")
             if name == "spellitcontrollers.txt":
                 return ("gold brick builds of the harbor", RAW, "", "",
-                        "text: the gold bricks each build asks for, read by the game at 0x75d86a (#257)")
+                        "text: the gold bricks each build asks for, read by the game at 0x75d86a; run tools/leveltext.py")
             tables = [t for t, hit in (("levels/area_characters.tsv", path in self.cast),
                                        ("levels/script_messages.tsv", path in self.declared),
                                        ("levels/levels.tsv", path in self.music)) if hit]
             if tables:
                 return "level settings", PART, "levelmap.py, scripts.py, collectibles.py", ", ".join(tables), LEVEL_TEXT
             return ("level settings", RAW, "", "",
-                    "text, the format of the level settings files; no table holds a line of this one (#257)")
+                    "text, the format of the level settings files; no table holds a line of this one; run tools/leveltext.py")
         if path in CREDIT_TEXT:
             table, note = CREDIT_TEXT[path]
             if self.m.rows("texts/" + table):

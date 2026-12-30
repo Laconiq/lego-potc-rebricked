@@ -121,18 +121,20 @@ to E and a door name. That a letter stands for the level `<area file>_<letter>`,
 route from a level to another, is **inferred**: the 38 lines are the `route` rows of `level_links.tsv`, never
 followed when computing what is reached. The `Trail_Start` blocks of the same file belong to the collectibles.
 
-### Not laid out
+### The other lines
 
-`legosets.txt` (in `levels/` and in 110 area and level folders: `level "<object set>"` lines, the sets a place
-loads), `supercounter_start` blocks, `AIMessage` lines and the camera, water and split-screen settings of the level
-text files. `levels/levelstxt.pak` holds the same lists for a build that reads paks
+Every line of the level and area text files, the sets of `legosets.txt` and the sound overrides are laid out by
+`tools/leveltext.py`: [level-text.md](level-text.md) says which reader of the game knows each word and which of a
+level's texts it is handed. `levels/levelstxt.pak` holds the same lists for a build that reads paks
 ([fifth-film.md](fifth-film.md)).
 
 ### Music
 
 `music` of `levels.tsv` is the `Trackbank "<bank>"` line of `levels/<dir>/<file>_audio.txt`, else of the level's own
 text file (102 levels have one). `music_tracks` gives the bank's tracks from `audio/tracks.cfg` (`Class=file`). The
-word is in the exe's table at `0xe156b0`; its reader was not read (**inferred**). A cutscene list can name a bank of
+word is in the exe's table at `0xe156b0`, which only the pass over the sound text uses (`0x7f2960`, **code**,
+[level-text.md](level-text.md)): a `Trackbank` line in a level's own text is not read. The nine levels that have one
+also have a sound text, so the fallback is never taken. A cutscene list can name a bank of
 its own (`TrackBank`, see `extracted/cutscenes/cutscenes.tsv`), and the logic can change it (`SetTrackBank`).
 
 ### Cutscenes

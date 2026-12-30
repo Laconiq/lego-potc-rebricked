@@ -81,9 +81,6 @@ Read in part, by the bytes left out:
 | character models `.ghg` | 189 | meshes, skeleton, textures | materials, shaders | #174 |
 | cutscenes `.cu2` | 228 | cast, placements, clips, cameras, cuts | the rest of the camera block, the last block | #215, #235 |
 | character packs `.pac` | 125 | the files of the pack, its clips as FBX takes | the blend shape clips (`.cbs`): `tools/cbs.py` opens them, no output holds them | #206 |
-| level text files | 152 | characters, messages, track bank, collectible lines | every other setting | #257 |
-| `legosets.txt` | 110 | followed to find a level's gizmos | no table lists the sets of a level | #257 |
-| `<level>_audio.txt` | 102 | the track bank | sample overrides | #257 |
 | `chars/hgopathnames.txt`, `chars/chardata.txt` | 2 | the names, to tell a character in a script | the model path beside each name (`.hgo`, a kind of file the PC archives do not hold) and the `validate` / `remap` lines | none |
 
 Read by nothing. Every one is text but the scenes; "named at" is where the exe image uses the file's name
@@ -93,9 +90,6 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 |---|---|---|---|
 | walk graphs `*_graph.led` | 80 | the ground characters walk on, as convex nodes and their edges (class `ConvexGraph`); `tools/led.py` reads the file, no table lays it out | #267 |
 | scenes `_lr.gsc` | 1,036 | the standard-graphics twin of each scene, same NU20 format (`02UN`, version 0x12), named at `0x4541f3`; `tools/nu20.py` opens them; 15 have no `_nxg` twin | #261 |
-| level text files no table reaches | 111 | the same format as the others: intro and status rooms, `tech` files, builder sets (some define items: `item_type`, `pickup`, `act_idle`) | #257 |
-| `levels/krawlies/*.txt` | 19 | the scenes of a crowd figure by level of detail (`Level "Krawly_Crab_Hi" NXG_only`) | #257 |
-| `tech/spellitcontrollers.txt` | 3 | the gold bricks each harbor build asks for, named at `0x75d86a` | #257 |
 | `cut/startcutscene.txt` | 1 | comments only, left from an earlier game | none: nothing to lay out |
 | studio leftovers | 9 | four build logs (`builds/**/changelog*.txt`, 5.4 MB of closed bug titles), two version numbers, two test texts, `chars/commonhgos.txt` | none: nothing to lay out |
 | `stuff/ats/ats.txt`, `stuff/ps3.png` | 2 | the names of the two texture scripts; a console menu picture ([small-files.md](small-files.md)) | none |
@@ -113,7 +107,9 @@ are laid out line by line by `tools/definitions.py` ([definitions.md](definition
 game does not open `ropes.txt` and `specialmoves_ref.txt`; their tables exist all the same.
 
 Laid out since the first audit: `stuff/text/text.csv` ([texts.md](texts.md)), the 166 `_lighting.led`
-([lights.md](lights.md)) and the 73 camera scenes `_cam_nxg.gsc` ([paths.md](paths.md)). A family an open issue is
+([lights.md](lights.md)) and the 73 camera scenes `_cam_nxg.gsc` ([paths.md](paths.md)). The 497 text files of the levels (263 settings files, 110 `legosets.txt`,
+102 `<level>_audio.txt`, 19 `levels/krawlies/*.txt`, 3 `spellitcontrollers.txt`) are read line by line
+([level-text.md](level-text.md)). A family an open issue is
 laying out gets a rule in `IN_PROGRESS`, which goes when its tables exist.
 
 ## What the issue expected and is read

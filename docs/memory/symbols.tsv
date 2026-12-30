@@ -374,3 +374,23 @@ animindex.read	0x7b74e0	code	cdecl(file name): reads chars\animindexes.txt: inde
 locators.read	0x800ee0	code	cdecl(file name): reads chars\defined_locators.txt (called at 0x941a0b); not read further
 busses.read	0x5cb310	code	the lines of Audio\busses.cfg: reporterrors, bus (0x5c89b0: name, then allchannels or a level per speaker), connect (0x5c8c50)
 mixer.settings_read	0x7478f0	code	reads audio\Settings.cfg: eight words (four fade times, BankChangeCrossfadeTime, CutsceneCrossfadeTime, FMVVolume, StatusScreenBank)
+level.text_load	0x7f3f80	code	cdecl(level, out, common, audio): loads levels\<dir>\<file>.txt, the common text (levels\<common_dir>\<common_file>.txt) or <file>_audio.txt into a 0x10000 buffer and copies it through text.clean; called three times at the head of the level load (0x7c8b58, 0x7c8b96, 0x7c8ba8); docs/level-text.md
+text.clean	0x823160	code	cdecl(text, out, flag): a ';', a '#' or a '//' drops the rest of the line, a lone '/' is dropped; with the flag, '=', ',' and '"' become spaces
+file.open_memory	0x459350	code	cdecl(name, buffer, size) -> reader over a text held in memory; the name ('levelafterload', 'socks'...) only labels the pass
+file.set_tables	0x4563b0	code	cdecl(reader, tables, count): registers up to three word tables (rows {char* name, function}, ended by a null name) for file.dispatch
+file.dispatch	0x456450	code	cdecl(reader) -> 1 when the current word (compared without case, 0x473770) is in a registered table: calls its function with the reader
+file.push_table	0x459040	code	cdecl(reader, table): opens a new level of word tables holding this one table; until a word of it closes the level, file.dispatch knows no other word
+level.before_load	0x7f4330	code	pass 'levelbeforeload' over a level's own text (0x7c9004): tables 0xe153ac, 0xe1d51c and the game's (0x441fd0 -> 0xc92860); a word in none goes to the game's virtual +0x54 (0x44ab70: roll_axis, roll_special), then to every registered system (0x6cb480, virtual +0x5c)
+level.mid_load	0x7f4410	code	pass 'levelmidload' (0x7c99cf) over the common text when the level names one, else its own: table 0xe153c4 (AIMessage, Message, load_collection_icons, Spyglass, Cannon)
+level.after_load	0x7f44d0	code	pass 'levelafterload' over a level's own text (0x7c9ce3): table 0xe153f8 (86 settings), 0xf7e238 (empty) and the game's virtual +0x50 (0x973e00: none)
+level.audio_text	0x7f2960	code	pass 'levelaudiocfg' over <level>_audio.txt (0x7c901c): table 0xe156b0, 11 words (trackbank, SampleOverride, Platform, SampleDisable, SampleForceLoad...)
+level.audio_platform	0x5c86b0	code	the Platform word of a sound text: when no name on the line is PC, pushes the table 0xe01954, whose only word is EndPlatform (file.push_table): the lines up to it are skipped
+level.split_read	0x829fc0	code	reads the area_split_settings_start blocks (table 0xe18c18, 14 words), then the Coop_Sub_Mode_Override_Start blocks (0x8285b0), from the text beside the camera scene (0x7c9d66: bit 8 of +0x28, set at 0x7c974e when the camera scene came from the common folder)
+level.flowbox_read	0x825700	code	reads the flowbox_start blocks of a level's own text (type, name; the words of a sequence in 0x864720, of a group in 0x864db0)
+level.backdrop_read	0x82dbc0	code	reads the backdrop_start blocks of a level's own text: tables 0xe18e68 (15 words) and 0xe18ee8 (obj, followed_by, preceeded_by)
+level.ripples_read	0x88c600	code	reads the rippleeffects_start blocks of a level's own text: table 0xe1aad0 (texture_name, effect_type, start_colour, end_colour, life, start_radius, end_radius)
+level.terrain_read	0x8203e0	code	reads the surface lines of a level's own text; their arguments (turn_on, turn_off, action, sfx_footstep, sfx_land...) in 0x820120
+level.sets_read	0x7f1580	code	reads a set list (legosets.txt, levels\krawlies\*.txt): level <set> with NXG_only, Wii_only, update_tex_anims, render_scene, process_scene; Collection <path> includes another list. Called for the level's dir and common_dir (0x7c8d36, 0x7c8da5), an area's folder (0x8ad7ef) and levels\LegoSets.txt (0x7f19ac)
+spellit.controllers_read	0x75d7f0	code	reads levels\<dir>\SpellItControllers.txt: GoldBrickController SpellItName=<build> GoldBricksRequired <n>, '//' starts a comment
+items.type_read	0x74def0	code	reads an item_type block of playeritemtypes.txt (levels\%s\PlayerItemTypes.txt at 0x7f1470); its locator blocks by 0x6bac40; every word in docs/memory/level-words.tsv
+area.text_read	0x6aae40	code	reads the text of an area: character, AIMessage, music, story_coins, freeplay_coins, includesBigParty, include, and the supercounter_start blocks through supercounter.read
