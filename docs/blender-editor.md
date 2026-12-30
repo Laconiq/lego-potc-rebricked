@@ -242,7 +242,8 @@ the game; writing an edited action back is not done.
 
 A cutscene plays in Blender, one frame of the game per frame (30 a second, from frame 0):
 
-- **the set**: the level its list names (`cu2.scripts()`), a scene like any other;
+- **the set**: the level its list names (`cu2.scripts()`), a scene like any other. `--no-set` leaves it out, except
+  its objects that the take moves as props (1,845 props of 95 takes are objects of their set);
 - **each actor** from its definition, under the name `<cutscene>:actor NNN <name>`: one action holds its body clip
   (every bone whole: a cutscene clip does not lean on the rest pose) and its root clip on the armature object;
 - **each prop**: the objects of that name in the scene the game takes it from, under an empty the clip moves from

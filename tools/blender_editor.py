@@ -1464,6 +1464,8 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
     sources = cu2.prop_sources(c, script)
     named = {}  # prop name -> (scene collection, draws)
     props = sorted({scene for _, scene in sources.values()} - set(sets))
+    if not scenery:  # without the set, the props that are objects of the set still come, alone
+        props += [scene for scene in sets if any(source == scene for _, source in sources.values())]
     for scene in (sets if scenery else []) + props:
         coll = adopt(import_scene(scene, baked=None if scene in sets else False, animate=False))
         data = dat.load(scene)
