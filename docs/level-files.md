@@ -1,0 +1,66 @@
+# The side files of a level
+
+Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what is placed in it and how it is wired.
+`tools/level_tables.py` lays them out as tables for every level of the game:
+
+    python tools/level_tables.py list                     # every side file: read or not, and why
+    python tools/level_tables.py table extracted/levels
+
+| File | Count | What | Table |
+| --- | --- | --- | --- |
+| `.giz` | 153 | gizmos: obstacles, breakables, ledges, pickups, doors... | `gizmo_types`, `gizmo_instances`, `gizmo_placed`, `doors` |
+| `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` (701 files) |
+| `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
+| `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
+| `.dno` | 321 | collision | none: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
+| `.por` | 18 | portals | not read |
+| `.anm` | 1 | named effects of `levels/builder/buildercore` | not read |
+
+`files.tsv` lists every one of these 1,474 files with its size and its result; a file that is not read carries the
+reason.
+
+## `.giz`
+
+The format is in [seamless-harbor.md](seamless-harbor.md#gizmos-one-giz-for-the-three-zones), written for the harbor.
+What reading all 153 files adds:
+
+- **The header is one u32 before version 16.** 102 files are version 17 and 17 are version 16 (version, then a zero
+  u32); the 34 older ones (7 to 15) go straight from the version to the first section.
+- **A type name can hold a digit** (`PushBlocks2`, in 15 files). 31 types in all: `GizObstacle` (131 files, 3,614
+  templates), `Blowup` (109, 1,411), `Door` (87, 348), `ComplexGizmo` (80), `GizmoPickup` (75, 8,540), `MiniCut`,
+  `Plug`, `GizSpellIt`, `GizItem`, `GizDig`, `Ledge` (40, 940), `Grapple`, `Techno`, `Tube`, `Ladder`, `TightRope`,
+  `Zipup`, `PushBlocks2`, `Teleport`, `GizSwitch`, `Pole`, `GizTurret`, `GizHint`, `LightBeam`, `ShadowEditor`,
+  `GizFlock`, `Socket`, `GizmoGroup`, `SecurityDoor`, `GizCutscene`, `GizBuildit`.
+- `ShadowEditor` (4 files) does not start with a version and a count like the others: its count is left empty.
+- **The instance list is read in all 153** (7,015 instances: 3,056 `ComplexGizmo`, 1,990 `GizObstacle`, 1,265
+  `Blowup`, 520 `GizItem`, 144 `GizSwitch`, 24 `GizTurret`).
+- **A door record is cut at its end**, not walked field by field: the middle of a record changes with what the door
+  asks for (characters, levels), and `tools/level.py` walks it right in 62 of the 87 files only. Every record ends the
+  same way: the arrival point, -2.0, a u8, the name, the trigger point, 10 zero bytes. Cut there, 347 of the 348 doors
+  come out (one of the two of `buildercore.giz` does not); 183 name the level they lead to.
+- `gizmo_placed.tsv` (33,068 rows) is every name followed by a world position inside the templates of the types that
+  have one. It is found by that pattern, not by the layout of each type: a row can be a point of a path as well as the
+  gizmo itself.
+
+## `.led`
+
+Read by `tools/led.py` (the format is in its header). 701 of the 787 files come out by field: 49,008 objects, children
+included (25,268 edges and 10,114 nodes of the walk graphs, 3,194 locators, 1,221 links, 817 particle holders, 655
+lights, 539 sounds, 518 creatures). `objects.tsv` gives the class, the name, the position when the object has one,
+and its other fields as JSON (a list of more than 16 values is given by its length).
+
+The 86 that do not are all under `levels/`: 35 `_anim` files, 19 `_flow` files (a `FlowObjectAction` or
+`FlowObjectPassThrough` longer than its fields), 29 files with more than one class editor, and a few `_ai` files that
+end before their class list. `files.tsv` names each with its error.
+
+## `.sfx`
+
+Version 5, little-endian: version, number of objects, number of sounds (3 u32); then each object (u16 length, its name
+without a zero, u16 number of its sounds); then the sounds in the same order (u16 length, the name, a u8 kind, two
+floats). 2,623 sounds in 95 files. The kind is 4 for 1,959 of them (a sound played once: the first float looks like a
+frame of the object's animation) and 6 for 361 (a loop, `_Lp`); the floats are given as they are.
+
+## Not done
+
+- `.por` is big-endian, unlike every other file here (`TROP`, version 1): likely left from a console build.
+- The record of each gizmo type, beyond the doors; the 86 `.led` files above; `.anm`.

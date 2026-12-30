@@ -160,6 +160,7 @@ tool keeps the files already there.
 | `animations/` | tables: the actions of every animation set, what each triggers (footsteps, sounds, particles) and the sounds of each character | `python -B tools/animset.py table extracted/animations` |
 | `cutscenes/` | tables: every cutscene with its length, and its cast with their placements | `python -B tools/cu2.py table extracted/cutscenes` |
 | `particles/` | tables: every particle effect with its fields and curves, the emitters placed in the levels, the brick debris types | `python -B tools/ptl.py table extracted/particles` |
+| `levels/` | tables: what each level places and wires: gizmos, doors, level editor objects (locators, areas, sounds, lights, AI), sounds on objects; `files.tsv` says which files are read | `python -B tools/level_tables.py table extracted/levels` |
 | `fbx/review/` | contact sheets: every FBX opened again in Blender and rendered, with `review.tsv` | `python -B tools/review_fbx.py` |
 | `blender/` | the importer's texture cache (DDS), by scene | `tools/blender_editor.py` |
 | `cache/` | decompressed archive files under hashed names: a shortcut for the tools, not for browsing | `tools/dat.py` |
@@ -183,7 +184,8 @@ tool keeps the files already there.
   review sheets mark it `empty`.
 
 Sizes are the game's: a minifig is 0.4 unit tall. Guide and limits: `docs/blender-editor.md`, `docs/an3.md`,
-`docs/nu20.md`, `docs/audio.md`, `docs/cutscenes.md`, `docs/particles.md` in the repository.
+`docs/nu20.md`, `docs/audio.md`, `docs/cutscenes.md`, `docs/particles.md`,
+`docs/level-files.md` in the repository.
 
 ## Where things are in game/
 

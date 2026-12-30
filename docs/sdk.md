@@ -38,6 +38,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the game's memory | `python tools/game.py peek <name>` | compare before and after one action in game |
 | Read the game's code | `python tools/re/exe.py dump`, then `dis`, `strings`, `xref` | add the address to `docs/memory/symbols.tsv` |
 | Search the game's text files | `python -B tools/dat.py grep <word>` | |
+| List what a level places (gizmos, doors, locators, sounds, lights), as tables | `python -B tools/level_tables.py table <folder>` | [level-files.md](level-files.md) |
 | Read the particle effects (`.ptl`) and brick debris (`.par`), as tables | `python -B tools/ptl.py show <effect>`, `python -B tools/ptl.py table <folder>` | [particles.md](particles.md) |
 | Read the models of a scene (`.gsc`) | `python -B tools/nu20.py stats <archive path>`, `nu20.meshes()` | [nu20.md](nu20.md) |
 | Open a scene or the whole harbor in Blender, render it headless | `tools/blender_editor.py` (add-on and command line) | [blender-editor.md](blender-editor.md) |
