@@ -93,7 +93,6 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 |---|---|---|---|
 | walk graphs `*_graph.led` | 80 | the ground characters walk on, as convex nodes and their edges (class `ConvexGraph`); `tools/led.py` reads the file, no table lays it out | #267 |
 | scenes `_lr.gsc` | 1,036 | the standard-graphics twin of each scene, same NU20 format (`02UN`, version 0x12), named at `0x4541f3`; `tools/nu20.py` opens them; 15 have no `_nxg` twin | #261 |
-| `levels/builder/builderbasemap/*.txt` | 406 | a LEGO part by its size in studs: `mapx`, `mapz`, a `heightmap` grid and a `basemap` grid of codes; neither the folder nor the words are in the exe image | #260 |
 | level text files no table reaches | 111 | the same format as the others: intro and status rooms, `tech` files, builder sets (some define items: `item_type`, `pickup`, `act_idle`) | #257 |
 | `levels/krawlies/*.txt` | 19 | the scenes of a crowd figure by level of detail (`Level "Krawly_Crab_Hi" NXG_only`) | #257 |
 | `tech/spellitcontrollers.txt` | 3 | the gold bricks each harbor build asks for, named at `0x75d86a` | #257 |
@@ -105,6 +104,9 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 
 The credits and the forbidden words (`stuff/text/english_credits.txt`, `american_credits.txt`, `badwords.txt`) are
 read: every line is in `texts/credits.tsv` or `texts/bad_words.tsv` ([texts.md](texts.md)).
+
+The 406 builder base maps (`levels/builder/builderbasemap/*.txt`) are studio leftovers: no reader of them is in the
+PC exe, and `misc/builder_parts.tsv` lays them out all the same ([small-files.md](small-files.md)).
 
 Laid out since the first audit: `stuff/text/text.csv` ([texts.md](texts.md)), the 166 `_lighting.led`
 ([lights.md](lights.md)) and the 73 camera scenes `_cam_nxg.gsc` ([paths.md](paths.md)). A family an open issue is

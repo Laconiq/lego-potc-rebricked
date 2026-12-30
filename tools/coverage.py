@@ -353,8 +353,11 @@ class Coverage:
             return ("character name list", PART, "scripts.py", "levels/script_refs.tsv",
                     "its names only, to tell a character in a script line; the paths beside them are in no table")
         if path.startswith("levels/builder/builderbasemap/"):
-            return ("builder base map", RAW, "", "",
-                    "text: the height map and the base map of a LEGO part by its size in studs (#260)")
+            note = "a studio leftover: no reader of it is in the PC exe (docs/small-files.md)"
+            if any(path == f"levels/builder/builderbasemap/{r['part']}.txt"
+                   for r in self.m.rows("misc/builder_parts.tsv")):
+                return "builder base map (studio leftover)", READ, "smallfiles.py", "misc/builder_parts.tsv", note
+            return "builder base map (studio leftover)", RAW, "", "", note + "; run tools/smallfiles.py"
         if path.startswith("levels/krawlies/"):
             return ("crowd figure detail levels", RAW, "", "",
                     "text: the scenes of a crowd figure by level of detail (`Level \"Krawly_Crab_Hi\" NXG_only`) (#257)")

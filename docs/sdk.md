@@ -43,7 +43,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the particle effects (`.ptl`) and brick debris (`.par`), as tables | `python -B tools/ptl.py show <effect>`, `python -B tools/ptl.py table <folder>` | [particles.md](particles.md) |
 | Read the fonts (`.ft2`): picture, glyph boxes, kerning | `python -B tools/ft2.py list`, `python -B tools/ft2.py table <folder>` | [fonts.md](fonts.md) |
 | Read the videos (`.fmv`) and write them as MP4 | `python -B tools/fmv.py list`, `python -B tools/fmv.py table <folder>` | [video.md](video.md) |
-| Lay out the small files (frame budgets, texture scripts, lists of opened files) | `python -B tools/smallfiles.py table <folder>` | [small-files.md](small-files.md) |
+| Lay out the small files (frame budgets, texture scripts, lists of opened files, builder base maps) | `python -B tools/smallfiles.py table <folder>` | [small-files.md](small-files.md) |
 | List every text of the game in the 16 language variants, with where each is used, what is missing, untranslated, or lacks a glyph; lay out the credits and the forbidden words | `python -B tools/texts.py list`, `python -B tools/texts.py table <folder>` | [texts.md](texts.md) |
 | See which files of the archives a tool reads, file by file, and what is left | `python -B tools/coverage.py table extracted` | [coverage.md](coverage.md) |
 | Lay every character out side by side (sheet, parts, abilities, weapons, price, completion, names, uses), and the definitions outside the character list | `python -B tools/character_tables.py table <folder>` | [characters.md](characters.md#the-character-tables) |

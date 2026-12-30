@@ -1,7 +1,7 @@
 # The small files nothing else reads
 
 A handful of files of the archives belong to no format of the other pages. `python -B tools/smallfiles.py table
-extracted/misc` lays three of them out as tables; the rest is described here. The interface's five Lua scripts are in
+extracted/misc` lays four families out as tables; the rest is described here. The interface's five Lua scripts are in
 [gui.md](gui.md).
 
 | Table | Rows | What |
@@ -9,6 +9,7 @@ extracted/misc` lays three of them out as tables; the rest is described here. Th
 | `frame_budgets.tsv` | 415 | the studio's frame budget sheet, one row per level and discipline |
 | `texture_scripts.tsv` | 21 | the two texture scripts, one row per line |
 | `opened_files.tsv` | 7,639 | the files the studio's own runs opened, and whether the PC archives hold each |
+| `builder_parts.tsv` | 406 | the base maps of the level builder's parts, one row per part; the PC game does not read them |
 
 ## Texture scripts (`stuff/ats/*.ats`)
 
@@ -59,6 +60,64 @@ They come from a console build: 951 `.xma` sounds, 1,959 `.cbs` and 1,078 loose 
 hold. Of the 7,639 paths, 3,600 are in the PC archives, and 5,965 of the 9,574 PC files are in no list (every
 `.wav`, most scenes). So a file missing from the lists is **not** an unused file; the lists only say what a console
 run touched.
+
+## The builder base maps (`levels/builder/builderbasemap/*.txt`)
+
+406 text files (CRLF, no byte order mark), one per part of a level builder: `brick1x1.txt`, `plate2x4.txt`,
+`arch1x4x2.txt`, `baseplate32x32.txt`, and props (`aragogbuilder`, `timeturner`, `boggartchest`: names of LEGO Harry
+Potter).
+
+    TYOffset 2
+    carry 0 0 0
+    mapx 4
+    mapz 1
+    mapoffx 2
+    mapoffz 0
+    heightmap
+    3 3 3 3
+    basemap
+    0 T2 T2 0
+
+**Nothing in the PC game reads them** (**read in the exe image**, by absence; `build/exe_mem.bin`, 17 MB, searched
+as bytes in any case, as 8-bit and as 16-bit text):
+
+- none of the file's words is there: `basemap` (so no path can name the folder), `heightmap` (but for the unrelated
+  `s_BlockVehicleUsingKrawlyHeightMap`), `mapoffx`, `mapx`, `tyoffset`, `ignoretiles`, `studsnap`, nor `carry` as a
+  word of its own;
+- a part is named by the `map` word of a piece line of the builder's lists (`giz TreeFruit_ob icon Icon_Tree_Fruit
+  map TreeFruit name BUILDER_FRUITTREE unlock 0 Menu Prop GridPos 0 Cost 0`): 522 such lines in seven text files of
+  `levels/builder/` name 149 maps. The words of those lines are not in the image either (`giz`, `map` and `unlock`
+  as words of their own, `gridpos`, `itemcontainer`, `yshift`, `wirefrom`), nor is `buildertextfiles`, the name of
+  one of the lists: the reader of the piece lists is gone too, so no code can build the path from a part name;
+- the `.txt` names the image does hold (`tools/re/exe.py strings "\.txt$"`) are the level, character and stuff
+  files of the other pages; the builder folders the game does load (`BuilderDefault`, `BuilderVFX_Gen`) are loaded
+  as shared level sets ([level-files.md](level-files.md)).
+
+The studio's lists of opened files (below) name all 406, but only the list of what the packs hold
+(`_pakfilecontents`, and the union): the files sit in `levels/levelstxt.pak`. The list of a played run (`_qagen`)
+names none. **Inferred**: the data of the level builder of LEGO Harry Potter, kept in the archives with the builder
+sets the game does reuse; a studio leftover.
+
+`builder_parts.tsv` lays them out all the same, one row per part. Everything below is **read from the files alone**:
+with no reader, what a value does cannot be checked.
+
+| Column | From | Files that have it | What is seen |
+|---|---|---|---|
+| `map_x`, `map_z` | `mapx`, `mapz` | 405, 406 | the size of the two grids, 1 to 32 |
+| `map_off_x`, `map_off_z` | `mapoffx`, `mapoffz` | 406 | an offset inside the grid (**inferred**: the stud the part is held by) |
+| `ty_offset` | `TYOffset` | 355 | one number |
+| `carry` | `carry` | 370 | three numbers, `0 0 1` most often |
+| `other` | `ignoretiles` 15, `global` 13, `studsnap` 12, `flatten` 5, `renderscale` 2, `nowtontop`, `embed`, `global_z` 1 each | 44 | the rarer words, with their values |
+| `piece_lines` | the piece lists | 143 above 0 | how many `giz` lines name the part with `map`; 263 parts are named by none, and six maps the lists name have no file (`cacti1`, `cacti2`, `grapple`, `rat`, `roadsign`, `swings`) |
+| `heightmap`, `height_values`, `heights_fit` | the lines after `heightmap` | 406 | `map_z` rows of `map_x` cells (`/` between rows): 28,150 cells, 21,004 `T<n>` (up to `T61`), 4,304 numbers (up to 40), 2,835 `x`, and six typing slips (`T` alone, `TT3`, `TT15`, `v`, `b`) |
+| `basemap`, `code_values`, `codes_fit` | the lines after `basemap` | 406 | the same grid: 28,136 cells, 13,173 numbers (up to 16), 11,959 `T<n>` (up to `T48`), 3,004 `x` |
+
+`heights_fit` and `codes_fit` are 1 when the grid has exactly `map_z` rows of `map_x` cells: 403 and 404 files. The
+others are `fencestraight`, `picnictable` and `temp18x18` (which has no `mapx`). Letters are written in either
+case (`T1`, `t1`, `x`, `X`); four files have `basemap` before `heightmap`, and two have a `studsnap` line inside
+the height grid. **Inferred** from the shapes (a round part has `x` in its corners): `x` is a cell the part does
+not cover, a number a height in plates, `T<n>` a height with a stud on top; what the base grid's codes say apart
+from "nothing under here" (`x`) is not known.
 
 ## Others
 
