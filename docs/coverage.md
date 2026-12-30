@@ -70,7 +70,7 @@ are not counted here: [game-folder.md](game-folder.md) names each.
 | `.gil` | 1 | 1 | 0 | 0 | 0 |
 | `.png` | 1 | 0 | 0 | 0 | 1 |
 | `.tgd` | 1 | 1 | 0 | 0 | 0 |
-| all | 9,565 | 6,970 | 2,583 | 0 | 12 |
+| all | 9,565 | 7,323 | 2,230 | 0 | 12 |
 
 The 12 raw files are 5.4 MB of the 11.9 GB: nine studio leftovers and three files with nothing to lay out.
 
