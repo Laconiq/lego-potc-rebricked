@@ -226,7 +226,7 @@ What the tables mark:
 ## Not read
 
 - The wide-character variants of the two readers, and how the text is converted from UTF-8.
-- The code that fills the numbered texts, and what calls `text.find` at the 32 sites where no string is pushed right
+- The code that fills the numbered texts, and what calls `text.find` at the 33 sites where no string is pushed right
   before the call (the label comes from a variable).
 - Which font file each language is drawn with on PC.
 - What the drawing code does with `¬` and with the printf formats.
