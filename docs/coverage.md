@@ -70,9 +70,9 @@ are not counted here: [game-folder.md](game-folder.md) names each.
 | `.gil` | 1 | 1 | 0 | 0 | 0 |
 | `.png` | 1 | 0 | 0 | 0 | 1 |
 | `.tgd` | 1 | 1 | 0 | 0 | 0 |
-| all | 9,565 | 6,890 | 2,583 | 0 | 92 |
+| all | 9,565 | 6,970 | 2,583 | 0 | 12 |
 
-The 92 raw files are 7.8 MB of the 11.9 GB: the 80 walk graphs, nine studio leftovers and three files with nothing to lay out.
+The 12 raw files are 5.4 MB of the 11.9 GB: nine studio leftovers and three files with nothing to lay out.
 
 ## What is not read
 
