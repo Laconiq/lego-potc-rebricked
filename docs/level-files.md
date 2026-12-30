@@ -706,6 +706,8 @@ length).
   each naming its gizmo (type and name, e.g. `Blowup` `fuseEND_Bl`), with its place on the editor's sheet, its
   inputs and what it does when they are true. Laid out with the `.git` files in the `logic_*` tables:
   [logic.md](logic.md).
+- **Lights and post effects** (`_lighting.led`, 659 `DeferredLight` and 432 `PostEffect`): field by field, with the
+  lights of the scenes, in [lights.md](lights.md) and the tables of `tools/lights.py`.
 
 One file is of an older layout: `levels/2-deadmanschest/2-3dutchmankey/2-3dutchmankey_d/tech/2-3dutchmankey_a_tech.led`,
 a stray copy of Tortuga's tech file that no level asks for. In its class list a field has no last number (the list

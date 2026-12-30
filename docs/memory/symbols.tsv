@@ -311,3 +311,16 @@ tables.text_languages	0xe188b0	table	11 rows of 4 bytes: eleven language names f
 tables.scene_objects	0xe1b8ec	table	107 rows of 12 bytes: 107 object names from lever_on on: {name, 0, number} (use inferred from the names)
 tables.icons	0xe1c024	table	90 rows of 12 bytes: 90 icon names from icon_question on: {name, 0, number} (use inferred from the names)
 tables.batman_objects	0xe1c7b0	table	154 rows of 12 bytes: 154 object names of another game, from joker_base on: {name, 0, 0} (use inferred from the names)
+#
+# --- lights (docs/lights.md)
+led.field_new	0x586210	code	builds one field of a level editor class: type name, field name, place (an offset, or 0x800000xx: a number for the class's getter and setter), two numbers, a table of value names, flags (0x10000000: not stored)
+led.class_new	0x576c80	code	registers a level editor class by name (called with 'DeferredLight' at 0x63b612)
+led.field_alias	0x58d750	code	gives a class a second name for a field (current name, other name); inferred: the older name, still read
+light.class	0x63b540	code	registers class DeferredLight: one led.field_new per field of a _lighting.led light
+light.get	0x645cd0	code	getter of DeferredLight for the fields placed by number (the light is at object +0x30)
+light.set	0x646100	code	setter of the same
+light.kinds	0xe05dd0	table	value names of a light's Type: rows of 16 bytes (name, 0, value, 0), ended by a null name; the tables of the other choices follow (0xe05e10 to 0xe05fe0, docs/lights.md)
+posteffect.class	0x630590	code	registers class PostEffect: the fields of a post effect of a _lighting.led (bloom, fog, exposure...)
+scene.light_read	0x488f20	code	reads one light of a scene's DLGT chunk (0x340 bytes in memory) into the offsets light.class names
+scene.light_base_read	0x4880e0	code	common part of scene.light_read: name, kind, matrix, colours, intensities, radii, spot cone
+scene.light_boxes_read	0x47fb80	code	reads a light's shadow boxes: a byte of six bits, then the matrix of each box present

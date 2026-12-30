@@ -671,7 +671,8 @@ to A's file with B's and C's `animset` and `surface` lines.
 wind in the trees, water lapping, C's `Sea_Lp`), B's lowered by 0.14. The night level has no `_audio.led` in any zone.
 `hub_a_lighting.led` (day) and `hub_a_freeplay_lighting.led` (night) get B's lights but its sun: the lamps of its two
 rooms and the sun of each room, kept to the room by its shadow box (`Bounding Box 1`). A's sun lights the rest, C only
-has a sun. Post effects (bloom, fog, exposure: 40 to 300 units wide, the same values in the three zones) stay A's.
+has a sun. Post effects (bloom, fog, exposure: 40 to 300 units wide; bloom and exposure hold the same values in the
+three zones, the fog differs by its lower colour, height and multiplier: [lights.md](lights.md)) stay A's.
 `tools/led.py` reads these files since 2026-12-19: an object whose class has a `Params` chunk starts with a `PRM`
 chunk (a light's name), kept as it is, and a field whose flags have the top bit is a base class whose fields follow
 inline (`Placeable`: attributes, name, platform, matrix, layer). Every hub `.led` but `hub_x.led` reads and writes back
