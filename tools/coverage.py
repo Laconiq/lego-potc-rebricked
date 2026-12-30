@@ -28,11 +28,17 @@ import dat
 
 READ, PART, PROGRESS, RAW = "read", "in part", "in progress", "raw only"
 # The families other issues are laying out right now: (test on the path, issue, what the family is).
-IN_PROGRESS = (
-    (lambda p: p == "stuff/text/text.csv", 253, "the texts of the game in every language"),
-    (lambda p: p.endswith("_lighting.led"), 254, "level lights"),
-    (lambda p: p.endswith("_cam_nxg.gsc"), 255, "camera rails of a level"),
-    (lambda p: p.endswith("_graph.led"), 255, "AI walk graph of a level"),
+IN_PROGRESS = ()
+# Families decided by their name alone: (test on the path, family, status, tool, tables, note).
+BY_NAME = (
+    (lambda p: p == "stuff/text/text.csv", "the texts of the game in every language", READ, "texts.py",
+     "texts/texts.tsv, text_uses.tsv", ""),
+    (lambda p: p.endswith("_lighting.led"), "level lights and post effects", READ, "lights.py",
+     "levels/lights.tsv, post_effects.tsv", ""),
+    (lambda p: p.endswith("_cam_nxg.gsc"), "camera rails of a level", READ, "paths.py",
+     "levels/paths.tsv, path_points.tsv", "what each rail role does is not read (#267)"),
+    (lambda p: p.endswith("_graph.led"), "walk graph of a level", RAW, "", "",
+     "convex nodes and their edges; tools/led.py reads the file, no table lays it out (#267)"),
 )
 # Level text files: the words some tool lays out, and the rest.
 LEVEL_TEXT = ("its characters (area_characters.tsv), messages (script_messages.tsv), track bank (levels.tsv) and "
@@ -128,6 +134,9 @@ class Coverage:
         for test, issue, what in IN_PROGRESS:
             if test(path):
                 return what, PROGRESS, "", "", f"#{issue}"
+        for test, *answer in BY_NAME:
+            if test(path):
+                return tuple(answer)
         side = self.files.get(path, "")
         if ext == "gsc":
             if path.endswith("_lr.gsc"):

@@ -32,11 +32,11 @@ note gives the issue (`.giz` #213, `.dno` #226, `.ptl` and `.par` #210).
 
 | Extension | Files | Read | In part | In progress | Raw only |
 |---|---|---|---|---|---|
-| `.gsc` | 2,112 | 0 | 1,003 | 73 | 1,036 |
+| `.gsc` | 2,112 | 73 | 1,003 | 0 | 1,036 |
 | `.txt` | 1,488 | 523 | 396 | 0 | 569 |
 | `.wav` | 950 | 950 | 0 | 0 | 0 |
 | `.tex` | 948 | 948 | 0 | 0 | 0 |
-| `.led` | 787 | 541 | 0 | 246 | 0 |
+| `.led` | 787 | 707 | 0 | 0 | 80 |
 | `.scp` | 781 | 781 | 0 | 0 | 0 |
 | `.cd` | 428 | 390 | 37 | 0 | 1 |
 | `.dno` | 321 | 321 | 0 | 0 | 0 |
@@ -60,16 +60,16 @@ note gives the issue (`.giz` #213, `.dno` #226, `.ptl` and `.par` #210).
 | `.lua` | 5 | 5 | 0 | 0 | 0 |
 | `.fmv` | 3 | 3 | 0 | 0 | 0 |
 | `.ats` | 2 | 2 | 0 | 0 | 0 |
-| `.csv` | 2 | 1 | 0 | 1 | 0 |
+| `.csv` | 2 | 2 | 0 | 0 | 0 |
 | `.anm` | 1 | 1 | 0 | 0 | 0 |
 | `.fnt` | 1 | 1 | 0 | 0 | 0 |
 | `.fpk` | 1 | 1 | 0 | 0 | 0 |
 | `.gil` | 1 | 1 | 0 | 0 | 0 |
 | `.png` | 1 | 0 | 0 | 0 | 1 |
 | `.tgd` | 1 | 1 | 0 | 0 | 0 |
-| all | 9,565 | 5,657 | 1,978 | 320 | 1,610 |
+| all | 9,565 | 5,897 | 1,978 | 0 | 1,690 |
 
-The 1,610 raw files are 2.3 GB of the 11.9 GB, nearly all of it the `_lr` scenes.
+The 1,690 raw files are 2.3 GB of the 11.9 GB, nearly all of it the `_lr` scenes.
 
 ## What is not read
 
@@ -93,6 +93,7 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 
 | Family | Files | What it is | Issue |
 |---|---|---|---|
+| walk graphs `*_graph.led` | 80 | the ground characters walk on, as convex nodes and their edges (class `ConvexGraph`); `tools/led.py` reads the file, no table lays it out | #267 |
 | scenes `_lr.gsc` | 1,036 | the standard-graphics twin of each scene, same NU20 format (`02UN`, version 0x12), named at `0x4541f3`; `tools/nu20.py` opens them; 15 have no `_nxg` twin | #261 |
 | `levels/builder/builderbasemap/*.txt` | 406 | a LEGO part by its size in studs: `mapx`, `mapz`, a `heightmap` grid and a `basemap` grid of codes; neither the folder nor the words are in the exe image | #260 |
 | level text files no table reaches | 111 | the same format as the others: intro and status rooms, `tech` files, builder sets (some define items: `item_type`, `pickup`, `act_idle`) | #257 |
@@ -106,9 +107,9 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 | studio leftovers | 9 | four build logs (`builds/**/changelog*.txt`, 5.4 MB of closed bug titles), two version numbers, two test texts, `chars/commonhgos.txt` | none: nothing to lay out |
 | `stuff/ats/ats.txt`, `stuff/ps3.png` | 2 | the names of the two texture scripts; a console menu picture ([small-files.md](small-files.md)) | none |
 
-Being laid out by other issues: `stuff/text/text.csv` (#253), the 166 `_lighting.led` (#254), the 73 camera scenes
-`_cam_nxg.gsc` and the 80 `_graph.led` walk graphs (#255). `tools/level_tables.py` already holds the objects of these
-`.led` files in `objects.tsv`; their rule in `IN_PROGRESS` goes when the new tables exist.
+Laid out since the first audit: `stuff/text/text.csv` ([texts.md](texts.md)), the 166 `_lighting.led`
+([lights.md](lights.md)) and the 73 camera scenes `_cam_nxg.gsc` ([paths.md](paths.md)). A family an open issue is
+laying out gets a rule in `IN_PROGRESS`, which goes when its tables exist.
 
 ## What the issue expected and is read
 
