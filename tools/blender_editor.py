@@ -1016,11 +1016,23 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
             if o.parent not in holders:
                 bpy.data.objects.remove(o)
 
+    # a face is an actor of its own, without a body: it goes to the next body whose definition wears that face
+    faces = [x for x in c.actors if not x["clip"] and x["shapes_at"] is not None]
+    waiting = []
+
+    def weights(action, arm, prop, group, points):
+        fc = _fcurve(action, arm, prop, 0, group)
+        fc.keyframe_points.add(len(points))
+        fc.keyframe_points.foreach_set("co", np.array(points, np.float64).ravel())
+        for point in fc.keyframe_points:
+            point.interpolation = "LINEAR"
+        fc.update()
+
     for n, x in enumerate(c.actors):
         if cast and not re.search(cast, x["name"], re.I):
             continue
         if not x["clip"]:
-            continue  # a face: its animation is not read yet
+            continue
         cd = files.get(x["name"].lower() + ".cd")
         try:
             if cd is None:
@@ -1072,6 +1084,32 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
                     fc.keyframe_points.add(len(rows))
                     fc.keyframe_points.foreach_set("co", rows.ravel())
                     fc.update()
+        # the face and the grips of the hands, as in import_animations: curves of the armature's properties
+        shapes, hands = _face_drivers(arm), _hand_drivers(arm)
+        worn = {pathlib.PureWindowsPath(a.get("Resource File") or "").stem.lower()
+                for a in chardef.Definition(dat.load(cd)).attachments}
+        face = next((f for f in faces if f["name"].lower() in worn), None)
+        own = c.shapes(x)
+        keyed = {}
+        if face is not None and shapes:
+            faces.remove(face)
+            keyed = c.shapes(face).keys()
+        elif own is not None and own.objects == 1 and own.targets == len(shapes):
+            keyed = own.keys()  # a creature: its own shapes
+        elif shapes and clip.joints == 114:
+            waiting.append((action, arm, shapes))  # a minifig whose face has another name here (face_Male)
+            shapes = []
+        for target in shapes:
+            weights(action, arm, f'["shape {target:02d}"]', "face", keyed.get(target, [(0, 0.0)]))
+        for number, side in enumerate(HAND_OBJECTS):
+            held = own.keys(number) if own is not None and own.objects == 2 else {}
+            for target in hands.get(side, ()):
+                weights(action, arm, f'["{side} hand {target:02d}"]', "hands", held.get(target, [(0, 0.0)]))
+
+    for action, arm, shapes in waiting:  # in the order of the list, the faces no definition names
+        keyed = c.shapes(faces.pop(0)).keys() if faces else {}
+        for target in shapes:
+            weights(action, arm, f'["shape {target:02d}"]', "face", keyed.get(target, [(0, 0.0)]))
 
     cams = []
     for k, cam in enumerate(c.cameras):
@@ -1108,7 +1146,7 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
         s.camera = cams[first]
     top["nu20"] = {"path": path, "frames": c.frames, "actors": len([x for x in c.actors if x["clip"]]),
                    "props": len(c.props), "cameras": len(cams), "cuts": len(c.cuts), "sets": sets,
-                   "not_placed": missing}
+                   "not_placed": missing, "faces_without_a_body": [f["name"] for f in faces]}
     return top
 
 

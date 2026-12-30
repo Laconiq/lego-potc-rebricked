@@ -48,7 +48,7 @@ A **prop** entry is 92 bytes, an **actor** entry 100:
 | 64 | name: offset in the names, counted from one byte before the first | same |
 | 68 | | pointer to the root clip (1 joint) |
 | 72 | | pointer to the body clip (114 joints for a minifig) |
-| 76 | pointer to its clip (1 joint) | pointer to the face animation, or 0 |
+| 76 | pointer to its clip (1 joint) | pointer to a blend shape animation, or 0 |
 | 80 | pointer to something else, or 0 | |
 
 Names are those of the cutscene's own cast: characters (`JackSparrow_Captain`, `RedCoat`), animals, ships,
@@ -128,5 +128,9 @@ and its focal length from the lens clip. The horizontal field of view is `2 atan
 - Played in Blender (`blender_editor.py import <cutscene>`, [blender-editor.md](blender-editor.md#cutscenes-cu2)):
   on `1-1portroyal_introa3` the actors stand on the battlement of the set, posed, hats on, framed by the cameras.
   That settles that a body clip gives every joint whole, in the order of the skeleton's joints.
-- Not read: the face animations (entry + 76), the lists of the camera block at 0x28 to 0x38.
+- The blend shape animations (entry + 76) are those of [an3.md](an3.md#blend-shape-animations-cbs) from their
+  length on, little-endian, their pointers those of the image: `Cutscene.shapes(entry)`. All 2,410 read, keys in
+  order and weights between 0 and 1. An actor without a body is a face (19 or 20 targets); a body's own are its
+  two hands (2 x 4), or a creature's shapes.
+- Not read: the lists of the camera block at 0x28 to 0x38.
 - Not checked against the game: neither the placements nor a camera have been drawn over a capture yet.

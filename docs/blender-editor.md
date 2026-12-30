@@ -204,11 +204,15 @@ the camera of its cut. The collection's `nu20` property lists what was not place
 animation the length of the take, with the cameras; the cuts are not in the file (the format has no place for
 them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every cutscene without its set.
 
-Not done: the faces (a cutscene has one face animation per minifig, not read: every face keeps its rest shapes),
-the hands' grips, props whose name is in no scene of the list (water, splashes: effects), the picture settings of
-the list (blur, fades, clip planes). Checked by eye on `1-1portroyal_introa3` (Elizabeth faints on the battlement,
-`captures/blender_cutscene_a3_*.png`): poses, placements, hats and framings are plausible; not yet laid over a
-capture of the game.
+- **the faces and the hands**: a face is an actor of its own in the file, without a body. It goes to the body whose
+  definition wears a face of that name, and the faces no definition names (`face_Male` for a soldier) to the
+  minifigs left, in the order of the list. The grips of the hands are in the body's own entry. Both are curves of
+  the armature's `shape NN` and `<side> hand NN` properties, as with `--anims`.
+
+Not done: props whose name is in no scene of the list (water, splashes: effects) and the picture settings of the
+list (blur, fades, clip planes). Checked by eye on `1-1portroyal_introa3` (Elizabeth faints on the battlement,
+`captures/blender_cutscene_a3_*.png`): poses, placements, hats, closed eyes, open and closed hands and framings are
+plausible; not yet laid over a capture of the game.
 
 ## Checked against the game
 

@@ -12,32 +12,38 @@ import sys
 
 
 class Shapes:
-    def __init__(self, data):
-        """data: the inflated file (an3.inflate gives it)."""
+    def __init__(self, data, at=None, base=0):
+        """data: the inflated file (an3.inflate gives it). With `at`, the same structure as a cutscene holds it
+        (tools/cu2.py): little-endian, from its length on, at that offset of data, its pointers minus `base`."""
         d = self.d = data
-        version, base = struct.unpack_from(">2I", d, 0)
-        if version not in (2, 3):
-            raise ValueError(f"blend shape animation version {version}")
+        e = ">" if at is None else "<"
+        if at is None:
+            version, base = struct.unpack_from(">2I", d, 0)
+            if version not in (2, 3):
+                raise ValueError(f"blend shape animation version {version}")
+            start = 0x10
+        else:
+            start = at
         at = lambda p: p - base if p else None
-        self.frames = struct.unpack_from(">f", d, 0x10)[0]
-        self.objects, self.targets, self.u18, self.u1a = struct.unpack_from(">4H", d, 0x14)
-        table, flags, _ = (at(p) for p in struct.unpack_from(">3I", d, 0x1c))
+        self.frames = struct.unpack_from(e + "f", d, start)[0]
+        self.objects, self.targets, self.u18, self.u1a = struct.unpack_from(e + "4H", d, start + 4)
+        table, flags, _ = (at(p) for p in struct.unpack_from(e + "3I", d, start + 0xc))
         count = self.objects * self.targets
         self.flags = d[flags:flags + count]
         self.curves = {}  # (object, target) -> [(frame, weight)]
         self.constants = {}  # (object, target) -> the weight of a target held through the clip
-        for k, p in enumerate(struct.unpack_from(f">{count}I", d, table)):
+        for k, p in enumerate(struct.unpack_from(f"{e}{count}I", d, table)):
             if not self.flags[k] & 2:  # not a curve: the weight itself, as a float
-                weight = struct.unpack(">f", struct.pack(">I", p))[0]
+                weight = struct.unpack("<f", struct.pack("<I", p))[0]
                 if weight:
                     self.constants[divmod(k, self.targets)] = weight
                 continue
             c = at(p)
-            _, index, keys = (at(q) for q in struct.unpack_from(">3I", d, c))
+            _, index, keys = (at(q) for q in struct.unpack_from(e + "3I", d, c))
             # the keys run from their own start to the first of the two tables that follow them
-            end = min(at(q) for q in struct.unpack_from(">2I", d, c))
-            _, scale = struct.unpack_from(">2f", d, keys)
-            words = struct.unpack_from(f">{(end - keys - 8) // 4}I", d, keys + 8)
+            end = min(at(q) for q in struct.unpack_from(e + "2I", d, c))
+            _, scale = struct.unpack_from(e + "2f", d, keys)
+            words = struct.unpack_from(f"{e}{(end - keys - 8) // 4}I", d, keys + 8)
             out, turn = [], 0
             for w in words:  # a key: its weight in 16 bits, a byte not read (its slope?), the low byte of its frame
                 if out and (w & 0xFF) + turn < out[-1][0]:

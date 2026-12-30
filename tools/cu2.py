@@ -66,6 +66,12 @@ class Cutscene:
             self._clips[at] = an3.Clip(self.d, at)
         return self._clips[at]
 
+    def shapes(self, entry):
+        """The blend shape animation of an actor (tools/cbs.py Shapes): of a face, 19 targets; of a body, its two
+        hands. None when it has none."""
+        import cbs
+        return None if entry.get("shapes_at") is None else cbs.Shapes(self.d, entry["shapes_at"], self.base)
+
     @staticmethod
     def matrix(v):
         """Nine channels of a clip (translation, Euler angles, scale; six: no scale) as a matrix of the game: row
@@ -130,7 +136,8 @@ class Cutscene:
             item = {"name": self._name(struct.unpack_from("<I", self.d, e + 64)[0]),
                     "matrix": np.frombuffer(self.d, "<f4", 16, e).reshape(4, 4).astype("f8"),
                     "root": self._clip(e + root), "clip": self._clip(clip and e + clip),
-                    "shapes": size == 100 and self._ptr(e + shapes) is not None}
+                    "shapes": size == 100 and self._ptr(e + shapes) is not None,
+                    "shapes_at": self._ptr(e + shapes) if size == 100 else None}
             item["frames"] = max([c["frames"] for c in (item["root"], item["clip"]) if c] or [0])
             out.append(item)
         return out
