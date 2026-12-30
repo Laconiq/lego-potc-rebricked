@@ -1,7 +1,7 @@
 """Everything the Blender importer reads, as FBX files: characters, animations, models and scenes. Guide: docs/blender-editor.md.
 
     python -B tools/extract_fbx.py plan                      what would be written, by kind
-    python -B tools/extract_fbx.py run [--only <regex>] [--kind characters,animations,models,scenes] [--jobs 6]
+    python -B tools/extract_fbx.py run [--only <regex>] [--kind characters,animations,models,scenes,cutscenes] [--jobs 6]
 
 One Blender per file (tools/blender_editor.py import ... --fbx), several at once. Written under extracted/fbx/, the
 archive path kept:
@@ -11,7 +11,9 @@ archive path kept:
                                 character that lists it: the bones have the same names on every character of that
                                 skeleton, so its actions play on the others;
 - models/<model>.fbx            a character file (.ghg) no readable definition uses, bare, with the packs beside it;
-- scenes/<scene>.fbx            a scene (.gsc): the levels, the props, the hats.
+- scenes/<scene>.fbx            a scene (.gsc): the levels, the props, the hats;
+- cutscenes/<cutscene>.fbx      a cutscene (.cu2) as one animation: its actors, its props and its cameras, without
+                                the set (a scene of its own, named in extracted/cutscenes/cutscenes.tsv) nor the cuts.
 
 A file already there is kept (delete it to make it again). report.tsv lists every file with its result and the last
 line Blender printed when it failed.
@@ -94,6 +96,8 @@ def plan():
         jobs.append(("models", model[:-8], model, beside))
     for scene in (p for p in paths if p.endswith("_nxg.gsc")):
         jobs.append(("scenes", scene[:-8], scene, []))
+    for take in (p for p in paths if p.endswith("_pc.cu2")):
+        jobs.append(("cutscenes", take[4:-7], take, []))
     return jobs
 
 
@@ -110,6 +114,8 @@ def run_one(job):
            str(ROOT / "tools" / "blender_editor.py"), "--", "import", source, "--fbx", str(part)]
     for p in packs:
         cmd += ["--anims", p]
+    if kind == "cutscenes":
+        cmd.append("--no-set")
     start = time.time()
     try:
         r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, errors="replace", timeout=3600)
@@ -128,7 +134,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("cmd", choices=("plan", "run"))
     p.add_argument("--only", help="a regular expression on the output path")
-    p.add_argument("--kind", default="characters,animations,models,scenes")
+    p.add_argument("--kind", default="characters,animations,models,scenes,cutscenes")
     p.add_argument("--jobs", type=int, default=6)
     p.add_argument("--out", help="the folder to write under (default: extracted/fbx of this repository)")
     a = p.parse_args()

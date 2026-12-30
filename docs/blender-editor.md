@@ -137,14 +137,15 @@ format does not keep their length.
 
 ```sh
 python -B tools/extract_fbx.py plan                       # what would be written
-python -B tools/extract_fbx.py run [--only <regex>] [--kind characters,animations,models,scenes] [--jobs 6]
+python -B tools/extract_fbx.py run [--only <regex>] [--kind characters,animations,models,scenes,cutscenes] [--jobs 6]
 python -B tools/extract_all.py [files] [textures] [packs] [readme]
 ```
 
 `extract_fbx.py` runs one Blender per file, several at once, and writes under `extracted/fbx/`: `characters/` (one
 per definition, dressed, with the clips of its own packs), `animations/` (one per pack shared by several characters,
 on one of them: the bones have the same names on every character of that skeleton, so the takes play on the
-others), `models/` (character files no definition uses) and `scenes/` (levels, props, hats, hair). A file already
+others), `models/` (character files no definition uses), `scenes/` (levels, props, hats, hair) and `cutscenes/`
+(one per take: actors, props and cameras as one animation). A file already
 there is kept; `report.tsv` lists each file with its result and the reason of a failure.
 
 `extract_all.py` lays out the rest in `extracted/`: `game/` (every archive file under its path), `textures/` (the
@@ -180,6 +181,34 @@ the clip drives; each action has a fake user, so it stays in the file. Pick one 
 minifig's clips are spread over its own pack and the shared ones (`chars/minifigs/sharedanims/`), all for the 114
 joints of `super_minifig`. Format in [an3.md](an3.md). Checked by eye (a gallop, a run, a sword swing), not against
 the game; writing an edited action back is not done.
+
+### Cutscenes (`.cu2`)
+
+    blender -b --python tools/blender_editor.py -- import \
+        cut/1-theblackpearl/1-1portroyal/1-1portroyal_introa3_pc.cu2 --blend a3.blend \
+        [--cast "Elizabeth|James"] [--no-set] [--render shot.png --view frame:250] [--fbx a3.fbx]
+
+A cutscene plays in Blender, one frame of the game per frame (30 a second, from frame 0):
+
+- **the set**: the level its list names (`cu2.scripts()`), a scene like any other;
+- **each actor** from its definition, under the name `<cutscene>:actor NNN <name>`: one action holds its body clip
+  (every bone whole: a cutscene clip does not lean on the rest pose) and its root clip on the armature object;
+- **each prop**: the objects of that name in the prop scenes of the list or in the set, under an empty the clip
+  moves;
+- **the cameras**, one object each, with the focal length and the film back of the file (36 mm wide, fitted
+  across), moved and zoomed by their clips, and **a timeline marker per cut** bound to its camera: Blender changes
+  camera at such a marker, in the viewport and in a render of the animation.
+
+An actor or a prop that is not shown at a frame has a scale of zero there. `--view frame:N` renders frame N through
+the camera of its cut. The collection's `nu20` property lists what was not placed (`not_placed`). `--fbx` writes one
+animation the length of the take, with the cameras; the cuts are not in the file (the format has no place for
+them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every cutscene without its set.
+
+Not done: the faces (a cutscene has one face animation per minifig, not read: every face keeps its rest shapes),
+the hands' grips, props whose name is in no scene of the list (water, splashes: effects), the picture settings of
+the list (blur, fades, clip planes). Checked by eye on `1-1portroyal_introa3` (Elizabeth faints on the battlement,
+`captures/blender_cutscene_a3_*.png`): poses, placements, hats and framings are plausible; not yet laid over a
+capture of the game.
 
 ## Checked against the game
 

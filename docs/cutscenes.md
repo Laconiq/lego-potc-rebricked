@@ -125,4 +125,8 @@ and its focal length from the lens clip. The horizontal field of view is `2 atan
   cuts name a camera the list does not have (`0xff`).
 - Lengths go from under a second to 26 s at 30 frames per second.
 - The first camera of `1-1portroyal_introa1a` after the opening looks at Elizabeth's placement from 2 m.
+- Played in Blender (`blender_editor.py import <cutscene>`, [blender-editor.md](blender-editor.md#cutscenes-cu2)):
+  on `1-1portroyal_introa3` the actors stand on the battlement of the set, posed, hats on, framed by the cameras.
+  That settles that a body clip gives every joint whole, in the order of the skeleton's joints.
+- Not read: the face animations (entry + 76), the lists of the camera block at 0x28 to 0x38.
 - Not checked against the game: neither the placements nor a camera have been drawn over a capture yet.

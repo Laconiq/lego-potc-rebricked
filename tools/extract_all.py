@@ -176,7 +176,7 @@ tool keeps the files already there.
 | `game/` | every file of the archives under its archive path, decompressed ({count('game')}) | `python -B tools/extract_all.py files` |
 | `textures/` | the texture files (`.tex`) and the textures inside every scene and character, as PNG (`.dds` when the pixel format is not converted) ({count('textures')}) | `python -B tools/extract_all.py textures` |
 | `packs/` | what each character pack (`.pac`) holds: animation clips (`.an3`, and inflated as `.ani9`), sounds (`.wav`), scripts ({count('packs')}) | `python -B tools/extract_all.py packs` |
-| `fbx/` | characters, animations, models and scenes as FBX, textures inside ({count('fbx', '*.fbx')}) | `python -B tools/extract_fbx.py run` |
+| `fbx/` | characters, animations, models, scenes and cutscenes as FBX, textures inside ({count('fbx', '*.fbx')}) | `python -B tools/extract_fbx.py run` |
 | `audio/` | the sounds, voices and music as the game stores them (WAV, Ogg), with `sounds.tsv` ({count('audio')}) | `python -B tools/extract_audio.py` |
 | `animations/` | tables: the actions of every animation set, what each triggers (footsteps, sounds, particles) and the sounds of each character | `python -B tools/animset.py table extracted/animations` |
 | `animations/projects.tsv`, `tags.tsv` | the animation sets and character definitions of each project (`.apj`), and the names of `cctags.tgd` | `python -B tools/apj.py table extracted/animations` |

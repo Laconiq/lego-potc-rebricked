@@ -66,6 +66,25 @@ class Cutscene:
             self._clips[at] = an3.Clip(self.d, at)
         return self._clips[at]
 
+    @staticmethod
+    def matrix(v):
+        """Nine channels of a clip (translation, Euler angles, scale; six: no scale) as a matrix of the game: row
+        vectors, like the placements. The clip is in the exporter's space (tools/an3.py local_matrices)."""
+        import an3
+        m = np.eye(4)
+        m[:3, :3] = (an3.MIRROR @ an3._axis(2, v[5]) @ an3._axis(1, v[4]) @ an3._axis(0, v[3]) @ an3.MIRROR).T
+        if len(v) >= 9:
+            m[:3, :3] *= np.asarray(v[6:9], dtype=np.float64)[:, None]
+        m[3, :3] = v[0], v[1], -v[2]
+        return m
+
+    @staticmethod
+    def shown(clip, v):
+        """Whether the object a one-joint clip moves is drawn: the channel after its placement (the seventh without
+        scale, the tenth with), 1 when the clip has none."""
+        at = 6 if clip.channels in (6, 7) else 9
+        return v[at] > 0 if clip.channels > at else True
+
     def camera(self, frame):
         """The index of the camera that films a frame: the last cut of the list that is not after it."""
         live = [c for f, c in self.cuts if f <= frame] or [c for f, c in self.cuts[:1]]
@@ -73,14 +92,11 @@ class Cutscene:
 
     def view(self, k, frame):
         """(matrix, focal length in mm) of camera k at a frame. The matrix is in the game's space, row vectors, like
-        the placements of the cast; a clip is in the exporter's (tools/an3.py local_matrices: z negated)."""
-        import an3
+        the placements of the cast."""
         cam = self.cameras[k]
         m, focal = cam["matrix"].copy(), cam["focal"]
         if cam["joint"] is not None and self.camera_move is not None:
-            v = self.clip(self.camera_move).values(frame)[cam["joint"]]
-            m[:3, :3] = (an3.MIRROR @ an3._axis(2, v[5]) @ an3._axis(1, v[4]) @ an3._axis(0, v[3]) @ an3.MIRROR).T
-            m[3, :3] = v[0], v[1], -v[2]
+            m = self.matrix(self.clip(self.camera_move).values(frame)[cam["joint"]][:6])
             if self.camera_lens is not None:
                 focal = self.clip(self.camera_lens).values(frame)[cam["joint"]][0]
         return m, focal

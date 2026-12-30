@@ -749,16 +749,24 @@ def _faded(image, opacity, added):
     return bpy.data.images.load(str(file), check_existing=True)
 
 
-def export_fbx(out, scale=1.0):
+def export_fbx(out, scale=1.0, take=False):
     """The open scene as one FBX for other tools: what is shown, one skeleton per character, every action, the
     textures inside the file. It changes the scene to fit the format, so save the .blend before:
     - an attachment (a face, a character of its own; a hat, a scene under an empty) becomes a mesh of the main
       armature bound to the bone it hangs from: Blender's own FBX importer fails on an armature hung on a bone;
     - a material's texture is wired straight into Base Color, the only place the exporter looks for one;
     - the vertex colour and material colour a surface is multiplied by become materials: one per colour of the mesh,
-      plain or with a tinted copy of its texture (the vertex colours themselves stay in the mesh, as colour layers)."""
+      plain or with a tinted copy of its texture (the vertex colours themselves stay in the mesh, as colour layers).
+    `take`: a cutscene. Each object keeps its own action, the file holds one animation, the length of the scene, and
+    the cameras are written too (the cuts are not: the format has no place for them)."""
     for arm in [o for o in bpy.data.objects if o.type == "ARMATURE" and o.parent_type != "BONE"]:
         arm.data.pose_position = "REST"
+        held = None
+        if take and arm.animation_data and arm.animation_data.action:
+            # out of its action while its attachments are bound: an actor not yet shown has a scale of zero
+            held = (arm.animation_data.action, getattr(arm.animation_data, "action_slot", None))
+            arm.animation_data.action = None
+            arm.matrix_basis = Matrix.Identity(4)
         bpy.context.view_layer.update()
         holders = [o for o in bpy.data.objects if o.parent == arm and o.parent_type == "BONE"]
         for o in [o for o in bpy.data.objects if o.type == "MESH"]:
@@ -784,7 +792,11 @@ def export_fbx(out, scale=1.0):
                     bpy.data.objects.remove(child)
             bpy.data.objects.remove(holder)
         arm.data.pose_position = "POSE"
-        if arm.animation_data:
+        if held:
+            arm.animation_data.action = held[0]
+            if held[1] is not None:
+                arm.animation_data.action_slot = held[1]
+        elif arm.animation_data:
             arm.animation_data.action = None  # every action is exported, none as "the" animation
     # The colour of a brick is in its vertices (x the material's colour), not in a texture: the texture of a LEGO
     # piece is a mask of studs or of its underside. The format has no vertex colour in a material, so a mesh of a few
@@ -887,16 +899,224 @@ def export_fbx(out, scale=1.0):
     out = pathlib.Path(out).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.export_scene.fbx(
-        filepath=str(out), use_visible=True, object_types={"ARMATURE", "MESH", "EMPTY"}, global_scale=scale,
-        add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False,
+        filepath=str(out), use_visible=True, global_scale=scale,
+        object_types={"ARMATURE", "MESH", "EMPTY", "CAMERA"} if take else {"ARMATURE", "MESH", "EMPTY"},
+        add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=not take, bake_anim_use_nla_strips=False,
         bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, path_mode="COPY", embed_textures=True,
         mesh_smooth_type="FACE")
     return out
 
 
+def _placement_keys(ob, name, frames, matrices, shown=None):
+    """An action that moves an object: one Blender matrix per frame, as location, rotation and scale curves. A frame
+    where it is not shown has a scale of zero (what an FBX file can carry)."""
+    if not ob.animation_data:
+        ob.animation_data_create()
+    ob.rotation_mode = "QUATERNION"
+    action = bpy.data.actions.new(name)
+    ob.animation_data.action = action
+    keys, last = np.zeros((len(frames), 10)), None
+    for i, m in enumerate(matrices):
+        loc, rot, scale = m.decompose()
+        if last is not None and rot.dot(last) < 0:
+            rot.negate()
+        last = rot
+        keys[i] = (*loc, *rot, *(scale if shown is None or shown[i] else (0, 0, 0)))
+    for path, first, count in (("location", 0, 3), ("rotation_quaternion", 3, 4), ("scale", 7, 3)):
+        for k in range(count):
+            fc = _fcurve(action, ob, path, k, "placement")
+            fc.keyframe_points.add(len(frames))
+            fc.keyframe_points.foreach_set("co", np.column_stack((frames, keys[:, first + k])).ravel())
+            fc.update()
+    ob.matrix_basis = matrices[0]
+    return action
+
+
+CAMERA_AXES = Matrix.Diagonal((1, 1, -1, 1))  # a camera of the game looks along +z, Blender's along -z
+
+
+def import_cutscene(path, lod=0, cast=None, scenery=True):
+    """A cutscene (.cu2, tools/cu2.py) played in Blender, one frame of the game per frame: the set its list names,
+    each actor from its definition with its body clip as an action and its root clip on the armature, each prop from
+    the prop scenes of the list or from the set, and the cameras, with a timeline marker per cut (Blender changes
+    camera at a marker bound to one). `cast`: a regular expression, only the actors and props it matches.
+    Returns the collection; what could not be placed is in its "nu20" property."""
+    import re
+    import an3
+    import chardef
+    import cu2
+    import dat
+    import nu20
+    c = cu2.Cutscene(dat.load(path))
+    script = cu2.scripts().get(path.lower(), {})
+    name = _short(path).removesuffix("_pc")
+    top = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(top)
+    root = root_object()
+    frames = np.arange(0, c.frames + 1, dtype=np.float64)
+    missing, files = [], {}
+    for p in dat.A:
+        files.setdefault(p.rsplit("/", 1)[-1], p)
+
+    def adopt(coll):
+        bpy.context.scene.collection.children.unlink(coll)
+        top.children.link(coll)
+        return coll
+
+    def moved(ob, label, entry):
+        clip = c.clip(entry["root"]["at"]) if entry["root"] else None
+        if clip is None:
+            ob.matrix_basis = _blender_matrix(entry["matrix"])
+            return
+        values = [clip.values(f)[0] for f in frames]
+        _placement_keys(ob, label, frames, [_blender_matrix(c.matrix(v[:9] if clip.channels >= 9 else v[:6]))
+                                             for v in values], [c.shown(clip, v) for v in values])
+
+    # the set, and the prop scenes: an object of the game ("special") is named, a prop takes those of its name
+    sets = [files[f"{x.lower()}_nxg.gsc"] for x in script.get("level", []) if f"{x.lower()}_nxg.gsc" in files]
+    props = [files[f"{x.lower()}_nxg.gsc"] for x in script.get("commonobject", []) if f"{x.lower()}_nxg.gsc" in files]
+    wanted = {x["name"].lower() for x in c.props}
+    named = {}  # prop name -> (scene collection, draws)
+    for scene in (sets if scenery else []) + props:
+        coll = adopt(import_scene(scene, baked=None if scene in sets else False))
+        data = dat.load(scene)
+        name_of = nu20.names(data)
+        for offset, pairs in nu20.special_draws(nu20.display(data)):
+            if name_of(offset).lower() in wanted:
+                named.setdefault(name_of(offset).lower(), (coll, {di for di, _ in pairs}))
+    used, holders = {}, set()
+    for n, x in enumerate(c.props):
+        if cast and not re.search(cast, x["name"], re.I):
+            continue
+        if x["name"].lower() not in named:
+            missing.append(x["name"])
+            continue
+        coll, draws = named[x["name"].lower()]
+        holder = bpy.data.objects.new(f"{name}:prop {n:03d} {x['name']}", None)
+        holder.empty_display_size = 0.05
+        top.objects.link(holder)
+        holder.parent = root
+        holder.matrix_parent_inverse = Matrix.Identity(4)
+        again = used.setdefault(x["name"].lower(), 0)
+        used[x["name"].lower()] += 1
+        for o in [o for o in coll.all_objects if o.type == "MESH" and o.get("nu20", {}).get("draw") in draws
+                  and not o.get("cu2_copy")]:
+            if again:  # the same prop a second time: its meshes shared
+                o = o.copy()
+                o["cu2_copy"] = True
+                top.objects.link(o)
+            o.parent = holder
+            o.matrix_parent_inverse = Matrix.Identity(4)
+            o.matrix_basis = Matrix.Identity(4)  # the clip places the object, not the scene it comes from
+        moved(holder, f"{name}:{x['name']} {n:03d}", x)
+        holders.add(holder)
+    for scene in props:  # what no prop of this take uses in a prop scene would lie at the origin
+        coll = top.children.get(_short(scene))
+        for o in list(coll.all_objects) if coll else ():
+            if o.parent not in holders:
+                bpy.data.objects.remove(o)
+
+    for n, x in enumerate(c.actors):
+        if cast and not re.search(cast, x["name"], re.I):
+            continue
+        if not x["clip"]:
+            continue  # a face: its animation is not read yet
+        cd = files.get(x["name"].lower() + ".cd")
+        try:
+            if cd is None:
+                raise ValueError("no definition of that name")
+            coll = adopt(import_definition(cd, lod))
+        except (ValueError, KeyError) as e:
+            missing.append(f"{x['name']} ({e})")
+            continue
+        coll.name = f"{name}:actor {n:03d} {x['name']}"
+        arm = next(o for o in coll.objects if o.type == "ARMATURE")
+        arm.name = f"{name}:actor {n:03d} {x['name']}"
+        skel = nu20.skeletons(dat.load(coll["nu20"]["path"]))[coll["nu20"]["lod"]]
+        clip = c.clip(x["clip"]["at"])
+        if clip.joints > len(skel["rest"]):
+            missing.append(f"{x['name']} ({clip.joints} joints for a skeleton of {len(skel['rest'])})")
+            continue
+        rest = [np.asarray(m, dtype=np.float64) for m in skel["rest"]][:clip.joints]
+        inverse = [np.linalg.inv(m.T) for m in rest]
+        bones = [b.name for b in arm.data.bones]
+        every = np.ones((clip.joints, 3), bool)  # a cutscene clip gives every joint whole
+        keys, last = np.zeros((clip.joints, len(frames), 10)), [None] * clip.joints
+        for i, f in enumerate(frames):
+            v = clip.values(f)
+            pose = np.ones((clip.joints, 3, 3))
+            pose[:, 0], pose[:, 1] = v[:, 0:3], v[:, 3:6]
+            if clip.channels >= 9:
+                pose[:, 2] = v[:, 6:9]
+            for j, m in enumerate(an3.local_matrices(pose, every, rest)):
+                loc, rot, scale = Matrix((inverse[j] @ m.T).tolist()).decompose()
+                if last[j] is not None and rot.dot(last[j]) < 0:
+                    rot.negate()
+                last[j] = rot
+                keys[j, i] = (*loc, *rot, *scale)
+        moved(arm, f"{name}:{x['name']} {n:03d}", x)  # the armature's own action; the bones go in the same one
+        action = arm.animation_data.action if arm.animation_data and arm.animation_data.action else None
+        if action is None:
+            arm.animation_data_create()
+            action = arm.animation_data.action = bpy.data.actions.new(f"{name}:{x['name']} {n:03d}")
+        for pb in arm.pose.bones:
+            pb.rotation_mode = "QUATERNION"
+        for j in range(clip.joints):
+            moving = np.ptp(keys[j], axis=0)
+            base = f'pose.bones["{bones[j]}"].'
+            for prop, first, count in (("location", 0, 3), ("rotation_quaternion", 3, 4), ("scale", 7, 3)):
+                still = moving[first:first + count].max() < 1e-6
+                for k in range(count):
+                    fc = _fcurve(action, arm, base + prop, k, bones[j])
+                    rows = np.column_stack((frames, keys[j, :, first + k]))[:1 if still else None]
+                    fc.keyframe_points.add(len(rows))
+                    fc.keyframe_points.foreach_set("co", rows.ravel())
+                    fc.update()
+
+    cams = []
+    for k, cam in enumerate(c.cameras):
+        ob = bpy.data.objects.new(f"{name}:camera {k:02d}", bpy.data.cameras.new(f"{name}:camera {k:02d}"))
+        top.objects.link(ob)
+        ob.data.sensor_fit, ob.data.sensor_width = "HORIZONTAL", cam["aperture"][0] * 25.4
+        ob.data.sensor_height = cam["aperture"][1] * 25.4
+        ob.data.clip_start, ob.data.clip_end = 0.05, 5000
+        views = [c.view(k, f) for f in (frames if cam["joint"] is not None else frames[:1])]
+        world = [GAME_AXES @ _blender_matrix(m) @ CAMERA_AXES for m, _ in views]
+        ob.data.lens = views[0][1] or 35
+        if len(views) > 1:
+            _placement_keys(ob, f"{name}:camera {k:02d}", frames, world)
+            if max(f for _, f in views) - min(f for _, f in views) > 1e-4:
+                ob.data.animation_data_create()
+                zoom = ob.data.animation_data.action = bpy.data.actions.new(f"{name}:camera {k:02d} lens")
+                fc = _fcurve(zoom, ob.data, "lens", 0, "lens")
+                fc.keyframe_points.add(len(frames))
+                fc.keyframe_points.foreach_set("co", np.column_stack((frames, [f for _, f in views])).ravel())
+                fc.update()
+        else:
+            ob.matrix_world = world[0]
+        cams.append(ob)
+    s = bpy.context.scene
+    s.frame_start, s.frame_end = 0, c.frames
+    s.render.fps = int(cu2.RATE)
+    if c.aspect:
+        s.render.resolution_x, s.render.resolution_y = 1920, round(1920 / c.aspect)
+    for frame, k in c.cuts:
+        if k < len(cams) and frame <= c.frames:
+            s.timeline_markers.new(f"camera {k:02d}", frame=max(int(frame), 0)).camera = cams[k]
+    first = c.camera(0)
+    if first is not None and first < len(cams):
+        s.camera = cams[first]
+    top["nu20"] = {"path": path, "frames": c.frames, "actors": len([x for x in c.actors if x["clip"]]),
+                   "props": len(c.props), "cameras": len(cams), "cuts": len(c.cuts), "sets": sets,
+                   "not_placed": missing}
+    return top
+
+
 def import_any(path, lod=0):
-    """A character from its definition (.cd), a character file (.ghg) with its skeleton, or a scene."""
+    """A character from its definition (.cd), a character file (.ghg) with its skeleton, a cutscene, or a scene."""
     low = path.lower()
+    if low.endswith(".cu2"):
+        return import_cutscene(path, lod)
     if low.endswith(".cd"):
         return import_definition(path, lod)
     return import_character(path, lod) if low.endswith(".ghg") else import_scene(path)
@@ -1524,7 +1744,11 @@ def render(out, view, width=1600, height=900):
     for ob in bpy.data.objects:
         if ob.type == "MESH":
             ob.hide_render = str(view).startswith("top") and is_sky(ob)
-    if str(view).startswith("top"):  # orthographic; the sky dome and the clouds are hidden
+    if str(view).startswith("frame:"):  # a cutscene's own camera at that frame (import_cutscene)
+        s.frame_set(int(view.split(":")[1]))
+        marks = sorted((m.frame, m.name) for m in s.timeline_markers if m.camera and m.frame <= s.frame_current)
+        cam = s.timeline_markers[marks[-1][1]].camera if marks else s.camera
+    elif str(view).startswith("top"):  # orthographic; the sky dome and the clouds are hidden
         if view == "top":  # fitted to the scenery
             lo, hi = bounds()
             c = (lo + hi) / 2
@@ -1609,6 +1833,8 @@ def main(argv):
                      help="archive path of a .pac of the character, as many times as needed: its clips become actions "
                           "on the armature")
     imp.add_argument("--clip", help="with --anims: only the clips whose name matches this regular expression")
+    imp.add_argument("--cast", help="a cutscene: only the actors and props whose name matches this regular expression")
+    imp.add_argument("--no-set", action="store_true", help="a cutscene: without the level it plays in")
     imp.add_argument("--fbx", help="out.fbx: the characters imported, with their actions and textures, for other tools")
     imp.add_argument("--fbx-scale", type=float, default=1.0, help="with --fbx: the size (a minifig is 0.4 unit tall)")
     imp.add_argument("--logic", action="store_true",
@@ -1676,7 +1902,8 @@ def main(argv):
         return
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for path in a.paths:
-        coll = import_any(path, a.lod)
+        coll = (import_cutscene(path, a.lod, a.cast, not a.no_set) if path.lower().endswith(".cu2")
+                else import_any(path, a.lod))
         if "anim_sets" in coll["nu20"]:
             print("animation sets", list(coll["nu20"]["anim_sets"]))
         if a.anims and path.lower().endswith((".ghg", ".cd")):
@@ -1701,7 +1928,7 @@ def main(argv):
     overlays = a.overlay + ["collision,rails,gizmos,dyno,ai"] * (len(a.render) - len(a.overlay))
     for out, view, shown in zip(a.render, a.view or ["top"] * len(a.render), overlays):
         show_overlays(set(shown.split(",")))
-        if ":" in view and not view.startswith("top"):  # eye x,y,z : target x,y,z [: vertical field of view in degrees], game coordinates
+        if ":" in view and not view.startswith(("top", "frame")):  # eye x,y,z : target x,y,z [: vertical field of view in degrees], game coordinates
             parts = view.split(":")
             view = tuple(tuple(map(float, v.split(","))) for v in parts[:2]) + tuple(float(v) for v in parts[2:])
         render(pathlib.Path(out).resolve(), view, w, h)
@@ -1712,7 +1939,7 @@ def main(argv):
                 for c in hidden:
                     c.hide_viewport = c.hide_render = False
         bpy.context.view_layer.update()  # what is shown decides what is exported
-        out = export_fbx(a.fbx, a.fbx_scale)
+        out = export_fbx(a.fbx, a.fbx_scale, take=any(p.lower().endswith(".cu2") for p in a.paths))
         print("fbx", out, out.stat().st_size, "bytes", len(bpy.data.actions), "actions")
 
 
