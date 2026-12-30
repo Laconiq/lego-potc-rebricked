@@ -11,7 +11,10 @@ The original game's archives only (tools/dat.py): what tools/characters.py adds 
   reads its word and the column of characters.tsv that carries it, if any: nothing of a sheet is dropped;
 - character_parts.tsv: every object of every definition (.cd): animation sets, textures, attachments, layers, sounds;
 - character_uses.tsv: the area files, scripts and cutscenes that name each character. Scripts and cutscenes come
-  from the tables next to <folder> (levels/script_refs.tsv of tools/scripts.py, cutscenes/cast.tsv of tools/cu2.py).
+  from the tables next to <folder> (levels/script_refs.tsv of tools/scripts.py, cutscenes/cast.tsv of tools/cu2.py);
+- character_unlisted.tsv: the definitions (.cd) of chars/animprojects.pac that no project lists, so that have no
+  number: the columns of characters.tsv, then what the files say about why. Their parts and sheet lines are rows of
+  character_parts.tsv and character_sheet_fields.tsv with an empty number.
 """
 import csv
 import io
@@ -74,6 +77,63 @@ def definitions():
             out += [(path, folder, name) for kind, folder, name, _ in apj.project(dat.load(path))
                     if kind == "character definition"]
     return [(n, *d) for n, d in enumerate(out)]
+
+
+def unlisted(defs, pack):
+    """[("", "", folder, name)] of the .cd of the pack that are no "Char Def Files" entry, in the pack's order."""
+    listed = {f"{folder}{name}.cd".lower() for _, _, folder, name in defs}
+    out = []
+    for k in pack:
+        if k.lower().endswith(".cd") and k.lower() not in listed:
+            folder, _, name = k.rpartition("\\")
+            out.append(("", "", folder + "\\", name[:-3]))
+    return out
+
+
+def files_of(d):
+    """The files a definition names (its fields whose name holds "File"), without the empty ones."""
+    return list(dict.fromkeys(v for objects in d.lists.values() for o in objects for k, v in o.items()
+                              if "File" in k and isinstance(v, str) and v))
+
+
+def in_archives(file):
+    """Whether a file a definition names is in the archives: under chars/ or chars/minifigs/, as a model, a texture
+    or a scene (the definitions write some paths from the minifig folder)."""
+    p = file.replace("\\", "/").lower()
+    p = p[6:] if p.startswith("chars/") else p
+    return any(f"chars/{under}{p}{suffix}" in dat.A for under in ("", "minifigs/")
+               for suffix in ("_nxg.ghg", ".tex", "_nxg.tex", "_nxg.gsc"))
+
+
+def why(d, p, own, s, label, twin, beside, sets, missing, used, new):
+    """What the files say about a definition outside the list, as one line. Facts only: docs/characters.md sorts
+    them into kinds."""
+    out = []
+    if new:
+        out.append("tools/characters.py adds its record (NEW_DEFS)")
+    if twin != "":
+        out.append(f"definition {twin} of the list has the same name, in another folder")
+    if d and not in_archives(d.model):
+        out.append("its model is not in the archives")
+    others = [m for m in missing if not d or m != d.model]
+    if others:
+        out.append(f"{len(others)} other files it names are not in the archives")
+    if d and d.attachments and not (p["body"] or p["hat"] or p["hair"]):
+        out.append(f"not dressed: face {p['face']}, no body print, hat or hair")
+    if d and not d.anim_sets:
+        out.append("no animation set")
+    if not own:
+        out.append("no sheet")
+    elif not s["name_label"]:
+        out.append("its sheet gives no name")
+    elif not label:
+        out.append(f"its name {s['name_label']} has no text")
+    if beside:
+        out.append(f"{len(beside)} listed definitions share its folder")
+    out.append(f"a project still lists its animation set ({sets})" if sets else "no project lists an animation set of its folder")
+    if used:
+        out.append("named by " + ", ".join(f"{n} {k}{'s' * (n > 1)}" for k, n in sorted(used.items())))
+    return "; ".join(out)
 
 
 def words(text):
@@ -154,8 +214,12 @@ def parts(d):
     def attached(kind):
         return [leaf(a.get("Resource File", "")) for a in d.attachments if a.get("Attachment Name") == kind]
 
+    # two classes carry the textures: "Character Texture", and "Character Material Mapping" in the older files
+    files = [f for _, _, f in d.textures] + [v for m in d.lists.get("Character Material Mapping", [])
+                                             for k, v in m.items() if "Texture File" in k and v]
+
     def textured(folders):
-        found = [leaf(f) for _, _, f in d.textures if f.replace("/", "\\").split("\\")[-2:-1]
+        found = [leaf(f) for f in files if f.replace("/", "\\").split("\\")[-2:-1]
                  and f.replace("/", "\\").split("\\")[-2].lower() in folders]
         return list(dict.fromkeys(found))
 
@@ -266,7 +330,19 @@ def table(folder):
     numbers = {name.lower(): n for n, _, _, name in defs}
     packed = characters.fpk_read(dat.load("chars/charstxt.fpk"))[0]
     sheets = {k.lower(): (k, v[0].decode("latin1")) for k, v in packed.items()}
-    cds = {k.lower(): v[0] for k, v in characters.fpk_read(dat.load("chars/animprojects.pac"))[0].items()}
+    pack = characters.fpk_read(dat.load("chars/animprojects.pac"))[0]
+    cds = {k.lower(): v[0] for k, v in pack.items()}
+    extra = unlisted(defs, pack)
+    set_files = {k.lower().rpartition("\\")[2][:-3] for k in pack if k.lower().endswith(".as")}
+    project_sets = {}
+    for suffix in PROJECTS:
+        if f"chars/pirates_{suffix}.apj" in dat.A:
+            for kind, folder_, name, _ in apj.project(dat.load(f"chars/pirates_{suffix}.apj")):
+                if kind == "animation set":
+                    project_sets.setdefault(folder_.lower(), {})[name.lower()] = f"pirates_{suffix}.apj"
+    beside = {}
+    for _, _, folder_, name in defs:
+        beside.setdefault(folder_.lower(), []).append(name)
     known, names = readers(), texts()
     lines_of = roster(dat.load("chars/collection.txt").decode("latin1"))
     line_of = {}
@@ -274,14 +350,16 @@ def table(folder):
         line_of.setdefault(e["name"].lower(), (i + 1, e))
     added = {n.lower(): f"{area} {price} {hub}" for n, area, price, hub in characters.ROSTER}
     used, missing = uses(folder, numbers)
-    areas, scenes = {}, {}
-    for number, _, kind, where, _, _ in used:
-        if number != "":
-            (scenes if kind == "cutscene" else areas).setdefault(number, set()).add(
-                where if kind == "cutscene" else area_of(where))
+    areas, scenes, used_by = {}, {}, {}
+    for number, name, kind, where, _, _ in used:  # a name outside the list is its own key
+        who = number if number != "" else name.lower()
+        (scenes if kind == "cutscene" else areas).setdefault(who, set()).add(
+            where if kind == "cutscene" else area_of(where))
+        used_by.setdefault(who, {}).setdefault(kind, set()).add(where)
 
-    main, name_rows, field_rows, part_rows, read_sheets = [], [], [], [], set()
-    for number, project, folder_, name in defs:
+    main, out_rows, name_rows, field_rows, part_rows, read_sheets = [], [], [], [], [], set()
+    for number, project, folder_, name in defs + extra:
+        who = number if number != "" else name.lower()
         own, base, lines = sheet_of(sheets, folder_, name)
         read_sheets |= {own.lower(), base.lower()}
         s = named(lines)
@@ -296,29 +374,48 @@ def table(folder):
                 for i, o in enumerate(objects):
                     part_rows.append((number, name, kind, i, json.dumps(o, ensure_ascii=False)))
         label = names.get(s["name_label"].upper())
-        name_rows.append((number, name, s["name_label"], int(bool(label)) if s["name_label"] else "", *(label or [""] * 16)))
-        line, e = line_of.get(name.lower(), ("", None))
-        main.append((
+        if number != "":
+            name_rows.append((number, name, s["name_label"], int(bool(label)) if s["name_label"] else "", *(label or [""] * 16)))
+        twin = numbers.get(name.lower(), "") if number == "" else ""  # a listed definition of the same name owns the rest
+        line, e = line_of.get(name.lower(), ("", None)) if number != "" else ("", None)
+        row = (
             number, name, project, folder_, own, base, f"{folder_}{name}.cd" if cd else "",
             s["name_label"], label[0] if label else "", d.model if d else "",
             p["face"], p["hat"], p["hair"], p["body"], p["legs"], " ".join(d.anim_sets) if d else "",
             s["weapons"], s["abilities"], s["flags"], s["security_access"], s["crew"], s["side"], s["hit_points"],
             s["icon"], int(bool(e) and "can_not_be_a_player" not in s["flags"].split()), line, e["unlock"] if e else "", e["area"] if e else "",
             e["price"] if e and e["buy"] else "", e["code"] if e else "", " ".join(e["flags"]) if e else "",
-            int(e["counts"]) if e else 0, added.get(name.lower(), ""),
-            " ".join(sorted(areas.get(number, ()))), len(scenes.get(number, ()))))
+            int(e["counts"]) if e else 0, added.get(name.lower(), "") if twin == "" else "",
+            " ".join(sorted(areas.get(who, ()))), len(scenes.get(who, ())))
+        if number != "":
+            main.append(row)
+            continue
+        missing = [f for f in files_of(d) if not in_archives(f)] if d else []
+        missing_sets = [x for x in d.anim_sets if x.lower() not in set_files] if d else []
+        sets = " ".join(f"{project_sets[folder_.lower()][x.lower()]}:{x}" for x in (d.anim_sets if d else ())
+                        if x.lower() in project_sets.get(folder_.lower(), {}))
+        icon = f"stuff/icons/{name.lower()}_nxg.tex"
+        used_here = {k: len(v) for k, v in used_by.get(who, {}).items()}
+        new = name.lower() in {x[0].lower() for x in characters.NEW_DEFS}
+        out_rows.append(row + (
+            int(in_archives(d.model)) if d else "", " ".join(missing), " ".join(missing_sets), sets,
+            icon if icon in dat.A else "", twin, " ".join(beside.get(folder_.lower(), ())),
+            why(d, p, own, s, label, twin, beside.get(folder_.lower(), ()), sets, missing, used_here, new)))
     for low, (path, text) in sorted(sheets.items()):  # the sheets of no definition, so that none is left out
         if low not in read_sheets:
             field_rows += [("", "", path, n, word, value, APART.get(word.lower(), known.get(word.lower(), "")), "")
                            for n, word, value in words(text)]
 
-    counts = {
-        "characters.tsv": write(folder / "characters.tsv", (
-            "number", "name", "project", "folder", "sheet", "base_sheet", "definition", "name_label", "name_en",
+    head = ("number", "name", "project", "folder", "sheet", "base_sheet", "definition", "name_label", "name_en",
             "model", "face", "hat", "hair", "body", "legs", "animation_sets", "weapons", "abilities", "flags",
             "security_access", "crew", "side", "hit_points", "icon", "playable", "roster_line", "unlock", "area",
             "price", "cheat_code", "roster_flags", "counts_for_completion", "mod_roster", "level_areas",
-            "cutscenes"), main),
+            "cutscenes")
+    counts = {
+        "characters.tsv": write(folder / "characters.tsv", head, main),
+        "character_unlisted.tsv": write(folder / "character_unlisted.tsv", head + (
+            "model_in_archives", "missing_files", "missing_animation_sets", "sets_in_projects", "icon_file",
+            "listed_same_name", "listed_in_folder", "why"), out_rows),
         "character_names.tsv": write(folder / "character_names.tsv", (
             "number", "name", "name_label", "label_found", *(key for _, key in LANGUAGES)), name_rows),
         "character_sheet_fields.tsv": write(folder / "character_sheet_fields.tsv", (
@@ -331,12 +428,17 @@ def table(folder):
     counted = [e["name"] for e in in_list if e["counts"]]
     total = characters.ORIGINAL_TOTAL - characters.ORIGINAL_SOLD + len(counted) + len(characters.ROSTER)
     facts = {
-        "definitions": len(defs), "roster lines": len(lines_of), "roster lines the game keeps": len(in_list),
+        "definitions": len(defs), "definitions outside the list": len(extra),
+        "sheets of no definition": len(set(sheets) - read_sheets), "roster lines": len(lines_of), "roster lines the game keeps": len(in_list),
         "counted in the completion": len(counted), "added by tools/characters.py": len(characters.ROSTER),
         "points.total with them": total,
     }
     problems = [f"{p} is missing: no {k} in character_uses.tsv" for p, k in
                 (("levels/script_refs.tsv", "script"), ("cutscenes/cast.tsv", "cutscene")) if p in missing]
+    in_pack = sum(k.endswith(".cd") for k in cds)
+    with_file = sum(f"{folder_}{name}.cd".lower() in cds for _, _, folder_, name in defs)
+    if with_file + len(extra) != in_pack:
+        problems.append(f"{in_pack} .cd in the pack, {with_file} of the list and {len(extra)} outside it")
     if sorted(counted) != sorted(characters.sold(dat.load("chars/collection.txt"))) or len(counted) != characters.ORIGINAL_SOLD:
         problems.append(f"{len(counted)} lines counted, tools/characters.py says {characters.ORIGINAL_SOLD}")
     if total != characters.EXPECTED_TOTAL:

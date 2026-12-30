@@ -172,7 +172,7 @@ Sparrow*: do not copy that into a name built on his.
 
 ## The character tables
 
-`python -B tools/character_tables.py table extracted/characters` writes five tables from the original game's archives
+`python -B tools/character_tables.py table extracted/characters` writes six tables from the original game's archives
 (nothing of `remaster/PATCH.DAT`; what the mod adds is only named, in `mod_roster`). They are game content: never
 committed.
 
@@ -180,16 +180,18 @@ committed.
 |---|---|---|
 | `characters.tsv` | definition of the character list, in the game's order | 391 |
 | `character_names.tsv` | definition: its name label and the name in the 16 language columns | 391 |
-| `character_sheet_fields.tsv` | line of a sheet, base sheet included, plus the sheets no definition reads | 19 679 |
-| `character_parts.tsv` | object of a definition (`.cd`): animation set, texture, attachment, layer, sound, rag doll | 21 749 |
+| `character_unlisted.tsv` | definition (`.cd`) of the pack that no project lists: [outside the character list](#the-definitions-outside-the-character-list) | 38 |
+| `character_sheet_fields.tsv` | line of a sheet, base sheet included, plus the sheets no definition reads | 19 900 |
+| `character_parts.tsv` | object of a definition (`.cd`), listed or not: animation set, texture, attachment, layer, sound, rag doll | 27 885 |
 | `character_uses.tsv` | character and place that names it: area file, script, cutscene | 3 646 |
 
 The tool prints the counts and fails when they disagree with `tools/characters.py` (what `check.py roster` uses):
 391 definitions, as [docs/memory](memory/README.md#the-character-list-and-the-roster) says; 91 roster lines, all kept
 by the game; 43 counted in the completion (`ORIGINAL_SOLD`); with the 23 lines of `ROSTER`, `points.total` 520
 (`EXPECTED_TOTAL`). 22 of the 23 have a row here (`mod_roster`): `Teague_Brethren` is a definition the mod creates.
-18 definitions have no sheet and one (`MONKEY`) no `.cd`; 43 sheets are read by no definition (the 13 base sheets all
-belong to one).
+18 definitions have no sheet and one (`MONKEY`) no `.cd`; 43 sheets are read by no definition of the list (the 13 base
+sheets all belong to one): 34 are the sheets of definitions outside the list, 9 have no `.cd` at all. The tool also
+fails when the `.cd` of the pack are not exactly those of the list plus those outside it (390 + 38 = 428).
 
 ### What is read in the game's code, and what is only copied
 
@@ -203,7 +205,7 @@ file's word for it. "Inferred" is said where a rule comes from the data and not 
 | `sheet`, `base_sheet` | `chars/charstxt.fpk` | read in the code (`0x80af19`, `0x8010a0`): the sheet is `chars\<folder><name>.txt`; its first `txt_file "<x>"` line names `<x>.txt` of the same folder, read first, then the sheet itself when it holds other lines. The tool reads the base then the sheet in every case |
 | `definition`, `model`, `animation_sets` | the `.cd` of `chars/animprojects.pac` | copied (`tools/chardef.py`); the path `<folder><name>.cd` is the one of docs/memory, not read again here |
 | `face`, `hat`, `hair` | attachments of the `.cd` named `Face`, `Hat`, `Hair`; for hair also the layers named `Hair*_Mesh` or `Beard*_Mesh` | inferred from the names |
-| `body`, `legs` | textures of the `.cd` in the folders `Body`, and `Hips`, `Leg`, `Skirts` | inferred from the folder names |
+| `body`, `legs` | textures of the `.cd` in the folders `Body`, and `Hips`, `Leg`, `Skirts`: its `Character Texture` objects, and the texture files of its `Character Material Mapping` objects (the older class: 29 of the 38 definitions outside the list, one of the list) | inferred from the folder names |
 | `name_label`, `name_en` | sheet word `name` or `name_char`, then `stuff/text/text.csv` | read in the code (`0x801210`): the label is looked up among the texts of type `Char` only (`0x46b3b0`, `0x4738f0`). That the lookup ignores case is inferred. 83 labels have no such text (vehicles, animals, townspeople the game never names on screen) |
 | `weapons` | sheet words `default_item`, `clear_default_items` | read in the code (`0x804e20`): five slots, a sixth item is not kept, `always_got` sets a flag of the slot. That `clear_default_items` empties them is inferred from its name. The item names are not checked against the game's item list |
 | `abilities` | sheet word `ability <name> [off]` | read in the code (`0x747760`): one bit per ability, `off` clears it. The names are not checked against the game's ability list |
@@ -239,3 +241,44 @@ files under `levels/`, read from the archives; `script` rows are the character t
 `extracted/cutscenes/cast.tsv` (`tools/cu2.py`): run those two first, the tool says when one is missing. All copied:
 the game's readers of these lines were not traced. A name that is no definition keeps its row, with an empty number
 (131 rows: mostly the face rigs and stand-ins of the cutscenes, and typos such as `MalloCVt`).
+
+### The definitions outside the character list
+
+`chars/animprojects.pac` holds 428 `.cd`. 390 belong to the character list (`MONKEY` has none); the 38 others are an
+entry of no "Char Def Files" list of the `chars/pirates_*.apj` (read in the files), so they have no number.
+`character_unlisted.tsv` lays them out with the columns of `characters.tsv` (`number`, `project` and the roster
+columns stay empty), their objects are rows of `character_parts.tsv` and their sheet lines rows of
+`character_sheet_fields.tsv`, both with an empty `number` and their name. They are not in `character_names.tsv`.
+
+That the game cannot use a definition without an entry is inferred: the character list is built from the projects
+([docs/memory](memory/README.md#the-character-list-and-the-roster)), and Captain Teague's files only became a
+character once a record was added. `chars/hgopathnames.txt` (391 lines, one per listed definition; the game never
+opens it) has no line for them either: the three names of `Builder\` it holds are those of their listed twins.
+What the game does with an area file or a cutscene that names one of them was not traced.
+
+| Column | What | Status |
+|---|---|---|
+| `model_in_archives`, `missing_files` | whether the model, and every other file the definition names (fields whose name holds `File`), is in the archives | read in the files. The lookup (under `chars/` or `chars/minifigs/`, as `_nxg.ghg`, `.tex`, `_nxg.tex` or `_nxg.gsc`) is inferred; on the listed definitions it finds 1 875 of the 1 878 files named |
+| `missing_animation_sets` | its animation sets with no `.as` of that name in the pack | read in the files; not a sign of an unused definition: 86 listed ones name such a set too (`Ability_Switches`, `Combo_Pintell`...) |
+| `sets_in_projects` | its animation sets that a project lists in its own folder, with the project | read in the files: the animations are loaded, the definition is not |
+| `icon_file` | `stuff/icons/<name>_nxg.tex`, when the archives hold it | read in the files |
+| `listed_same_name`, `listed_in_folder` | the number of the listed definition of the same name, and the listed definitions of its folder | read in the files |
+| `mod_roster` | as in `characters.tsv`; `Teague_Brethren` is the one the mod gives a record (`NEW_DEFS`) | the mod's own line |
+| `why` | the facts above as one line, plus `not dressed` for a minifig with a face and no body print, hat or hair | read in the files. The kinds below are inferred from them |
+
+Why each one is out of the list, by kind (inferred from the files; no note of the developers says it):
+
+| Kind | Definitions | What the files show |
+|---|---|---|
+| An older copy of a listed definition | `Builder\LEGO_BASEPLATE`, `LEGO_CREATURES`, `LEGO_PROPS` | the list has the same three names in `MiniFigs\LEGO_*\` (335, 337, 336). These name a model that is not in the archives (`SUPER_GENERIC`) and 7 to 9 textures and parts that are not either (`Body_MolaRam`, `Hair_Indy_Black`: another game's) |
+| A minifig never dressed | `Bailiff`, `Barmaid`, `Blunt`, `Chaplain`, `Ezekiel`, `Father`, `Foreman`, `Highwayman`, `Jailor`, `Lejon`, `Morey`, `OldBill`, `PaintedLady`, `PrimeMinister`, `Purser`, `TwoHead`, `Urchin`, and `Andrew_Lieutenant`, `Groves_Lieutenant` | the same blank 19 times: the face `FACE_MALE` (the women too), the plain colours `LEGO_LIGHTNOUGAT` and `LEGO_RED`, red legs, no body print, hat or hair. Model, sheet and every file named are there. 17 still have their animation set in `pirates_minifig.apj` (not `Father` nor `Groves_Lieutenant`: `sets_in_projects`). Eight have a name in the 16 language columns (`Chaplain`, `Ezekiel`, `Lejon`, `Morey`, `PrimeMinister`, `Purser`, `TwoHead`, `Urchin`); `Lejon`, `Urchin` and `Andrew_Lieutenant` have an icon. `Ezekiel` and `Purser` are residents in area files of the fourth film, `Urchin` an actor of one cutscene. The two lieutenants are in the list under other names (`LieutenantGillette`, `LieutenantGroves`: inferred from the names) |
+| A soldier whose files are gone | `BritishSoldier` | its two body textures and its hat are not in the archives, its animation set has no `.as`, its name has no text |
+| An earlier name or variant of a listed character | `PintellDress` (listed: `Pintell_Dress`), `QUEENEANN_MAINSAIL` (`QUEENANN_MAINSAIL`), `FACE_ELIZABETH` (`FACE_ElizabethSwann`, same model), `ElizabethSwann` and `Elizabeth_WhiteGown` (`Elizabeth_RedGown`, their base sheet and name), `JackSparrow_Zombie` (`JackSparrow_Undead`), `SyrenaLegs` (`SyrenaMermaid`, `SyrenaMermaid_B`), `QuartermasterZombie` (`Quartermaster`, same name), `SniperDummyChar` (`DUMMYCHAR`, same model), `LEGOBuilder` (`LEGO_Props`, same name label) | the first three have no sheet and `QUEENEANN_MAINSAIL` no model; the others are complete and dressed (model, sheet, body, every file named). `JACKSPARROWZOMBIE` has no text. `ElizabethSwann` and `Elizabeth_WhiteGown` wear the same white gown; the second has an icon. Which listed definition replaced each is inferred from the names |
+| A rig or a stand-in | `SUPER_MINIFIG` (the shared minifig model alone), `FACE_GENERICMALE`, `Pirate1`, `KRAKEN_TENTACLETEMP` | `FACE_GENERICMALE` and `Pirate1` name a model that is not in the archives (`SUPER_MINIFIG_V2` for `Pirate1`, which has no sheet and no animation set either). `KRAKEN_TENTACLETEMP` is complete, its sheet is named `BASSILISK`, and one cutscene still names it as an actor (`2-5kraken_introb`) |
+| Complete, without an entry | `Teague_Brethren` | model, sheet, body, hat, animation set in the project, every file named; its name label `TEAGUE` has no text. The mod adds its record ([above](#a-brand-new-definition)) |
+
+For #154: the outfits that only need an entry, a name and an icon are the rows of `character_unlisted.tsv` with
+`model_in_archives` 1, an empty `missing_files`, a `sheet`, a `body` and an empty `listed_same_name`: `ElizabethSwann`,
+`Elizabeth_WhiteGown`, `JackSparrow_Zombie`, `LEGOBuilder`, `QuartermasterZombie`, `SyrenaLegs` and `Teague_Brethren`.
+The 19 blanks would need a whole outfit first. Whether their animations hold in play was not checked: none of them
+was loaded in game.

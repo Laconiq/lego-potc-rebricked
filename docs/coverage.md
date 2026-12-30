@@ -38,7 +38,7 @@ note gives the issue (`.giz` #213, `.dno` #226, `.ptl` and `.par` #210).
 | `.tex` | 948 | 948 | 0 | 0 | 0 |
 | `.led` | 787 | 707 | 0 | 0 | 80 |
 | `.scp` | 781 | 781 | 0 | 0 | 0 |
-| `.cd` | 428 | 390 | 37 | 0 | 1 |
+| `.cd` | 428 | 428 | 0 | 0 | 0 |
 | `.dno` | 321 | 321 | 0 | 0 | 0 |
 | `.as` | 308 | 308 | 0 | 0 | 0 |
 | `.pac` | 254 | 129 | 125 | 0 | 0 |
@@ -84,7 +84,6 @@ Read in part, by the bytes left out:
 | level text files | 152 | characters, messages, track bank, collectible lines | every other setting | #257 |
 | `legosets.txt` | 110 | followed to find a level's gizmos | no table lists the sets of a level | #257 |
 | `<level>_audio.txt` | 102 | the track bank | sample overrides | #257 |
-| definitions outside the character list `.cd` | 37 | their animation sets | their parts | #263 |
 | `chars/hgopathnames.txt`, `chars/chardata.txt` | 2 | the names, to tell a character in a script | the model path beside each name (`.hgo`, a kind of file the PC archives do not hold) and the `validate` / `remap` lines | none |
 
 Read by nothing. Every one is text but the scenes; "named at" is where the exe image uses the file's name
@@ -101,7 +100,6 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 | game definitions | 14 | `stuff/bolttypes.txt` (projectiles, `0x941a47`), `stuff/ropes.txt` (rope types, not named), `stuff/securitydoortypes.txt` (`0x941a57`), `stuff/game.txt` (surfaces and their sounds, `0x94266b`), `chars/specialmoves.txt` (paired attacks, `0x942019`) and its `_ref`, five `stuff/vehicles/setups/*.txt`, `stuff/interactivedisplay/interactivedisplay.txt` (`0x941c89`), `chars/animindexes.txt` (`0x941c9d`), `chars/defined_locators.txt` (`0x941a07`) | #258 |
 | `stuff/vfx/vfx.cfg`, `audio/busses.cfg`, `audio/settings.cfg` | 3 | beam effects in `BEAM_BEGIN` blocks (`0x78a35c`); the mixer's busses (`0x6624b8`) and crossfade times (`0x8a168b`) | #258 |
 | `cut/startcutscene.txt` | 1 | comments only, left from an earlier game | none: nothing to lay out |
-| `chars/minifigs/genericpirates/pirate1.cd` | 1 | a definition no table names | #263 |
 | studio leftovers | 9 | four build logs (`builds/**/changelog*.txt`, 5.4 MB of closed bug titles), two version numbers, two test texts, `chars/commonhgos.txt` | none: nothing to lay out |
 | `stuff/ats/ats.txt`, `stuff/ps3.png` | 2 | the names of the two texture scripts; a console menu picture ([small-files.md](small-files.md)) | none |
 

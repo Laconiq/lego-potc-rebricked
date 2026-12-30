@@ -87,6 +87,7 @@ class Coverage:
         self.logic = m.column("levels/logic_boxes.tsv", "file")
         self.sheets = m.column("characters/character_sheet_fields.tsv", "sheet")
         self.definitions = m.column("characters/characters.tsv", "definition", "chars/")
+        self.unlisted = m.column("characters/character_unlisted.tsv", "definition", "chars/")
         self.models = {"chars/" + key(r["model"]) + "_nxg.ghg" for r in m.rows("characters/characters.tsv")}
         self.sets_of = m.column("animations/character_sets.tsv", "character")
         self.cutscenes = m.column("cutscenes/cutscenes.tsv", "cutscene")
@@ -199,10 +200,14 @@ class Coverage:
         if ext == "cd":
             if path in self.definitions:
                 return "character definition", READ, "character_tables.py", "characters/character_parts.tsv", ""
+            if path in self.unlisted:
+                return ("character definition", READ, "character_tables.py",
+                        "characters/character_unlisted.tsv, character_parts.tsv",
+                        "not in the character list: no project names it, so the game gives it no number")
             if path in self.sets_of:
                 return ("character definition", PART, "animset.py", "animations/character_sets.tsv",
-                        "its animation sets only: it is not in the character list, so no table holds its parts (#263)")
-            return "character definition", RAW, "", "", "no table names it (#263)"
+                        "its animation sets only: run tools/character_tables.py")
+            return "character definition", RAW, "", "", "no table names it: run tools/character_tables.py"
         if ext in ("giz", "git", "sfx", "por", "anm", "dno"):
             family, tool, tables, note = {
                 "giz": ("gizmos", "level_tables.py", "levels/gizmo_types.tsv, gizmo_records.tsv, obstacles.tsv, "
