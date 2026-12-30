@@ -180,7 +180,7 @@ tool keeps the files already there.
 | `audio/` | the sounds, voices and music as the game stores them (WAV, Ogg), with `sounds.tsv` ({count('audio')}) | `python -B tools/extract_audio.py` |
 | `animations/` | tables: the actions of every animation set, what each triggers (footsteps, sounds, particles) and the sounds of each character | `python -B tools/animset.py table extracted/animations` |
 | `animations/projects.tsv`, `tags.tsv` | the animation sets and character definitions of each project (`.apj`), and the names of `cctags.tgd` | `python -B tools/apj.py table extracted/animations` |
-| `cutscenes/` | tables: every cutscene with its length, and its cast with their placements | `python -B tools/cu2.py table extracted/cutscenes` |
+| `cutscenes/` | tables: every cutscene with its length, its cast with their placements, and the camera of every cut | `python -B tools/cu2.py table extracted/cutscenes` |
 | `particles/` | tables: every particle effect with its fields and curves, the emitters placed in the levels, the brick debris types | `python -B tools/ptl.py table extracted/particles` |
 | `levels/` | tables: what each level places and wires: gizmos, doors, level editor objects (locators, areas, sounds, lights, AI), sounds on objects; `files.tsv` says which files are read | `python -B tools/level_tables.py table extracted/levels` |
 | `fbx/review/` | contact sheets: every FBX opened again in Blender and rendered, with `review.tsv` | `python -B tools/review_fbx.py` |

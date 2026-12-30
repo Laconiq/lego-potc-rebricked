@@ -40,13 +40,16 @@ Offsets below are from the structure (file offset minus 4).
 | 0xa | u16 frames: the clip's length, at 30 frames a second |
 | 0xc | u16 channels per joint: 6, or 9 with scale |
 | 0xe | i16 first frame |
+| 0x11 | u8 number of values for codes 8 and 10, at the start of the table at 0x28 |
 | 0x13 | u8 flags: `0x10` constants are floats, `0x20` constants are quantised in the code itself, `0x40` no scale group, `0x80` time is `(frame - [0x4c]) * [0x48]` |
+| 0x16 | u16 last frame |
 | 0x1c, 0x20 | f32 minimum, f32 step of the quantised constants |
 | 0x24 | pointer: (scale, offset) f32 pairs, one per curve |
 | 0x28 | pointer: table of constants (u16, or f32 with `0x10`), indexed by code minus 16 |
 | 0x2c | pointer: u16 codes, joints x groups x 3 |
 | 0x30 | pointer: the stream, one block per four keys |
 | 0x34 | pointer: u8 flags per joint: `0x02` translation animated, `0x01` rotation, `0x08` scale |
+| 0x48, 0x4c | f32 rate, f32 origin of the time (flag `0x80`) |
 | 0x50 | name, 32 bytes (`RUN_PS3`) |
 
 ## Evaluating a pose (`0x4dc3c0`)
@@ -62,14 +65,19 @@ each with a code:
 |---|---|---|
 | 6 | curve (`0x4da7a0`): the block holds a u32 = a key byte and four 6-bit positions (`>> 8`, 6 bits per place); the value at a place is `key + (next block's key - key) * position / 63`, then `* scale + offset` | 4 bytes of the block, one pair |
 | 7 | curve (`0x4da570`): a u16 key and four 12-bit positions over 4095 | 8 bytes, one pair |
+| 8 | a byte per place: the index of an i16 in the table at 0x28; never blended | 4 bytes |
+| 10 | the same, two table entries read as one 32-bit integer | 4 bytes |
 | 11 | four floats, one per place | 16 bytes |
 | 14 | 0 | nothing |
 | 15 | 1 | nothing |
 | 16 and more | a constant: with flag `0x20`, `code * step + minimum`; else the table at 0x28 | nothing |
 
-The bytes and pairs taken by codes 0 to 11 are the tables at `0xa89e34` and `0xa89e44`. The game's files only use 6,
-14, 15 and constants (2293 clips); 7 and 11 are written from the code and not exercised, 0 to 5 and 8 to 10 are not
-written.
+The bytes taken by codes 0 to 11 are the table at `0xa89e34`; only 6 and 7 take a pair. The table at 0x28 starts
+with the values of codes 8 and 10 (their count is the byte at 0x11), and the constants follow. A channel can be
+marked as not blending between two keys: the top bit of its code with flag `0x20`, else a byte per channel after
+the codes. The clips of the characters only use 6, 14, 15 and constants (2293 clips); the cutscenes also use 7, 8
+and 10 ([cutscenes.md](cutscenes.md#clips)), where a clip is version 8, little-endian, with pointers counted from
+its start. 0 to 5 and 9 are not written.
 
 The result per joint is a translation, three Euler angles in radians and a scale, **relative to the parent**. A group
 that is not animated keeps the rest pose of the skeleton ([nu20.md](nu20.md#hgol-the-skeleton-of-a-character)).

@@ -1,13 +1,15 @@
 """Reader of the game's cutscenes (.cu2). Format notes: docs/cutscenes.md.
 
 A cutscene is one take: a little-endian memory image (pointers absolute, their base at 4) with the names of its
-cast, its props and its actors, each with a placement and its own clips. The clips are version 8 of the format
-that tools/an3.py reads at version 9, and their curves are not decoded yet: this reads who plays, where, how long.
+cast, its props and its actors, each with a placement and its own clips, and its cameras with their cuts. A clip is
+the animation format of tools/an3.py, which reads it in place (an3.Clip(data, at)): Cutscene.clip gives one, and
+its values(frame) every channel of every joint.
 
-    python tools/cu2.py list                      every cutscene: frames, props, actors
-    python tools/cu2.py show <archive path>       the cast of one
-    python tools/cu2.py table <folder>            cutscenes.tsv and cast.tsv, for the extracted folder
+    python tools/cu2.py list                      every cutscene: frames, props, actors, cameras, cuts
+    python tools/cu2.py show <archive path>       the cast of one, its cameras and its cuts
+    python tools/cu2.py table <folder>            cutscenes.tsv, cast.tsv and cameras.tsv, for the extracted folder
 """
+import math
 import struct
 import sys
 from pathlib import Path
@@ -22,11 +24,66 @@ RATE = 30.0
 class Cutscene:
     def __init__(self, data):
         d = self.d = data
+        self._clips = {}
         self.version, self.base = struct.unpack_from("<2I", d, 0)
         self.names_at = self._ptr(0x0C)
         self.props = self._cast(self._ptr(0x14), 92, 76, None, 80)
         self.actors = self._cast(self._ptr(0x18), 100, 68, 72, 76)
         self.frames = max([x["frames"] for x in self.props + self.actors] or [0])
+        self._cameras(self._ptr(0x10))
+
+    def _cameras(self, at):
+        """The camera block: a count, the cameras (0x80 bytes: a matrix, whether a clip moves it and as which joint,
+        the lens), a clip that moves them (one joint per moving camera), a clip of their lens values (7 channels, the
+        focal length first), the picture's proportions, and the cuts: the frames at which the view changes, and to
+        which camera. A take that follows another keeps its cuts, at frames below zero."""
+        self.cameras, self.cuts, self.camera_move, self.camera_lens, self.aspect = [], [], None, None, 0.0
+        if at is None:
+            return
+        count = struct.unpack_from("<I", self.d, at)[0]
+        first = self._ptr(at + 4)
+        for i in range(count if first is not None else 0):
+            e = first + 0x80 * i
+            moves, number, joint = self.d[e + 0x40:e + 0x43]
+            focal, _, width, height = struct.unpack_from("<4f", self.d, e + 0x44)
+            self.cameras.append({"matrix": np.frombuffer(self.d, "<f4", 16, e).reshape(4, 4).astype("f8"),
+                                 "joint": joint if moves else None, "number": number,
+                                 "focal": focal, "aperture": (width, height)})
+        self.camera_move, self.camera_lens = self._ptr(at + 8), self._ptr(at + 0x18)
+        self.aspect = struct.unpack_from("<f", self.d, at + 0x1c)[0]
+        cuts = self._ptr(at + 0x20)
+        if cuts is not None:
+            n = struct.unpack_from("<H", self.d, cuts)[0]
+            frames, cameras = self._ptr(cuts + 4), self._ptr(cuts + 8)
+            self.cuts = list(zip(struct.unpack_from(f"<{n}f", self.d, frames), self.d[cameras:cameras + n]))
+
+    def clip(self, at):
+        """The clip at an offset (an entry's root or clip "at", camera_move, camera_lens), read by tools/an3.py."""
+        import an3
+        if at is None:
+            return None
+        if at not in self._clips:
+            self._clips[at] = an3.Clip(self.d, at)
+        return self._clips[at]
+
+    def camera(self, frame):
+        """The index of the camera that films a frame: the last cut of the list that is not after it."""
+        live = [c for f, c in self.cuts if f <= frame] or [c for f, c in self.cuts[:1]]
+        return live[-1] if live else (0 if self.cameras else None)
+
+    def view(self, k, frame):
+        """(matrix, focal length in mm) of camera k at a frame. The matrix is in the game's space, row vectors, like
+        the placements of the cast; a clip is in the exporter's (tools/an3.py local_matrices: z negated)."""
+        import an3
+        cam = self.cameras[k]
+        m, focal = cam["matrix"].copy(), cam["focal"]
+        if cam["joint"] is not None and self.camera_move is not None:
+            v = self.clip(self.camera_move).values(frame)[cam["joint"]]
+            m[:3, :3] = (an3.MIRROR @ an3._axis(2, v[5]) @ an3._axis(1, v[4]) @ an3._axis(0, v[3]) @ an3.MIRROR).T
+            m[3, :3] = v[0], v[1], -v[2]
+            if self.camera_lens is not None:
+                focal = self.clip(self.camera_lens).values(frame)[cam["joint"]][0]
+        return m, focal
 
     def _ptr(self, o):
         v = struct.unpack_from("<I", self.d, o)[0]
@@ -72,11 +129,21 @@ def table(out):
     import dat
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    scenes = ["cutscene\tframes\tseconds\tprops\tactors"]
+    scenes = ["cutscene\tframes\tseconds\tprops\tactors\tcameras\tcuts"]
     cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation"]
+    views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\thorizontal_fov"]
     for k in paths():
         c = Cutscene(dat.load(k))
-        scenes.append(f"{k}\t{c.frames}\t{c.frames / RATE:.1f}\t{len(c.props)}\t{len(c.actors)}")
+        scenes.append(f"{k}\t{c.frames}\t{c.frames / RATE:.1f}\t{len(c.props)}\t{len(c.actors)}\t{len(c.cameras)}"
+                      f"\t{len(c.cuts)}")
+        for frame, camera in c.cuts:
+            if camera >= len(c.cameras):
+                continue
+            m, focal = c.view(camera, max(frame, 0.0))
+            width = c.cameras[camera]["aperture"][0] * 25.4  # the film back is in inches
+            fov = math.degrees(2 * math.atan(width / 2 / focal)) if focal else 0.0
+            views.append(f"{k}\t{frame:g}\t{camera}\t{int(c.cameras[camera]['joint'] is not None)}\t"
+                         + "\t".join(f"{x:.3f}" for x in (*m[3, :3], *m[2, :3])) + f"\t{focal:g}\t{fov:.1f}")
         for kind, items in (("prop", c.props), ("actor", c.actors)):
             for x in items:
                 clip = x["clip"] or x["root"] or {"joints": 0, "keys": 0}
@@ -85,7 +152,8 @@ def table(out):
                             f"{clip['keys']}\t{x['frames']}\t{int(x['shapes'])}")
     (out / "cutscenes.tsv").write_text("\n".join(scenes) + "\n", encoding="utf-8")
     (out / "cast.tsv").write_text("\n".join(cast) + "\n", encoding="utf-8")
-    return len(scenes) - 1, len(cast) - 1
+    (out / "cameras.tsv").write_text("\n".join(views) + "\n", encoding="utf-8")
+    return len(scenes) - 1, len(cast) - 1, len(views) - 1
 
 
 if __name__ == "__main__":
@@ -95,7 +163,8 @@ if __name__ == "__main__":
     if cmd == "list":
         for k in paths():
             c = Cutscene(dat.load(k))
-            print(f"{c.frames:5d} frames {len(c.props):3d} props {len(c.actors):3d} actors  {k}")
+            print(f"{c.frames:5d} frames {len(c.props):3d} props {len(c.actors):3d} actors {len(c.cameras):3d} cameras "
+                  f"{len(c.cuts):3d} cuts  {k}")
     elif cmd == "show":
         c = Cutscene(dat.load(sys.argv[2]))
         print("version", hex(c.version), "frames", c.frames)
@@ -104,5 +173,11 @@ if __name__ == "__main__":
                 clip = x["clip"]
                 print(f"{kind:5} {x['name']:28} at {x['matrix'][3, :3].round(2).tolist()}",
                       f"{clip['joints']} joints, {clip['keys']} keys" if clip else "", "face" if x["shapes"] else "")
+        for frame, camera in c.cuts:
+            if camera >= len(c.cameras):
+                print(f"cut at {frame:6g}: no camera")
+                continue
+            m, focal = c.view(camera, max(frame, 0.0))
+            print(f"cut at {frame:6g}: camera {camera:2d} at {m[3, :3].round(2).tolist()} focal {focal:g} mm")
     elif cmd == "table":
-        print("cutscenes, cast rows:", table(sys.argv[2]))
+        print("cutscenes, cast rows, cuts:", table(sys.argv[2]))

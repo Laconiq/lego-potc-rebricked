@@ -1,11 +1,11 @@
 # Cutscenes (`.cu2`)
 
 228 files under `cut/`, one per take, named after the level and the moment (`1-1portroyal_introa1a_pc.cu2`).
-`tools/cu2.py` reads who plays in each, where and for how long; the curves of their clips are not decoded yet.
+`tools/cu2.py` reads who plays in each, where and for how long, their clips, the cameras and the cuts.
 
     python tools/cu2.py list
     python tools/cu2.py show cut/1-theblackpearl/1-1portroyal/1-1portroyal_introa1a_pc.cu2
-    python tools/cu2.py table <folder>      # cutscenes.tsv and cast.tsv
+    python tools/cu2.py table <folder>      # cutscenes.tsv, cast.tsv and cameras.tsv
 
 ## Layout
 
@@ -16,7 +16,7 @@ A little-endian memory image: pointers are absolute, and the address the image w
 | 0x00 | version (`0x20e` in every file) |
 | 0x04 | base address of the image (`0x11730000`) |
 | 0x0c | pointer to the names, one after the other, each ended by a zero |
-| 0x10 | pointer to the camera block (not read) |
+| 0x10 | pointer to the [camera block](#cameras-and-cuts) |
 | 0x14 | pointer to the props: pointer to the first entry, then their count |
 | 0x18 | pointer to the actors: same |
 | 0x1c | pointer to a last block (a matrix, then unknown) |
@@ -39,26 +39,72 @@ character definition or of a model file; the others (`CUT_*` mostly) are not mat
 
 ## Clips
 
-Every pointer to a clip lands on the magic `8INA`: version 8 of the animation format of [an3.md](an3.md),
-little-endian, not deflated, without the name. The header has the same fields four bytes earlier relative to the
-magic (joints and keys at +4, block size at +8, channels per joint at +0x0c, flags at +0x13, last frame at +0x16),
-then five offsets at +0x24. Channel counts are 6 (no scale) or 9 for skeletons and 5, 6, 7 or 10 for the
-one-joint clips, so one-joint clips carry extra channels (a camera's field of view is a likely one).
+Every pointer to a clip lands on the magic `8INA`: version 8 of the animation format of [an3.md](an3.md), which the
+game reads with the same code as version 9 (it only tests that the magic is at least `ANI8`). Here a clip is
+little-endian, not deflated, without a name, and its pointers count **from the start of the clip**. The fields are
+those of [an3.md](an3.md#the-clip) at the same offsets from the magic. `Cutscene.clip(at)` gives an `an3.Clip`, and
+its `values(frame)` every channel of every joint.
 
-What does not work yet: read with the version 9 rules (offsets relative to their own place, 3 codes per group,
-sizes of the table at `0xa89e34`), the size of a block of keys does not match the sum of its animated channels
-for most clips, whichever start is taken for the codes and the joint flags. The version 8 evaluator is therefore
-not the one at `0x4dc3c0`; finding it in the executable is the next step (issue #204).
+What differs from a character's clip:
 
-Measured on one clip of 114 joints and 792 keys (block of 204 bytes), between the five offsets: a table of 680
-bytes (170 floats); 3,072 bytes of codes (128 x 12 words: the first 114 x 9 hold codes 6, 7, 14, 15 and above 16,
-with 22 zeros, in rows like `a, b, 15, 15, 15, c, d, e, f`; the rest mostly zeros); 372 bytes of pairs; a stream
-of 40,600 bytes, 199 blocks of 204, so one block for 4 keys; 114 bytes of joint flags (0, 1, 2, 3, 16, 18, 56,
-73). No choice of sizes per code, of a shift of the rows or of a mask of the flags gives 204 bytes for more than
-12 of the 188 clips tried.
+- **Every channel takes its bytes of a block**, whether the joint's flags mark its group as animated or not: the
+  size of a block is the sum over all codes below 12 (true for the 14,704 clips of the 228 files).
+- **Channels beyond nine.** A skeleton has 6 or 9 channels per joint; a one-joint clip has 6, 7, 10, 11, 12 or 13.
+  The first nine are translation, rotation and scale. The seventh channel of a root clip without scale is a 0 or 1
+  that does not blend (code 8), most likely "shown".
+- **Codes 7, 8 and 10** are used (a character's clips only use 6).
+- Time is `(frame - origin) * rate` (flag `0x80`), with a rate of 1: one key per frame.
+
+A root clip moves the whole actor in the level: at the first frame its translation is the translation of the
+entry's matrix with z negated (the clip is in the exporter's space, see
+[an3.md](an3.md#into-the-skeletons-space)), and its scale the length of the matrix's rows.
+
+## Cameras and cuts
+
+The block the header points to at 0x10:
+
+| Offset | Content |
+| --- | --- |
+| 0x00 | number of cameras |
+| 0x04 | pointer to the cameras, 0x80 bytes each |
+| 0x08 | pointer to the clip that moves them: one joint per moving camera, 9 channels |
+| 0x10 | pointer to bytes: camera number to index in the list (`0xff` = none) |
+| 0x18 | pointer to the clip of their lens: same joints, 7 channels, the focal length in mm first |
+| 0x1c | f32 proportions of the picture (1.778; 1.333 in 6 files) |
+| 0x20 | pointer to the cuts |
+| 0x28, 0x30, 0x38 | other lists on the same times (a rising number per cut, a one-joint clip, a short list): not read |
+
+A camera:
+
+| Offset | Content |
+| --- | --- |
+| 0 | 4x4 matrix in the game's space (rows, position in the last, the view along the third) |
+| 0x40 | u8: 1 when the move clip drives it, 0 when it stays on its matrix |
+| 0x41 | u8 its number (from 1, as in the table at 0x10) |
+| 0x42 | u8 its joint in the two clips |
+| 0x44 | f32 focal length in mm (35 mostly) |
+| 0x48 | f32 unknown (5.6, 15, 20, 30, 60...: a focus setting is likely) |
+| 0x4c | f32 x 2 film back in inches (1.417 x 0.945, a 36 x 24 mm frame) |
+| 0x54 | u32 0 to 3, unknown |
+
+The cuts: a u16 count, a u16 (the last frame), a pointer to f32 frames and a pointer to as many bytes, the index
+of the camera that takes over at each. The view at a frame is the last cut of the list that is not after it. A
+take that continues another (`..._introa1b` after `..._introa1a`) carries the cuts of the first at frames below
+zero, shifted by the first take's length.
+
+A moving camera reads its position and Euler angles from the move clip like any joint (z negated, `M Rz Ry Rx M`),
+and its focal length from the lens clip. The horizontal field of view is `2 atan(film width / 2 / focal)`.
 
 ## Checked
 
 - All 228 files read; every name resolves; every clip pointer lands on `8INA`.
+- Every clip decodes at its first, middle and last frame (15,037 with those of the cameras); block sizes agree
+  on the 14,704 of the cast.
+- `an3.Clip` after the change gives the same poses as before on 1,422 poses of 40 character packs.
+- Cameras: of the 1,348 that a clip moves, 1,182 pass through their stored matrix at one frame of the take (worst
+  gap under 0.02), which settles the axes and the order of the angles. The 166 others are stored at a moment the
+  take does not hold (a camera of the take before, for one). 284 cuts go to a camera that stays on its matrix; 9
+  cuts name a camera the list does not have (`0xff`).
 - Lengths go from under a second to 26 s at 30 frames per second.
-- Not checked against the game: placements have not been drawn in a level.
+- The first camera of `1-1portroyal_introa1a` after the opening looks at Elizabeth's placement from 2 m.
+- Not checked against the game: neither the placements nor a camera have been drawn over a capture yet.
