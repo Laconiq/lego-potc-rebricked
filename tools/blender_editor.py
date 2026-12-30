@@ -909,6 +909,17 @@ def export_fbx(out, scale=1.0, take=False):
     return out
 
 
+def _fcurves(ob):
+    """The curves of an object's own action, with or without slots (Blender 4.4 and later)."""
+    data = ob.animation_data
+    if not data or not data.action:
+        return []
+    if hasattr(data.action, "layers") and getattr(data, "action_slot", None) is not None:
+        return [fc for layer in data.action.layers for strip in layer.strips
+                for fc in (strip.channelbag(data.action_slot).fcurves if strip.channelbag(data.action_slot) else [])]
+    return list(data.action.fcurves)
+
+
 def _placement_keys(ob, name, frames, matrices, shown=None):
     """An action that moves an object: one Blender matrix per frame, as location, rotation and scale curves. A frame
     where it is not shown has a scale of zero (what an FBX file can carry)."""
@@ -1115,6 +1126,32 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
                     fc.keyframe_points.add(len(rows))
                     fc.keyframe_points.foreach_set("co", rows.ravel())
                     fc.update()
+        # the layers the root clip turns on (a hat taken off, a ship without its rigging): -1 leaves the definition's
+        root = c.clip(x["root"]["at"]) if x["root"] else None
+        if root is not None and root.channels >= 12:
+            masks = [c.layers(root, root.values(f)[0]) for f in frames]
+            inside = [m for m, f in zip(masks, frames) if root.origin <= f <= root.last_frame] or masks
+            subs = {re.sub(r"\.\d+$", "", sub.name.split(":", 1)[-1]): sub for sub in coll.children}
+            for number, layer in enumerate(skel["layers"]):
+                sub = subs.get(layer[0])
+                states = {bool(m >> number & 1) for m in inside if m != -1}
+                if sub is None or not states:
+                    continue
+                if len(states) == 1:
+                    sub.hide_render = sub.hide_viewport = not states.pop()
+                    continue
+                sub.hide_render = sub.hide_viewport = False  # it changes during the take: keyed on its objects
+                for o in sub.objects:
+                    last = None
+                    for m, f in zip(masks, frames):
+                        hidden = last if m == -1 and last is not None else not m >> number & 1
+                        if hidden != last:
+                            o.hide_render = o.hide_viewport = last = hidden
+                            o.keyframe_insert("hide_render", frame=f)
+                            o.keyframe_insert("hide_viewport", frame=f)
+                    for fc in _fcurves(o):
+                        for point in fc.keyframe_points:
+                            point.interpolation = "CONSTANT"
         # the face and the grips of the hands, as in import_animations: curves of the armature's properties
         shapes, hands = _face_drivers(arm), _hand_drivers(arm)
         worn = {pathlib.PureWindowsPath(a.get("Resource File") or "").stem.lower()
@@ -1142,13 +1179,22 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
         for target in shapes:
             weights(action, arm, f'["shape {target:02d}"]', "face", keyed.get(target, [(0, 0.0)]))
 
+    def plane(key, default):
+        """A clip plane of the list; a line for another machine ("5000 wii") does not count."""
+        for value in script.get(key, []):
+            try:
+                return float(value)
+            except ValueError:
+                continue
+        return default
+
     cams = []
     for k, cam in enumerate(c.cameras):
         ob = bpy.data.objects.new(f"{name}:camera {k:02d}", bpy.data.cameras.new(f"{name}:camera {k:02d}"))
         top.objects.link(ob)
         ob.data.sensor_fit, ob.data.sensor_width = "HORIZONTAL", cam["aperture"][0] * 25.4
         ob.data.sensor_height = cam["aperture"][1] * 25.4
-        ob.data.clip_start, ob.data.clip_end = 0.05, 5000
+        ob.data.clip_start, ob.data.clip_end = plane("nearclip", 0.05), plane("farclip", 5000)
         views = [c.view(k, f) for f in (frames if cam["joint"] is not None else frames[:1])]
         world = [GAME_AXES @ _blender_matrix(m) @ CAMERA_AXES for m, _ in views]
         ob.data.lens = views[0][1] or 35
