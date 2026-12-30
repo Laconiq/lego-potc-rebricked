@@ -1,9 +1,11 @@
 """Run the game's own reader of one gizmo type on every .giz, in the emulator of tools/re/emu.py.
 
-A section of a .giz is a version, a count and that many records. The game reads a record with the type's own
-function (version tests, optional texts, lists), then the part every type shares (level_tables.gizmo_end). This
-runs that function on each record and checks that the section ends on its last byte; the sizes of the reads, in
-order, give the layout, which tools/level_tables.py then reads without the emulator (`obstacles`).
+A section of a .giz is a version, a count and that many records. The game reads a record at 0x75fa80 (slot 45 of
+the record class, the same for every type): it calls the type's own function (slot 46: version tests, optional
+texts, lists), then reads the part every type shares, which depends on the version of the file
+(level_tables.gizmo_end, written from that code). This runs the type's function on each record and checks that the
+section ends on its last byte; the sizes of the reads, in order, give the layout, which tools/level_tables.py then
+reads without the emulator (`obstacles`).
 
     python tools/re/emu_giz.py GizObstacle 6db7d0 810ac0 [file name part] [class table]
 
@@ -14,8 +16,8 @@ reader is its slot 46) and the bytes between the count and the first record (28 
 served from the section here. Writes build/giz/shapes_<type>.pkl: how many records have each sequence of read sizes.
 
 The class table (last argument) is for the readers that call their own functions, e.g.
-`GizSpellIt 737de0 810ac0 "" a789ac`. GizObstacle, version 35: 124 of 131 files end on their last byte. The readers found so far are listed in
-docs/level-files.md.
+`GizSpellIt 737de0 810ac0 "" a789ac`. GizObstacle: the 131 files end on their last byte, the older versions (29 to
+34) included. The readers found so far are listed in docs/level-files.md.
 """
 import collections
 import pickle
@@ -61,7 +63,8 @@ def main(kind, reader, stand_ins, only="", table=0, preamble=0):
     stack = e.uc.reg_read(UC_X86_REG_ESP)
     results, shapes = collections.Counter(), collections.Counter()
     for path in sorted(p for p in dat.A if p.endswith(".giz") and only in p):
-        payload = dict(level_tables.giz_sections(dat.load(path))[1]).get(kind)
+        file_version, sections, _ = level_tables.giz_sections(dat.load(path))
+        payload = dict(sections).get(kind)
         if payload is None or len(payload) < 3:
             continue
         version, count, start = level_tables.giz_header(payload)
@@ -75,7 +78,7 @@ def main(kind, reader, stand_ins, only="", table=0, preamble=0):
                 e.uc.mem_write(record, struct.pack("<I", table))  # its class: some readers call their own functions
                 e.call(reader, record, level, version)
                 shapes[(version, " ".join(str(n) for _, n in e.log))] += 1
-                e.pos = level_tables.gizmo_end(payload, e.pos)[-1]  # the name, the position, what it rides
+                e.pos = level_tables.gizmo_end(payload, e.pos, file_version)[-1]  # the name, the position, what it rides
                 done += 1
             result = "whole" if e.pos == len(payload) else f"ends at {e.pos} of {len(payload)}"
         except Exception as error:  # the emulator's own errors included

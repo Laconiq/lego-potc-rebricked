@@ -54,44 +54,50 @@ def giz_sections(giz):
     return version, out, o + 4
 
 
-def count(payload):
+def count(payload, kind=""):
     """The number of templates of a section: u32 version and u32 count, or u8 and u16 (seamless_patch.giz_sections)."""
+    if kind == "ShadowEditor":  # settings, no record
+        return ""
     if len(payload) < 8:
         return 0
     n = struct.unpack_from("<I", payload, 4)[0] if struct.unpack_from("<I", payload)[0] < 256 \
         else struct.unpack_from("<H", payload, 1)[0]
-    return n if n <= len(payload) else ""  # ShadowEditor starts another way: no count
+    return n if n <= len(payload) else ""
 
 
-def gizmo_end(payload, at):
-    """The part every gizmo record ends with: its name (u8 length, text), its position, 8 bytes, a u8 that says it
-    rides a scene object (1, then: the object's name and a vec3, its place on it) or a character (3, then: its name and
-    a u8), and a last u8.
-    Returns (name, position, the 8 bytes, the object or "", its offset or None, offset after)."""
+def gizmo_end(payload, at, version=17):
+    """The part every gizmo record ends with, as the game reads it (0x75fa80, after the type's own reader; `version`
+    is the .giz file's): its name (u8 length, text), its position, a u8 of flags (a u32 up to file version 7), a u16
+    (a u8 in versions 9 to 13, nothing before), a u8 (from version 13), a u32, then what it rides (0x73e690): a u8, 1
+    for a scene object (then its name and a vec3, its place on it), 3 for a character (then its name and a u8),
+    and a last u8 (from version 12).
+    Returns (name, position, the bytes between, the object or "", its offset or None, offset after)."""
     n = payload[at]
     raw = payload[at + 1:at + 1 + n]
     if len(raw) != n or not all(c == 0 or 32 <= c < 127 for c in raw):
         raise ValueError(f"no name at {at}")
     at += 1 + n
     position = struct.unpack_from("<3f", payload, at)
-    rest, rides = payload[at + 12:at + 20], payload[at + 20]
-    at += 21
+    at += 12
+    size = (1 if version > 7 else 4) + (2 if version > 13 else 1 if version > 8 else 0) + (version > 12) + 4
+    rest, rides = payload[at:at + size], payload[at + size]
+    at += size + 1
     on, offset = "", None
-    if rides == 1:
+    if rides in (1, 3) and payload[at]:  # a character: by the name the level gives it (three plugs)
         n = payload[at]
         on = payload[at + 1:at + 1 + n].split(b"\0")[0].decode("latin-1")
-        offset = struct.unpack_from("<3f", payload, at + 1 + n)
-        at += 13 + n
-    elif rides == 3:  # a character, by the name the level gives it: three plugs (a monkey, a fishman, a piranha)
-        n = payload[at]
-        on = payload[at + 1:at + 1 + n].split(b"\0")[0].decode("latin-1")
-        at += 2 + n
-    elif rides:
-        raise ValueError(f"gizmo end flag {rides} at {at - 1}")
-    return raw.split(b"\0")[0].decode("latin-1"), position, tuple(rest), on, offset, at + 1
+        if rides == 1:
+            offset = struct.unpack_from("<3f", payload, at + 1 + n)
+        at += n + (12 if rides == 1 else 1)
+    at += rides in (1, 3)
+    if version > 11:
+        at += 1
+    if at > len(payload):
+        raise ValueError(f"gizmo end past the section at {at}")
+    return raw.split(b"\0")[0].decode("latin-1"), position, tuple(rest), on, offset, at
 
 
-def doors(payload):
+def doors(payload, file_version=17):
     """The records of a Door section of version 9, as the game reads them (0x731c50, tools/re/emu_giz.py):
     "point" (a vec3), "turn" (two angles, 65536 a turn), "path" (the points walked through it: u16, vec3, u16),
     "targets" (three levels it can lead to, the first the usual one), "text" (`None` mostly), "flags", "characters"
@@ -125,20 +131,21 @@ def doors(payload):
         r["characters"] = [fixed() for _ in range(take("H")[0])]
         r["arrive"] = take("3f")
         r["rest"] = take("HHB")
-        r["name"], r["trigger"], _, r["on"], _, at = gizmo_end(payload, at)
+        r["name"], r["trigger"], _, r["on"], _, at = gizmo_end(payload, at, file_version)
         out.append(r)
     if at != len(payload):
         raise ValueError(f"doors end at {at} of {len(payload)}")
     return out
 
 
-def obstacles(payload):
+def obstacles(payload, file_version=17):
     """The records of a GizObstacle section of version 35, field by field, as the game reads them (0x6db7d0, run in
     tools/re/emu_giz.py). A record: "centre" and "size" (two vec3 around two floats: its box), "objects" (the scene
     objects it is made of: name, two floats, two numbers), "texts" (five names: two sounds, two others, a debris
-    or effect), "name" and "position" (the gizmo itself), and under "rest" the numbers between, unnamed."""
+    or effect), "name" and "position" (the gizmo itself), and under "rest" the numbers between, unnamed.
+    The older versions of levels/builder (29, 32, 33, 34) are the same record with narrower or missing numbers."""
     version, count = struct.unpack_from("<BH", payload, 0)
-    if version != 35:
+    if version not in (29, 32, 33, 34, 35):
         raise ValueError(f"obstacle section of version {version}")
     at, out = 3, []
 
@@ -166,13 +173,15 @@ def obstacles(payload):
         if list_version != 3:
             raise ValueError(f"object list of version {list_version} at {at}")
         r["objects"] = [(text(), *take("ffIH")) for _ in range(n)]
-        rest += [take("3f"), take("BIHH"), take("3f"), take("f"), take("H")]
+        rest += [take("3f"), take("BIHH" if version >= 34 else "BHHH"), take("3f"), take("f")]
+        if version >= 35:
+            rest.append(take("H"))
         r["texts"] = [text(), text(), text()]
-        rest.append(take("HH"))
+        rest.append(take("HH" if version >= 34 else "II"))
         r["texts"].append(text())
         rest.append(take("BBB"))
         r["texts"].append(text())
-        r["name"], r["position"], end, r["on"], r["offset"], at = gizmo_end(payload, at)
+        r["name"], r["position"], end, r["on"], r["offset"], at = gizmo_end(payload, at, file_version)
         r["rest"] = rest + [end]
         out.append(r)
     if at != len(payload):
@@ -185,6 +194,7 @@ def obstacles(payload):
 # a u32 length, <n>s that many bytes, O a scene object it hangs from (a text, then a vec3 and a u16 angle when the text is not empty), { } a list (a u8
 # count, then the group that many times), L a list of scene objects (u8 version, then { T f f I H }). Every
 # record then ends with the part gizmo_end reads. PREAMBLE: bytes between the count and the first record.
+BLOWUP = "T T f f f f f B T T T T T T T T T I I I B B T B f f B B H "  # the part every version of a Blowup has
 LAYOUTS = {
     ("Ladder", 5): "16s H B B",
     ("Zipup", 12): "f f f f f f f f f H H B B B B B B B B B B H H H B B",
@@ -212,20 +222,28 @@ LAYOUTS = {
     ("LightBeam", 14): "H H H H H H H f f f f H",
     ("GizCutscene", 2): "{ T T } B " + "T I I " * 8 + "B B",
     ("GizDig", 24): "f f f f f L f T B H H H f f f f B B H T",
-    ("Blowup", 17): "T T f f f f f B T T T T T T T T T f f f B B T B f f B B H T T T f f B f f",
-    ("Blowup", 16): "T T f f f f f B T T T T T T T T T f f f B B T B f f B B H T T T f f B f f",
+    ("GizDig", 23): "f f f f f L f T B H H H f f f f B B H",
+    ("GizTurret", 9): "T B { T f f f B B } " + "f " * 12 + "I " * 7  # one record, its list empty: as version 10
+                      + "{ f f f } f f f f f f H H H f f f f B B H T B B B T H",
+    ("Blowup", 17): BLOWUP + "T T T f f B f f",
+    ("Blowup", 16): BLOWUP + "T f f B f f",
+    ("Blowup", 14): BLOWUP + "T f f B f T",
+    ("Blowup", 12): BLOWUP + "T f f B",
+    # No reader in the game (its exe has no such type name): one record in buildertreesbasic, split by eye.
+    ("GizBuildit", 14): "B H f f I B B f 21s f I B",
 }
 
 
 PREAMBLE = {"GizmoPickup": 28}  # seven f32, the same in every file: 0, 10, 1, 100, 5, -6, -6
 
 
-def complex_gizmos(payload):
-    """(templates, placed) of a ComplexGizmo section, version 5: a group of scene objects the level moves, breaks or
-    shows as one. A template is a name, a place, a u32 (1) and its parts (object name, u32 of flags); then each
-    placed one: a u16 of flags, its template, a u32, and the end every gizmo record has."""
+def complex_gizmos(payload, file_version=17):
+    """(templates, placed) of a ComplexGizmo section, version 4 or 5: a group of scene objects the level moves, breaks
+    or shows as one. A template is a name, a place, a u32 (1) and its parts (object name, u32 of flags); then each
+    placed one (the game's reader: 0x71dc70): a u16 of flags, its template, a u32 (from version 4), and the end
+    every gizmo record has."""
     version, count = struct.unpack_from("<II", payload, 0)
-    if version != 5:
+    if version not in (4, 5):
         raise ValueError(f"ComplexGizmo section of version {version}")
     at = 8
 
@@ -256,16 +274,25 @@ def complex_gizmos(payload):
         at += 2
         template = text()
         number = struct.unpack_from("<I", payload, at)[0]
-        name, position, _, on, _, at = gizmo_end(payload, at + 4)
+        name, position, _, on, _, at = gizmo_end(payload, at + 4, file_version)
         placed.append({"name": name, "position": position, "values": [flags, template, number], "on": on})
     if at != len(payload):
         raise ValueError(f"ComplexGizmo section ends at {at} of {len(payload)}")
     return templates, placed
 
 
+def shadow_settings(payload):
+    """The numbers of a ShadowEditor section (four files of levels/builder, version 13, 70 bytes): u8 version, u8 1,
+    a vec3 (a direction: the light's, (-2, -10, -2) or the same of length 1), 12 f32, a u32 (0 or 1), an f32 (15).
+    The game has no reader for this type: split by eye, from the values."""
+    if len(payload) != 70 or payload[0] != 13:
+        raise ValueError(f"ShadowEditor section of version {payload[0]}, {len(payload)} bytes")
+    return list(struct.unpack_from("<B15fIf", payload, 1))
+
+
 def giz_header(payload):
     """(version, record count, where the records start) of a section: two u32, or a u8 and a u16 for the types
-    written like the obstacles (GizDig, GizSpellIt, GizHint, GizTurret, GizmoGroup, ShadowEditor, GizBuildit)."""
+    written like the obstacles (GizDig, GizSpellIt, GizHint, GizTurret, GizmoGroup, GizBuildit)."""
     if len(payload) >= 8:
         version, count = struct.unpack_from("<II", payload, 0)
         if version < 64 and count < 5000:
@@ -273,7 +300,7 @@ def giz_header(payload):
     return *struct.unpack_from("<BH", payload, 0), 3
 
 
-def type_records(kind, payload):
+def type_records(kind, payload, file_version=17):
     """[{"name", "position", "values"}] of a section whose type is in LAYOUTS, read to the section's last byte."""
     version, count, at = giz_header(payload)
     layout = LAYOUTS.get((kind, version))
@@ -328,7 +355,7 @@ def type_records(kind, payload):
 
     for _ in range(count):
         values = fields(layout.split())
-        name, position, _, on, offset, at = gizmo_end(payload, at)
+        name, position, _, on, offset, at = gizmo_end(payload, at, file_version)
         out.append({"name": name, "position": position, "values": values, "on": on, "offset": offset})
     if at != len(payload):
         raise ValueError(f"{kind} records end at {at} of {len(payload)}")
@@ -532,18 +559,22 @@ def table(out):
             if kind == ".giz":
                 version, sections, at = giz_sections(data)
                 for name, payload in sections:
-                    t["gizmo_types"].append(f"{k}\t{version}\t{name}\t{count(payload)}\t{len(payload)}")
+                    t["gizmo_types"].append(f"{k}\t{version}\t{name}\t{count(payload, name)}\t{len(payload)}")
                     if name == "GizObstacle":
                         try:
-                            for r in obstacles(payload):
+                            for r in obstacles(payload, version):
                                 t["obstacles"].append(f"{k}\t{r['name']}\t{xyz(r['position'])}\t{xyz(r['centre'])}\t"
                                                       f"{xyz(r['size'])}\t{','.join(o[0] for o in r['objects'])}\t"
                                                       + "\t".join(r["texts"]))
                         except (ValueError, struct.error) as e:
                             result = f"read; obstacles not laid out: {str(e)[:60]}"
+                    if name == "ShadowEditor":
+                        t["gizmo_records"].append(f"{k}\t{name}\t\t\t\t\t"
+                                                  + json.dumps([_short(v) for v in shadow_settings(payload)],
+                                                               separators=(",", ":")) + "\t")
                     if name in {kind_ for kind_, _ in LAYOUTS} and count(payload):
                         try:
-                            for r in type_records(name, payload):
+                            for r in type_records(name, payload, version):
                                 t["gizmo_records"].append(f"{k}\t{name}\t{r['name']}\t{xyz(r['position'])}\t"
                                                           + json.dumps([_short(v) for v in r["values"]], separators=(",", ":"))
                                                           + "\t" + r["on"])
@@ -551,7 +582,7 @@ def table(out):
                             result = f"read; {name} not laid out: {str(e)[:60]}"
                     if name == "ComplexGizmo":
                         try:
-                            templates, placed_ = complex_gizmos(payload)
+                            templates, placed_ = complex_gizmos(payload, version)
                             for r in templates:
                                 t["gizmo_templates"].append(f"{k}\t{r['name']}\t{xyz(r['position'])}\t{r['number']}\t"
                                                             + ",".join(f"{part}:{flags:x}" for part, flags in r["parts"]))
@@ -561,7 +592,7 @@ def table(out):
                         except (ValueError, struct.error) as e:
                             result = f"read; {name} not laid out: {str(e)[:60]}"
                     if name == "Door" and len(payload) > 8:
-                        for d in doors(payload):
+                        for d in doors(payload, version):
                             t["doors"].append(f"{k}\t{d['name']}\t{d['targets'][0]}\t{xyz(d['trigger'])}\t"
                                               f"{xyz(d['arrive'])}\t{len(d['path'])}\t{d['targets'][1]}\t"
                                               f"{d['targets'][2]}\t{','.join(d['characters'])}\t"

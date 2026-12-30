@@ -9,7 +9,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 | File | Count | What | Table |
 | --- | --- | --- | --- |
 | `.giz` | 153 | gizmos: obstacles, breakables, ledges, pickups, doors... | `gizmo_types`, `gizmo_instances`, `gizmo_placed`, `obstacles`, `gizmo_records`, `doors` |
-| `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` (786 files) |
+| `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` |
 | `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
 | `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
 | `.dno` | 321 | collision | `collision_names`, `collision`; the faces: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
@@ -34,7 +34,7 @@ What reading all 153 files adds:
   `Plug`, `GizSpellIt`, `GizItem`, `GizDig`, `Ledge` (40, 940), `Grapple`, `Techno`, `Tube`, `Ladder`, `TightRope`,
   `Zipup`, `PushBlocks2`, `Teleport`, `GizSwitch`, `Pole`, `GizTurret`, `GizHint`, `LightBeam`, `ShadowEditor`,
   `GizFlock`, `Socket`, `GizmoGroup`, `SecurityDoor`, `GizCutscene`, `GizBuildit`.
-- `ShadowEditor` (4 files) does not start with a version and a count like the others: its count is left empty.
+- `ShadowEditor` (4 files) is settings, not records: its count is left empty.
 - **The instance list is read in all 153** (7,015 instances: 3,056 `ComplexGizmo`, 1,990 `GizObstacle`, 1,265
   `Blowup`, 520 `GizItem`, 144 `GizSwitch`, 24 `GizTurret`).
 - **A door record is read field by field** (`doors.tsv`, 348 doors in 87 files, every section to its last byte;
@@ -43,10 +43,10 @@ What reading all 153 files adds:
   first is where the door usually leads; 183 doors have one), u8, u8, u32 flags, a text of 32 bytes (`None`), u16
   number of characters, their names (32 bytes each: `PIG`, `BONEYBALL`, the character the door asks for; 7 doors),
   the arrival point, 2 u16, u8, then the "gizmo" part below, whose position is the trigger.
-- **An obstacle record is read field by field** (`obstacles.tsv`, 3,529 records in 125 of the 131 files that have
-  some). The layout comes from the game's own reader (0x6db7d0), run on every file in an emulator
-  (`tools/re/emu_giz.py`), which ends on the last byte of the section in 124 files. Version 35, after the u8 version
-  and the u16 count:
+- **An obstacle record is read field by field** (`obstacles.tsv`, 3,614 records in the 131 files that have some).
+  The layout comes from the game's own reader (0x6db7d0), run on every file in an emulator
+  (`tools/re/emu_giz.py`), which ends on the last byte of every section. Version 35, after the u8 version and the
+  u16 count:
 
   | Part | Content |
   | --- | --- |
@@ -55,13 +55,33 @@ What reading all 153 files adds:
   | objects | u8 3 (the list's version), u8 count; each: text, 2 f32 (1 and 64 mostly), u32, u16: the scene objects the obstacle is made of |
   | numbers | 3 f32, u8, u32, u16, u16, vec3, f32, u16 |
   | texts | three texts (two sounds, then a name), u16, u16, a text (a scene object or a dyno), u8 x 3, a text (debris or effect) |
-  | gizmo | text (its name, the template the instances use), vec3 position, 8 bytes, u8: 1 when it rides a scene object (then a text, the object, and a vec3, its place on it), 3 when it rides a character (then its name and a u8: three plugs, on a monkey, a fishman and a piranha), u8 |
+  | gizmo | text (its name, the template the instances use), vec3 position, u8 flags, u16, u8, u32, then u8: 1 when it rides a scene object (then a text, the object, and a vec3, its place on it), 3 when it rides a character (then its name and a u8: three plugs, on a monkey, a fishman and a piranha), u8 |
 
   A text is a u8 length with the zero, then the characters; 0 for none. Every type's record ends with the same
-  "gizmo" part; what comes before is the type's own. The numbers are not named yet. Not laid out: the four
-  sections of an older version (29, 32, 33, 34, in `levels/builder`) and two files the game's reader does not get
-  through either (`builder_placeholder`, `vfx_gen`).
-- **Twenty-five types are read the same way** (`gizmo_records.tsv`, 12,476 records; `LAYOUTS` in
+  "gizmo" part; what comes before is the type's own. The numbers are not named yet.
+
+  Four sections of `levels/builder` are older. Version 34 has no u16 before the three texts. Versions 29, 32 and
+  33 also have a u16 where the u32 of the second "numbers" row is, and two u32 where the two u16 of the "texts" row
+  are. The sizes are the reads of the game's reader; that the one-byte reads of these records are the same empty
+  texts as in version 35 is inferred.
+- **The "gizmo" part depends on the version of the file**, not of the section. The game reads it at 0x75fa80, the
+  function that first calls the type's reader (slot 45 of the record class, the same for every type), and what a
+  gizmo rides at 0x73e690. Read from that code:
+
+  | File version | After the name and the position |
+  | --- | --- |
+  | 15 to 17 | u8 flags, u16, u8, u32, rides, u8 |
+  | 14 | the same (`builder_ladyjump`, `builder_signs1`) |
+  | 13 | u8, u8, u8, u32, rides, u8 (`builder_placeholder`, `vfx_gen`) |
+  | 12 | u8, u8, u32, rides, u8 |
+  | 9 to 11 | u8, u8, u32, rides (`builderballoons`, `buildertreesbasic`) |
+  | 8 | u8, u32, rides (`builderbpcity`) |
+  | 7 | u32, u32, rides (`buildercharacternulls`) |
+
+  "Rides" is a u8, then for 1 a text and, when the text is not empty, a vec3; for 3 a text and, when it is not
+  empty, a u8; nothing more for any other value. Below version 7 there is no "rides", below 4 no name and
+  position: no file of the game is that old.
+- **Twenty-five types are read the same way** (`gizmo_records.tsv`, 12,555 rows; `LAYOUTS` in
   `tools/level_tables.py`, with `T` a text, `U` a text with a u32 length, `{ }` a list after its u8 count and `L` a
   list of scene objects as in an obstacle):
 
@@ -75,15 +95,15 @@ What reading all 153 files adds:
   | `Techno` | 11 | u16, T (its kind: `Winch`, `BarrelRunner`), u8, U (the obstacle it turns), u8, 4 f32 |
   | `Ledge` | 9 | u16 angle, u8, T and T (the ledges before and after it), 2 u16, T (a scene object it hangs from; when there is one, a vec3 and a u16 angle follow) |
   | `GizmoPickup` | 13 | u8 its kind, a letter: `g` (4,493), `s` (3,035), `b` (633), `m` (291: the minikits, `m_pup` on a `KitCube`), `p` (56), `r` (21: the red hats, `Cheat_...`); the first three and `p` are likely the gold, silver, blue and purple studs; then u8, u8, u16, f32; 28 bytes come before the first record (7 f32, the same in every file) |
-  | `Blowup` | 16, 17 | T (its name), T (the scene object that breaks), vec3, 2 f32, u8, 7 T (the explosion effects: `EXPLO_ORAN_1A`), 2 T (the debris: `PAR_ANVIL`, `CHROME_3`), vec3, 2 u8, T (`DefaultDecal`), u8, 2 f32, 2 u8, u16, 3 T (sounds: `B_WoodMed`, `FoliageMed`), 2 f32, u8, 2 f32 |
+  | `Blowup` | 12, 14, 16, 17 | T (its name), T (the scene object that breaks), vec3, 2 f32, u8, 7 T (the explosion effects: `EXPLO_ORAN_1A`), 2 T (the debris: `PAR_ANVIL`, `CHROME_3`), 3 u32 (the first is flags; before version 14 the first two are the two halves of the flags), 2 u8, T (`DefaultDecal`), u8, 2 f32, 2 u8, u16, 3 T (sounds: `B_WoodMed`, `FoliageMed`), 2 f32, u8, 2 f32. The end changes with the version, by the reader's own tests: one sound before 17; version 16 ends 2 f32, u8, 2 f32; version 14 ends 2 f32, u8, f32, T; version 12 ends 2 f32, u8 |
   | `MiniCut` | 4 | T, u8, 5 f32, { T, 4 f32, 3 u16, 2 f32 } (its camera shots: a place, two angles, times), u8 |
   | `GizSwitch` | 18, 19 | u16, L, T, 6 f32 (7 in version 19), 12 u8 (13), T, T, u8, vec3, u8, u8 |
-  | `GizDig` | 24 | 5 f32, L, f32, T, u8, 3 u16, 4 f32, 2 u8, u16, T; its section starts with a u8 version and a u16 count, like the obstacles |
+  | `GizDig` | 23, 24 | 5 f32, L, f32, T, u8, 3 u16, 4 f32, 2 u8, u16, T (not in version 23); its section starts with a u8 version and a u16 count, like the obstacles |
   | `GizSpellIt` | 7 | 12 f32, u8, { T, vec3 } (the letters to collect, each with its place), u16, u8, 7 f32, 2 u16, 5 f32, u8, u16, u8; small header |
   | `GizItem` | 7 | 3 u16, T, T (the item and its scene object), u16, u8 |
   | `Plug` | 17 | 5 u16, 3 f32, 3 u8 |
   | `Teleport` | 4 | u16, u8, T (the ability asked for), { T } |
-  | `GizTurret` | 10 | T, u8, { T, vec3, u8, u8 } (its scene objects), 12 f32, 7 u32, { vec3 }, 6 f32, 3 u16, 4 f32, 2 u8, u16, T (what it fires), 3 u8, T, u16; small header |
+  | `GizTurret` | 9, 10 | T, u8, { T, vec3, u8, u8 } (its scene objects), 12 f32, 7 u32, { vec3 }, 6 f32, 3 u16, 4 f32, 2 u8, u16, T (what it fires), 3 u8, T, u16; small header |
   | `GizHint` | 7 | 10 f32, 4 T (the last one the hint's text id), 5 f32; small header |
   | `GizCutscene` | 2 | { T, T } (folder and name of each cutscene it plays), u8, then eight events: T, u32 (which cutscene, or none), u32 (frame); 2 u8 |
   | `LightBeam` | 14 | 7 u16, 4 f32, u16 |
@@ -94,15 +114,24 @@ What reading all 153 files adds:
   | `Grapple` | 15 | T, vec3, u16, f32, u8, f32, u16, u8, T, u8, u8, T, u8, u8 |
 
   Some of these gizmos ride a scene object (a minikit on its `KitCube`), named in the `rides` column. Every section
-  is read to its last byte, but a few sections of `levels/builder`: those files are of an older `.giz` version (7 to
-  14, where the 119 others are 15 to 17), their records are older too and their shared end is shorter. That is four
-  `Blowup` sections (1,386 of 1,411 breakables read), one `GizmoGroup`, one `GizTurret` (version 9), one `Socket`.
+  of every file is read to its last byte, those of the eight older files included (versions 7 to 14: seven of
+  `levels/builder` and `vfx/vfx_gen`). The one `GizTurret` of version 9 has no scene object and empty texts: its
+  reads have the sizes of version 10, and what an element of its list would be is not known.
   "Small header": the section starts with a u8 version and a u16 count, like the obstacles, where the others have
   two u32 (`giz_header`).
-- **`ComplexGizmo`** has its own shape (`complex_gizmos`; 79 of 80 sections, version 5): a group of scene objects
-  the level moves, breaks or shows as one. First the templates (`gizmo_templates.tsv`, 326 rows): a name, a place, a
-  u32 (1) and its parts, each a scene object name and a u32 of flags. Then a u32 count and the placed ones (453, in
-  `gizmo_records.tsv`): a u16 of flags, the template, a u32, and the shared end.
+- **`ComplexGizmo`** has its own shape (`complex_gizmos`; 80 sections, version 5 and one of version 4): a group of
+  scene objects the level moves, breaks or shows as one. First the templates (`gizmo_templates.tsv`, 329 rows): a
+  name, a place, a u32 (1) and its parts, each a scene object name and a u32 of flags. Then a u32 count and the
+  placed ones (456, in `gizmo_records.tsv`): a u16 of flags, the template, a u32 (from version 4; the game's reader
+  is 0x71dc70), and the shared end. The templates are read by eye.
+- **Four types the game does not read**: its exe holds no type named `Socket`, `ShadowEditor`, `GizBuildit` or
+  `GizFlock`, so nothing in it can read those sections (that it steps over them by their size is inferred: each
+  section carries one). They are in five files of `levels/builder`, left by the tool that wrote them. Their layout
+  is therefore split by eye, from the values: `Socket` (version 2, two records in each of two files: a u8),
+  `GizBuildit` (version 14, small header, one record `PushBlock_Bu`: u8, u16, 2 f32, u32 (1000), 2 u8, f32, 21
+  zero bytes, f32 (1.75), u32, u8), `ShadowEditor` (70 bytes, no record: u8 version 13, u8 1, a vec3 that is a
+  direction, (-2, -10, -2) or the same at length 1, 12 f32, a u32, an f32; one row of `gizmo_records.tsv` per file)
+  and `GizFlock` (always empty).
 - **The readers**, found by trying each candidate on every section until one ends on the last byte (all of them
   sit at slot 46 of their record class): `GizObstacle` 0x6db7d0, `Door` 0x731c50, `Blowup` 0x6dd690, `Ledge`
   0x6c1a20, `Grapple` 0x6c0e70, `Ladder` 0x6bece0, `Techno` 0x6c6990, `TightRope` 0x73a8c0, `Zipup` 0x6c8a00, `Tube`
@@ -112,15 +141,15 @@ What reading all 153 files adds:
   (0xbecdc4), `GizTurret` 0x755d70 (0xbecbec), `GizmoGroup` 0x7373a0 (0xbee91c), `Teleport` 0x75c650 (0xbec444),
   `GizHint` 0x6f5740 (0xbea44c), `SecurityDoor` 0x6efca0 (0xbee3c4). What the running level would have set is
   null in the emulator: page zero is readable there and a call through it returns nothing, which is enough for
-  these readers. `ComplexGizmo` and `Socket` were read by eye.
+  these readers.
 - `gizmo_placed.tsv` (33,068 rows) is every name followed by a world position inside the templates of the types that
   have one. It is found by that pattern, not by the layout of each type: a row can be a point of a path as well as the
   gizmo itself.
 
 ## `.led`
 
-Read by `tools/led.py` (the format is in its header). 786 of the 787 files come out by field and are written back
-byte for byte: 54,682 objects, children included (25,718 edges and 10,311 nodes of the walk graphs, 3,454 locators,
+Read by `tools/led.py` (the format is in its header). The 787 files come out by field and are written back
+byte for byte: 54,684 objects, children included (25,718 edges and 10,311 nodes of the walk graphs, 3,454 locators,
 1,384 links, 821 particle holders, 659 lights, 539 sounds, 607 creatures). `objects.tsv` gives the class, the name,
 the position when the object has one, and its other fields as JSON (a list of more than 16 values is given by its
 length).
@@ -139,8 +168,10 @@ length).
   each naming its gizmo (type and name, e.g. `Blowup` `fuseEND_Bl`), with its place on the editor's sheet, its
   inputs and what it does when they are true.
 
-The one left, `levels/2-deadmanschest/2-3dutchmankey/2-3dutchmankey_d/tech/2-3dutchmankey_a_tech.led`, is a stray
-copy of Tortuga's tech file in an older layout (fields without their last number, another `PRM`); no level asks for it.
+One file is of an older layout: `levels/2-deadmanschest/2-3dutchmankey/2-3dutchmankey_d/tech/2-3dutchmankey_a_tech.led`,
+a stray copy of Tortuga's tech file that no level asks for. In its class list a field has no last number (the list
+marker: 12 bytes after the name instead of 16, which the size of the `Types` chunk tells), and a `PRM` starts with a
+u32 where the others have a u8. Its two objects are the two scene resources of Tortuga's tech file.
 
 ## `.sfx`
 
@@ -203,7 +234,5 @@ The layouts are in the header of `tools/apj.py`.
 
 ## Not done
 
-- The gizmo sections of the older `.giz` files of `levels/builder` (versions 7 to 14), and three types only they
-  hold: `ShadowEditor` (67 bytes of settings: 15 f32, 3 u8, an f32, no record), `GizBuildit` and `GizFlock` (empty).
 - What each number of a record means: the layouts give the type of every field, few are named.
 - The shapes of a `.dno` that are not meshes, and the record around each mesh.

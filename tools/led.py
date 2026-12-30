@@ -128,15 +128,23 @@ class Led:
             for xo, xs, xn, xb in inside(b, q, ko + ks):
                 if xn == 'Params': prm = True
                 if xn == 'Types':
-                    p = xb + 4
-                    for i in range(struct.unpack_from('<I', b, xb)[0]):
+                    p, n = xb + 4, struct.unpack_from('<I', b, xb)[0]
+                    # a field: u32 type, its name, 3 u32 and a list marker; an older layout (one stray file) has no
+                    # marker, which the size of the chunk tells
+                    e, tail = p, 16
+                    for i in range(n):
+                        if e + 8 > xo + xs: break
+                        e = text(b, e + 4)[1] + 16
+                    if e != xo + xs: tail = 12
+                    for i in range(n):
                         t = struct.unpack_from('<I', b, p)[0]
                         fname, p = text(b, p + 4)
                         flags = struct.unpack_from('<I', b, p + 8)[0]
                         # a base class or a member object, its fields inline: the type is then a class number
                         kind = ('Base', t) if flags & 0x80000000 else self.types[t][0]
-                        fields.append((kind, fname, struct.unpack_from('<i', b, p + 12)[0] >= 0))
-                        p += 16
+                        fields.append((kind, fname, tail == 16 and struct.unpack_from('<i', b, p + 12)[0] >= 0))
+                        p += tail
+                    if p != xo + xs: raise ValueError('fields of %s' % cname)
                 elif xn == 'Components':
                     for yo, ys, yn, yb in inside(b, xb + 4, xo + xs):
                         s, q2 = text(b, yb)
