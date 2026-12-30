@@ -10,6 +10,7 @@
                         by their pattern, not by the record layout of each type
 - obstacles.tsv         the obstacles field by field: place, box, scene objects, sounds, debris
 - gizmo_records.tsv     the records of the types whose layout is known (LAYOUTS), field by field
+- gizmo_templates.tsv   the groups of scene objects of the ComplexGizmo sections, with their parts
 - doors.tsv             the doors: name, level they lead to, trigger and arrival points
 - objects.tsv           the objects of the level editor files (.led): locators, areas, sounds, lights, particles, AI
 - object_sounds.tsv     the sounds a .sfx ties to the named objects of a scene
@@ -64,7 +65,8 @@ def count(payload):
 
 def gizmo_end(payload, at):
     """The part every gizmo record ends with: its name (u8 length, text), its position, 8 bytes, a u8 that says it
-    rides a scene object (then: the object's name and a vec3, its place on it), and a last u8.
+    rides a scene object (1, then: the object's name and a vec3, its place on it) or a character (3, then: its name and
+    a u8), and a last u8.
     Returns (name, position, the 8 bytes, the object or "", its offset or None, offset after)."""
     n = payload[at]
     raw = payload[at + 1:at + 1 + n]
@@ -80,6 +82,10 @@ def gizmo_end(payload, at):
         on = payload[at + 1:at + 1 + n].split(b"\0")[0].decode("latin-1")
         offset = struct.unpack_from("<3f", payload, at + 1 + n)
         at += 13 + n
+    elif rides == 3:  # a character, by the name the level gives it: three plugs (a monkey, a fishman, a piranha)
+        n = payload[at]
+        on = payload[at + 1:at + 1 + n].split(b"\0")[0].decode("latin-1")
+        at += 2 + n
     elif rides:
         raise ValueError(f"gizmo end flag {rides} at {at - 1}")
     return raw.split(b"\0")[0].decode("latin-1"), position, tuple(rest), on, offset, at + 1
@@ -193,6 +199,18 @@ LAYOUTS = {
     ("MiniCut", 4): "T B f f f f f { T f f f f H H H f f } B",
     ("GizSwitch", 18): "H L T f f f f f f B B B B B B B B B B B B T T B f f f B B",
     ("GizSwitch", 19): "H L T f f f f f f f B B B B B B B B B B B B B T T B f f f B B",
+    ("GizSpellIt", 7): "f " * 12 + "B { T f f f } H B f f f f f f f H H f f f f f B H B",
+    ("GizItem", 7): "H H H T T H B",
+    ("Plug", 17): "H H H H H f f f B B B",
+    ("GizTurret", 10): "T B { T f f f B B } " + "f " * 12 + "I " * 7 + "{ f f f } f f f f f f H H H f f f f B B H T B B B T H",
+    ("GizmoGroup", 2): "H f f T I T I T I",
+    ("Teleport", 4): "H B T { T }",
+    ("GizHint", 7): "f f f f f f f f f f T T T T f f f f f",
+    ("SecurityDoor", 6): "H T B",
+    ("Socket", 2): "B",
+    ("PushBlocks2", 2): "T B H",
+    ("LightBeam", 14): "H H H H H H H f f f f H",
+    ("GizCutscene", 2): "{ T T } B " + "T I I " * 8 + "B B",
     ("GizDig", 24): "f f f f f L f T B H H H f f f f B B H T",
     ("Blowup", 17): "T T f f f f f B T T T T T T T T T f f f B B T B f f B B H T T T f f B f f",
     ("Blowup", 16): "T T f f f f f B T T T T T T T T T f f f B B T B f f B B H T T T f f B f f",
@@ -202,14 +220,66 @@ LAYOUTS = {
 PREAMBLE = {"GizmoPickup": 28}  # seven f32, the same in every file: 0, 10, 1, 100, 5, -6, -6
 
 
+def complex_gizmos(payload):
+    """(templates, placed) of a ComplexGizmo section, version 5: a group of scene objects the level moves, breaks or
+    shows as one. A template is a name, a place, a u32 (1) and its parts (object name, u32 of flags); then each
+    placed one: a u16 of flags, its template, a u32, and the end every gizmo record has."""
+    version, count = struct.unpack_from("<II", payload, 0)
+    if version != 5:
+        raise ValueError(f"ComplexGizmo section of version {version}")
+    at = 8
+
+    def text():
+        nonlocal at
+        n = payload[at]
+        raw = payload[at + 1:at + 1 + n]
+        if len(raw) != n or not all(c == 0 or 32 <= c < 127 for c in raw):
+            raise ValueError(f"no text at {at}")
+        at += 1 + n
+        return raw.split(b"\0")[0].decode("latin-1")
+
+    templates, placed = [], []
+    for _ in range(count):
+        name = text()
+        x, y, z, number, parts = struct.unpack_from("<3f2I", payload, at)
+        at += 20
+        template = {"name": name, "position": (x, y, z), "number": number, "parts": []}
+        for _ in range(parts):
+            part = text()
+            template["parts"].append((part, struct.unpack_from("<I", payload, at)[0]))
+            at += 4
+        templates.append(template)
+    count = struct.unpack_from("<I", payload, at)[0]
+    at += 4
+    for _ in range(count):
+        flags = struct.unpack_from("<H", payload, at)[0]
+        at += 2
+        template = text()
+        number = struct.unpack_from("<I", payload, at)[0]
+        name, position, _, on, _, at = gizmo_end(payload, at + 4)
+        placed.append({"name": name, "position": position, "values": [flags, template, number], "on": on})
+    if at != len(payload):
+        raise ValueError(f"ComplexGizmo section ends at {at} of {len(payload)}")
+    return templates, placed
+
+
+def giz_header(payload):
+    """(version, record count, where the records start) of a section: two u32, or a u8 and a u16 for the types
+    written like the obstacles (GizDig, GizSpellIt, GizHint, GizTurret, GizmoGroup, ShadowEditor, GizBuildit)."""
+    if len(payload) >= 8:
+        version, count = struct.unpack_from("<II", payload, 0)
+        if version < 64 and count < 5000:
+            return version, count, 8
+    return *struct.unpack_from("<BH", payload, 0), 3
+
+
 def type_records(kind, payload):
     """[{"name", "position", "values"}] of a section whose type is in LAYOUTS, read to the section's last byte."""
-    small = kind in ("GizDig", "GizSpellIt")  # like the obstacles: a u8 version and a u16 count
-    version, count = struct.unpack_from("<BH" if small else "<II", payload, 0)
+    version, count, at = giz_header(payload)
     layout = LAYOUTS.get((kind, version))
     if layout is None:
         raise ValueError(f"{kind} section of version {version}")
-    at, out = (3 if small else 8) + PREAMBLE.get(kind, 0), []
+    at, out = at + PREAMBLE.get(kind, 0), []
 
     def text(size="B"):
         nonlocal at
@@ -445,6 +515,7 @@ def table(out):
          "obstacles": ["file\tname\tx\ty\tz\tcentre_x\tcentre_y\tcentre_z\tsize_x\tsize_y\tsize_z\tobjects\tsound_a\tsound_b"
                        "\ttext_c\ttext_d\tdebris"],
          "gizmo_records": ["file\ttype\tname\tx\ty\tz\tvalues\trides"],
+         "gizmo_templates": ["file\ttemplate\tx\ty\tz\tnumber\tparts"],
          "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"
                    "\ttarget_b\ttarget_c\tcharacters\tturn_degrees\tflags"],
          "objects": ["file\tclass\tname\tx\ty\tz\tfields"],
@@ -476,6 +547,17 @@ def table(out):
                                 t["gizmo_records"].append(f"{k}\t{name}\t{r['name']}\t{xyz(r['position'])}\t"
                                                           + json.dumps([_short(v) for v in r["values"]], separators=(",", ":"))
                                                           + "\t" + r["on"])
+                        except (ValueError, struct.error) as e:
+                            result = f"read; {name} not laid out: {str(e)[:60]}"
+                    if name == "ComplexGizmo":
+                        try:
+                            templates, placed_ = complex_gizmos(payload)
+                            for r in templates:
+                                t["gizmo_templates"].append(f"{k}\t{r['name']}\t{xyz(r['position'])}\t{r['number']}\t"
+                                                            + ",".join(f"{part}:{flags:x}" for part, flags in r["parts"]))
+                            for r in placed_:
+                                t["gizmo_records"].append(f"{k}\t{name}\t{r['name']}\t{xyz(r['position'])}\t"
+                                                          + json.dumps(r["values"], separators=(",", ":")) + "\t" + r["on"])
                         except (ValueError, struct.error) as e:
                             result = f"read; {name} not laid out: {str(e)[:60]}"
                     if name == "Door" and len(payload) > 8:

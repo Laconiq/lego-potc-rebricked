@@ -5,7 +5,7 @@ function (version tests, optional texts, lists), then the part every type shares
 runs that function on each record and checks that the section ends on its last byte; the sizes of the reads, in
 order, give the layout, which tools/level_tables.py then reads without the emulator (`obstacles`).
 
-    python tools/re/emu_giz.py GizObstacle 6db7d0 810ac0 [file name part]
+    python tools/re/emu_giz.py GizObstacle 6db7d0 810ac0 [file name part] [class table]
 
 Arguments: the type, the address of its record reader (thiscall(record, level, version); found from the type's name
 in the exe: the reader passes it to 0x863400), then the functions to stand in for with an empty object, comma
@@ -13,7 +13,8 @@ separated (0x810ac0 looks a scene object up by name). main() also takes the reco
 reader is its slot 46) and the bytes between the count and the first record (28 for GizmoPickup). The game's file reads all go through 0xa05070(dst, n), which is
 served from the section here. Writes build/giz/shapes_<type>.pkl: how many records have each sequence of read sizes.
 
-GizObstacle, version 35: 124 of 131 files end on their last byte. The readers found so far are listed in
+The class table (last argument) is for the readers that call their own functions, e.g.
+`GizSpellIt 737de0 810ac0 "" a789ac`. GizObstacle, version 35: 124 of 131 files end on their last byte. The readers found so far are listed in
 docs/level-files.md.
 """
 import collections
@@ -26,7 +27,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import guard  # noqa: E402
 
 NOTHING = {0x7F80B0: 8, 0x7F05C0: 8, 0x62B0D0: 0}  # functions that need the running level: they return nothing here (address: argument bytes)
-SMALL_HEADER = ("GizObstacle", "GizSpellIt", "GizDig")  # u8 version and u16 count; u32 and u32 for the others
 
 
 def main(kind, reader, stand_ins, only="", table=0, preamble=0):
@@ -51,9 +51,12 @@ def main(kind, reader, stand_ins, only="", table=0, preamble=0):
         e.stub(address, lambda: e.alloc(0x400, "stand-in"), 0)
     for address, pop in NOTHING.items():
         e.stub(address, lambda: 0, pop)
-    table = e.alloc(0x100, "character types")  # a door looks the characters it names up in a table of 0x40 entries
-    e.uc.mem_write(table, b"\xff" * 0x100)
-    e.uc.mem_write(0xF6B234, struct.pack("<I", table))
+    e.stub(0x7F0230, lambda: 0, 12)  # the level's list of gizmos of a type: none
+    e.uc.mem_map(0, 0x10000)  # what the running level would have set is null here: let it read as zeros,
+    e.stub(0, lambda: 0, 0)  # and a call through it return nothing
+    characters = e.alloc(0x100, "character types")  # a door looks the characters it names up in a table of 0x40 entries
+    e.uc.mem_write(characters, b"\xff" * 0x100)
+    e.uc.mem_write(0xF6B234, struct.pack("<I", characters))
     level = e.alloc(0x10000, "level")
     stack = e.uc.reg_read(UC_X86_REG_ESP)
     results, shapes = collections.Counter(), collections.Counter()
@@ -61,16 +64,15 @@ def main(kind, reader, stand_ins, only="", table=0, preamble=0):
         payload = dict(level_tables.giz_sections(dat.load(path))[1]).get(kind)
         if payload is None or len(payload) < 3:
             continue
-        small = kind in SMALL_HEADER
-        version, count = struct.unpack_from("<BH" if small else "<II", payload, 0)
-        e.data, e.pos, e.heap = payload, (3 if small else 8) + preamble, emu.HEAP + 0x100000
+        version, count, start = level_tables.giz_header(payload)
+        e.data, e.pos, e.heap = payload, start + preamble, emu.HEAP + 0x100000
         e.uc.reg_write(UC_X86_REG_ESP, stack)
         done = 0
         try:
             for _ in range(count):
                 e.log.clear()
                 record = e.alloc(0x2000, "record")
-                e.uc.mem_write(record, struct.pack("<I", table))  # its class, for the readers that call their own
+                e.uc.mem_write(record, struct.pack("<I", table))  # its class: some readers call their own functions
                 e.call(reader, record, level, version)
                 shapes[(version, " ".join(str(n) for _, n in e.log))] += 1
                 e.pos = level_tables.gizmo_end(payload, e.pos)[-1]  # the name, the position, what it rides
@@ -92,4 +94,5 @@ def main(kind, reader, stand_ins, only="", table=0, preamble=0):
 if __name__ == "__main__":
     guard.limit(minutes=25)
     a = sys.argv[1:]
-    main(a[0], int(a[1], 16), [int(x, 16) for x in a[2].split(",") if x] if len(a) > 2 else [], a[3] if len(a) > 3 else "")
+    main(a[0], int(a[1], 16), [int(x, 16) for x in a[2].split(",") if x] if len(a) > 2 else [], a[3] if len(a) > 3 else "",
+         int(a[4], 16) if len(a) > 4 else 0)
