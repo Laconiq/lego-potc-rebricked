@@ -370,8 +370,9 @@ def _object_animations(d, disp, placed):
 def _vertex_animations(d, draws, disp, posed):
     """The draws animated by their vertices (a crowd figure, seaweed, a shock wave: nu20.poses): one shape key per
     pose, "pose 000" (the mesh itself) onwards, and one action per clip of the scene (nu20.pose_clips), a key per
-    step. An action belongs to an object: it moves properties "draw<n> pose NNN" that drive the shape keys, so that
-    an FBX holds every clip as a take. A model in several draws (a figure and its sword) has them on its first
+    step with straight lines between them: at 30 frames a second, what the game plays for a crowd figure (0x410e40,
+    0x492de0). An action belongs to an object: it moves properties "draw<n> pose NNN" that drive the shape keys, so
+    that an FBX holds every clip as a take. A model in several draws (a figure and its sword) has them on its first
     object, which drives the others. posed: {draw index: its object}. Returns the number of actions."""
     import nu20
     if not posed:

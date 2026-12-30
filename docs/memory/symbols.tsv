@@ -145,6 +145,23 @@ cutscene.player	0xe39fb8	ptr	+0xa0: this scene can be skipped
 cutscene.playing	0xe39fb8+a1	u8	1 while a cutscene plays, 0 as soon as the player has control
 startup.sequence	0xf81268	ptr	logo screen at launch; its skip function is 0x66df00
 #
+# --- vertex animation (BSCB, the crowd figures) and the time of what moves in a scene: docs/nu20.md
+game.time_step	0xf76670	f32	the time step of the game in seconds (0xf76674: its inverse); 1/60 by default (0xbffa94), set by 0x89e8c0 and the main loop
+poses.load	0x4d3530	code	thiscall(scene + 0x644, reader): the BSCB chunk. +0 version, +4 models (0x14 bytes: name, +8 clips), a clip 0x10 bytes (name, +4 steps), a step 6 bytes (u16 pose, u16 next pose, u8 blend)
+poses.model	0x492c70	code	cdecl(scene, special): index of the BSCB model named like the special, -1 for none
+poses.clip	0x492cf0	code	cdecl(scene, model, name): index of the clip of that name, -1 for none
+poses.steps	0x492d70	code	cdecl(scene, model, clip): number of steps of a clip
+poses.at	0x492de0	code	cdecl(scene, model, clip, float time in steps, out): out = weight, 1 - weight, pose, next pose. Time kept under the number of steps; the weight goes in a straight line to the next step's blend (same pose) or to 1; on a whole step both poses are the step's first one
+poses.blend	0x48d7e0	code	cdecl(out of poses.at, 0): hands the two poses and weights to the renderer (0xe5a200) for the next draw
+krawly.clips	0x7ff0a0	code	binds an animation of a crowd figure (Idle, Walk, Run, Cannon, Combo, Dancing, Sleeping, Swim, Fly: 0x43447e..) to the BSCB clip of that name: length = steps - 1, and bit 7 of the ALA3 entry's +0xa7 so that the scene does not play it
+krawly.animate	0x410e40	code	thiscall(figure, ?, animation, float time step): +0x7c time += time step x 30.0 (0xa73cd8), wrapped or held at the length (record of 20 bytes at [+0x78]: +8 length, +0xc clip, +0x10 loops). 23 callers, all with game.time_step
+krawly.draw	0x410f30	code	slot 7 of KrawlyBigBugPiratesTest (table 0xa73bfc): picks the detail by distance (6 and 12), then poses.at with +0x7c and the clip at +0x62
+krawly.manager_draw	0x435cf0	code	thiscall(cPiratesKrawlieManager part): clip 1 of model 0 on one clock for all, 0xe3a0d4 += time step x 30, back by 24 past 24
+poses.other_user	0x607a30	code	thiscall(object not identified, float time step): its clip time advances by time step x 26.5 (0xbcdf50), animation at +0x2060, records at +0x2080
+ala3.update	0x491110	code	cdecl(scene, float time step): each entry's time (+0x8c) += speed (+0x80) x time step x ala3.rate, or x the scene's rate (+0x640, else 1.0) when ala3.rate is 0; the loop over the entries starts at 0x491230
+ala3.rate	0xe5a4a4	f32	frames of ALA3 a second; 60.0 in the memory image. Set by 0x48f240: 60.0 at the start of LegoGameBase (0x774d61), 30.0 by a method of PiratesGame (0x42cecf); which holds in a level is not traced
+ala3.draw_special	0x4c8de0	code	draws a special; if its ALA3 entry (+0xcc) has a BSCB model (+0xa4, from 1) and not bit 7 of +0xa7: poses.at on clip 0 at the entry's time modulo the steps (0x4c931e). The loader makes the entry at least as long as the clip (0x4d7847)
+#
 # --- scripts of the levels (.git, .scp): names in script-actions.tsv and script-conditions.tsv
 action.SetAIMessage	0x951630	code
 action.GoToNewLevel	0x9519b0	code

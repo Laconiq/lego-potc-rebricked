@@ -784,7 +784,9 @@ def pose_clips(d):
     name is the NTBL offset of a special of DISP (`u_b4`: its draws are the animated ones, special_draws), clip the
     NTBL offset of the clip's name (Idle, Walk, Fly...) and steps a list of (pose, next pose, blend): the positions
     are those of `pose` moved blend / 256 of the way to `next pose`. A loop ends on a step back to its first pose.
-    One step per frame of the game is assumed. Empty in a scene without such a draw."""
+    The game counts a clip's time in steps and blends in a straight line between them (0x492de0): 30 steps a second
+    for a crowd figure (0x410e40), over the steps but the last; a level object follows the time of its ALA3 entry.
+    Empty in a scene without such a draw."""
     end = struct.unpack_from(">I", d, 0)[0] + 4
     at = d.find(b"BCSB" + struct.pack(">I", 2), 0, end)
     if at < 0:
