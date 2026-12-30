@@ -38,21 +38,15 @@ GAME_SPLINES = ("start", "start_cam", "point_cam", "finish_line", "cam_start", "
                 "turn_around_water_outer", "turn_around_water_inner", "turn_around_swim", "custard", "bonus_zone_1",
                 "bonus_zone_2", "bonus_zone_3", "bonus_zone_4", "bonus_zone_5", "mission_cam", "campos", "camlook")
 # the words of a `sock_start` block (the game's table at 0xe0a010, 70 rows {name, function})
-SOCK_WORDS = ("circuit", "current_speed", "mid_range_inner", "mid_range_outer", "mid_force_yscale", "mid_force",
-              "mid_force_down", "cam_scale_lateral", "cam_look_ratio", "cam_look_ratio_y", "split_cam_look_ratio",
-              "split_cam_look_ratio_y", "campos_seek", "camang_seek", "cam_segments_ahead", "cam_lateral_ratio",
-              "cam_vertical_ratio", "cam_offset", "cam_x_offset", "cam_y_offset", "cam_z_offset", "veh_offset",
-              "veh_x_offset", "veh_y_offset", "veh_z_offset", "look_damp", "veh_look_damp", "look_ahead",
-              "veh_look_ahead", "pull_back", "veh_pull_back", "split_cam_offset", "split_cam_x_offset",
-              "split_cam_y_offset", "split_cam_z_offset", "cam_raise_in_y", "cam_rail_offset", "cam_arena_offset",
-              "offset_blend_ratio", "offset_blend_x_ratio", "offset_blend_y_ratio", "offset_blend_z_ratio",
-              "split_offset_blend_ratio", "split_offset_blend_x_ratio", "split_offset_blend_y_ratio",
-              "split_offset_blend_z_ratio", "cam_dist_to_target_xz", "cam_pullback_yref", "cam_offset_y_rail",
-              "cam_dist_to_target", "veh_cam_dist_to_target", "split_cam_dist_to_target_xz",
-              "split_cam_dist_to_target", "cam_dist_ratio", "split_cam_dist_ratio", "ignore_socks", "y_limits",
-              "turn_off", "name", "tagname", "drawname", "move_angle", "cam_behind_setting", "cam_blend_time",
-              "cam_1player_zoom", "cam_pullback_ratio", "cam_pullback_ratio_xz", "split_cam_pullback_ratio",
-              "split_cam_pullback_ratio_xz")
+def _sock_words():
+    """The words of a camera zone the game knows, in lower case (it compares without case): the 96 rows of its table
+    at 0xe0a010, as tools/leveltext.py words lists them from the exe (docs/memory/level-words.tsv, reader socks)."""
+    file = Path(__file__).resolve().parent.parent / "docs" / "memory" / "level-words.tsv"
+    rows = [x.split("\t") for x in file.read_text(encoding="utf-8").splitlines() if x.startswith("socks\t")]
+    return frozenset(r[1].lower() for r in rows if r[2] == "table")
+
+
+SOCK_WORDS = _sock_words()
 SUBFOLDERS = ("tech", "ai", "freeplay")  # folders of a level that hold its side files
 TEXT_KINDS = (".txt", ".scp", ".git", ".giz", ".led")
 
@@ -249,7 +243,7 @@ def scenes(t, by_level):
                 have = ",".join(sorted(rails.get((folder, int(number)), ()))) if number.isdigit() else ""
                 for word, value in settings or [("", "")]:
                     t.socks.append(f"{folder.rsplit('/', 1)[-1]}\t{k}\t{number}\t{word}\t{value}\t"
-                                   f"{int(word in SOCK_WORDS) if word else ''}\t{have}")
+                                   f"{int(word.lower() in SOCK_WORDS) if word else ''}\t{have}")
 
 
 def placeable(obj):

@@ -86,12 +86,13 @@ Every scene has a spline list right after its textures (`TXGH`, [nu20.md](nu20.m
 
 - **The reader** (code, `0x69a590`): it goes through the file line by line. Outside a block it only looks for
   `sock_start`, whose argument names the zone (`0x69a1d0`). Inside a block, `sock_end` closes it and any other
-  line is looked up in a table of 70 words at `0xe0a010` ({name, function}): `cam_x_offset`, `campos_seek`,
+  line is looked up in a table of 96 words at `0xe0a010` ({name, function}): `cam_x_offset`, `campos_seek`,
   `cam_pullback_ratio`, `cam_blend_time`, `y_limits`, `ignore_socks`, `name`... The functions were not read one
   by one, so the table gives each setting as text.
 - 238 blocks in 78 files, 2,222 settings. (files)
-- `known_word` is 0 for a word the table does not have: `cam_shake` (31), `game` (21), `split_cam_lateral_ratio`
-  (6), `ignore_sock` (2), `split_cam_judder_fix_hack` (2), `no_hidden_icons` (2), `split_cam_lateral_ratio_xz` (1).
+- `known_word` is 0 for a word the table does not have (compared without case): `split_cam_lateral_ratio` (6),
+  `ignore_sock` (2), `no_hidden_icons` (2, a value of `game` left on a line of its own), `split_cam_lateral_ratio_xz`
+  (1). The tool takes the words from `docs/memory/level-words.tsv`, which `tools/leveltext.py words` reads in the exe.
   (files) That the game drops such a line is inferred from the reader finding no function for it.
 - One block has no `sock_end` before the next `sock_start` (a `sock_start` row with `known_word` 0): the reader
   then takes the next block's lines as settings of the first zone. (code for the rule, files for the case)
@@ -165,7 +166,7 @@ per trail (176) with its waypoint names in `values`; the positions and everythin
 
 ## Not done
 
-- What each camera rail role does, and the 70 settings of a camera zone, one by one.
+- What each camera rail role does, and the 96 settings of a camera zone, one by one.
 - What the game does with the splines of its own list (`start`, `point_cam`, `turn_around_*`).
 - Who uses the 604 scene splines no file names, and the 30 wanders no script names.
 - The game's reader of the `.led` paths (`CrawlySpline`, `Wander`, `Link`): only the files were read.
