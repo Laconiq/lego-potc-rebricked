@@ -209,9 +209,14 @@ them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every c
   minifigs left, in the order of the list. The grips of the hands are in the body's own entry. Both are curves of
   the armature's `shape NN` and `<side> hand NN` properties, as with `--anims`.
 
-Not done: props whose name is in no scene of the list (water, splashes: effects) and the picture settings of the
-list (blur, fades, clip planes). Checked by eye on `1-1portroyal_introa3` (Elizabeth faints on the battlement,
-`captures/blender_cutscene_a3_*.png`): poses, placements, hats, closed eyes, open and closed hands and framings are
+Over the 228 cutscenes: 3,002 of the 3,029 bodies have a definition of their name (the 27 others are leftovers,
+`KingGeorge_OLD`, `TheEmpress_TEMP`, a bare `horse`), and 6,317 props are found. 1,138 props of the takes the game
+plays are in no scene of their list: the weapons (`RapierSword`, `Rifle`, `Spear`, `PirateSword`), which come from
+somewhere else, the sync marks of the animators (`Synch_0` to `Synch_9`) and effects (water, splashes). All 228
+export to FBX (19 GB).
+
+Not done: those props, and the picture settings of the list (blur, fades, clip planes). Checked by eye on `1-1portroyal_introa3` (Elizabeth faints on the battlement,
+`captures/blender_cutscene_a3_*.png`, and the opening, `blender_cutscene_a1a_sheet.jpg`): poses, placements, hats, closed eyes, open and closed hands and framings are
 plausible; not yet laid over a capture of the game.
 
 ## Checked against the game
