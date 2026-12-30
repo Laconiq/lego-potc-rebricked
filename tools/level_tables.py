@@ -8,10 +8,14 @@
 - gizmo_instances.tsv   the instances of a .giz: name, type, template, position
 - gizmo_placed.tsv      the names followed by a position inside the templates (ledges, pickups, obstacles...): found
                         by their pattern, not by the record layout of each type
-- obstacles.tsv         the obstacles field by field: place, box, scene objects, sounds, debris
-- gizmo_records.tsv     the records of the types whose layout is known (LAYOUTS), field by field
+- obstacles.tsv         the obstacles, one column per field of the record: box, kind, flags, scene objects, speeds,
+                        studs, sounds, the blowup at the end
+- gizmo_records.tsv     the records of the other types whose layout is known (LAYOUTS): their fields by name
 - gizmo_templates.tsv   the groups of scene objects of the ComplexGizmo sections, with their parts
-- doors.tsv             the doors: name, level they lead to, trigger and arrival points
+- doors.tsv             the doors: name, level they lead to, trigger box and arrival point, flags, cutscene
+
+The fields carry the names LAYOUTS gives them: a plain name is read in the game's code, a name ending in "?" is
+inferred from the values, `at_<offset>` is a field not understood yet (where the game keeps it in the gizmo).
 - objects.tsv           the objects of the level editor files (.led): locators, areas, sounds, lights, particles, AI
 - object_sounds.tsv     the sounds a .sfx ties to the named objects of a scene
 - object_effects.tsv    the particle effects a .anm puts on the named objects of a scene
@@ -70,11 +74,13 @@ def count(payload, kind=""):
 
 def gizmo_end(payload, at, version=17):
     """The part every gizmo record ends with, as the game reads it (0x75fa80, after the type's own reader; `version`
-    is the .giz file's): its name (u8 length, text), its position, a u8 of flags (a u32 up to file version 7), a u16
-    (a u8 in versions 9 to 13, nothing before), a u8 (from version 13), a u32, then what it rides (0x73e690): a u8, 1
-    for a scene object (then its name and a vec3, its place on it), 3 for a character (then its name and a u8),
-    and a last u8 (from version 12).
-    Returns (name, position, the bytes between, the object or "", its offset or None, offset after)."""
+    is the .giz file's): its name (u8 length, text), its position, a u8 of flags (a u32 up to file version 7; 0x1
+    "shared": gizmos of other loaded levels can name it; 0x2 and 0x4 from version 15), a u16 the game keeps at +0x6a
+    (a u8 in versions 9 to 13, nothing before), a u8 "layer" (from version 13: 0 to 63, a bit of the mask that
+    switches gizmos off together), a u32 the game drops, then what it rides (0x73e690): a u8, 1 for a scene object
+    (then its name and a vec3, its place on it), 3 for a character (then its name and a u8), and a last u8 (from
+    version 12, kept as bit 0x80 of +0x66).
+    Returns (name, position, those numbers by name, the object or "", its offset or None, offset after)."""
     n = payload[at]
     raw = payload[at + 1:at + 1 + n]
     if len(raw) != n or not all(c == 0 or 32 <= c < 127 for c in raw):
@@ -82,9 +88,14 @@ def gizmo_end(payload, at, version=17):
     at += 1 + n
     position = struct.unpack_from("<3f", payload, at)
     at += 12
-    size = (1 if version > 7 else 4) + (2 if version > 13 else 1 if version > 8 else 0) + (version > 12) + 4
-    rest, rides = payload[at:at + size], payload[at + size]
-    at += size + 1
+    layout = ("B" if version > 7 else "I") + ("H" if version > 13 else "b" if version > 8 else "") + "B" * (version > 12)
+    numbers = struct.unpack_from("<" + layout, payload, at)
+    end = dict(zip(("flags", "at_6a") if version > 8 else ("flags",), numbers))
+    if version > 12:
+        end["layer"] = numbers[-1]
+    at += struct.calcsize("<" + layout) + 4
+    rides = payload[at]
+    at += 1
     on, offset = "", None
     if rides in (1, 3) and payload[at]:  # a character: by the name the level gives it (three plugs)
         n = payload[at]
@@ -94,17 +105,20 @@ def gizmo_end(payload, at, version=17):
         at += n + (12 if rides == 1 else 1)
     at += rides in (1, 3)
     if version > 11:
+        end["at_66_80"] = payload[at]
         at += 1
     if at > len(payload):
         raise ValueError(f"gizmo end past the section at {at}")
-    return raw.split(b"\0")[0].decode("latin-1"), position, tuple(rest), on, offset, at
+    return raw.split(b"\0")[0].decode("latin-1"), position, end, on, offset, at
 
 
 def doors(payload, file_version=17):
-    """The records of a Door section of version 9, as the game reads them (0x731c50, tools/re/emu_giz.py):
-    "point" (a vec3), "turn" (two angles, 65536 a turn), "path" (the points walked through it: u16, vec3, u16),
-    "targets" (three levels it can lead to, the first the usual one), "text" (`None` mostly), "flags", "characters"
-    (those it asks for), "arrive" (where the player comes out), then "name" and "trigger" (the gizmo itself)."""
+    """The records of a Door section of version 9, as the game reads them (0x731c50, tools/re/emu_giz.py), named
+    from what the game does with each (docs/level-files.md): "box_size" (the half sizes of the trigger box),
+    "box_shape", "heading" and "tilt" (two angles, 65536 a turn), "path" (the points walked through it: a u16, the
+    point, its angle), "targets" (three levels it can lead to, the first the usual one), "use_point_angle",
+    "at_236", "flags", "cutscene" (`None` mostly), "characters" (those it asks for), "arrive" (where the player
+    comes out), "arrive_heading", "arrive_tilt", "at_2f4" (a text), then "name" and "trigger" (the gizmo itself)."""
     version, count = struct.unpack_from("<II", payload, 0)
     if version != 9:
         raise ValueError(f"door section of version {version}")
@@ -122,130 +136,136 @@ def doors(payload, file_version=17):
         return payload[at - 32:at].split(b"\0")[0].decode("latin-1")
 
     for _ in range(count):
-        r = {"point": take("3f")}
-        on, *r["turn"] = take("BHH")
+        r = {"box_size": take("3f")}
+        r["box_shape"], r["heading"], r["tilt"] = take("BHH")
         points = take("I")[0]
         if points > 64:
             raise ValueError(f"{points} path points at {at}")
         r["path"] = [take("H3fH") for _ in range(points)]
         r["targets"] = [fixed(), fixed(), fixed()]
-        r["flags"] = (on, *take("BBI"))
-        r["text"] = fixed()
+        r["use_point_angle"], r["at_236"], r["flags"] = take("BBI")
+        r["cutscene"] = fixed()
         r["characters"] = [fixed() for _ in range(take("H")[0])]
         r["arrive"] = take("3f")
-        r["rest"] = take("HHB")
-        r["name"], r["trigger"], _, r["on"], _, at = gizmo_end(payload, at, file_version)
+        r["arrive_heading"], r["arrive_tilt"], n = take("HHB")
+        r["at_2f4"] = payload[at:at + n].split(b"\0")[0].decode("latin-1")
+        r["name"], r["trigger"], r["end"], r["on"], _, at = gizmo_end(payload, at + n, file_version)
         out.append(r)
     if at != len(payload):
         raise ValueError(f"doors end at {at} of {len(payload)}")
     return out
 
 
-def obstacles(payload, file_version=17):
-    """The records of a GizObstacle section of version 35, field by field, as the game reads them (0x6db7d0, run in
-    tools/re/emu_giz.py). A record: "centre" and "size" (two vec3 around two floats: its box), "objects" (the scene
-    objects it is made of: name, two floats, two numbers), "texts" (five names: two sounds, two others, a debris
-    or effect), "name" and "position" (the gizmo itself), and under "rest" the numbers between, unnamed.
-    The older versions of levels/builder (29, 32, 33, 34) are the same record with narrower or missing numbers."""
-    version, count = struct.unpack_from("<BH", payload, 0)
-    if version not in (29, 32, 33, 34, 35):
-        raise ValueError(f"obstacle section of version {version}")
-    at, out = 3, []
-
-    def take(fmt):
-        nonlocal at
-        v = struct.unpack_from("<" + fmt, payload, at)
-        at += struct.calcsize("<" + fmt)
-        return v
-
-    def text():
-        nonlocal at
-        n = payload[at]
-        s = payload[at + 1:at + 1 + n]
-        at += 1 + n
-        if n and s[-1:] != b"\0":
-            raise ValueError(f"no text at {at - 1 - n}")
-        return s[:-1].decode("latin-1")
-
-    for _ in range(count):
-        r = {"centre": take("3f")}
-        rest = [take("2f")]
-        r["size"] = take("3f")
-        rest += [take("HIIBB"), take("5f"), take("B")]
-        list_version, n = take("BB")
-        if list_version != 3:
-            raise ValueError(f"object list of version {list_version} at {at}")
-        r["objects"] = [(text(), *take("ffIH")) for _ in range(n)]
-        rest += [take("3f"), take("BIHH" if version >= 34 else "BHHH"), take("3f"), take("f")]
-        if version >= 35:
-            rest.append(take("H"))
-        r["texts"] = [text(), text(), text()]
-        rest.append(take("HH" if version >= 34 else "II"))
-        r["texts"].append(text())
-        rest.append(take("BBB"))
-        r["texts"].append(text())
-        r["name"], r["position"], end, r["on"], r["offset"], at = gizmo_end(payload, at, file_version)
-        r["rest"] = rest + [end]
-        out.append(r)
-    if at != len(payload):
-        raise ValueError(f"obstacles end at {at} of {len(payload)}")
-    return out
-
-
 # The record of a gizmo type, by section version, in the order the game reads it (the type's reader run in
-# tools/re/emu_giz.py): f f32, I u32, H u16, B u8, T a text (u8 length with its zero, the characters), U a text with
-# a u32 length, <n>s that many bytes, O a scene object it hangs from (a text, then a vec3 and a u16 angle when the text is not empty), { } a list (a u8
-# count, then the group that many times), L a list of scene objects (u8 version, then { T f f I H }). Every
-# record then ends with the part gizmo_end reads. PREAMBLE: bytes between the count and the first record.
-BLOWUP = "T T f f f f f B T T T T T T T T T I I I B B T B f f B B H "  # the part every version of a Blowup has
+# tools/re/emu_giz.py). A field is `type:name`. Types: f f32, I u32, H u16, B u8, b a signed u8, c a u8 that is a
+# letter, v a vec3, T a text (u8 length with its zero, the characters), U a text with a u32 length, <n>t a text of n
+# bytes, <n>s that many bytes, O a scene object it hangs from (a text, then a vec3 and a u16 angle when the text is
+# not empty: `name_offset`, `name_heading`), { } a list (a u8 count, then the group that many times; I{ a u32
+# count, <n>{ that many times without a count). Every record then ends with the part gizmo_end reads.
+#
+# Names (docs/level-files.md says where each one comes from):
+#   plain          read in the game's code: what it does with the value
+#   ending in ?    inferred from the values in the files, or from the place of the field next to a known one
+#   at_<offset>    not understood: where the reader keeps it in the gizmo (hex; `at_1d8_20` is bit 0x20 of the
+#                  flags at +0x1d8, `at_d_44` is +0x44 of the Blowup's own block)
+#   unused, unnamed_<n>   read and dropped by the reader; kept by it somewhere that is not the gizmo
+# A list of scene objects (the game's 0x863400): its version, then per object its name, the first and last frame of
+# its animation to play (which is first is inferred), a u32 of flags, then what the type adds before the brace.
+OBJECTS = "B:objects_version {:objects T:object f:first_frame f:last_frame I:flags "
+STUDS = "H:studs_angle_a H:studs_angle_b v:studs_offset f:studs_launch? "  # with the amount, given to 0x76e070
+BLOWUP = ("T:name T:object v:position I:unused f:touch_radius? T:unnamed_7 T:effect_1? T:effect_2? T:effect_3? "
+          "T:at_d_58 T:at_d_5a T:at_d_62 T:at_d_64 T:debris_1? T:debris_2? %s I:stud_value b:stud_multiplier "
+          "B:stud_count? T:decal B:at_d_88_7 f:decal_size f:at_d_3c B:at_d_88_8 B:at_d_88_10 H:sound_id_old "
+          "T:sound_break ")
+BLOWUP_FLAGS = "I:flags I:at_d_34"
+SWITCH = ("H:heading " + OBJECTS + "H:at_18 } T:use_anim I:at_17c f:object_anim_speed f:use_offset_x %s"
+          "f:use_offset_z f:at_190 f:down_time B:step_count B:at_1a1 B:start_step T:at_19c T:at_19e B:springs_back "
+          "B:loops B:at_1a8_4 B:update_use_point B:at_1a8_10 %sB:use_flags B:at_1a8_20 T:hold_anim T:end_anim "
+          "B:down_from_object v:offset B:toggle T:at_138")
+DIG = ("v:start_position f:at_100 I:flags " + OBJECTS + "H:unused } f:object_anim_speed T:object_name? B:unused "
+       "H:studs " + STUDS + "T:at_132 B:dig_count H:debris_kind")
+TURRET = ("T:name " + OBJECTS + "B:at_0 B:at_1 } v:position v:at_b4 v:at_c0 v:at_cc I:yaw_max I:yaw_min I:pitch_max "
+          "I:pitch_min I:rest_yaw I:rest_pitch I:flags {:at_f8 v:point } f:at_170 f:fire_range? f:at_178 "
+          "f:fire_delay f:yaw_speed f:pitch_speed H:studs " + STUDS + "B:at_1e7 B:at_1e9 "
+          "H:heading T:projectile? T:at_1b4 T:at_1b2 T:at_1b6 T:blowup? H:at_1ee")
+
+
+def obstacle_layout(version):
+    """The record of a GizObstacle section (the game's reader: 0x6db7d0). Versions 29 to 34 of levels/builder are
+    the record of version 35 with narrower or missing numbers, by the reader's own tests."""
+    return ("v:box_centre f:hold_time f:radius v:box_size H:box_angle I:flags I:target_mask B:move_mode B:kind "
+            "f:weight_needed f:latch_from f:camera_shake f:at_344 f:interest_weight? b:needed_player_value "
+            + OBJECTS + "H:part_flags } f:speed_forward f:speed_backward f:at_330 T:unused "
+            + ("I" if version >= 34 else "H") + ":studs " + STUDS + ("H:studs_frame " if version >= 35 else "")
+            + "T:sound_forward T:sound_backward T:only_character "
+            + ("H:active_frame_first H:active_frame_last " if version >= 34 else "I:active_frame_first I:active_frame_last ")
+            + "T:trigger_object B:studs_repeats B:price_payer B:liquid? T:blowup")
+
+
 LAYOUTS = {
-    ("Ladder", 5): "16s H B B",
-    ("Zipup", 12): "f f f f f f f f f H H B B B B B B B B B B H H H B B",
-    ("Tube", 13): "H f f f B B B B B B f B",
-    ("Pole", 2): "H f f f B T B f f f B",
-    ("Pole", 3): "H f f f B T B f f f B f f f",
-    ("TightRope", 9): "T f f f f f f f f f f f f H H H H B B B B T T H H",
-    ("Techno", 11): "H T B U B f f f f",
-    ("Ledge", 9): "H B T T H H O",
-    ("Grapple", 15): "T f f f H f B f H B T B B T B B",
-    ("GizmoPickup", 13): "B B B H f",
-    ("MiniCut", 4): "T B f f f f f { T f f f f H H H f f } B",
-    ("GizSwitch", 18): "H L T f f f f f f B B B B B B B B B B B B T T B f f f B B",
-    ("GizSwitch", 19): "H L T f f f f f f f B B B B B B B B B B B B B T T B f f f B B",
-    ("GizSpellIt", 7): "f " * 12 + "B { T f f f } H B f f f f f f f H H f f f f f B H B",
-    ("GizItem", 7): "H H H T T H B",
-    ("Plug", 17): "H H H H H f f f B B B",
-    ("GizTurret", 10): "T B { T f f I B B } " + "f " * 12 + "I " * 7 + "{ f f f } f f f f f f H H H f f f f B B H T B B B T H",
-    ("GizmoGroup", 2): "H f f T I T I T I",
-    ("Teleport", 4): "H B T { T }",
-    ("GizHint", 7): "f f f f f f f f f f T T T T f f f f f",
-    ("SecurityDoor", 6): "H T B",
-    ("Socket", 2): "B",
-    ("PushBlocks2", 2): "T B H",
-    ("LightBeam", 14): "H H H H H H H f f f f H",
-    ("GizCutscene", 2): "{ T T } B " + "T I I " * 8 + "B B",
-    ("GizDig", 24): "f f f f f L f T B H H H f f f f B B H T",
-    ("GizDig", 23): "f f f f f L f T B H H H f f f f B B H",
-    ("GizTurret", 9): "T B { T f f I B B } " + "f " * 12 + "I " * 7  # as version 10, which only keeps the last text
-                      + "{ f f f } f f f f f f H H H f f f f B B H T B B B T H",
-    ("Blowup", 17): BLOWUP + "T T T f f B f f",
-    ("Blowup", 16): BLOWUP + "T f f B f f",
-    ("Blowup", 14): BLOWUP + "T f f B f T",
-    ("Blowup", 12): BLOWUP + "T f f B",
+    **{("GizObstacle", v): obstacle_layout(v) for v in (29, 32, 33, 34, 35)},
+    ("Ladder", 5): "16t:style H:heading B:rungs B:draw_flags",
+    ("Zipup", 12): "v:end_a v:hook v:end_b H:hook_pitch? H:hook_heading B:at_1d8_1 B:at_1d8_2 B:two_way B:hook_model "
+                   "B:at_1d8_20 B:at_1d8_4 B:at_1d8_100 B:anchor_a_style B:anchor_b_style B:at_1d8_200 H:ends_pitch? "
+                   "H:ends_heading H:at_1d8_400 B:no_ground_snap B:launch_on_activate",
+    ("Tube", 13): "H:heading f:length f:radius f:turn_fraction B:at_c8_1 T:object B:at_c8_4 B:horizontal B:pushes "
+                  "B:push_reverses f:push_speed B:at_c8_40",
+    ("Pole", 2): "H:heading f:length f:radius? f:unused B:unused T:object B:unused v:object_offset B:reversed",
+    ("Pole", 3): "H:heading f:length f:radius? f:unused B:unused T:object B:unused v:object_offset B:reversed I:flags "
+                 "f:grab_direction f:grab_half_angle",
+    ("TightRope", 9): "T:name v:end_a v:end_b v:at_c0 v:at_cc H:at_e4 H:at_e6 H:at_e8 H:at_ea B:end_a_model "
+                      "B:end_b_model B:at_ee B:rope_style? T:end_a_object T:end_b_object H:unroll_mode H:at_10c",
+    ("Techno", 11): "H:heading T:kind B:target_kind U:target B:at_ea f:reach I:flags f:at_148 f:at_16c",
+    ("Ledge", 9): "H:heading c:style T:neighbour_a T:neighbour_b H:flags H:at_11e O:parent",
+    ("Grapple", 15): "T:name v:position H:heading f:at_d8 B:at_aa_1 f:rope_length H:pitch? B:at_aa_2 T:object "
+                     "B:at_aa_8 B:user_class T:linked_gizmo? B:at_aa_ff0 B:flags2",
+    ("GizmoPickup", 13): "c:type B:flags B:group H:at_ae f:at_cc",
+    ("MiniCut", 4): "T:name B:at_a2d_1 f:at_a30 f:duration f:blend_in_time f:blend_out_time? f:time_limit {:shots "
+                    "T:target_object v:target f:distance H:angle_1 H:angle_2 H:at_40 f:move_time f:shot_time } "
+                    "B:flags",
+    ("GizSwitch", 18): SWITCH % ("", ""),
+    ("GizSwitch", 19): SWITCH % ("f:use_offset_y ", "B:keep_offset_y "),
+    ("GizSpellIt", 7): "v:pieces_position v:build_position v:at_120 v:at_130 " + OBJECTS + "} H:studs B:at_1c4 "
+                       "f:at_1a4 f:at_1a0 f:at_18c f:at_190 f:at_194 f:at_198 f:scatter_scale " + STUDS
+                       + "I:flags B:at_1cc_4 H:at_e8 B:unused",
+    ("GizItem", 7): "H:angle_x? H:heading H:angle_z? T:item_type T:object H:at_13c T:linked_gizmo",
+    ("Plug", 17): "H:rotation_x? H:heading H:rotation_z? H:type_mask H:flags v:size? B:at_ae "
+                  + OBJECTS.replace("objects", "specials") + "}",
+    ("GizTurret", 10): TURRET,
+    ("GizTurret", 9): TURRET,  # as version 10, which only keeps the last text
+    ("GizmoGroup", 2): "H:heading I:members_version I{:members T:name I:flags }",
+    ("Teleport", 4): "H:heading B:flags T:teleport_type {:links T:name }",
+    ("GizHint", 7): "I:at_f0 v:at_b4 f:at_104 v:at_f8 f:at_d0 f:at_d4 T:at_130 T:at_120 T:hint_type T:hint_text? "
+                    "I:at_114_8 I:at_114_2 I:at_114_4 I:at_e0 I:at_e8",
+    ("SecurityDoor", 6): "H:heading T:door_type T:object",
+    ("Socket", 2): "B:unnamed_0",
+    ("PushBlocks2", 2): "T:object B:at_f4 H:at_108",
+    ("LightBeam", 14): "H:rotation_x? H:heading H:rotation_z? H:beam_pitch? H:beam_yaw H:direction_angle_1 "
+                       "H:direction_angle_2 f:cycle_time_1 f:cycle_time_2 f:at_11c f:at_120 H:flags",
+    ("GizCutscene", 2): "{:cutscenes T:folder? T:cutscene } B:at_1c8_1 8{:events T:name I:clip? I:frame? } B:at_1c8_2 "
+                        "B:at_1c8_4",
+    ("GizDig", 24): DIG + " T:at_15c",
+    ("GizDig", 23): DIG,
+    ("Blowup", 17): BLOWUP % BLOWUP_FLAGS + "T:sound_break_2 T:sound_hit? f:break_delay f:at_d_44 B:at_d_67 f:at_d_48 "
+                                           "f:max_move_distance",
+    ("Blowup", 16): BLOWUP % BLOWUP_FLAGS + "f:break_delay f:at_d_44 B:at_d_67 f:at_d_48 f:max_move_distance",
+    ("Blowup", 14): BLOWUP % BLOWUP_FLAGS + "f:break_delay f:at_d_44 B:at_d_67 f:at_d_48 T:unused",
+    ("Blowup", 12): BLOWUP % "I:unused I:flags" + "f:break_delay f:at_d_44 B:at_d_67",  # the flags: the second u32
     # No reader in the game (its exe has no such type name, and the file loader 0x775410 drops a section whose type
     # it does not know): one record in buildertreesbasic, split by eye.
-    ("GizBuildit", 14): "B H f f I B B f 21s f I B",
+    ("GizBuildit", 14): "B:unnamed_0 H:unnamed_1 f:unnamed_2 f:unnamed_3 I:unnamed_4 B:unnamed_5 B:unnamed_6 "
+                        "f:unnamed_7 21s:unnamed_8 f:unnamed_9 I:unnamed_10 B:unnamed_11",
 }
 
 
-PREAMBLE = {"GizmoPickup": 28}  # seven f32, the same in every file: 0, 10, 1, 100, 5, -6, -6
+PREAMBLE = {"GizmoPickup": 28}  # a u32 and six f32, the same in every file: 0, 10, 1, 100, 5, -6, -6 (0x6bf8d0)
 
 
 def complex_gizmos(payload, file_version=17):
     """(templates, placed) of a ComplexGizmo section, version 4 or 5: a group of scene objects the level moves, breaks
     or shows as one. A template is a name, a place, a u32 (1) and its parts (object name, u32 of flags); then each
-    placed one (the game's reader: 0x71dc70): a u16 of flags, its template, a u32 (from version 4), and the end
-    every gizmo record has."""
+    placed one (the game's reader: 0x71dc70): its heading, its template, a u32 of flags (from version 4; 0x1:
+    "off"), and the end every gizmo record has."""
     version, count = struct.unpack_from("<II", payload, 0)
     if version not in (4, 5):
         raise ValueError(f"ComplexGizmo section of version {version}")
@@ -274,12 +294,13 @@ def complex_gizmos(payload, file_version=17):
     count = struct.unpack_from("<I", payload, at)[0]
     at += 4
     for _ in range(count):
-        flags = struct.unpack_from("<H", payload, at)[0]
+        heading = struct.unpack_from("<H", payload, at)[0]
         at += 2
         template = text()
-        number = struct.unpack_from("<I", payload, at)[0]
-        name, position, _, on, _, at = gizmo_end(payload, at + 4, file_version)
-        placed.append({"name": name, "position": position, "values": [flags, template, number], "on": on})
+        flags = struct.unpack_from("<I", payload, at)[0]
+        name, position, end, on, _, at = gizmo_end(payload, at + 4, file_version)
+        placed.append({"name": name, "position": position, "end": end, "on": on,
+                       "values": {"heading": heading, "template": template, "flags": flags}})
     if at != len(payload):
         raise ValueError(f"ComplexGizmo section ends at {at} of {len(payload)}")
     return templates, placed
@@ -305,7 +326,9 @@ def giz_header(payload):
 
 
 def type_records(kind, payload, file_version=17):
-    """[{"name", "position", "values"}] of a section whose type is in LAYOUTS, read to the section's last byte."""
+    """[{"name", "position", "values", "end", "on", "offset"}] of a section whose type is in LAYOUTS, read to the
+    section's last byte. "values" has the type's own fields by name (see LAYOUTS), "end" the numbers every gizmo
+    ends with (gizmo_end)."""
     version, count, at = giz_header(payload)
     layout = LAYOUTS.get((kind, version))
     if layout is None:
@@ -324,46 +347,99 @@ def type_records(kind, payload, file_version=17):
 
     def fields(tokens):
         nonlocal at
-        values, k = [], 0
+        values, k = {}, 0
         while k < len(tokens):
-            token = tokens[k]
+            token, _, name = tokens[k].partition(":")
             k += 1
+            if name in values:  # two fields the reader drops, or two with one name
+                name += f"_{sum(x.startswith(name) for x in values) + 1}"
             if token in "TU":
-                values.append(text("B" if token == "T" else "I"))
+                values[name] = text("B" if token == "T" else "I")
             elif token == "O":
-                values.append(text())
-                if values[-1]:
-                    values.append(struct.unpack_from("<fffH", payload, at))
+                values[name] = text()
+                if values[name]:
+                    values[name + "_offset"] = struct.unpack_from("<3f", payload, at)
+                    values[name + "_heading"] = struct.unpack_from("<H", payload, at + 12)[0]
                     at += 14
-            elif token in "{L":  # a list: a u8 count, then the group to the matching brace that many times
-                if token == "L":
-                    group = ["T", "f", "f", "I", "H"]
-                    values.append(payload[at])  # the list's version
-                    at += 1
-                else:
-                    depth, end = 1, k
-                    while depth:
-                        depth += {"{": 1, "}": -1}.get(tokens[end], 0)
-                        end += 1
-                    group, k = tokens[k:end - 1], end
-                n = payload[at]
+            elif token == "v":
+                values[name] = struct.unpack_from("<3f", payload, at)
+                at += 12
+            elif token == "c":
+                values[name] = chr(payload[at])
                 at += 1
-                values.append([fields(group) for _ in range(n)])
-            elif token.endswith("s"):
-                values.append(payload[at:at + int(token[:-1])].hex())
-                at += int(token[:-1])
+            elif token.endswith("{"):  # a list: its count (a u8, a u32, or written before the brace), then the group
+                depth, end = 1, k
+                while depth:
+                    depth += tokens[end].partition(":")[0].endswith("{") - (tokens[end] == "}")
+                    end += 1
+                if token == "{":
+                    n = payload[at]
+                elif token == "I{":
+                    n = struct.unpack_from("<I", payload, at)[0]
+                else:
+                    n = int(token[:-1])
+                at += {"{": 1, "I{": 4}.get(token, 0)
+                if n > 255:
+                    raise ValueError(f"a list of {n} at {at}")
+                group, k = tokens[k:end - 1], end
+                values[name] = [fields(group) for _ in range(n)]
+            elif token[-1] in "st":
+                raw = payload[at:at + int(token[:-1])]
+                values[name] = raw.hex() if token[-1] == "s" else raw.split(b"\0")[0].decode("latin-1")
+                at += len(raw)
             else:
-                values.append(struct.unpack_from("<" + token, payload, at)[0])
+                values[name] = struct.unpack_from("<" + token, payload, at)[0]
                 at += struct.calcsize(token)
         return values
 
     for _ in range(count):
         values = fields(layout.split())
-        name, position, _, on, offset, at = gizmo_end(payload, at, file_version)
-        out.append({"name": name, "position": position, "values": values, "on": on, "offset": offset})
+        name, position, end, on, offset, at = gizmo_end(payload, at, file_version)
+        out.append({"name": name, "position": position, "values": values, "end": end, "on": on, "offset": offset})
     if at != len(payload):
         raise ValueError(f"{kind} records end at {at} of {len(payload)}")
     return out
+
+
+def obstacles(payload, file_version=17):
+    """The records of a GizObstacle section, as type_records gives them (obstacle_layout)."""
+    if giz_header(payload)[0] not in (29, 32, 33, 34, 35):
+        raise ValueError(f"obstacle section of version {giz_header(payload)[0]}")
+    return type_records("GizObstacle", payload, file_version)
+
+
+def _columns(layout):
+    """The columns a record of this layout fills in a table: one per field, three per vec3; a list is one column."""
+    out = []
+    tokens = layout.split()
+    k = 0
+    while k < len(tokens):
+        token, _, name = tokens[k].partition(":")
+        k += 1
+        if token.endswith("{"):
+            while tokens[k] != "}":
+                k += 1
+            k += 1
+        out += [f"{name}_{axis}" for axis in "xyz"] if token == "v" else [name]
+    return out
+
+
+OBSTACLE_COLUMNS = [c for c in _columns(obstacle_layout(35)) if c != "objects"] + ["objects", "parts"]
+
+
+def obstacle_cells(values):
+    """The cells of an obstacle for OBSTACLE_COLUMNS: "objects" is the names of its scene objects, "parts" their
+    numbers in the same order (first frame, last frame, flags, the obstacle's own flags)."""
+    cells = {}
+    for name, v in values.items():
+        if isinstance(v, tuple):
+            cells.update({f"{name}_{axis}": f"{x:.3f}" for axis, x in zip("xyz", v)})
+        elif name == "objects":
+            cells["objects"] = ",".join(o["object"] for o in v)
+            cells["parts"] = json.dumps([[_short(x) for x in list(o.values())[1:]] for o in v], separators=(",", ":"))
+        else:
+            cells[name] = f"{v:.6g}" if isinstance(v, float) else str(v)
+    return [cells.get(c, "") for c in OBSTACLE_COLUMNS]
 
 
 def placed(payload):
@@ -536,12 +612,13 @@ def table(out):
          "gizmo_types": ["file\tversion\ttype\ttemplates\tbytes"],
          "gizmo_instances": ["file\tname\ttype\ttemplate\tx\ty\tz"],
          "gizmo_placed": ["file\ttype\tname\tx\ty\tz"],
-         "obstacles": ["file\tname\tx\ty\tz\tcentre_x\tcentre_y\tcentre_z\tsize_x\tsize_y\tsize_z\tobjects\tsound_a\tsound_b"
-                       "\ttext_c\ttext_d\tdebris"],
-         "gizmo_records": ["file\ttype\tname\tx\ty\tz\tvalues\trides"],
+         "obstacles": ["file\tname\tx\ty\tz\t" + "\t".join(OBSTACLE_COLUMNS) + "\trides\tend"],
+         "gizmo_records": ["file\ttype\tname\tx\ty\tz\tfields\trides\tend"],
          "gizmo_templates": ["file\ttemplate\tx\ty\tz\tnumber\tparts"],
          "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"
-                   "\ttarget_b\ttarget_c\tcharacters\tturn_degrees\tflags"],
+                   "\ttarget_b\ttarget_c\tcharacters\theading_degrees\ttilt\tbox_size_x\tbox_size_y\tbox_size_z"
+                   "\tbox_shape\tuse_point_angle\tat_236\tflags\tcutscene\tarrive_heading\tarrive_tilt\tat_2f4"
+                   "\tend"],
          "objects": ["file\tclass\tname\tx\ty\tz\tfields"],
          "object_sounds": ["file\tobject\tsound\tkind\ta\tb"],
          "object_effects": ["file\tobject\teffect\tnumber\tx\ty\tz"],
@@ -553,6 +630,7 @@ def table(out):
          "rooms": ["file\troom\tx\ty\tz\thalf_x\thalf_y\thalf_z\tradius\tfaces\topenings"],
          "room_openings": ["file\topening\troom_a\troom_b\tnx\tny\tnz\td\tcorners"]}
     xyz = lambda p: "\t".join(f"{v:.3f}" for v in p)
+    packed = lambda v: json.dumps(_short(v), separators=(",", ":"))
     for k in paths():
         data, kind, result = dat.load(k), k[k.rindex("."):], "read"
         try:
@@ -563,21 +641,18 @@ def table(out):
                     if name == "GizObstacle":
                         try:
                             for r in obstacles(payload, version):
-                                t["obstacles"].append(f"{k}\t{r['name']}\t{xyz(r['position'])}\t{xyz(r['centre'])}\t"
-                                                      f"{xyz(r['size'])}\t{','.join(o[0] for o in r['objects'])}\t"
-                                                      + "\t".join(r["texts"]))
+                                t["obstacles"].append(f"{k}\t{r['name']}\t{xyz(r['position'])}\t"
+                                                      + "\t".join(obstacle_cells(r["values"]))
+                                                      + f"\t{r['on']}\t{packed(r['end'])}")
                         except (ValueError, struct.error) as e:
                             result = f"read; obstacles not laid out: {str(e)[:60]}"
-                    if name == "ShadowEditor":
-                        t["gizmo_records"].append(f"{k}\t{name}\t\t\t\t\t"
-                                                  + json.dumps([_short(v) for v in shadow_settings(payload)],
-                                                               separators=(",", ":")) + "\t")
-                    if name in {kind_ for kind_, _ in LAYOUTS} and count(payload):
+                    elif name == "ShadowEditor":
+                        t["gizmo_records"].append(f"{k}\t{name}\t\t\t\t\t{packed(shadow_settings(payload))}\t\t")
+                    elif name in {kind_ for kind_, _ in LAYOUTS} and count(payload):
                         try:
                             for r in type_records(name, payload, version):
                                 t["gizmo_records"].append(f"{k}\t{name}\t{r['name']}\t{xyz(r['position'])}\t"
-                                                          + json.dumps([_short(v) for v in r["values"]], separators=(",", ":"))
-                                                          + "\t" + r["on"])
+                                                          f"{packed(r['values'])}\t{r['on']}\t{packed(r['end'])}")
                         except (ValueError, struct.error) as e:
                             result = f"read; {name} not laid out: {str(e)[:60]}"
                     if name == "ComplexGizmo":
@@ -588,7 +663,7 @@ def table(out):
                                                             + ",".join(f"{part}:{flags:x}" for part, flags in r["parts"]))
                             for r in placed_:
                                 t["gizmo_records"].append(f"{k}\t{name}\t{r['name']}\t{xyz(r['position'])}\t"
-                                                          + json.dumps(r["values"], separators=(",", ":")) + "\t" + r["on"])
+                                                          f"{packed(r['values'])}\t{r['on']}\t{packed(r['end'])}")
                         except (ValueError, struct.error) as e:
                             result = f"read; {name} not laid out: {str(e)[:60]}"
                     if name == "Door" and len(payload) > 8:
@@ -596,8 +671,10 @@ def table(out):
                             t["doors"].append(f"{k}\t{d['name']}\t{d['targets'][0]}\t{xyz(d['trigger'])}\t"
                                               f"{xyz(d['arrive'])}\t{len(d['path'])}\t{d['targets'][1]}\t"
                                               f"{d['targets'][2]}\t{','.join(d['characters'])}\t"
-                                              f"{d['turn'][0] * 360 / 65536:.1f}\t"
-                                              + ",".join(map(str, d["flags"])))
+                                              f"{d['heading'] * 360 / 65536:.1f}\t{d['tilt']}\t{xyz(d['box_size'])}\t"
+                                              f"{d['box_shape']}\t{d['use_point_angle']}\t{d['at_236']}\t"
+                                              f"{d['flags']}\t{d['cutscene']}\t{d['arrive_heading']}\t"
+                                              f"{d['arrive_tilt']}\t{d['at_2f4']}\t{packed(d['end'])}")
                     elif name in sp.PLACED:
                         for name_, x, y, z in placed(payload):
                             t["gizmo_placed"].append(f"{k}\t{name}\t{name_}\t{x:.3f}\t{y:.3f}\t{z:.3f}")

@@ -38,13 +38,14 @@ What reading all 153 files adds:
 - **The instance list is read in all 153** (7,015 instances: 3,056 `ComplexGizmo`, 1,990 `GizObstacle`, 1,265
   `Blowup`, 520 `GizItem`, 144 `GizSwitch`, 24 `GizTurret`).
 - **A door record is read field by field** (`doors.tsv`, 348 doors in 87 files, every section to its last byte;
-  the game's reader is 0x731c50). Version 9, after the u32 version and the u32 count: a vec3, u8, two u16 angles
-  (65536 a turn), u32 number of path points, the points (u16, vec3, u16 each), three level names of 32 bytes (the
-  first is where the door usually leads; 183 doors have one), u8, u8, u32 flags, a text of 32 bytes (`None`), u16
-  number of characters, their names (32 bytes each: `PIG`, `BONEYBALL`, the character the door asks for; 7 doors),
-  the arrival point, 2 u16, u8, then the "gizmo" part below, whose position is the trigger.
-- **An obstacle record is read field by field** (`obstacles.tsv`, 3,614 records in the 131 files that have some).
-  The layout comes from the game's own reader (0x6db7d0), run on every file in an emulator
+  the game's reader is 0x731c50). Version 9, after the u32 version and the u32 count: the trigger box (vec3 half
+  sizes, u8 shape, two u16 angles), u32 number of path points, the points (u16, vec3, u16 each), three level names
+  of 32 bytes (the first is where the door usually leads; 183 doors have one), u8, u8, u32 flags, a text of 32
+  bytes (a cutscene, `None` mostly), u16 number of characters, their names (32 bytes each: `PIG`, `BONEYBALL`, the
+  character the door asks for; 7 doors), the arrival point, 2 u16 angles, a text, then the "gizmo" part below,
+  whose position is the trigger. The fields are named [below](#the-fields-of-the-gizmo-records).
+- **An obstacle record is read field by field** (`obstacles.tsv`, 3,614 records in the 131 files that have some,
+  one column per field). The layout comes from the game's own reader (0x6db7d0), run on every file in an emulator
   (`tools/re/emu_giz.py`), which ends on the last byte of every section. Version 35, after the u8 version and the
   u16 count:
 
@@ -53,12 +54,12 @@ What reading all 153 files adds:
   | box | vec3 centre, 2 f32, vec3 size |
   | numbers | u16, u32, u32, u8, u8, 5 f32, u8 |
   | objects | u8 3 (the list's version), u8 count; each: text, 2 f32 (1 and 64 mostly), u32, u16: the scene objects the obstacle is made of |
-  | numbers | 3 f32, u8, u32, u16, u16, vec3, f32, u16 |
-  | texts | three texts (two sounds, then a name), u16, u16, a text (a scene object or a dyno), u8 x 3, a text (debris or effect) |
+  | numbers | 3 f32, a text (empty), u32, u16, u16, vec3, f32, u16 |
+  | texts | three texts (two sounds, then a character), u16, u16, a text (an object), u8 x 3, a text (a `Blowup`) |
   | gizmo | text (its name, the template the instances use), vec3 position, u8 flags, u16, u8, u32, then u8: 1 when it rides a scene object (then a text, the object, and a vec3, its place on it), 3 when it rides a character (then its name and a u8: three plugs, on a monkey, a fishman and a piranha), u8 |
 
   A text is a u8 length with the zero, then the characters; 0 for none. Every type's record ends with the same
-  "gizmo" part; what comes before is the type's own. The numbers are not named yet.
+  "gizmo" part; what comes before is the type's own. Each field is named [below](#the-fields-of-the-gizmo-records).
 
   Four sections of `levels/builder` are older. Version 34 has no u16 before the three texts. Versions 29, 32 and
   33 also have a u16 where the u32 of the second "numbers" row is, and two u32 where the two u16 of the "texts" row
@@ -84,36 +85,8 @@ What reading all 153 files adds:
   empty, a u8; nothing more for any other value. Below version 7 there is no "rides", below 4 no name and
   position: no file of the game is that old.
 - **Twenty-five types are read the same way** (`gizmo_records.tsv`, 12,555 rows; `LAYOUTS` in
-  `tools/level_tables.py`, with `T` a text, `U` a text with a u32 length, `{ }` a list after its u8 count and `L` a
-  list of scene objects as in an obstacle):
-
-  | Type | Version | Record, before the "gizmo" part |
-  | --- | --- | --- |
-  | `Ladder` | 5 | 16 bytes, u16, u8, u8 |
-  | `Zipup` | 12 | 9 f32, 2 u16, 10 u8, 3 u16, 2 u8 |
-  | `Tube` | 13 | u16, vec3, 6 u8, f32, u8 |
-  | `Pole` | 2, 3 | u16, vec3, u8, T, u8, vec3, u8; version 3 adds a vec3 |
-  | `TightRope` | 9 | T, 12 f32, 4 u16, 4 u8, T, T, 2 u16 |
-  | `Techno` | 11 | u16, T (its kind: `Winch`, `BarrelRunner`), u8, U (the obstacle it turns), u8, 4 f32 |
-  | `Ledge` | 9 | u16 angle, u8, T and T (the ledges before and after it), 2 u16, T (a scene object it hangs from; when there is one, a vec3 and a u16 angle follow) |
-  | `GizmoPickup` | 13 | u8 its kind, a letter: `g` (4,493), `s` (3,035), `b` (633), `m` (291: the minikits, `m_pup` on a `KitCube`), `p` (56), `r` (21: the red hats, `Cheat_...`); the first three and `p` are likely the gold, silver, blue and purple studs; then u8, u8, u16, f32; 28 bytes come before the first record (7 f32, the same in every file) |
-  | `Blowup` | 12, 14, 16, 17 | T (its name), T (the scene object that breaks), vec3, 2 f32, u8, 7 T (the explosion effects: `EXPLO_ORAN_1A`), 2 T (the debris: `PAR_ANVIL`, `CHROME_3`), 3 u32 (the first is flags; before version 14 the first two are the two halves of the flags), 2 u8, T (`DefaultDecal`), u8, 2 f32, 2 u8, u16, 3 T (sounds: `B_WoodMed`, `FoliageMed`), 2 f32, u8, 2 f32. The end changes with the version, by the reader's own tests: one sound before 17; version 16 ends 2 f32, u8, 2 f32; version 14 ends 2 f32, u8, f32, T; version 12 ends 2 f32, u8 |
-  | `MiniCut` | 4 | T, u8, 5 f32, { T, 4 f32, 3 u16, 2 f32 } (its camera shots: a place, two angles, times), u8 |
-  | `GizSwitch` | 18, 19 | u16, L, T, 6 f32 (7 in version 19), 12 u8 (13), T, T, u8, vec3, u8, u8 |
-  | `GizDig` | 23, 24 | 5 f32, L, f32, T, u8, 3 u16, 4 f32, 2 u8, u16, T (not in version 23); its section starts with a u8 version and a u16 count, like the obstacles |
-  | `GizSpellIt` | 7 | 12 f32, u8, { T, vec3 } (the letters to collect, each with its place), u16, u8, 7 f32, 2 u16, 5 f32, u8, u16, u8; small header |
-  | `GizItem` | 7 | 3 u16, T, T (the item and its scene object), u16, u8 |
-  | `Plug` | 17 | 5 u16, 3 f32, 3 u8 |
-  | `Teleport` | 4 | u16, u8, T (the ability asked for), { T } |
-  | `GizTurret` | 9, 10 | T, u8, { T, 2 f32, u32, u8, u8 } (its scene objects), 12 f32, 7 u32, { vec3 }, 6 f32, 3 u16, 4 f32, 2 u8, u16, T (what it fires), 3 u8, T, u16; small header |
-  | `GizHint` | 7 | 10 f32, 4 T (the last one the hint's text id), 5 f32; small header |
-  | `GizCutscene` | 2 | { T, T } (folder and name of each cutscene it plays), u8, then eight events: T, u32 (which cutscene, or none), u32 (frame); 2 u8 |
-  | `LightBeam` | 14 | 7 u16, 4 f32, u16 |
-  | `PushBlocks2` | 2 | T, u8, u16 |
-  | `GizmoGroup` | 2 | u16, 2 f32, then three times T, u32; small header |
-  | `SecurityDoor` | 6 | u16, T (the character type it opens for), u8 |
-  | `Socket` | 2 | u8 |
-  | `Grapple` | 15 | T, vec3, u16, f32, u8, f32, u16, u8, T, u8, u8, T, u8, u8 |
+  `tools/level_tables.py` gives each type's record as a list of `type:name` fields). The fields of each type, with
+  what the game does with them, are [below](#the-fields-of-the-gizmo-records).
 
   Some of these gizmos ride a scene object (a minikit on its `KitCube`), named in the `rides` column. Every section
   of every file is read to its last byte, those of the eight older files included (versions 7 to 14: seven of
@@ -127,8 +100,10 @@ What reading all 153 files adds:
 - **`ComplexGizmo`** has its own shape (`complex_gizmos`; 80 sections, version 5 and one of version 4): a group of
   scene objects the level moves, breaks or shows as one. First the templates (`gizmo_templates.tsv`, 329 rows): a
   name, a place, a u32 (1) and its parts, each a scene object name and a u32 of flags. Then a u32 count and the
-  placed ones (456, in `gizmo_records.tsv`): a u16 of flags, the template, a u32 (from version 4; the game's reader
-  is 0x71dc70), and the shared end. The templates are read by eye.
+  placed ones (456, in `gizmo_records.tsv`): `heading` (u16, kept at +0x62 like every heading), `template` (the
+  template's name, looked up in the section, `0x71dcdb`), `flags` (u32, from version 4; 0x1 is an "off" state
+  the class reads, sets and flips through three of its functions, `0x6b9ce0`), and the shared end. The game's
+  reader is 0x71dc70. The templates are read by eye.
 - **The file loader** is `0x775410` (level, file name). It reads the version, the second u32 from version 16 on,
   then section after section until a name length of 0: the name (into 32 bytes), the u32 size, and the type of
   that name among those the game registered (`0x6cda10`, which compares the name with each type's). A known type
@@ -156,6 +131,558 @@ What reading all 153 files adds:
 - `gizmo_placed.tsv` (33,068 rows) is every name followed by a world position inside the templates of the types that
   have one. It is found by that pattern, not by the layout of each type: a row can be a point of a path as well as the
   gizmo itself.
+
+### The fields of the gizmo records
+
+Each field of a record has a name in the tables, taken from what the game does with the value. The exe has no
+label for them (the editor's interface is not in it), so a name comes from the code that uses the field: the reader
+of the type says where the value is kept in the gizmo, and the functions that read that place say what it is for
+(a sound looked up by name, an object, a timer, a distance compared with the player's, the output it drives).
+The form of a name says how sure it is:
+
+| Name | Meaning |
+| --- | --- |
+| plain (`hold_time`) | read in the game's code: the address is in the tables below |
+| ending in `?` (`liquid?`) | inferred from the values in the files, or from the place of the field next to a known one |
+| `at_<offset>` | not understood yet. The name is where the reader keeps it: `at_344` is +0x344 of the gizmo, `at_1d8_20` bit 0x20 of the flags at +0x1d8, `at_d_44` +0x44 of the block a `Blowup` has of its own |
+| `unused`, `unnamed_<n>` | read and dropped by the reader; kept somewhere that is not the gizmo |
+
+A name "read in the code" says what the code does, as read in the disassembly: none was checked in the running
+game, by changing a value in a copy of a level and looking. The bits of a `flags` field are named only where the
+table says so. In `gizmo_records.tsv` the fields are the JSON object of the `fields` column; `obstacles.tsv` and
+`doors.tsv` have one column per field.
+
+| Type | Fields | Read in the code | Inferred | Read and dropped | Not named |
+| --- | --- | --- | --- | --- | --- |
+| `GizObstacle` | 42 | 36 | 3 | 1 | 2 |
+| `Blowup` | 35 | 13 | 8 | 1 | 13 |
+| `GizmoPickup` | 5 | 3 | 0 | 0 | 2 |
+| `GizItem` | 7 | 4 | 2 | 0 | 1 |
+| `Ledge` | 7 | 6 | 0 | 0 | 1 |
+| `Ladder` | 4 | 4 | 0 | 0 | 0 |
+| `Tube` | 12 | 9 | 0 | 0 | 3 |
+| `Pole` | 12 | 8 | 1 | 3 | 0 |
+| `Grapple` | 14 | 7 | 2 | 0 | 5 |
+| `Zipup` | 20 | 11 | 2 | 0 | 7 |
+| `TightRope` | 17 | 8 | 1 | 0 | 8 |
+| `Techno` | 9 | 6 | 0 | 0 | 3 |
+| `GizSwitch` | 35 | 25 | 0 | 0 | 10 |
+| `GizDig` | 22 | 15 | 2 | 2 | 3 |
+| `Plug` | 13 | 9 | 3 | 0 | 1 |
+| `Teleport` | 5 | 5 | 0 | 0 | 0 |
+| `SecurityDoor` | 3 | 3 | 0 | 0 | 0 |
+| `PushBlocks2` | 3 | 1 | 0 | 0 | 2 |
+| `LightBeam` | 12 | 7 | 3 | 0 | 2 |
+| `GizmoGroup` | 5 | 5 | 0 | 0 | 0 |
+| `MiniCut` | 17 | 13 | 1 | 0 | 3 |
+| `GizHint` | 15 | 1 | 1 | 0 | 13 |
+| `GizCutscene` | 10 | 4 | 3 | 0 | 3 |
+| `GizSpellIt` | 27 | 14 | 1 | 1 | 11 |
+| `GizTurret` | 42 | 24 | 4 | 0 | 14 |
+| all | 393 | 241 | 37 | 8 | 107 |
+
+The 13 fields of `GizBuildit` and `Socket` have no name and never will from the game: it does not read these types.
+
+**The end every record shares** (`0x75fa80`), in the `end` column:
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `flags` | u8 (u32 up to file version 7) | 0x1 "shared": a gizmo of another loaded level can name this one (`0x7f0862`), and a logic box that names a gizmo takes the local one only with this bit (`0x77511e`); kept as bit 0x20 of +0x66. From file version 15, 0x2 is kept as bit 0x400 of +0x66 (not named) and 0x4 marks the gizmo's scene object (`0x76e440`; what the mark does is not read) |
+| `at_6a` | u16 (i8 in file versions 9 to 13) | kept at +0x6a; when 0 the parent's is used, and above a number of the level it is given to the gizmo's object as a float (`0x700bc3`). Not named |
+| `layer` | u8, from file version 13 | 0 to 63, kept at +0x76: a bit of a 64-bit mask of the gizmo manager that switches gizmos off together (`0x6cce00`) |
+| | u32 | read and dropped (`0x75fba8`) |
+| `rides` | | the scene object or the character it rides, in its own column |
+| `at_66_80` | u8, from file version 12 | kept as bit 0x80 of +0x66; only the writer reads it |
+
+**A list of scene objects** (`0x863400`) is in an obstacle, a switch, a dig, a spell-it, a turret and a plug: a
+u8 version (3 everywhere), a u8 count, then per object: `object` (its name, looked up by `0x810ac0`),
+`first_frame` and `last_frame` (two f32, kept at +0xc and +0x10 of the element: the part of the object's
+animation to play, clamped to the animation's length at `0x80fb44`; which of the two is first is inferred from the
+values, 1 then 30, 32 or 64), `flags` (a u32 when the list's version is above 1, its low 16 bits kept at +0x14;
+the bits are not read: 1 on walls to break, 16 on crane gears, 8 on a rope bridge), then what the type adds.
+
+**`GizObstacle`** (versions 29, 32, 33, 34, 35). Reader `0x6db7d0`, class table `0xbf0684`. The animation state the outputs test is at `[+0x2e0]+0x24`: 0 at start, 1 playing forward, 2 at end, 3 playing backward. Versions 29 to 34 (four sections of `levels/builder`): `studs` is a u16 up to 33, the two `active_frame` are u32 up to 33, and `studs_frame` comes with 35.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `box_centre` | vec3 | +0xa8: every distance test is measured from it (`0x7197c0`) |
+| `hold_time` | f32 | +0x314: copied to a timer counted down at the end before going back (`0x71a049`, `0x71a514`) |
+| `radius` | f32 | +0x31c: squared and compared with the squared distance (`0x719837`); kinds 5, 6 and 13 replace it by the length of `box_size` |
+| `box_size` | vec3 | +0x350: the box test of kinds 5, 6 and 13 (`0x6b84a0`) |
+| `box_angle` | u16 | +0x388: the offset is turned by minus this angle before the box test (`0x6b84cd`) |
+| `flags` | u32 | +0x35c: see the bits below |
+| `target_mask` | u32 | +0x360: the obstacle is a candidate of a target search when the mask meets the one asked for (`0x6dcfda`); the masks asked for are globals (`0xf6d234` and the two after it) that nothing found in the exe sets; their neighbours are set by the keywords `whip_actiontarget` and `whip_actionspin`. Bits by the names of the gizmos that have them (inferred): 1 compass nodes, 4 strength handles, 8 voodoo objects |
+| `move_mode` | u8 | +0x3e8: see the values below |
+| `kind` | u8 | +0x3e9: what starts it, the index of its handler (table `0xe0d028`); see the values below |
+| `weight_needed` | f32 | +0x33c: when not 0, the weights of the characters in range are summed and divided by it: how far it is pushed (`0x7197e1`) |
+| `latch_from` | f32 | +0x338: once the travel is past it and the push is full, the obstacle latches (`0x719ffa`). 0 in every file |
+| `camera_shake` | f32 | +0x340: above 0, the camera shakes while it moves (`0x7953fb`, flags 0x10000 and 0x20000 say when); only tested, the amount is not passed |
+| `interest_weight?` | f32 | inferred. +0x36c: while moving, the manager keeps the obstacle with the highest value (`0x7952a5`) and gives its place and this value to a caller that is not identified |
+| `needed_player_value` | i8 | +0x3ea: -1 for none; otherwise the player's byte +0x1148 must equal it (`0x6b8580`). What that byte is is not read; six records (9, 15, 20, 24) |
+| `objects` | list | a list of scene objects, as below |
+| `objects.part_flags` | u16 | what the obstacle adds to an element (from section version 8): bit 1 not a part to stand on, bit 4 a player on it counts as negative weight (`0x6b7910`, `0x6b8616`) |
+| `speed_forward` | f32 | +0x324: times the push, the rate of the animation (`0x6dcc5e`) |
+| `speed_backward` | f32 | +0x328: the same going back (`0x6dcc3f`); before version 5, the forward speed |
+| `unused` | text | a text read and dropped (`0x6dba0e`); empty in every file |
+| `studs` | u32 | +0x394: the studs it gives (`0x770a36`, to the stud spawner `0x76e070`), or its price for kind 8 (`0x6dcf02`) |
+| `studs_angle_a` | u16 | +0x37c: passed by pointer to the stud spawner; which angle is which is not read |
+| `studs_angle_b` | u16 | +0x37e: as `studs_angle_a` |
+| `studs_offset` | vec3 | +0x370: passed to the stud spawner: where the studs come out, from the gizmo |
+| `studs_launch?` | f32 | inferred. +0x380: a float passed to the stud spawner; speed or height is not read. 1.75 nearly everywhere |
+| `studs_frame` | u16 | +0x392: playing forward, the studs are given once the animation reaches this frame (`0x795478`) |
+| `sound_forward` | text | +0x398 (a sound id, `0x5cc090`): played at the start or while playing forward (`0x7953ce`) |
+| `sound_backward` | text | +0x39a: played at the end or while playing backward (`0x79536a`) |
+| `only_character` | text | +0x2f0: only that character triggers it (`0x719b22`): `PartyMember<n>` for a player, or a character's name (`0x8bf200`) |
+| `active_frame_first` | u16 | +0x368: the output `WithinActiveFrames` is true while the frame is between the two (`0x6dbf41`) |
+| `active_frame_last` | u16 | +0x36a |
+| `trigger_object` | text | +0x300: an object looked up by name (`0x7f80b0`); its position triggers kinds 1, 2, 5, 6 and 13 when in range (`0x719869`) |
+| `studs_repeats` | u8 | +0x3eb: how many times the studs are given (`0x7954b1`) |
+| `price_payer` | u8 | +0x3ed, kind 8: 0 player 1's studs, 1 player 2's, 2 both added (`0x6dce95`) |
+| `liquid?` | u8 | inferred. +0x3ee: only the reader and the writer touch it; set on the three taps: water 1, mud 2, lava 3 |
+| `blowup` | text | +0x38c: a `Blowup` gizmo by name (`0x6f17a0`), blown up at the end; the output `Destroyed` follows (`0x794b60`) |
+| not named | | `at_344` (f32), `at_330` (f32) |
+
+**`Blowup`** (versions 12, 14, 16, 17). Reader `0x6dd690`, class table `0xbed25c`. The reader keeps most fields in a block of its own (0x94 bytes, its pointer at +0xa8): `at_d_44` is +0x44 of that block. Outputs: state word +0x108, `BlownUp` 0x10 without 0x2, `Punched` 0x20, `HitCharacter` 0x8000, `Thrown` 0x4000 (`0x6b8d30`). Versions 12, 14 and 16 end earlier: one sound before 17, no `max_move_distance` before 16 (version 14 ends with a text the reader drops, version 12 with `at_d_67`).
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `name` | text | +0x34: the gizmo's name, read here by the type's own reader |
+| `object` | text | the scene object that breaks, looked up by name (`0x6dd798`) |
+| `position` | vec3 | +0x54: the gizmo's position |
+| `unused` | u32 | a u32 read and dropped (`0x6dd7bf`) |
+| `touch_radius?` | f32 | inferred. block +0x40: the test of a character touching it skips on 0 and adds it to a distance (`0x6de792`) |
+| `effect_1?` | text | inferred. block +0x5c (an id, looked up by `0x62e480`): `EXPLO_ORAN_1A`, `DUST_POP_...`: the explosion effects |
+| `effect_2?` | text | inferred. block +0x5e |
+| `effect_3?` | text | inferred. block +0x60 |
+| `debris_1?` | text | inferred. block +0x54 (an id, looked up by `0x62b190`): `PAR_ANVIL`, `BROWN_1`, `CHROME_2`: the bricks it leaves |
+| `debris_2?` | text | inferred. block +0x56 |
+| `flags` | u32 | block +0x30: see the bits below. In version 12 it is the second of the two u32, the first is dropped |
+| `stud_value` | u32 | block +0x6c: on break, when above 0, times `stud_multiplier`, the studs given (`0x77cadc`, to the stud spawner `0x76e070`) |
+| `stud_multiplier` | i8 | block +0x68 (`0x77cb04`) |
+| `stud_count?` | u8 | inferred. block +0x66: passed next to the total (`0x77cb08`) |
+| `decal` | text | block +0x04: a gizmo or a scene object by name (`0x6ddaa3`), the mark left after the break (`0x71c2a0`); `DefaultDecal` everywhere |
+| `decal_size` | f32 | block +0x38: replaced at load by the decal's measured size when there is one (`0x6ddd24`) |
+| `sound_id_old` | u16 | block +0x8c: a sound number, replaced by `sound_break` from version 9 on (`0x6ddb7e`) |
+| `sound_break` | text | block +0x8c (a sound id, `0x5cc090`): played when it breaks (`0x71c685`) |
+| `sound_break_2` | text | block +0x8e: played with it (`0x71c6e4`); version 17 |
+| `sound_hit?` | text | inferred. block +0x90: the other branch of the same function (`0x71c5a2`): `B_Damage`, `Wood_ImpactMed`; version 17 |
+| `break_delay` | f32 | block +0x50: the time before it blows up once hit (`0x78cd20`, `0x71be04`) |
+| `max_move_distance` | f32 | block +0x4c: when above 0 and the object is farther than this from its place, it blows up (`0x795c33`); from version 16 |
+| not named | | `unnamed_7` (text), `at_d_58` (text), `at_d_5a` (text), `at_d_62` (text), `at_d_64` (text), `at_d_34` (u32), `at_d_88_7` (u8), `at_d_3c` (f32), `at_d_88_8` (u8), `at_d_88_10` (u8), `at_d_44` (f32), `at_d_67` (u8), `at_d_48` (f32) |
+
+**`GizmoPickup`** (version 13). Reader `0x6bf950`, class table `0xbee1cc`. Before the first record, the section keeps 28 bytes (`0x6bf8d0`, slot 31 of the type): a u32 (0), an f32 (10, a distance: its square is kept), `size_scale` (1: times the kind's size, the half width of the box tested around a pickup, `0x728792`), an f32 (100), `size_scale_big` (5: the same for the pickups with flag 0x10, `0x72878a`), two f32 (-6, -6).
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `type` | letter | +0xa8: a letter, looked up in the table of pickup kinds (`0x727ea6`, `0xf6d174`): `g` (4,493), `s` (3,035), `b` (633), `m` (291: the minikits), `p` (56), `r` (21: the red hats); likely gold, silver, blue and purple studs for the first three and `p` |
+| `flags` | u8 | +0xa9: bit 0x1 starts hidden (`0x7727b5`), bit 0x10 the big size (`0x727034`; 10 minikits); 0x2 (161 records), 0x4 and 0x20 (the red hats) are not read |
+| `group` | u8 | +0xab: when not 0, the pickups of the section with the same value are shown and hidden together (`0x767ff8`) |
+| not named | | `at_ae` (u16), `at_cc` (f32) |
+
+**`GizItem`** (version 7). Reader `0x71f540`, class table `0xbed9e4`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `angle_x?` | u16 | inferred. +0x60: kept next to the heading |
+| `heading` | u16 | +0x62 |
+| `angle_z?` | u16 | inferred. +0x64 |
+| `item_type` | text | +0xcc: the kind of item by name (`0x6e18a0`): `SuperCarry`, `Hat`, `Goblet` |
+| `object` | text | its scene object by name, attached to the item (`0x71f634`) |
+| `linked_gizmo` | text | +0x10c: a gizmo looked up by name in every section (`0x71f687`); empty in every file |
+| not named | | `at_13c` (u16) |
+
+**`Ledge`** (version 9). Reader `0x6c1a20`, class table `0xbec204`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `heading` | u16 | +0x62: the ledge's matrix is built from it (`0x6ee92b`) |
+| `style` | letter | +0x118: a letter (`1 2 3 4 8 e i`), looked up in the table of ledge styles (`0x6ee8c9`, `0xf6baf0`) |
+| `neighbour_a` | text | +0x148: the next ledge on one side, by name, kept only when that ledge names this one back (`0x6ef123`); in the files it lies on the ledge's local -x |
+| `neighbour_b` | text | +0x128: the same on the other side (`0x6ef182`) |
+| `flags` | u16 | +0x11c: 0x1 draws the style's second model (`0x6eee9f`), 0x2 and 0x4 the character can leave at the end `a` or `b` when no ledge is linked there (`0x730388`, `0x730349`), 0x20 nothing drawn (`0x6eee9b`), 0x100 with a parent, the heading is not taken from it (`0x6ee99d`); 0x8, 0x10, 0x40, 0x80, 0x200, 0x800 not named |
+| `parent` | text | +0x108: a scene object by name (`0x6c1b84`): the ledge follows it (`0x6ee957`) |
+| `parent_offset` | vec3, when there is a parent | +0x10c: its place on the object (`0x6ee94a`) |
+| `parent_heading` | u16, when there is a parent | +0x124: the heading used in place of `heading` (`0x6ee93c`) |
+| not named | | `at_11e` (u16) |
+
+**`Ladder`** (version 5). Reader `0x6bece0`, class table `0xbedff4`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `style` | text, 16 bytes | +0xa8: looked up by name in the ladder styles (`0x6bf1fb`); `default` everywhere |
+| `heading` | u16 | +0x62 |
+| `rungs` | u8 | +0xbc: times 0.0762, the height kept at +0xc0 (`0x6bed62`) |
+| `draw_flags` | u8 | +0xbd: bit 1 the model is drawn (`0x6e922a`); bit 2 not named |
+
+**`Tube`** (version 13). Reader `0x6bda40`, class table `0xbec6cc`. The bits are those of +0xc8.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `heading` | u16 | +0x62 |
+| `length` | f32 | +0xac: the top is y + length (`0x6bdca0`); with `horizontal`, along the heading |
+| `radius` | f32 | +0xb0: squared for the distance test (`0x6bdcb4`) |
+| `turn_fraction` | f32 | +0xb4: with `pushes` and `push_reverses`, the push turns round above this part of the length (`0x6e71ce`) |
+| `object` | text | +0xa8: a scene object by name (`0x6bdb2d`); empty in every file |
+| `horizontal` | u8 | bit 0x8: lying along its heading (`0x6e6fc5`); 22 of 47 |
+| `pushes` | u8 | bit 0x10: gives the character a vertical speed (`0x6e71a4`); 0 in every file |
+| `push_reverses` | u8 | bit 0x20 (`0x6e71c2`); 0 in every file |
+| `push_speed` | f32 | +0xb8: that vertical speed (`0x6e71f1`) |
+| not named | | `at_c8_1` (u8), `at_c8_4` (u8), `at_c8_40` (u8) |
+
+**`Pole`** (versions 2, 3). Reader `0x6bdf10`, class table `0xbec8a4`. Version 2 ends at `reversed`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `heading` | u16 | +0x62 |
+| `length` | f32 | +0xac: the axis is (0, length, 0) through the matrix (`0x6e7831`) |
+| `radius?` | f32 | inferred. +0xb0: 0.1 mostly, the same place as the tube's |
+| `unused` | f32 | read and dropped by the reader |
+| `unused` | u8 | read and dropped by the reader |
+| `object` | text | +0xa8: a scene object by name: the pole follows it (`0x6bdf98`, `0x6e7854`) |
+| `unused` | u8 | read and dropped by the reader |
+| `object_offset` | vec3 | +0xb4: added to the object's position (`0x6e78bb`) |
+| `reversed` | u8 | +0xc8 bit 0x2: the base is moved by the axis (`0x6e7af0`); 0 in every file |
+| `flags` | u32 | +0xcc: bit 0x1 it can be grabbed from one side only (`0x725949`); 0x2 and 0x4 not named; version 3 |
+| `grab_direction` | f32 | +0xc0: that side, an angle in radians (`0x725995`) |
+| `grab_half_angle` | f32 | +0xc4: how far from it, in radians, at most a quarter turn (`0x7259f4`) |
+
+**`Grapple`** (version 15). Reader `0x6c0e70`, class table `0xbeb9d4`. The bits are those of +0xaa.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `name` | text | +0x34 |
+| `position` | vec3 | +0x54: the hook point |
+| `heading` | u16 | +0x62 |
+| `rope_length` | f32 | +0xdc: the character hangs this far below, at most the height above the ground (`0x6ed656`) |
+| `pitch?` | u16 | inferred. +0x60: the angle kept next to the heading; 16384 in 63 of 87 |
+| `object` | text | +0x208: a scene object by name (`0x6c0fbf`) |
+| `user_class` | u8 | +0xad: compared with a class of characters (`0x754337`) |
+| `linked_gizmo?` | text | inferred. +0x20c: a name resolved at start (`0x76868c`); what it finds was not followed |
+| `flags2` | u8 | +0xac: bit 0x1 the class comes from the character and the rope is at least 2 long (`0x754318`); the others not named |
+| not named | | `at_d8` (f32), `at_aa_1` (u8), `at_aa_2` (u8), `at_aa_8` (u8), `at_aa_ff0` (u8) |
+
+**`Zipup`** (version 12). Reader `0x6c8a00`, class table `0xbeb41c`. The bits are those of +0x1d8.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `end_a` | vec3 | +0x130: the first place to stand, dropped to the ground (`0x6f9e01`) |
+| `hook` | vec3 | +0x13c: where the hook is drawn (`0x75dc6f`); the highest of the three points |
+| `end_b` | vec3 | +0x148: the second place to stand |
+| `hook_pitch?` | u16 | inferred. +0x158: an angle of the hook model (`0x75dc4b`); which axis is inferred |
+| `hook_heading` | u16 | +0x15a (`0x75dc5d`) |
+| `two_way` | u8 | bit 0x8: a second hook and anchor at `end_b` (`0x75dcff`); 0 in every file |
+| `hook_model` | u8 | bit 0x10: the hook model is drawn (`0x75dc2e`) |
+| `anchor_a_style` | u8 | +0x1ec: 2 none, 0 a plate and a part, else a plate (`0x75dde1`) |
+| `anchor_b_style` | u8 | +0x1ed: the same, with `two_way` |
+| `ends_pitch?` | u16 | inferred. +0x15c (`0x6f9d25`); which axis is inferred |
+| `ends_heading` | u16 | +0x15e: turns the places to stand (`0x6f9de0`) |
+| `no_ground_snap` | u8 | bit 0x800: the places to stand are not dropped to the ground (`0x6f9e28`) |
+| `launch_on_activate` | u8 | bit 0x1000: turned on, it throws its hook (`0x6c918a`) |
+| not named | | `at_1d8_1` (u8), `at_1d8_2` (u8), `at_1d8_20` (u8), `at_1d8_4` (u8), `at_1d8_100` (u8), `at_1d8_200` (u8), `at_1d8_400` (u16) |
+
+**`TightRope`** (version 9). Reader `0x73a8c0`, class table `0xbeb764`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `name` | text | +0x34 |
+| `end_a` | vec3 | +0xa8: where the character's place on the rope is counted from (`0x73ab4b`) |
+| `end_b` | vec3 | +0xb4 (`0x73ab7a`) |
+| `end_a_model` | u8 | +0xec: 0 and 1 pick a model for that end, anything else none (`0x6fad0c`) |
+| `end_b_model` | u8 | +0xed |
+| `rope_style?` | u8 | inferred. +0x104: passed to the drawing of the rope (`0x6fb821`) |
+| `end_a_object` | text | +0xf0: a scene object by name: its position replaces `end_a` (`0x6faa7c`) |
+| `end_b_object` | text | +0xf4 |
+| `unroll_mode` | u16 | +0x108: when not 0, turning it on starts a timer and the rope is drawn in part (`0x6c998e`); 0 in every file |
+| not named | | `at_c0` (vec3), `at_cc` (vec3), `at_e4` (u16), `at_e6` (u16), `at_e8` (u16), `at_ea` (u16), `at_ee` (u8), `at_10c` (u16) |
+
+**`Techno`** (version 11). Reader `0x6c6990`, class table `0xbeace4`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `heading` | u16 | +0x62 |
+| `kind` | text | +0xc4: looked up by name (`0x6c6a1f`): `Winch`, `BarrelRunner` |
+| `target_kind` | u8 | +0xeb: how the target answers `Active`, 0 for none (`0x6f684c`); 3 in 47 of 50 |
+| `target` | text, u32 length | +0x114: the name of the obstacle it turns, looked up at start (`0x75bbc3`) |
+| `reach` | f32 | +0xb8: the half width of a band tested around a character's place (`0x6f6202`) |
+| `flags` | u32 | +0xec: bit 0x2 it starts without its handle (`0x75bb79`: the output `Got Handle`); the others not named |
+| not named | | `at_ea` (u8), `at_148` (f32), `at_16c` (f32) |
+
+**`GizSwitch`** (versions 18, 19). Reader `0x6df2b0`, class table `0xbed43c`. The bits are those of +0x1a8. Outputs (`0x6dfeb0`): `Failing` state 8, `Pulling` state 2, output 4 + step. Version 18 has no `use_offset_y` and no `keep_offset_y`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `heading` | u16 | +0x62 |
+| `objects` | list | a list of scene objects, as below |
+| `objects.at_18` | u16 | what the switch adds to an element: a u16 kept in the object's own word |
+| `use_anim` | text | +0x176: the animation of the character that starts using it (`0x7b16cc`): `winder`, `sword_lvr_pull` |
+| `object_anim_speed` | f32 | +0x18c: the rate of the objects' animation (`0x74c15c`) |
+| `use_offset_x` | f32 | +0x180: where the character stands, from the switch, turned by its heading (`0x71cf77`) |
+| `use_offset_y` | f32 | +0x184: only with `keep_offset_y`; otherwise the place is dropped to the ground; version 19 |
+| `use_offset_z` | f32 | +0x188 |
+| `down_time` | f32 | +0x194: how long it stays down before it comes back (`0x74c0cc`) |
+| `step_count` | u8 | +0x1a0: each pull adds a step up to this; output 4 + step is true (`0x74c236`, `0x6dff0c`) |
+| `start_step` | u8 | +0x1a5: the step after a reset, less one (`0x766521`) |
+| `springs_back` | u8 | bit 0x1: waits `down_time` then comes back; otherwise stays down (`0x74c0c3`) |
+| `loops` | u8 | bit 0x2: after the last step, back to the first (`0x74c264`) |
+| `update_use_point` | u8 | bit 0x8: the place to stand is worked out again every frame (`0x74bfa4`); 0 in every file |
+| `keep_offset_y` | u8 | bit 0x40 (`0x71cf90`); version 19 |
+| `use_flags` | u8 | +0x1d8: bit 1 a switch to hold (the character stays in `hold_anim`), bits 2 and 4 which of two abilities can use it (`0x74c055`, `0x7b0e4e`) |
+| `hold_anim` | text | +0x178: the character's animation while holding (`0x74c072`): `Spyglass_Idle`, `Cannon_Aim` |
+| `end_anim` | text | +0x17a (`0x7b0d99`): `Spyglass_Detach`, `Cannon_Fire` |
+| `down_from_object` | u8 | bit 0x1000: the output `Down` follows a linked object (`0x6dfe4d`) |
+| `offset` | vec3 | +0x114: turned and tested when `down_from_object` is set (`0x6b9916`) |
+| `toggle` | u8 | bit 0x2000: `Down` is a state that each use flips (`0x6dfe6a`) |
+| not named | | `at_17c` (u32), `at_190` (f32), `at_1a1` (u8), `at_19c` (text), `at_19e` (text), `at_1a8_4` (u8), `at_1a8_10` (u8), `at_1a8_20` (u8), `at_138` (text) |
+
+**`GizDig`** (versions 23, 24). Reader `0x6c3d50`, class table `0xa77f9c`. Version 23 has no `at_15c`. The section starts with a u8 version and a u16 count.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `start_position` | vec3 | +0xa8: with flag 4 the object starts here, otherwise at the gizmo's position (`0x6f2805`) |
+| `flags` | u32 | +0x108: bit 4 uses `start_position`, bit 8 the particles come from the start point (`0x6f2aac`), bit 1 tested at `0x6c3ca8` |
+| `objects` | list | a list of scene objects, as below |
+| `objects.unused` | u16 | what the dig adds to an element: a u16 read and dropped (`0x6c3d40`) |
+| `object_anim_speed` | f32 | +0x104: the rate of the objects' animation (`0x77319b`) |
+| `object_name?` | text | inferred. +0xbc: `TreasureChrome_Ob` in one record |
+| `unused` | u8 | a u8 read and dropped (`0x6c3e38`) |
+| `studs` | u16 | +0x158: when not 0 and the dig is done, the studs given (`0x7731e4`, to the stud spawner `0x76e070`); 1000 in 80 records |
+| `studs_angle_a` | u16 | +0x11c: passed by pointer to the stud spawner; which angle is which is not read |
+| `studs_angle_b` | u16 | +0x11e: as `studs_angle_a` |
+| `studs_offset` | vec3 | +0x110: passed to the stud spawner: where the studs come out, from the gizmo |
+| `studs_launch?` | f32 | inferred. +0x120: a float passed to the stud spawner; speed or height is not read. 1.75 nearly everywhere |
+| `dig_count` | u8 | +0x12a: the output `AtEnd` is true when this many digs are done (`0x6c3bd5`) |
+| `debris_kind` | u16 | +0x128: 0 or 1, which table of particles (`0x6f29cf`) |
+| not named | | `at_100` (f32), `at_132` (text), `at_15c` (text) |
+
+**`Plug`** (version 17). Reader `0x6e61a0`, class table `0xbecdc4`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `rotation_x?` | u16 | inferred. +0x60: kept next to the heading |
+| `heading` | u16 | +0x62 |
+| `rotation_z?` | u16 | inferred. +0x64 |
+| `type_mask` | u16 | +0xa8: a plug is found only when this mask meets the one asked for (`0x6e6a37`): 1, 2, 8, 16, 32, 64, 8192 |
+| `flags` | u16 | +0xaa: the reader moves the bits before keeping them (`0x6e6247`: 0x1 to 0x2, 0x2..0x20 to 0x8..0x80, 0x40 to 0x4, 0x80..0x400 to 0x100..0x800); the file's 0x100 is what the output `Plugged` tests (`0x6bd966`) |
+| `size?` | vec3 | inferred. +0xb8: 0.5, 0.3, 0.15 mostly |
+| `specials_version` | u8 | a list of scene objects named `PlugSpecials` (`0x6e6804`): version 3 |
+| `specials` | list | empty in every record |
+| not named | | `at_ae` (u8) |
+
+**`Teleport`** (version 4). Reader `0x75c650`, class table `0xbec444`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `heading` | u16 | +0x62 |
+| `flags` | u8 | +0xa8: bits 2 and 8 tested (`0x6c747d`, `0x6f7311`), not named |
+| `teleport_type` | text | +0xcc: looked up by name (`0x75c72d`): `SmallAccess`, `FloorSlurp`, `WallSlurp` |
+| `links` | list | +0xd4: names kept in a list (`0x75c753`): the other teleports |
+| `links.name` | text |  |
+
+**`SecurityDoor`** (version 6). Reader `0x6efca0`, class table `0xbee3c4`. One record in the game.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `heading` | u16 | +0x62 |
+| `door_type` | text | +0xf8: looked up by name in the table at `0xf6d1d8` (`0x6efd15`): `Pirate` |
+| `object` | text | +0x134: an object looked up by name (`0x6efd68`); empty |
+
+**`PushBlocks2`** (version 2). Reader `0x76a4e0`, class table `0xbea6fc`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `object` | text | an object looked up by name and attached to the gizmo (`0x76a526`) |
+| not named | | `at_f4` (u8), `at_108` (u16) |
+
+**`LightBeam`** (version 14). Reader `0x72d160`, class table `0xbea094`.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `rotation_x?` | u16 | inferred. +0x60 |
+| `heading` | u16 | +0x62 |
+| `rotation_z?` | u16 | inferred. +0x64 |
+| `beam_pitch?` | u16 | inferred. +0x128: an angle of the beam's matrix (`0x72b88e`); which axis is inferred |
+| `beam_yaw` | u16 | +0x12a: turned as a heading (`0x72b880`) |
+| `direction_angle_1` | u16 | +0x12c: with the next, turns the beam's direction (`0x72b9c6`) |
+| `direction_angle_2` | u16 | +0x12e |
+| `cycle_time_1` | f32 | +0x114: in mode 0, a clock is compared with it, then with the second, to pick the beam's phase (`0x72d715`) |
+| `cycle_time_2` | f32 | +0x118 |
+| `flags` | u16 | +0x134: the low two bits are the mode (`0x72d6dc`), 0x10 no timing (`0x72d708`); the reader moves the high bits (`0x72d2a8`) |
+| not named | | `at_11c` (f32), `at_120` (f32) |
+
+**`GizmoGroup`** (version 2). Reader `0x7373a0`, class table `0xbee91c`. Small header.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `heading` | u16 | +0x62 |
+| `members_version` | u32 | read and dropped (1) |
+| `members` | list, u32 count | +0xa8: the gizmos of the group (3 everywhere) |
+| `members.name` | text |  |
+| `members.flags` | u32 | the member with bit 1 is the group's main one (`0x737433`): 1 on the obstacle, 0 on the dig, 2 on the blowup |
+
+**`MiniCut`** (version 4). Reader `0x6c51a0`, class table `0xbebd8c`. The shots are queued into the camera's script (`0x6f47d0`, `0x87e5c0`).
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `name` | text | +0x34 |
+| `duration` | f32 | +0xa34: on the last shot, the wait is this less the shots' times (`0x87ed27`) |
+| `blend_in_time` | f32 | +0xa38: the time of the opening move (`0x87e7a5`) |
+| `blend_out_time?` | f32 | inferred. +0xa3c: kept at the end of the last shot (`0x87edf4`) |
+| `time_limit` | f32 | +0xa40: when not 0, the sequence ends once it is reached (`0x87f181`) |
+| `shots` | list | +0xa28 |
+| `shots.target_object` | text | an object by name: the camera follows its position (`0x6c5300`) |
+| `shots.target` | vec3 | the point the camera looks at (`0x6f4889`) |
+| `shots.distance` | f32 | how far the camera is from it (`0x6f484f`) |
+| `shots.angle_1` | u16 | the first turn of that offset (`0x6f485a`); pitch by its values |
+| `shots.angle_2` | u16 | the second (`0x6f4877`); heading by its values |
+| `shots.move_time` | f32 | the time to reach the shot (`0x87ec9a`) |
+| `shots.shot_time` | f32 | the time of the shot, the move included (`0x87eccb`) |
+| `flags` | u8 | +0xa44: bits 2 and 4 read (`0x6f4964`, `0x6f47d4`), not named |
+| not named | | `at_a2d_1` (u8), `at_a30` (f32), `shots.at_40` (u16) |
+
+**`GizHint`** (version 7). Reader `0x6f5740`, class table `0xbea44c`. Six records in the game. Small header.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `hint_type` | text | +0x10c: matched by name against the table at `0xf77950` (`0x6f59b0`): `DEFAULT`, `HINT_TENTACLE` |
+| `hint_text?` | text | inferred. +0x108: `HINT_SILVER`, `CANNONS`: the id of the text shown |
+| not named | | `at_f0` (u32), `at_b4` (vec3), `at_104` (f32), `at_f8` (vec3), `at_d0` (f32), `at_d4` (f32), `at_130` (text), `at_120` (text), `at_114_8` (u32), `at_114_2` (u32), `at_114_4` (u32), `at_e0` (u32), `at_e8` (u32) |
+
+**`GizCutscene`** (version 2). Reader `0x726a40`, class table `0xbedd54`. Three records in the game.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `cutscenes` | list | the cutscenes it plays |
+| `cutscenes.folder?` | text | inferred. read and never used by the game (`0x726aad`) |
+| `cutscenes.cutscene` | text | found by name in the cutscene player's list |
+| `events` | list of 8 | +0xc8: eight of them |
+| `events.name` | text | (`0x726b4b`) |
+| `events.clip?` | u32 | inferred. -1 or which cutscene |
+| `events.frame?` | u32 | inferred. 1, 31, 125, 400 |
+| not named | | `at_1c8_1` (u8), `at_1c8_2` (u8), `at_1c8_4` (u8) |
+
+**`GizSpellIt`** (version 7). Reader `0x737de0`, class table `0xa78db4`. Small header.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `pieces_position` | vec3 | +0x100: the loose pieces are laid out around it (`0x73815c`) |
+| `build_position` | vec3 | +0x110: where the thing is built (`0x7380ac`) |
+| `objects` | list | the pieces: scene objects looked up by name (`0x810ac0`) |
+| `studs` | u16 | +0x1a8: the studs given (`0x774268`, to the stud spawner `0x76e070`); 1000 mostly |
+| `scatter_scale` | f32 | +0x19c: times the size of the pieces, how far apart they lie (`0x738107`) |
+| `studs_angle_a` | u16 | +0x1b8: passed by pointer to the stud spawner; which angle is which is not read |
+| `studs_angle_b` | u16 | +0x1ba: as `studs_angle_a` |
+| `studs_offset` | vec3 | +0x1ac: passed to the stud spawner: where the studs come out, from the gizmo |
+| `studs_launch?` | f32 | inferred. +0x1bc: a float passed to the stud spawner; speed or height is not read. 1.75 nearly everywhere |
+| `flags` | u32 | +0x1c8: bits 2, 8, 0x10, 0x20 read (`0x737fc0`), not named |
+| `unused` | u8 | when not 0, 32 bytes follow and are dropped (`0x737f7e`); 0 in every file |
+| not named | | `at_120` (vec3), `at_130` (vec3), `at_1c4` (u8), `at_1a4` (f32), `at_1a0` (f32), `at_18c` (f32), `at_190` (f32), `at_194` (f32), `at_198` (f32), `at_1cc_4` (u8), `at_e8` (u16) |
+
+**`GizTurret`** (versions 9, 10). Reader `0x755d70`, class table `0xbecbec`. Ten records in the game. Version 9 (one record) has the same sizes. Small header.
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `name` | text | +0x34 |
+| `objects` | list | a list of scene objects, as below |
+| `objects.at_0` | u8 | what the turret adds to an element: two u8 (from section version 5) |
+| `position` | vec3 | +0x54 |
+| `yaw_max` | u32 | +0xe0: the turret's heading is kept between the two; 0 for no limit (`0x7569de`) |
+| `yaw_min` | u32 | +0xe4 |
+| `pitch_max` | u32 | +0xe8 (`0x756a27`) |
+| `pitch_min` | u32 | +0xec |
+| `rest_yaw` | u32 | +0xf0: the angles it goes back to (`0x756beb`) |
+| `rest_pitch` | u32 | +0xf4 |
+| `flags` | u32 | +0x18c: bits 1, 0x40, 0x80, 0x100, 0x200, 0x1000 tested, not named |
+| `at_f8` | list | +0xf8: points, the muzzles by their look |
+| `at_f8.point` | vec3 |  |
+| `fire_range?` | f32 | inferred. +0x174: its square is compared with a distance before it fires by itself (`0x757008`) |
+| `fire_delay` | f32 | +0x180: the reload timer starts again from it (`0x756b31`) |
+| `yaw_speed` | f32 | +0x184: times the stick (`0x7569c7`) |
+| `pitch_speed` | f32 | +0x188 (`0x756a10`) |
+| `studs` | u16 | +0x190: the studs given (`0x78f504`, to the stud spawner `0x76e070`) |
+| `studs_angle_a` | u16 | +0x1a4: passed by pointer to the stud spawner; which angle is which is not read |
+| `studs_angle_b` | u16 | +0x1a6: as `studs_angle_a` |
+| `studs_offset` | vec3 | +0x198: passed to the stud spawner: where the studs come out, from the gizmo |
+| `studs_launch?` | f32 | inferred. +0x1a8: a float passed to the stud spawner; speed or height is not read. 1.75 nearly everywhere |
+| `heading` | u16 | +0x62 |
+| `projectile?` | text | inferred. `Bullet`, `CannonBall3` |
+| `blowup?` | text | inferred. `blow_SKELEHEAD`: the name of a `Blowup`; version 9 reads it and drops it |
+| not named | | `objects.at_1` (u8), `at_b4` (vec3), `at_c0` (vec3), `at_cc` (vec3), `at_170` (f32), `at_178` (f32), `at_1e7` (u8), `at_1e9` (u8), `at_1b4` (text), `at_1b2` (text), `at_1b6` (text), `at_1ee` (u16) |
+
+**The flags of an obstacle** (`flags`, +0x35c), each read at the address given:
+
+| Bit | Meaning |
+| --- | --- |
+| 0x1 | `Proximity` is true when nobody is in range (`0x71a250`) |
+| 0x2 | at reset, the centre is taken from the bounds of the parts (`0x7193fa`) |
+| 0x4 | only a character a player holds counts (`0x719b3a`) |
+| 0x8, 0x4000, 0x20000000 | the character's definition needs a flag: 0x2000, 4, or both of 0x40002000 (`0x719bcb`, `0x719bb4`, `0x719be2`) |
+| 0x10 | the player must stand on one of the parts (`0x6b85b0`) |
+| 0x20 | only players with bit 0x400 of their +0x50 (`0x719b47`) |
+| 0x80 | the studs are given without counting `studs_repeats` (`0x7954f2`) |
+| 0x100 | can still be driven when one-way and at the end (`0x6b86be`) |
+| 0x200 | the blowup goes off at every part, not at the centre (`0x794b74`) |
+| 0x400 | the player's +0x6ec must not be 0 (`0x719ba0`); one record, `ob_DetectBarellRide` |
+| 0x800 | a player's action marks it hit; kinds 0, 3, 10 and 11 then run (`0x7957af`) |
+| 0x1000 | a player's action destroys it at once (`0x7957f3`) |
+| 0x2000 | every player must be in range (`0x719f53`) |
+| 0x8000 | the weight grows with closeness to the centre (`0x719e34`) |
+| 0x10000, 0x20000 | the camera shakes at the start, at the end; with neither, on every moving frame (`0x795415`, `0x795432`) |
+| 0x80000 | the camera's position also triggers kinds 1 and 5 (`0x719902`) |
+| 0x200000 | at the end, waits on a timer, blinking, then goes back (`0x79555c`) |
+| 0x800000 | no logic: every output is true, only a loop is started again (`0x6dbe2a`); 165 records, scenery mostly |
+| 0x2000000 | the players are not tested at all (`0x719a5e`) |
+| 0x4000000 | the centre and the radius are worked out again on every moving frame (`0x79528e`) |
+| 0x40000000 | a cylinder of the player's radius and height is tested in place of a sphere (`0x719c8c`) |
+| 0x80000000 | turning it on does not rewind the animation (`0x74a470`) |
+| 0x40, 0x40000, 0x100000, 0x8000000 | tested (`0x71acf1`, `0x794f2a`, `0x71a08b`, `0x770a17`), effect not read |
+
+`kind` (+0x3e9): 0 plays as soon as it is on, or when hit with flag 0x800 (2,732 records; `0x74abd0`); 1 someone
+in range, a sphere (`0x71a300`); 2 the same and the player stands on a part (`0x719c22`); 5 and 6 the same two with
+the box (`0x6b84a0`, `0x719c26`); 3, 10 and 11 only once hit or already moving (`0x71a5d0`: doors); 4 driven from
+outside (`0x6dcdd0`: cogs, winches); 7 found by a player's action (`0x82cebb`: handles to push or pull); 8 a stud
+machine: starts when the payer's studs reach `studs` (`0x6dce80`); 12 as 1; 13 a counter (`0x6dbe4a`); 9 (the
+three taps) and 14 (one record) have no handler.
+
+`move_mode` (+0x3e8): 0 one way, stays at the end (`0x71a329`); 1 goes back when released (`0x7951e9`); 2 a loop
+(`0x794e5f`); 3 back to the start on reaching the end (`0x7955b1`); 4 goes back after `hold_time` (`0x71a034`);
+6 and 7 swing around the parent gizmo (`0x794f8c`; in no file); 5 (15 records) and 8 (31) are not read.
+
+The outputs of an obstacle (`0x6dbe10`): `AtEnd` state 2 (for kind 13, the counter is full), `NotAtStart` state
+not 0, `AtStart` state 0, `PlayingForward` state 1, `Proximity` bit 0x80 of +0x404, `Destroyed` bit 0x80 of
++0x3f0, `WithinActiveFrames` the frame between the two `active_frame`.
+
+**The flags of a blowup** (`flags`, +0x30 of its block), with the number of records that have the bit:
+
+| Bit | Meaning |
+| --- | --- |
+| 0x1 (244) | no decal (`0x71c29a`) |
+| 0x2 (246), 0x8 (152), 0x40000 (25) | only a blowup with one of these is tested against the characters that touch it (`0x6de6ee`) |
+| 0x20 (1) | no default sound (`0x71c780`) |
+| 0x40 (993), 0x800 (910), 0x200000 (99) | what can hit it: one way of hitting needs 0x800, another 0x800 or 0x40 and not 0x200000 (`0x6bc2a0`); which way is which is not read |
+| 0x100 (124) | only an attacker of a type with bit 0x20000000 passes (`0x6bc2ed`); on the silver objects, so likely "needs an explosive" (inferred) |
+| 0x200 (24), 0x10000 (55) | that test always refuses (`0x6bc325`) |
+| 0x40000000 (7) | stops or scales the speed of the character that touches it (`0x6de8e4`) |
+| 0x4, 0x80000 | tested (`0x6dde8f`, `0x6de6d3`), effect not read |
+| 0x10, 0x1000 (892), 0x20000 (152), 0x4000 | no test found |
+
+**A door** (`doors.tsv`; reader `0x731c50`, class table `0xbebbb4`):
+
+| Field | Type | What the game does with it |
+| --- | --- | --- |
+| `box_size` | vec3 | +0xd8: the half sizes of the trigger box (`0x6f1832`) |
+| `box_shape` | u8 | +0x235: 0 or 1, which sizes make the corners of the box (`0x6f182e`) |
+| `heading` | u16 | +0x62: turns the box (`0x6f1992`); `heading_degrees` in the table |
+| `tilt` | u16 | +0xe4: turns the four corners before the heading (`0x6f188e`) |
+| path | list, u32 count | per point: a u16 (not named), the point, its angle (used when `use_point_angle` is 1, `0x7a5679`) |
+| `target`, `target_b`, `target_c` | text, 32 bytes each | the level it leads to, looked up by name (`0x731da3`); the two others are levels too, their use is not read |
+| `use_point_angle` | u8 | +0x234 (`0x7a566b`) |
+| `at_236` | u8 | copied to the level manager when the door is taken (`0x7a5a31`) |
+| `flags` | u32 | +0x23c: 0x8 the level's default door (`0x769ba6`), 0x20 each player takes his own path point (`0x7a5543`), 0x40 the target comes from the save (`0x7320f3`), 0x4 and 0x4000 the door is skipped (`0x732620`); 0x2, 0x10, 0x1000, 0x10000, 0x20000 tested, not named |
+| `cutscene` | text, 32 bytes | looked up in the cutscene player's list (`0x731ec8`); `None` mostly |
+| `characters` | list, u16 count | the characters it asks for, each matched against the 64 character types of `0xf6b234` (`0x731f61`) |
+| `arrive` | vec3 | +0x2a0: where the player comes out; (0, 0, 0) is the gizmo's position (`0x769a64`) |
+| `arrive_heading`, `arrive_tilt` | u16 | +0x298, +0x29c: turn the arrival; 65535 for the door's own (`0x769abb`) |
+| `at_2f4` | text | kept at +0x2f4 (`0x732023`); not named |
 
 ## `.led`
 
@@ -297,5 +824,6 @@ The layouts are in the header of `tools/apj.py`.
 
 ## Not done
 
-- What each number of a record means: the layouts give the type of every field, few are named.
+- In a gizmo record: the fields called `at_...` (107 of 393, a third of them in `GizHint`, `GizTurret`, `Blowup` and
+  `GizSpellIt`) and most bits of the `flags` fields. No name was checked in the running game.
 - In a `.dno`: the numbers of an object, of a joint and of a hull that are not named above, and list 7.
