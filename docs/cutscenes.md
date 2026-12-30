@@ -6,6 +6,7 @@
     python tools/cu2.py list
     python tools/cu2.py show cut/1-theblackpearl/1-1portroyal/1-1portroyal_introa1a_pc.cu2
     python tools/cu2.py table <folder>      # cutscenes.tsv, cast.tsv and cameras.tsv
+    python tools/cu2.py props               # the props the game finds no model for, and the count per source
 
 ## The lists that play them
 
@@ -15,7 +16,7 @@
 | --- | --- |
 | `dir`, `file` | the folder and the name of the `.cu2` |
 | `level` | the set: a level folder of its own (`1-1PortRoyal_IntroA`), with its scene |
-| `commonObject` | a scene of `commonobjects/` holding props of the take, as many lines as needed; a prop is named after an object of one of them or of the set |
+| `commonObject` | a scene of `commonobjects/` holding props of the take, as many lines as needed ([where a prop's model comes from](#where-a-props-model-comes-from)) |
 | `next_playcutscene`, `next_playlevel` | what follows |
 | `name_tag`, `TrackBank` | the tag of the take and its sound bank |
 | `dont_draw_special`, `dont_draw_gizmo...` | objects of the set hidden during the take |
@@ -37,7 +38,7 @@ A little-endian memory image: pointers are absolute, and the address the image w
 | 0x10 | pointer to the [camera block](#cameras-and-cuts) |
 | 0x14 | pointer to the props: pointer to the first entry, then their count |
 | 0x18 | pointer to the actors: same |
-| 0x1c | pointer to a last block (a matrix, then unknown) |
+| 0x1c | pointer to a last block: a pointer to entries of 100 bytes and, at +8, a byte with their count (14 in `1-1portroyal_introa1a`, placed at the heads of the actors). An entry is a 4x4 matrix, a pointer to a clip at 0x50 and flags at 0x58; not read further |
 | 0x5c | 30.0, the frame rate |
 
 A **prop** entry is 92 bytes, an **actor** entry 100:
@@ -48,12 +49,52 @@ A **prop** entry is 92 bytes, an **actor** entry 100:
 | 64 | name: offset in the names, counted from one byte before the first | same |
 | 68 | | pointer to the root clip (1 joint) |
 | 72 | | pointer to the body clip (114 joints for a minifig) |
+| 68, 72 | 0 in the file: the game writes there the scene and the object it bound the prop to | (root and body clips, above) |
 | 76 | pointer to its clip (1 joint) | pointer to a blend shape animation, or 0 |
 | 80 | pointer to its step list (drawn or not), or 0 | |
+| 84 | 0; with the byte at 89 set, the index of an entry of the last block the prop hangs from (`0x657250`). No prop of the 228 files uses it | |
+| 88 | u8 flags: 0 to 3 in the file. The game adds bit 2 when it has found the prop's object | |
 
 Names are those of the cutscene's own cast: characters (`JackSparrow_Captain`, `RedCoat`), animals, ships,
-ropes, and props made for the scene (`CUT_HatTricorner`). 510 of the 3,197 names are also the name of a
-character definition or of a model file; the others (`CUT_*` mostly) are not matched to a file yet.
+ropes, and props made for the scene (`CUT_HatTricorner`). An actor's name is that of a character definition; a
+prop's name is that of an object of a scene.
+
+## Where a prop's model comes from
+
+A prop has no file of its own: when a take starts, the game looks for an object ("special") of the prop's name,
+compared without case (`0x48e400`, `0x473770`), in the scenes it has loaded, and binds the prop to the first one found
+(`0x6daf70`, which calls `0x658f60` then `0x658fe0` once per scene; `0x657250` and `0x6572f0` walk the props). In
+this order:
+
+1. the scene of the level the take plays in (`level` in the list), then that level's common scene (`common_dir` and
+   `common_file` of its row in `levels/levels.txt`: the `tech` scene of a playable level), and one more scene of the
+   level that is not identified (+0x3c of the level's record, the set being +0x34 and the common scene +0x40);
+2. the scene of the area, `levels/<area dir>/<area file>.gsc` (`0xf793fc`): no story area has that file;
+3. `BuilderDefault` (`0xf76560`), `stuff/things` (`0xf793ec`, the hearts and coins of the HUD), then the other
+   builder scenes loaded (`0x7f0880`);
+4. last, the prop scenes of the take's own list (`commonObject`), each `CommonObjects\<name>.gsc` (`0x715ab0`). The
+   game builds that list per take (`0x7486e0`, from the lines of the take's block only): a scene another take of
+   the same file names does not count.
+
+A prop nothing matches stays unbound (bit 2 of its flags) and is not drawn: `0x6577e0` and the update `0x65b1e0`
+skip it. `cu2.prop_sources()` follows that order (it takes every builder scene as loaded, and the other scenes of
+the set's folder last, for the scene not identified), and `cast.tsv` has the result in its `model` column: the
+scene, or `-` followed by the first scene of the archives that has an object of that name, if any.
+
+Over the 7,455 props of the 187 takes the game plays: 4,455 come from a scene of the take's list, 1,845 from the
+set, 132 from the level's common scene, 516 from a builder scene, 9 from `stuff/things` (the hearts, the coin and
+the portrait rings of the HUD that `3-5maelstrom_outroa2` shows when Will loses his last heart). **498 have no
+model**, so the game draws nothing for them:
+
+| Props | Why |
+| --- | --- |
+| 391 | no scene of the game has an object of that name: marks of the animators (`Carrot_Anim_Reference`, `ShotBottle_CTRL`, `_____Cameras_____`), `_OLD`, `_TEMP` and `DO_NOT_DELETE` objects, objects under the name they had in the animators' scene (`PortRoyal_C:solidDoor1_LEFT`, `Singapore_B:FireWorkBridge01`: 89 in `3-1singapore_outro` alone), seas, sky domes and rain |
+| 60 | the object is in a scene of `commonobjects/` that the take's list does not name: 39 in a scene another take of the same file names (`CUT_introBoat` in `1-1portroyal_introa2_2`, the oars and the boat of `2-3dutchmankey_introa1`), 21 in a scene no take of the file names. For `CUT_DirtBrick` the take's line says `cut_DirtBrick`, a file that does not exist: the object is in `cut_debris` |
+| 24 | the object is in the scene of another level of the same area (the map pieces of `2-2upriver_c` in `2-2upriver_midtro1c`, the cannon of `3-5maelstrom_b`) |
+| 23 | the object is elsewhere: another area's scene, a hat of `chars/minifigs`, a status screen |
+
+Read in the code, not seen in game: that the 60 and the 24 stay undrawn rests on the list being per take and on
+the level of the take being the only one loaded.
 
 ## Clips
 
@@ -78,6 +119,13 @@ What differs from a character's clip:
   | 12 | translation, rotation, shown, two zeros, two ones, then the layers of the character drawn, one bit each (`0x43ff`, `0x83ff`, -1 for all; code 10) |
   | 13 | the same, then a copy of "shown" |
 
+- **A prop's clip counts its translation from the entry's matrix.** `0x6573c0` builds the matrix of a prop from
+  its clip (rotation if bit 0 of the joint's flags, scale if bit 3, then the translation, then the mirror in z)
+  and adds the last row of the entry's matrix. The entry's matrix is the prop at the first key: of the 8,778 prop
+  clips, 8,750 start with a translation of zero and the rotation of the matrix. Where a flag is clear the channels
+  hold no rotation (or a scale of one), so they can be read whatever the flags. The tenth channel times 1.01,
+  kept within 0 to 1, is the opacity. A prop without a clip stays on its matrix. `Cutscene.placement(clip, v, prop)`
+  gives the matrix.
 - **A clip has its own span**, from its origin (0x4c) to its last frame (0x16). A character that leaves and comes
   back is two entries of the same name, each with its stretch: in `1-1portroyal_midtro1` Mr Brown is one entry for
   frames 61 to 89 and another from 89 on. An actor is drawn during its body clip's span, when "shown" is 1.
@@ -160,5 +208,11 @@ times too tight; fitted on its height, soldiers, animals and actors stand at the
   body is a face (19 or 20 targets); a body's own are its two hands (2 x 4), or a creature's shapes.
 - A take holds more keys than it plays: `1-1portroyal_introa1a` has 792 and hands over at frame 744, where the
   cuts of the next take start.
+- Props: placed from their entry, the medallion is in Elizabeth's hand on its rope in `1-1portroyal_introa1a`
+  (`captures/blender_cutscene_medallion.png`), the egg, the fan and the chicken's hat are in the shot at frame 400
+  (`captures/blender_cutscene_a1a_props.png`), and the hearts, coins and portrait rings of
+  `3-5maelstrom_outroa2` line up as the HUD does in front of the camera
+  (`captures/blender_cutscene_hud_hearts.png`). Read without that sum, every prop with a clip lay within a
+  metre or two of the level's origin.
 - Read but not understood: the lists of the camera block at 0x28 and 0x38. Not read: the clip at 0x30.
 - Not checked against the game: neither the placements nor a camera have been drawn over a capture yet.

@@ -1110,26 +1110,6 @@ def _placement_keys(ob, name, frames, matrices, shown=None, action=None):
     return action
 
 
-def _builder_objects():
-    """{object name: builder scene that holds it}, for the scenes of levels/builder; kept in the cache folder."""
-    import dat
-    import nu20
-    file = CACHE / "builder_objects.json"
-    if file.exists():
-        return json.loads(file.read_text())
-    out = {}
-    for scene in sorted(p for p in dat.A if p.startswith("levels/builder/") and p.endswith("_nxg.gsc")):
-        data = dat.load(scene)
-        try:
-            for offset, _ in nu20.special_draws(nu20.display(data)):
-                out.setdefault(nu20.names(data)(offset).lower(), scene)
-        except (ValueError, KeyError, IndexError):
-            continue
-    file.parent.mkdir(parents=True, exist_ok=True)
-    file.write_text(json.dumps(out))
-    return out
-
-
 CAMERA_AXES = Matrix.Diagonal((1, 1, -1, 1))  # a camera of the game looks along +z, Blender's along -z
 
 
@@ -1161,7 +1141,7 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
         top.children.link(coll)
         return coll
 
-    def moved(ob, label, entry):
+    def moved(ob, label, entry, prop=False):
         clip = c.clip(entry["root"]["at"]) if entry["root"] else None
         body = c.clip(entry["clip"]["at"]) if entry["clip"] else None
         if clip is None:
@@ -1172,39 +1152,24 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
                             [c.drawn(entry, f) for f in frames])
             return
         values = [clip.values(f)[0] for f in frames]
-        _placement_keys(ob, label, frames, [_blender_matrix(c.placement(clip, v)) for v in values],
+        # a prop's clip counts from the place of its entry, an actor's root clip from the level's origin
+        places = [_blender_matrix(c.placement(clip, v, entry if prop else None)) for v in values]
+        _placement_keys(ob, label, frames, places,
                         [c.shown(clip, v, f, body) and c.drawn(entry, f) for v, f in zip(values, frames)])
 
-    # the set, and the prop scenes: an object of the game ("special") is named, a prop takes those of its name
+    # the set, and the scenes the game takes the props from, in its order (cu2.prop_scenes): the level's own, the
+    # builder scenes and stuff/things, which it always has loaded (a sword, a chest, a heart), and the prop scenes of
+    # the list. An object of the game ("special") is named, and a prop takes those of its name
     sets = [files[f"{x.lower()}_nxg.gsc"] for x in script.get("level", []) if f"{x.lower()}_nxg.gsc" in files]
-    props = [files[f"{x.lower()}_nxg.gsc"] for x in script.get("commonobject", []) if f"{x.lower()}_nxg.gsc" in files]
-    wanted = {x["name"].lower() for x in c.props}
+    sources = cu2.prop_sources(c, script)
     named = {}  # prop name -> (scene collection, draws)
-    # a prop the list's scenes do not hold (a sword, a rifle, a chest) is an object of the builder scenes, which the
-    # game always has loaded: those that hold one are imported like a prop scene
-    listed = set()
-    for scene in sets + props:
-        data = dat.load(scene)
-        listed |= {nu20.names(data)(o).lower() for o, _ in nu20.special_draws(nu20.display(data))}
-    # a take played inside a level also moves objects of that level's other scenes (the chairs of a tavern)
-    for scene in sorted(p for s in sets for p in dat.A if p.startswith(s.rsplit("/", 1)[0] + "/")
-                        and p.endswith("_nxg.gsc") and p not in sets + props):
-        data = dat.load(scene)
-        try:
-            here = {nu20.names(data)(o).lower() for o, _ in nu20.special_draws(nu20.display(data))}
-        except (ValueError, KeyError, IndexError):
-            continue
-        if here & (wanted - listed):
-            props.append(scene)
-            listed |= here
-    always = _builder_objects()
-    props += sorted({always[n] for n in wanted - listed if n in always})
+    props = sorted({scene for _, scene in sources.values()} - set(sets))
     for scene in (sets if scenery else []) + props:
         coll = adopt(import_scene(scene, baked=None if scene in sets else False, animate=False))
         data = dat.load(scene)
         name_of = nu20.names(data)
         for offset, pairs in nu20.special_draws(nu20.display(data)):
-            if name_of(offset).lower() in wanted:
+            if sources.get(name_of(offset).lower(), ("", ""))[1] == scene:
                 named.setdefault(name_of(offset).lower(), (coll, {di for di, _ in pairs}))
     used, holders = {}, set()
     for n, x in enumerate(c.props):
@@ -1230,7 +1195,7 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
             o.parent = holder
             o.matrix_parent_inverse = Matrix.Identity(4)
             o.matrix_basis = Matrix.Identity(4)  # the clip places the object, not the scene it comes from
-        moved(holder, f"{name}:{x['name']} {n:03d}", x)
+        moved(holder, f"{name}:{x['name']} {n:03d}", x, True)
         holders.add(holder)
     for scene in props:  # what no prop of this take uses in a prop scene would lie at the origin
         coll = top.children.get(_short(scene))

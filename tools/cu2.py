@@ -8,6 +8,7 @@ its values(frame) every channel of every joint.
     python tools/cu2.py list                      every cutscene: frames, props, actors, cameras, cuts
     python tools/cu2.py show <archive path>       the cast of one, its cameras and its cuts
     python tools/cu2.py table <folder>            cutscenes.tsv, cast.tsv and cameras.tsv, for the extracted folder
+    python tools/cu2.py props                     where the game takes the props of the takes it plays from
 """
 import math
 import struct
@@ -81,10 +82,15 @@ class Cutscene:
         return m
 
     @staticmethod
-    def placement(clip, v):
+    def placement(clip, v, prop=None):
         """The matrix of the object a one-joint clip moves, from its channels: 9, 10 or 11 channels have a scale;
-        6, 7, 12 and 13 have none."""
-        return Cutscene.matrix(v[:9] if clip.channels in (9, 10, 11) else v[:6])
+        6, 7, 12 and 13 have none. An actor's root clip holds its place in the level. A prop's clip counts its
+        translation from the place of its entry (0x6573c0 adds the last row of the entry's matrix): give the entry
+        as `prop`."""
+        m = Cutscene.matrix(v[:9] if clip.channels in (9, 10, 11) else v[:6])
+        if prop is not None:
+            m[3, :3] += prop["matrix"][3, :3]
+        return m
 
     @staticmethod
     def shown(clip, v, frame=None, body=None):
@@ -207,6 +213,91 @@ def scripts():
     return out
 
 
+def levels():
+    """The rows of levels/levels.txt by the name of their file, lower case: {"dir": [...], "common_dir": [...], ...}."""
+    import dat
+    out, cur = {}, None
+    for line in dat.load("levels/levels.txt").decode("latin-1").splitlines():
+        words = line.split("//")[0].split(None, 1)
+        if not words:
+            continue
+        key, value = words[0].lower(), words[1].strip().strip('"') if len(words) > 1 else ""
+        if key == "level_start":
+            cur = {}
+        elif key == "level_end" and cur is not None:
+            if "file" in cur:
+                out[cur["file"][0].lower()] = cur
+            cur = None
+        elif cur is not None:
+            cur.setdefault(key, []).append(value)
+    return out
+
+
+_objects, _levels = {}, []
+BUILDER_DEFAULT, THINGS = "levels/builder/builderdefault/builderdefault_nxg.gsc", "stuff/things_nxg.gsc"
+
+
+def scene_objects(scene):
+    """The names, lower case, of the objects of a scene that a prop can be bound to (its "specials")."""
+    if scene not in _objects:
+        import dat
+        import nu20
+        try:
+            data = dat.load(scene)
+            name = nu20.names(data)
+            _objects[scene] = [name(o).lower() for o, _ in nu20.special_draws(nu20.display(data))]
+        except (ValueError, KeyError, IndexError):
+            _objects[scene] = []
+    return _objects[scene]
+
+
+def prop_scenes(script):
+    """The scenes the game searches for the props of a take, in its order (0x6daf70), as (kind, archive path): the
+    set and the common scene of its level, BuilderDefault, stuff/things, the other builder scenes, and last the prop
+    scenes of the take's own list. The first scene that has an object of the prop's name gives it; a prop no scene
+    has is not drawn. The other scenes of the set's folder come last: the game has one more scene of the level that
+    is not identified."""
+    import dat
+    if not _levels:
+        _levels.append(levels())
+    scene = lambda folder, file: f"levels/{folder.lower().replace(chr(92), '/')}/{file.lower()}_nxg.gsc"
+    out = []
+    for name in script.get("level", []):
+        row = _levels[0].get(name.lower())
+        if row is None:
+            continue
+        out.append(("set", scene(row["dir"][0], row["file"][0])))
+        if "common_dir" in row and "common_file" in row:
+            out.append(("level", scene(row["common_dir"][0], row["common_file"][0])))
+    sets = [path for _, path in out]
+    out += [("builder", BUILDER_DEFAULT), ("things", THINGS)]
+    out += [("builder", p) for p in sorted(dat.A) if p.startswith("levels/builder/") and p.endswith("_nxg.gsc")]
+    out += [("list", f"commonobjects/{x.lower()}_nxg.gsc") for x in script.get("commonobject", [])]
+    out += [("level", p) for p in sorted(dat.A) for s in sets[:1]
+            if p.startswith(s.rsplit("/", 1)[0] + "/") and p.endswith("_nxg.gsc")]
+    seen = set()
+    return [(k, p) for k, p in out if p in dat.A and not (p in seen or seen.add(p))]
+
+
+def prop_sources(c, script):
+    """{prop name, lower case: (kind, scene)} for the props of a take that the game finds a model for."""
+    wanted, out = {x["name"].lower() for x in c.props}, {}
+    for kind, path in prop_scenes(script):
+        for name in wanted.intersection(scene_objects(path)) if len(out) < len(wanted) else ():
+            out.setdefault(name, (kind, path))
+    return out
+
+
+def everywhere():
+    """{object name, lower case: the first scene of the archives that has it}, to say why a prop has no model."""
+    import dat
+    out = {}
+    for path in sorted(p for p in dat.A if p.endswith("_nxg.gsc")):
+        for name in scene_objects(path):
+            out.setdefault(name, path)
+    return out
+
+
 def table(out):
     import dat
     out = Path(out)
@@ -214,7 +305,8 @@ def table(out):
     scenes = ["cutscene\tframes\tseconds\tprops\tactors\tcameras\tcuts\tplayed\tlevel\tnext\tname_tag\ttrack_bank"
               "\tprop_scenes"]
     played = scripts()
-    cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation\tdrawn"]
+    cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation\tdrawn\tmodel"]
+    anywhere = everywhere()
     views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\tvertical_fov"]
     for k in paths():
         c = Cutscene(dat.load(k))
@@ -231,13 +323,18 @@ def table(out):
             fov = math.degrees(2 * math.atan(height / 2 / focal)) if focal else 0.0
             views.append(f"{k}\t{frame:g}\t{camera}\t{int(c.cameras[camera]['joint'] is not None)}\t"
                          + "\t".join(f"{x:.3f}" for x in (*m[3, :3], *m[2, :3])) + f"\t{focal:g}\t{fov:.1f}")
+        sources = prop_sources(c, played[k]) if k in played else {}
         for kind, items in (("prop", c.props), ("actor", c.actors)):
             for x in items:
                 clip = x["clip"] or x["root"] or {"joints": 0, "keys": 0}
                 p = x["matrix"][3, :3]
+                # the scene the game takes a prop from; without one, "-" and the scene that has the name, if any
+                model = ""
+                if kind == "prop" and k in played:
+                    model = sources.get(x["name"].lower(), ("", "-" + anywhere.get(x["name"].lower(), "")))[1]
                 cast.append(f"{k}\t{kind}\t{x['name']}\t{p[0]:.3f}\t{p[1]:.3f}\t{p[2]:.3f}\t{clip['joints']}\t"
                             f"{clip['keys']}\t{x['frames']}\t{int(x['shapes'])}\t"
-                            + " ".join(f"{f:g}:{v}" for f, v in x["switch"]))
+                            + " ".join(f"{f:g}:{v}" for f, v in x["switch"]) + f"\t{model}")
     (out / "cutscenes.tsv").write_text("\n".join(scenes) + "\n", encoding="utf-8")
     (out / "cast.tsv").write_text("\n".join(cast) + "\n", encoding="utf-8")
     (out / "cameras.tsv").write_text("\n".join(views) + "\n", encoding="utf-8")
@@ -269,3 +366,17 @@ if __name__ == "__main__":
             print(f"cut at {frame:6g}: camera {camera:2d} at {m[3, :3].round(2).tolist()} focal {focal:g} mm")
     elif cmd == "table":
         print("cutscenes, cast rows, cuts:", table(sys.argv[2]))
+    elif cmd == "props":
+        import collections
+        played, count, anywhere = scripts(), collections.Counter(), everywhere()
+        for k in paths():
+            if k not in played:
+                continue
+            c = Cutscene(dat.load(k))
+            sources = prop_sources(c, played[k])
+            for x in c.props:
+                kind = sources.get(x["name"].lower(), ("none",))[0]
+                count[kind] += 1
+                if kind == "none":
+                    print(f"{k}\t{x['name']}\t{anywhere.get(x['name'].lower(), '')}")
+        print(", ".join(f"{n} {kind}" for kind, n in count.most_common()))

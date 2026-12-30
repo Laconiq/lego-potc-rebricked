@@ -217,11 +217,12 @@ A cutscene plays in Blender, one frame of the game per frame (30 a second, from 
 - **the set**: the level its list names (`cu2.scripts()`), a scene like any other;
 - **each actor** from its definition, under the name `<cutscene>:actor NNN <name>`: one action holds its body clip
   (every bone whole: a cutscene clip does not lean on the rest pose) and its root clip on the armature object;
-- **each prop**: the objects of that name in the prop scenes of the list or in the set, under an empty the clip
-  moves. A take played inside a level also moves objects of that level's other scenes (the chairs of the palace,
-  in its `tech` scene): the scenes of the set's folder that hold one are imported too. A prop none of them holds
-  (a sword, a rifle, a chest) is an object of the builder scenes (`levels/builder/`), which the game always has
-  loaded: the one that holds it is imported too;
+- **each prop**: the objects of that name in the scene the game takes it from, under an empty the clip moves from
+  the place of the prop's entry. The scenes are searched in the game's order
+  ([cutscenes.md](cutscenes.md#where-a-props-model-comes-from), `cu2.prop_sources()`): the set and its level's
+  common scene (the chairs of the palace, in its `tech` scene), the builder scenes (`levels/builder/`: a sword, a
+  rifle, a chest) and `stuff/things` (the hearts and coins of the HUD), which the game always has loaded, then the
+  prop scenes of the take's list. Each scene that gives a prop is imported;
 - **the cameras**, one object each, with the focal length and the film back of the file (36 mm wide, fitted
   across), moved and zoomed by their clips, and **a timeline marker per cut** bound to its camera: Blender changes
   camera at such a marker, in the viewport and in a render of the animation.
@@ -240,20 +241,27 @@ them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every c
 
 Over the 228 cutscenes: 3,002 of the 3,029 bodies have a definition of their name (the 27 others are leftovers,
 `KingGeorge_OLD`, `TheEmpress_TEMP`, a bare `horse`: the game's own table of character names, `chars/hgopathnames.txt`, has none of them, so the
-game does not draw them either). Of the props of the takes the game plays, 6,317 are in a
-scene of their list, 111 in another scene of the set's level and 520 in a builder scene; 507 are in none: a long
-tail of names (a soldier's hat, oars in a take whose list has no boat, `_OLD` and `_TEMP` objects, the sync marks
-of the animators, water and splashes) that no loaded scene holds, so the game has nothing to draw for them. All 228 export to FBX.
+game does not draw them either). Of the 7,455 props of the takes the game plays, 4,455 come from a scene of
+their list, 1,845 from the set, 132 from the level's common scene, 516 from a builder scene and 9 from
+`stuff/things`; 498 have no model in any scene the game searches, so it draws nothing for them and they are left
+out (`not_placed`): 391 names no scene of the game has (the sync marks of the animators, `_OLD` and `_TEMP`
+objects, water and splashes), 60 objects of a prop scene the take's list does not name (oars in a take whose list
+has no boat), 47 objects of another level. `python tools/cu2.py props` lists them by take and name, and
+`cast.tsv` has the source of every prop. All 228 exported to FBX before the props were placed from their entry;
+checked again on two takes since.
 
 The layers a root clip turns on are applied: Jack without his hat in the smithy, a ship without its rigging
 (`captures/blender_cutscene_midtro1_jack.jpg`). A layer that changes during the take is keyed on its objects
 (`hide_viewport`, `hide_render`), which an FBX file does not carry. The cameras take the clip planes of the list.
 
-Not done: those props, and the blur and the fades of the list. Checked by eye on `1-1portroyal_introa3`
+Not done: the blur and the fades of the list. Checked by eye on `1-1portroyal_introa3`
 (Elizabeth faints on the battlement,
 `captures/blender_cutscene_a3_*.png`), the opening (`blender_cutscene_a1a_sheet.jpg`) and the smithy
 (`blender_cutscene_midtro1_sheet.jpg`): poses, placements, hats, expressions, open and closed hands and framings
-are plausible; not yet laid over a capture of the game.
+are plausible; not yet laid over a capture of the game. Those captures predate the placement of the props from
+their entry: until then every prop with a clip lay near the level's origin, out of the picture. Since:
+the medallion in Elizabeth's hand (`blender_cutscene_medallion.png`) and the HUD of `3-5maelstrom_outroa2`
+(`blender_cutscene_hud_hearts.png`). The medallion renders dark grey, not gold: its material is not read right yet.
 
 ## Checked against the game
 
