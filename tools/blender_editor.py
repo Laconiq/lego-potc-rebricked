@@ -1337,9 +1337,11 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
     for k, cam in enumerate(c.cameras):
         ob = bpy.data.objects.new(f"{name}:camera {k:02d}", bpy.data.cameras.new(f"{name}:camera {k:02d}"))
         top.objects.link(ob)
-        # the game fits the film's height and lets the width follow the window (checked in game, docs/cutscenes.md)
-        ob.data.sensor_fit, ob.data.sensor_width = "VERTICAL", cam["aperture"][0] * 25.4
-        ob.data.sensor_height = cam["aperture"][1] * 25.4
+        # the game sets the width of film a camera shows (cu2.Cutscene.film: the film's height times the picture's
+        # proportions for a camera fitted on it, checked in game; the film's width for the others). The fit stays
+        # vertical: past 16/9 the mod keeps the height and lets the width follow the window (docs/cutscenes.md)
+        ob.data.sensor_fit, ob.data.sensor_width = "VERTICAL", c.film(k)
+        ob.data.sensor_height = c.film(k) / min(c.aspect or 16 / 9, 16 / 9)
         ob.data.clip_start, ob.data.clip_end = plane("nearclip", 0.05), plane("farclip", 5000)
         views = [c.view(k, f) for f in (frames if cam["joint"] is not None else frames[:1])]
         world = [GAME_AXES @ _blender_matrix(m) @ CAMERA_AXES for m, _ in views]
@@ -1355,6 +1357,19 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
                 fc.update()
         else:
             ob.matrix_world = world[0]
+        # the blur of the background: the f-stop of the lens and the distance of the focus point of each cut
+        # (cu2.Cutscene.lens). Without a point the game draws none.
+        shots = [f for f in frames if c.camera(f) == k]
+        lens = [(f, *c.lens(k, f)[1:]) for f in shots]
+        lens = [(f, stop, far) for f, stop, far in lens if far is not None and far > 0 and stop >= 0.1]
+        if lens:
+            dof = ob.data.dof
+            dof.use_dof, dof.aperture_fstop, dof.focus_distance = True, lens[0][1], lens[0][2]
+            for prop, at in (("dof.focus_distance", 2), ("dof.aperture_fstop", 1)):
+                if max(x[at] for x in lens) - min(x[at] for x in lens) > 1e-4:
+                    for x in lens:
+                        setattr(dof, prop.split(".")[1], x[at])
+                        ob.data.keyframe_insert(prop, frame=x[0])
         cams.append(ob)
     s = bpy.context.scene
     s.frame_start, s.frame_end = 0, c.frames
@@ -1369,7 +1384,12 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
         s.camera = cams[first]
     top["nu20"] = {"path": path, "frames": c.frames, "actors": len([x for x in c.actors if x["clip"]]),
                    "props": len(c.props), "cameras": len(cams), "cuts": len(c.cuts), "sets": sets,
-                   "not_placed": missing, "faces_without_a_body": [f["name"] for f in faces]}
+                   "not_placed": missing, "faces_without_a_body": [f["name"] for f in faces],
+                   # what the list asks of the picture and Blender does not draw: the fades (first frame, last
+                   # frame, in or out, colour, iris) and the exposure of the motion blur
+                   "fades": [[a, b, way, *colour, int(iris)] for a, b, way, colour, iris in cu2.fades(script, c.frames)],
+                   "camera_blur_exposure": " ".join(script.get("camera_blur_exposure", [])),
+                   "character_blur_exposure": " ".join(script.get("character_blur_exposure", []))}
     return top
 
 

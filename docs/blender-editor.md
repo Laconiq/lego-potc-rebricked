@@ -223,9 +223,13 @@ A cutscene plays in Blender, one frame of the game per frame (30 a second, from 
   common scene (the chairs of the palace, in its `tech` scene), the builder scenes (`levels/builder/`: a sword, a
   rifle, a chest) and `stuff/things` (the hearts and coins of the HUD), which the game always has loaded, then the
   prop scenes of the take's list. Each scene that gives a prop is imported;
-- **the cameras**, one object each, with the focal length and the film back of the file (36 mm wide, fitted
-  across), moved and zoomed by their clips, and **a timeline marker per cut** bound to its camera: Blender changes
-  camera at such a marker, in the viewport and in a render of the animation.
+- **the cameras**, one object each, with the focal length of the file and the width of film the game shows for
+  it (the film's width, or its height times the picture's proportions: [cutscenes.md](cutscenes.md#cameras-and-cuts)),
+  moved and zoomed by their clips, and **a timeline marker per cut** bound to its camera: Blender changes
+  camera at such a marker, in the viewport and in a render of the animation;
+- **the blur of the background**: each camera gets the depth of field of the file, its f-stop and the distance of
+  the focus point of its cuts, keyed when they change. A camera without a focus point has none, as in the game.
+  The amount of blur is Blender's for these numbers, not compared with the game's.
 
 An actor or a prop has a scale of zero at the frames where it is not drawn: outside the span of its clip, when
 its clip says "not shown" (the animators hide a character between its shots), or when the prop's own step list
@@ -254,7 +258,10 @@ The layers a root clip turns on are applied: Jack without his hat in the smithy,
 (`captures/blender_cutscene_midtro1_jack.jpg`). A layer that changes during the take is keyed on its objects
 (`hide_viewport`, `hide_render`), which an FBX file does not carry. The cameras take the clip planes of the list.
 
-Not done: the blur and the fades of the list. Checked by eye on `1-1portroyal_introa3`
+Not drawn: the fades of the list and its motion blur. They are kept on the cutscene's collection
+(`collection["nu20"]`: `fades`, a list of first frame, last frame, `in` or `out`, colour and iris;
+`camera_blur_exposure`, `character_blur_exposure`), and an FBX file carries neither them nor, depending on the
+program that reads it, the depth of field. Checked by eye on `1-1portroyal_introa3`
 (Elizabeth faints on the battlement,
 `captures/blender_cutscene_a3_*.png`), the opening (`blender_cutscene_a1a_sheet.jpg`) and the smithy
 (`blender_cutscene_midtro1_sheet.jpg`): poses, placements, hats, expressions, open and closed hands and framings

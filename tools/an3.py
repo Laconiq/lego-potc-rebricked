@@ -47,7 +47,9 @@ class Clip:
         self.has_scale = self.groups == 3
         self.code_mask = 0x7FFF if self.flags & 0x20 else 0xFFFF
         self.rate, self.origin = struct.unpack_from(e + "2f", d, s + 0x48)
-        self.joint_flags = d[self.joint_flags_at:self.joint_flags_at + self.joints]
+        # a clip of plain values has no flags (the split clip of a cutscene's camera block)
+        self.joint_flags = (bytes(self.joints) if self.joint_flags_at is None
+                            else d[self.joint_flags_at:self.joint_flags_at + self.joints])
         count = self.joints * self.channels
         self.all_codes = np.frombuffer(d, e + "u2", count, self.codes_at).reshape(self.joints, self.channels)
         self.codes = self.all_codes[:, :self.groups * 3].reshape(self.joints, -1, 3)

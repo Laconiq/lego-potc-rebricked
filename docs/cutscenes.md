@@ -20,7 +20,7 @@
 | `next_playcutscene`, `next_playlevel` | what follows |
 | `name_tag`, `TrackBank` | the tag of the take and its sound bank |
 | `dont_draw_special`, `dont_draw_gizmo...` | objects of the set hidden during the take |
-| `camera_blur_exposure`, `character_blur_exposure`, `fade_at_start`, `fade_at_end`, `nearclip`, `farclip` | the picture |
+| `camera_blur_exposure`, `character_blur_exposure`, `fade_at_start`, `fade_at_end`, `fade_screen`, `nearclip`, `farclip` | the picture ([below](#the-picture-blur-and-fades)) |
 
 187 of the 228 files are named by a list, and the set of each of them exists. The 41 others are never played:
 earlier cuts of a scene (`1-1portroyal_introa2`, since split into `introa2_1`, `introa2_1b` and `introa2_2`) and
@@ -38,7 +38,7 @@ A little-endian memory image: pointers are absolute, and the address the image w
 | 0x10 | pointer to the [camera block](#cameras-and-cuts) |
 | 0x14 | pointer to the props: pointer to the first entry, then their count |
 | 0x18 | pointer to the actors: same |
-| 0x1c | pointer to a last block: a pointer to entries of 100 bytes and, at +8, a byte with their count (14 in `1-1portroyal_introa1a`, placed at the heads of the actors). An entry is a 4x4 matrix, a pointer to a clip at 0x50 and flags at 0x58; not read further |
+| 0x1c | pointer to a last block: a pointer to entries of 100 bytes and, at +8, a byte with their count (14 in `1-1portroyal_introa1a`): the **locators**, the points a view focuses on ([below](#the-picture-blur-and-fades)). An entry is a 4x4 matrix, a pointer to a clip at 0x50 and flags at 0x58 |
 | 0x5c | 30.0, the frame rate |
 
 A **prop** entry is 92 bytes, an **actor** entry 100:
@@ -146,12 +146,24 @@ The block the header points to at 0x10:
 | 0x04 | pointer to the cameras, 0x80 bytes each |
 | 0x08 | pointer to the clip that moves them: one joint per moving camera, 9 channels |
 | 0x10 | pointer to bytes: camera number to index in the list (`0xff` = none) |
-| 0x18 | pointer to the clip of their lens: same joints, 7 channels, the focal length in mm first |
+| 0x17 | u8 1 in every file; the game keeps its inverse, use not read |
+| 0x18 | pointer to the clip of their lens: same joints, 7 channels (below) |
 | 0x1c | f32 proportions of the picture (1.778; 1.333 in 6 files) |
 | 0x20 | pointer to the cuts |
-| 0x28 | pointer to a step list on the frames of the cuts: a number per cut (0, 1, 2... in 76 files, with repeats in the others); what it selects is not known |
-| 0x30 | pointer to a one-joint clip of 4 channels: not read |
-| 0x38 | pointer to a short step list (48 files): `0xff` or a number that is not a camera's; not known |
+| 0x24 | the cuts of a second view: null in every file |
+| 0x28 | pointer to a step list on the frames of the cuts (201 files): the locator the view focuses on from each cut |
+| 0x2c | the same for the second view: null in every file |
+| 0x30 | pointer to a clip of one joint and two channels, without joint flags: the first, rounded, turns the second view on, the second is a number kept with it (`0x65a167`). Both are 0 in the 219 files that have cameras: no cutscene splits the picture |
+| 0x38 | pointer to a step list (48 files): a second focus locator, or `0xff` for none |
+| 0x3c | the same for the second view: null in every file |
+| 0x40 | u8 x 2 the second focus locator of each view before the first step (0 = none) |
+| 0x44 | f32 the second channel of the clip at 0x30 before it plays (0) |
+| 0x48 | u8 the first channel of that clip before it plays (0) |
+| 0x4a | u8 number of views: 2 in every file |
+| 0x4b | u8 x 2 the camera of each view before the first cut (`0xff` for the second) |
+| 0x4d | u8 x 2 the focus locator of each view before the first step |
+
+The block is fixed up at `0x655c80`, its state set at `0x656000` and a view computed at `0x659520`.
 
 A camera:
 
@@ -162,9 +174,10 @@ A camera:
 | 0x41 | u8 its number (from 1, as in the table at 0x10) |
 | 0x42 | u8 its joint in the two clips |
 | 0x44 | f32 focal length in mm (35 mostly) |
-| 0x48 | f32 unknown (5.6, 15, 20, 30, 60...: a focus setting is likely) |
+| 0x48 | f32 f-stop of the lens (5.6, 15, 20, 30, 60...) |
 | 0x4c | f32 x 2 film back in inches (1.417 x 0.945, a 36 x 24 mm frame) |
-| 0x54 | u32 0 to 3, unknown |
+| 0x54 | u8 how the film fits the picture, 0 to 3 (below): 0 for 613 cameras, 1 for 535, 2 for 4, 3 for 486 |
+| 0x58 | f32 x 2 near and far planes of the camera (`0x655f90`); 0 and 0 for 1,291 of the 1,638 cameras. How they combine with `nearclip` and `farclip` of the list is not read |
 
 A **step list** is a u16 count, a u16 (the last frame), a pointer to f32 frames and a pointer to as many bytes: the
 value from each frame on. The value at a frame is that of the last step of the list that is not after it.
@@ -179,11 +192,56 @@ take that continues another (`..._introa1b` after `..._introa1a`) carries the cu
 zero, shifted by the first take's length.
 
 A moving camera reads its position and Euler angles from the move clip like any joint (z negated, `M Rz Ry Rx M`),
-and its focal length from the lens clip. The game fits the film's height: the field of view from top to bottom is
-`2 atan(film height / 2 / focal)` (13.7 degrees for the 100 mm lens that opens Port Royal, 37.8 for 35 mm), and the
-width follows the window. Checked in game on two shots of `1-1portroyal_introa1a` in a 1.85 window
-(`captures/224_cutscene.jpg`): fitted on the film's width instead, as a film camera would be, the picture is 1.23
-times too tight; fitted on its height, soldiers, animals and actors stand at the same places as in the game.
+and its lens from the lens clip, whose 7 channels are: the focal length in mm (0 reads as 35), a value the game
+does not read (0.5 for most cameras, animated for 40: the focus distance of the exporter is likely), the f-stop
+(that of the camera at 0x48 on the first frame for 1,347 cameras of 1,348; animated for 20), three values copied
+to three variables nothing reads (1, 1, 1 everywhere), and a strength the game uses once above 0.01 (0 for all
+cameras but two, 0.08 and 0.1; the effect is not identified).
+
+**The field of view** (`0x92cd80`). The game sets how much film the picture shows from left to right, and the
+height follows the window: `vertical field = 2 atan(12.7 x width x (window height / window width) / focal)`, the
+film in inches. The byte at 0x54 of the camera picks the width:
+
+- 2 or 3: the film's height times the proportions of the file (0x1c of the block). In a 16/9 window a 16/9 file
+  shows the whole height of its film, `2 atan(film height / 2 / focal)`: 13.7 degrees for the 100 mm lens that
+  opens Port Royal, 37.8 for 35 mm. Checked in game on two shots of `1-1portroyal_introa1a`, whose 11 cameras all
+  have 3, in a 1.85 window (`captures/224_cutscene.jpg`): soldiers, animals and actors stand at the same places
+  as in the game, where a fit on the film's width is 1.23 times too tight.
+- 0 or 1: the film's width, as a film camera would: 32.3 degrees for 35 mm in a 16/9 window. Read in the code, not
+  compared with the game yet: 1,237 of the 1,797 cuts are filmed by such a camera.
+
+Past 16/9 the mod keeps the 16/9 height and lets the width follow the window (the game cropped the top and the
+bottom). `Cutscene.film(k)` gives the width in mm, and `cameras.tsv` the vertical field in a 16/9 window.
+
+## The picture: blur and fades
+
+**The blur of the background** is a depth of field (`0x7f99f0`): the focal length, the f-stop and the distance of a
+focus point. The list at 0x28 of the camera block names, from each cut on, a locator of the last block of the file
+(`0xff`: none), looked up through a table of the take when there is one. A locator is placed like a prop: the
+translation of its clip, z negated, counted from the place of its entry (`0x656170`). The focus distance is its
+depth along the view. Without a locator the game sets the f-stop to 64 and draws no blur; it draws none either
+under f/0.1 or for a point behind the camera. In `1-1portroyal_introa1a` every cut has its own locator, 0.2 to 1.9
+units in front of its camera and within 0.3 of its axis. Over the 228 files, 1,705 of the 1,797 cuts have a focus
+point and 1,691 get a blur. The second point (0x38) is computed the same way and kept beside the first (without one it
+takes the first one's value); what reads it was not found. `Cutscene.lens(k, frame)` gives the focal length,
+the f-stop and the distance; `cameras.tsv` has them per cut. How the game turns them into a blur radius is not
+read.
+
+`camera_blur_exposure` and `character_blur_exposure` (`0x6b6e80`, `0x6b6ea0`) are two numbers of the motion blur,
+not of that depth of field: 1 and 0.5 in nearly all of the 176 takes that give them.
+
+**The fades** are records the list adds to the take (`cu2.fades(script, frames)`):
+
+| Line | Fade |
+| --- | --- |
+| `fade_at_start [seconds] [circular] [rgb r g b]` | from the colour to the picture, over the first seconds (0.6 without a number): 47 takes (`0x748fd0`) |
+| `fade_at_end [seconds] [circular] [rgb r g b]` | from the picture to the colour, over the last seconds: 42 takes, one of them to white (`0x7490f0`) |
+| `fade_screen a b c d` | out from frame a to frame b, then in from c to d, in black: 7 takes. A line with fewer than four numbers is dropped (one take) (`0x748e30`) |
+
+The colour is black without `rgb`; `circular` closes the picture as an iris (no list of the game uses it).
+
+`nearclip` and `farclip` (`0x6b6ee0`, `0x6b6f30`) take a number, then the machine it is for: the line counts on PC
+when nothing follows the number or when `nxg` does, so `0.01 wii` does not.
 
 ## Checked
 
@@ -214,5 +272,8 @@ times too tight; fitted on its height, soldiers, animals and actors stand at the
   `3-5maelstrom_outroa2` line up as the HUD does in front of the camera
   (`captures/blender_cutscene_hud_hearts.png`). Read without that sum, every prop with a clip lay within a
   metre or two of the level's origin.
-- Read but not understood: the lists of the camera block at 0x28 and 0x38. Not read: the clip at 0x30.
+- Camera block: the lists at 0x28 and 0x38 name locators that sit in front of their camera (above); the clip at
+  0x30 reads as two zeros everywhere. Not found: what reads the second focus point, the lens channel the game
+  skips, the effect of the last lens channel.
+- Not compared with the game: the field of the cameras whose fit is 0 or 1, the amount of blur, the fades.
 - Not checked against the game: neither the placements nor a camera have been drawn over a capture yet.

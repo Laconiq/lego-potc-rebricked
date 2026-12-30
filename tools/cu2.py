@@ -32,13 +32,17 @@ class Cutscene:
         self.actors = self._cast(self._ptr(0x18), 100, 68, 72, 76)
         self.frames = max([x["frames"] for x in self.props + self.actors] or [0])
         self._cameras(self._ptr(0x10))
+        self.locators = self._locators(self._ptr(0x1C))
 
     def _cameras(self, at):
         """The camera block: a count, the cameras (0x80 bytes: a matrix, whether a clip moves it and as which joint,
         the lens), a clip that moves them (one joint per moving camera), a clip of their lens values (7 channels, the
-        focal length first), the picture's proportions, and the cuts: the frames at which the view changes, and to
-        which camera. A take that follows another keeps its cuts, at frames below zero."""
+        focal length first, the f-stop third), the picture's proportions, and one set of step lists per view (two
+        views, the second one empty in every file): the cuts, the frames at which the view changes and to which
+        camera, and the two points the view focuses on, indices of `locators` (0xff: none). A take that follows
+        another keeps its cuts, at frames below zero. `split` is the clip that turns the second view on."""
         self.cameras, self.cuts, self.camera_move, self.camera_lens, self.aspect = [], [], None, None, 0.0
+        self.focus, self.focus_b, self.split, self.views = [], [], None, 0
         if at is None:
             return
         count = struct.unpack_from("<I", self.d, at)[0]
@@ -46,13 +50,59 @@ class Cutscene:
         for i in range(count if first is not None else 0):
             e = first + 0x80 * i
             moves, number, joint = self.d[e + 0x40:e + 0x43]
-            focal, _, width, height = struct.unpack_from("<4f", self.d, e + 0x44)
+            focal, f_stop, width, height = struct.unpack_from("<4f", self.d, e + 0x44)
+            near, far = struct.unpack_from("<2f", self.d, e + 0x58)
             self.cameras.append({"matrix": np.frombuffer(self.d, "<f4", 16, e).reshape(4, 4).astype("f8"),
                                  "joint": joint if moves else None, "number": number,
-                                 "focal": focal, "aperture": (width, height)})
+                                 "focal": focal, "aperture": (width, height), "f_stop": f_stop,
+                                 "fit": self.d[e + 0x54], "near": near, "far": far})
         self.camera_move, self.camera_lens = self._ptr(at + 8), self._ptr(at + 0x18)
         self.aspect = struct.unpack_from("<f", self.d, at + 0x1c)[0]
         self.cuts = self._steps(self._ptr(at + 0x20))
+        self.focus, self.focus_b = self._steps(self._ptr(at + 0x28)), self._steps(self._ptr(at + 0x38))
+        self.split, self.views = self._ptr(at + 0x30), self.d[at + 0x4A]
+
+    def _locators(self, at):
+        """The last block of the file: the points a view can focus on. An entry is 100 bytes: a matrix, a clip at
+        0x50 that moves it."""
+        if at is None or self._ptr(at) is None:
+            return []
+        first = self._ptr(at)
+        return [{"matrix": np.frombuffer(self.d, "<f4", 16, first + 100 * i).reshape(4, 4).astype("f8"),
+                 "clip": self._ptr(first + 100 * i + 0x50)} for i in range(self.d[at + 8])]
+
+    def locator(self, i, frame):
+        """The place of a locator at a frame, in the game's space: the translation of its clip, counted from the
+        place of its entry (0x656170)."""
+        x = self.locators[i]
+        p = x["matrix"][3, :3].copy()
+        if x["clip"] is not None:
+            v = self.clip(x["clip"]).values(frame)[0]
+            p += (v[0], v[1], -v[2])
+        return p
+
+    def film(self, k):
+        """The width in mm of the film camera k shows from left to right (0x92cd80); the height is that width over
+        the proportions of the window. It is the width of the film for a camera whose fit is 0 or 1, the height of
+        the film times the proportions of the file for 2 or 3: in a 16/9 window a 16/9 file then shows the whole
+        height of its film (checked in game). The film back is in inches."""
+        cam = self.cameras[k]
+        return (cam["aperture"][1] * self.aspect if cam["fit"] > 1 else cam["aperture"][0]) * 25.4
+
+    def lens(self, k, frame):
+        """(focal length in mm, f-stop, distance of the focus) of camera k at a frame, as the game draws them
+        (0x659520, 0x7f99f0). The distance is that of the first focus point of the frame, along the view; None
+        without one, and the game then draws no blur (it sets the f-stop to 64). An f-stop under 0.1 is no blur
+        either."""
+        cam = self.cameras[k]
+        m, focal = self.view(k, frame)
+        f_stop = cam["f_stop"]
+        if cam["joint"] is not None and self.camera_move is not None and self.camera_lens is not None:
+            f_stop = self.clip(self.camera_lens).values(frame)[cam["joint"]][2]
+        i = self.step(self.focus, frame, 0xFF)
+        if i >= len(self.locators) or self.locators[i]["clip"] is None:
+            return focal or 35.0, 64.0, None
+        return focal or 35.0, f_stop, float((self.locator(i, frame) - m[3, :3]) @ m[2, :3])
 
     def clip(self, at):
         """The clip at an offset (an entry's root or clip "at", camera_move, camera_lens), read by tools/an3.py."""
@@ -213,6 +263,38 @@ def scripts():
     return out
 
 
+def fades(script, frames):
+    """The fades a list asks for: (first frame, last frame, "in" or "out", (r, g, b), circular). `fade_at_start`
+    and `fade_at_end` take a duration in seconds (0.6 without one, 0x748fd0 and 0x7490f0), then `circular` (an
+    iris) or `rgb` and a colour; `fade_screen a b c d` fades out from frame a to b and in from c to d (0x748e30).
+    The colour is black unless the line gives one."""
+    out = []
+    for key in ("fade_at_start", "fade_at_end"):
+        for value in script.get(key, []):
+            words, seconds, colour, circular = value.replace('"', " ").split(), 0.6, (0, 0, 0), False
+            while words:
+                word = words.pop(0).lower()
+                if word == "circular":
+                    circular = True
+                elif word == "rgb":
+                    colour, words = tuple(int(float(x)) for x in words[:3]), words[3:]
+                else:
+                    try:
+                        seconds = float(word)
+                    except ValueError:
+                        pass
+            n = seconds * RATE
+            out.append((0.0, n, "in", colour, circular) if key == "fade_at_start"
+                       else (frames - n, float(frames), "out", colour, circular))
+    for value in script.get("fade_screen", []):
+        try:
+            a, b, c, d = (float(x) for x in value.split()[:4])
+        except ValueError:
+            continue  # fewer than four frames: the game drops the line
+        out += [(a, b, "out", (0, 0, 0), False), (c, d, "in", (0, 0, 0), False)]
+    return sorted(out)
+
+
 def levels():
     """The rows of levels/levels.txt by the name of their file, lower case: {"dir": [...], "common_dir": [...], ...}."""
     import dat
@@ -307,7 +389,8 @@ def table(out):
     played = scripts()
     cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation\tdrawn\tmodel"]
     anywhere = everywhere()
-    views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\tvertical_fov"]
+    views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\tvertical_fov\tfit\tf_stop"
+             "\tfocus\tfocus_distance\tnear\tfar"]
     for k in paths():
         c = Cutscene(dat.load(k))
         scenes.append(f"{k}\t{c.frames}\t{c.frames / RATE:.1f}\t{len(c.props)}\t{len(c.actors)}\t{len(c.cameras)}"
@@ -317,12 +400,15 @@ def table(out):
         for frame, camera in c.cuts:
             if camera >= len(c.cameras):
                 continue
-            m, focal = c.view(camera, max(frame, 0.0))
-            # the film back is in inches; the game fits its height (checked in game, docs/cutscenes.md)
-            height = c.cameras[camera]["aperture"][1] * 25.4
-            fov = math.degrees(2 * math.atan(height / 2 / focal)) if focal else 0.0
-            views.append(f"{k}\t{frame:g}\t{camera}\t{int(c.cameras[camera]['joint'] is not None)}\t"
-                         + "\t".join(f"{x:.3f}" for x in (*m[3, :3], *m[2, :3])) + f"\t{focal:g}\t{fov:.1f}")
+            m, _ = c.view(camera, max(frame, 0.0))
+            cam = c.cameras[camera]
+            focal, f_stop, distance = c.lens(camera, max(frame, 0.0))
+            fov = math.degrees(2 * math.atan(c.film(camera) * 9 / 16 / 2 / focal))  # in a 16/9 window
+            focus = c.step(c.focus, max(frame, 0.0), 0xFF)
+            views.append(f"{k}\t{frame:g}\t{camera}\t{int(cam['joint'] is not None)}\t"
+                         + "\t".join(f"{x:.3f}" for x in (*m[3, :3], *m[2, :3])) + f"\t{focal:g}\t{fov:.1f}"
+                         f"\t{cam['fit']}\t{f_stop:g}\t" + ("" if distance is None else f"{focus}\t{distance:.3f}")
+                         + ("\t" if distance is None else "") + f"\t{cam['near']:g}\t{cam['far']:g}")
         sources = prop_sources(c, played[k]) if k in played else {}
         for kind, items in (("prop", c.props), ("actor", c.actors)):
             for x in items:
