@@ -259,3 +259,55 @@ ats.words	0xd1bc78	table	21 rows {char* name, parser function}: the words of a t
 ats.word_texadj	0x4e2ff0	code	parser of `texadj`: reads three arguments, writes the word 2 and them into the script being compiled
 ats.run	0x4e3920	code	runs one compiled texture script for a frame; called for every live script by tanb.update
 tanb.update	0x4e45b0	code	per frame: advances the texture animation entries (0x4e4330 each), then runs the texture scripts
+#
+# --- tables compiled into the exe: docs/exe-tables.md, laid out by tools/exetables.py
+hats.table	0xc8e948	table	the 20 Red Hats, 24 bytes each, ended by a null row: +0 definition (a row of extras), +4 price (i32), +8 code (char[7], ------ on all), +0xf area (i8), +0x10 level (i16), +0x12 1 on all (not tied to a level), +0x13 on, +0x14 order
+hats.table_engine	0xe0be28	table	the engine's own list, same rows, another game's extras with a code each: answered by the base class (0x6adc40), never used here
+hats.table_get	0x40d050	code	slot 0x29c of the game's table (0xa762bc): answers hats.table; called at 0x942410, the result goes to hats.setup
+hats.setup	0x821b20	code	cdecl(rows): keeps the rows in hats, counts them up to the null row, sets area and level to -1, on to 0
+hats.flags	0x8214f0	code	combines the flags of the hats that are on into hats+0x10 (u64); 0x821580 tests them, 0x8215a0 those of one hat
+hats.multiplier	0x8216b0	code	cdecl(u64 studs): multiplies by 2, 3, 4, 6, 8, 10 for the bits 4, 8, 0x10, 0x20, 0x40, 0x80 of hats+0x10, each in turn
+extras	0xe1b148	table	same address as hats.defs: 69 definitions of 16 bytes ended by a null row: name, text (filled at start by 0x821490), u64 flags
+codes.check	0x821c70	code	cdecl(code, int *result): N0CUT5, then the code of each Red Hat not bought (row +8), then of each roster line (entry +0xe), then two callbacks (0xf7bda0, 0xf7bda4, null); case ignored
+codes.alphabet	0xe18854	str	the 36 characters of the code screen, A to Z then 0 to 9; the six chosen indexes are at 0xf7bd88
+pickups.kinds_block	0xc8f340	struct	what pickups.kinds points to: +0 rows, +8 count (u16, 12), +0xb minikit kind (4), +0xd red hat kind (6), +0xf gold brick kind (7)
+pickups.table	0xc8ef50	table	12 pickup kinds of 0x54: +0 name, +4 and +8 texts, +0xc flags, +0x14 letter, +0x20 three floats, +0x34 function when taken, +0x3c studs (u16: 10, 100, 1000, 10000 for the four coins)
+pickups.coin_taken	0x752770	code	what the coins' function (0x752cc0) calls: reads the kind's studs at 0x752a2d
+abilities.add	0x7107f0	code	thiscall(characters.list, name) -> bit: stores the name's hash at +0x74 (count at +0xb4); abilities.find 0x710830 gives the bit of a name
+abilities.register	0x42e960	code	the game's four abilities, in bit order: RebuildableAfterDeath, CanRebuildDeadChars, IsCursed, CanUseSlurpTeleports (their bits kept at 0xe398e4 to 0xe398e7)
+items.find	0x6e1a00	code	cdecl(0, name) -> number: an item type by name among those loaded from playeritemtypes.txt (rows of 0x168, number at +0x140), -1 for none
+text.ids	0xe177c0	table	211 rows {u32 number, char *label}: the texts the engine asks for by number, 1 to 211; the six first labels are filled at start
+text.ids_game	0xc0e058	table	77 rows, same: the game's own numbers, 212 to 288
+text.by_number	0x81a650	code	thiscall(0xe177a0, number): the text of a number
+action.SetAreaAchievement	0x953130	code	the only "achievement" of the exe: sets bit 0x80 at +9 of the area's record for the word superkit_built; no script calls it
+tables.item_kinds	0xbe2940	table	51 rows of 16 bytes: words of an item type that set its kind: {u64 bits, name, 0} (use inferred from the names)
+tables.item_flags	0xbe2c80	table	59 rows of 16 bytes: words of an item type that set a flag: {u64 bits, name, 0} (use inferred from the names)
+tables.item_animations	0xc8edf0	table	52 rows of 4 bytes: the act_* words of an item type, one animation slot each (use inferred from the names)
+tables.item_sounds	0xc8eec8	table	16 rows of 4 bytes: the sfx_* words of an item type, one sound slot each (use inferred from the names)
+tables.item_names_in_code	0xc8fa78	table	8 rows of 12 bytes: eight item names the game's code looks up: {name, -1, flag} (use inferred from the names)
+tables.grab_flags	0xbfc4a0	table	50 rows of 16 bytes: flag words of a grab or special move: {u64 bits, name, 0} (use inferred from the names)
+tables.bolt_flags	0xe0c398	table	50 rows of 16 bytes: flag words of a projectile type: {name, 0, u64 bits} (use inferred from the names)
+tables.level_code	0xc8d1a8	table	51 rows of 48 bytes: the levels that have code of their own: {name, pointer, 10 functions or 0} (use inferred from the names)
+tables.hints	0xc8ec1c	table	29 rows of 16 bytes: hints with a condition in code: {text label, function, two numbers} (use inferred from the names)
+tables.character_names_in_code	0xc8dce8	table	45 rows of 8 bytes: character names the game's code looks up: {name, where its number goes} (use inferred from the names)
+tables.character_classes	0xc8e140	table	7 rows of 8 bytes: seven names from weirdo to norrington: {name, pointer to a byte} (use inferred from the names)
+tables.crowd_creatures	0xc8f388	table	13 rows of 16 bytes: thirteen names from Crab to Pigeon: {name, 0, number, 0} (use inferred from the names)
+tables.customiser_parts	0xc90a10	table	24 rows of 4 bytes: names from None and Head Front to Extra 11 (use inferred from the names)
+tables.test_definitions	0xc92ed8	table	12 rows of 4 bytes: twelve definition names from Skeleton_Setup1 on (use inferred from the names)
+tables.glows	0xe0ca00	table	56 rows of 12 bytes: GLOW_* names: {name, number, 0} (use inferred from the names)
+tables.character_sounds	0xe0cd18	table	32 rows of 4 bytes: CHARSFX 0 to CHARSFX 31 (use inferred from the names)
+tables.cutscene_words	0xe0cda0	table	55 rows of 8 bytes: words of a cutscene text file: {name, function} (use inferred from the names)
+tables.pickup_colours	0xe0d10c	table	9 rows of 4 bytes: nine colour names from red to yellow (use inferred from the names)
+tables.animation_flags	0xe14938	table	20 rows of 16 bytes: flag names of an animation, written as sentences: {name, 0, u64 bits} (use inferred from the names)
+tables.area_modes	0xe15c78	table	13 rows of 8 bytes: words from one_player_only on: {name, function} (use inferred from the names)
+tables.character_classes_engine	0xe1afc0	table	27 rows of 8 bytes: 27 names of another game, weirdo and stormtrooper on: {name, pointer} (use inferred from the names)
+tables.animations	0xe20310	table	1743 rows of 8 bytes: every animation name the game knows: {name, flags} (use inferred from the names)
+tables.particles	0xe244e0	table	148 rows of 4 bytes: particle effect names the code uses, from SABRE_RED on (use inferred from the names)
+tables.vehicle_particles	0xe19648	table	74 rows of 4 bytes: particle effect names of the vehicles, from UNUSED on (use inferred from the names)
+tables.camera_words	0xe24e08	table	54 rows of 8 bytes: words of a camera text: {name, function} (use inferred from the names)
+tables.title_levels	0xe0c030	table	9 rows of 16 bytes: the title level of each language: {level, second level, number, 0} (use inferred from the names)
+tables.languages	0xbf7f90	table	21 rows of 40 bytes: one row per language: {number, display name, name, font, six floats} (use inferred from the names)
+tables.text_languages	0xe188b0	table	11 rows of 4 bytes: eleven language names from english to russian (use inferred from the names)
+tables.scene_objects	0xe1b8ec	table	107 rows of 12 bytes: 107 object names from lever_on on: {name, 0, number} (use inferred from the names)
+tables.icons	0xe1c024	table	90 rows of 12 bytes: 90 icon names from icon_question on: {name, 0, number} (use inferred from the names)
+tables.batman_objects	0xe1c7b0	table	154 rows of 12 bytes: 154 object names of another game, from joker_base on: {name, 0, 0} (use inferred from the names)
