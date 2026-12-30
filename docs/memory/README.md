@@ -10,6 +10,7 @@ other addresses: the mod checks the bytes at an address before using it (`Menu::
 | `script-actions.tsv` | the 715 actions of the level scripts, with the function of each ([scripts.md](../scripts.md): the ones the game's scripts use) |
 | `script-conditions.tsv` | the 424 conditions of the level scripts, same format |
 | `config-words.tsv` | the 791 words read in the game's text files (`pcconfig.txt`, levels, physics, character sheets), with the function that reads each |
+| `definition-words.tsv` | the 768 words the readers of the definition lists know (bolt types, security doors, special moves, vehicle setups, beams, `game.txt`, surfaces, the mixer), with the table row or the instruction that holds each ([definitions.md](../definitions.md)); written by `python tools/definitions.py words`, never by hand |
 
 The last three are written by `python tools/re/exe.py tables` from the game's own tables: never edit them by hand.
 

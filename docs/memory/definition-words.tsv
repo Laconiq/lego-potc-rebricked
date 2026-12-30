@@ -1,0 +1,768 @@
+# Written by tools/definitions.py words: the words the game's readers of its definition lists know. list, word, where (a table row, or the instruction that compares the word), value
+bolt	bolttype_start	0x6d4304	
+bolt	bolttype_end	0x6d42dd	
+bolt	class	0xe0c6c8	
+bolt	name	0xe0c6d0	
+bolt	speed	0xe0c6d8	
+bolt	duration	0xe0c6e0	
+bolt	radius	0xe0c6e8	
+bolt	scale	0xe0c6f0	
+bolt	scaletime	0xe0c6f8	
+bolt	gravity	0xe0c700	
+bolt	gravity_postponed	0xe0c708	
+bolt	rand_angle	0xe0c710	
+bolt	rand_angleX	0xe0c718	
+bolt	rand_angleY	0xe0c720	
+bolt	max_target_elevation	0xe0c728	
+bolt	offset_angleX	0xe0c730	
+bolt	scene	0xe0c738	
+bolt	obj	0xe0c740	
+bolt	ref_obj	0xe0c748	
+bolt	glow_obj	0xe0c750	
+bolt	ref_glow_obj	0xe0c758	
+bolt	shadow_obj	0xe0c760	
+bolt	debris_scale	0xe0c768	
+bolt	debris_shoot	0xe0c770	
+bolt	debris	0xe0c778	
+bolt	debris_hit	0xe0c780	
+bolt	debris_moving	0xe0c788	
+bolt	part_hit	0xe0c790	
+bolt	sfx	0xe0c798	
+bolt	sfx_shoot	0xe0c7a0	
+bolt	sfx_hit	0xe0c7a8	
+bolt	sfx_hit_gameobject	0xe0c7b0	
+bolt	TargetDist_Near	0xe0c7b8	
+bolt	TargetDist_Mid	0xe0c7c0	
+bolt	TargetDeg_Near	0xe0c7c8	
+bolt	TargetDeg_Mid	0xe0c7d0	
+bolt	TargetDeg_Far	0xe0c7d8	
+bolt	damage	0xe0c7e0	
+bolt	nodeflect	0xe0c7e8	
+bolt	converge	0xe0c7f0	
+bolt	canonlyhitplayers	0xe0c7f8	
+bolt	recoil	0xe0c800	
+bolt	no_terrain	0xe0c808	
+bolt	no_collide	0xe0c810	
+bolt	trooper_bolt	0xe0c818	
+bolt	single_debris	0xe0c820	
+bolt	No_offscreen_cull	0xe0c828	
+bolt	bolt_water	0xe0c830	
+bolt	flags	0xe0c838	
+bolt	gameFlags	0xe0c840	
+bolt	spin_speed	0xe0c848	
+bolt	hint	0xe0c850	
+bolt	2DCollision	0xe0c858	
+bolt	player_deflect	0xe0c860	
+bolt	no_target	0xe0c868	
+bolt	keep_target	0xe0c870	
+bolt	nonlethal	0xe0c878	
+bolt	vfx_hit	0xe0c880	
+bolt	vfx_bolt	0xe0c888	
+bolt	vfx_muzzle	0xe0c890	
+bolt	vfx_spladoosh	0xe0c898	
+bolt	vfx_beam	0xe0c8a0	
+bolt	action_hit	0xe0c8a8	
+bolt	seek_factor	0xe0c8b0	
+bolt	seek_delay	0xe0c8b8	
+bolt	hit_stain	0xe0c8c0	
+bolt	decal_obj	0xe0c8c8	
+bolt	decal_scale	0xe0c8d0	
+bolt	decal_fade_in	0xe0c8d8	
+bolt	decal_fade_lifetime	0xe0c8e0	
+bolt	decal_fade_out	0xe0c8e8	
+bolt flag	none	0xe0c398	0x0
+bolt flag	can_deactivate	0xe0c3a8	0x800000
+bolt flag	no_deflect	0xe0c3b8	0x100
+bolt flag	no_deflected_bolt	0xe0c3c8	0x100000
+bolt flag	converge	0xe0c3d8	0x400
+bolt flag	2d_angle_check	0xe0c3e8	0x20000
+bolt flag	no_angle_checks	0xe0c3f8	0x4000
+bolt flag	recoil	0xe0c408	0x8
+bolt flag	single	0xe0c418	0x200
+bolt flag	orientate	0xe0c428	0x1000
+bolt flag	no_bounce	0xe0c438	0x8000
+bolt flag	no_scale	0xe0c448	0x2000000
+bolt flag	no_terrain	0xe0c458	0x4
+bolt flag	nolevelterrain	0xe0c468	0x4000000000
+bolt flag	can_damage_shields	0xe0c478	0x4000000
+bolt flag	flung_10	0xe0c488	0x200000
+bolt flag	flung_20	0xe0c498	0x400000
+bolt flag	can_adjust_flung_angle	0xe0c4a8	0x40000000
+bolt flag	freeze	0xe0c4b8	0x80000000
+bolt flag	water	0xe0c4c8	0x200000000
+bolt flag	shoot_flash	0xe0c4d8	0x2000000000
+bolt flag	can_destroy_shiny	0xe0c4e8	0x100000000
+bolt flag	can_destroy_huge	0xe0c4f8	0x10000000000000
+bolt flag	ignore_krawlies	0xe0c508	0x40000000000000
+bolt flag	shoot_along_barrel	0xe0c518	0x800000000
+bolt flag	shoot_target_on_launch	0xe0c528	0x200000000000000
+bolt flag	only_target_bosses	0xe0c538	0x1000000000
+bolt flag	cannonball	0xe0c548	0x10000000000
+bolt flag	poison	0xe0c558	0x40000000000
+bolt flag	No_offscreen_cull	0xe0c568	0x20
+bolt flag	impact_detonate	0xe0c578	0x80000000000
+bolt flag	2DCollision	0xe0c588	0x8000000
+bolt flag	no_target	0xe0c598	0x800
+bolt flag	keep_target	0xe0c5a8	0x20000000000000
+bolt flag	player_deflect	0xe0c5b8	0x100000000000
+bolt flag	nonlethal	0xe0c5c8	0x200000000000
+bolt flag	vfxgroundimpact	0xe0c5d8	0x400000000000
+bolt flag	underslung	0xe0c5e8	0x800000000000
+bolt flag	seek_target	0xe0c5f8	0x1000000000000
+bolt flag	ignore_other_targets	0xe0c608	0x2000000000000
+bolt flag	no_collide	0xe0c618	0x10000
+bolt flag	heavy_bolt	0xe0c628	0x8000000000000
+bolt flag	no_steal	0xe0c638	0x80000000000000
+bolt flag	remove_space_level_torpedo_hack	0xe0c648	0x100000000000000
+bolt flag	target_y_only	0xe0c658	0x400000000000000
+bolt flag	no_shadow_cast	0xe0c668	0x800000000000000
+bolt flag	can_destroy_gold	0xe0c678	0x2000
+bolt flag	no_detinate_rumble	0xe0c688	0x2000000000000000
+bolt flag	can_destroy_huge_gold	0xe0c698	0x4000000000000000
+bolt flag	can_destroy_huge_silver	0xe0c6a8	0x8000000000000000
+security door	securitydoortype_start	0x768f38	
+security door	securitydoortype_end	0x768fd3	
+security door	name	0xe0d310	
+security door	frame	0xe0d318	
+security door	charoffsetx	0xe0d320	
+security door	charoffsety	0xe0d328	
+security door	charoffsetz	0xe0d330	
+security door	flags	0xe0d338	
+security door	s_open	0xe0d340	
+security door	s_close	0xe0d348	
+security door	playeroffset	0xe0d350	
+security door	action	0xe0d358	
+security door	fail_action	0xe0d360	
+security door	mobj	0xe0d368	
+security door	floorobj	0xe0d370	
+security door	hintid	0xe0d378	
+security door flag	none	0xe0c2c0	0x0
+security door flag	always_draw_character	0xe0c2c8	0x1
+security door flag	redbrick	0xe0c2d0	0x2
+security door flag	no_guard	0xe0c2d8	0x4
+security door flag	check_access	0xe0c2e0	0x8
+security door flag	knock_first	0xe0c2e8	0x10
+security door flag	stick_on_fail	0xe0c2f0	0x100
+security door flag	turn_180	0xe0c2f8	0x400
+security door flag	kill_guard_at_end	0xe0c300	0x800
+special move	specialmove_start	0x878217	
+special move	specialmove_end	0x878458	
+special move	not	0x878488	
+special move	attacker	0x8784c8	
+special move	victim	0x87850d	
+special move	distance_apart	0x878557	
+special move	victim_collision_locator	0x878583	
+special move	victim_offset_y	0x8785af	
+special move	disarm_victim_at_end	0x8785db	
+special move	attacker_speed_x	0x878611	
+special move	attacker_speed_z	0x87863d	
+special move	victim_speed_x	0x878669	
+special move	victim_speed_z	0x878695	
+special move	throwRange	0x8786c1	
+special move	start_victim_trans_x	0x8786ed	
+special move	end_victim_trans_x	0x878719	
+special move	start_victim_trans_z	0x878745	
+special move	end_victim_trans_z	0x878771	
+special move	start_victim_trans	0x87879d	
+special move	end_victim_trans	0x8787cf	
+special move	start_attacker_trans_x	0x878801	
+special move	end_attacker_trans_x	0x87882d	
+special move	start_attacker_trans_z	0x878859	
+special move	end_attacker_trans_z	0x878885	
+special move	start_attacker_trans	0x8788b1	
+special move	end_attacker_trans	0x8788e3	
+special move	percent_chance	0x878915	
+special move	sfx	0x878960	
+special move	sfx_delay	0x8789b1	
+special move	doomed_sfx	0x878a04	
+special move	name	0x878a43	
+special move	button	0x878aad	
+special move	phase	0x878b2c	
+special move	on_fail_phase	0x878b6a	
+special move	min_duration	0x878ba8	
+special move	max_duration	0x878be7	
+special move	hurt_flash_period	0x878c26	
+special move	fps	0x878c65	
+special move	kill_victim_frame	0x878ca4	
+special move	hurt_victim_frame	0x878ce3	
+special move	disarm_victim_frame	0x878d22	
+special move	steal_from_victim_frame	0x878d6b	
+special move	take_from_attacker_frame	0x878daa	
+special move	remove_item_from_victim_frame	0x878de9	
+special move	throw_victim_frame	0x878e28	
+special move	launch_victim_frame	0x878e67	
+special move	mash_end_frame	0x878ea6	
+special move	breakout_frame	0x878ee5	
+special move	can_breakout_on_direction	0x878f24	
+special move	can_breakout_on_action	0x878f48	
+special move	can_breakout_on_special	0x878f6c	
+special move	extra_layer	0x878f90	
+special move	start_victim_rot_y	0x878fd5	
+special move	end_victim_rot_y	0x879014	
+special move	start_attacker_rot_y	0x879053	
+special move	end_attacker_rot_y	0x879092	
+special move	attacker_rot_dist_y	0x8790d1	
+special move	damage_on_mash_fail	0x879128	
+special move	launch_mom	0x879167	
+special move argument	special	0x878ad6	
+special move argument	auto	0x878aff	
+special move argument	except	0x871dd6	
+special move argument	character	0x871df8	
+special move argument	type	0x871e36	
+special move argument	variant	0x871e7f	
+special move argument	moveaction	0x871ebd	
+special move argument	throwaction	0x871efe	
+special move argument	launchaction	0x871f1a	
+special move argument	action	0x871f36	
+special move argument	all	0x871f77	
+special move argument	all_superchars	0x871f96	
+special move argument	All_Girls	0x871fb8	
+special move argument	All_Boys	0x871fda	
+special move argument	All_Small	0x871ffc	
+special move argument	item	0x87201e	
+special move argument	exclude	0x87204d	
+special move argument	include	0x87206a	
+special move argument	itemflag	0x8720d4	
+special move argument	exclude	0x872103	
+special move argument	include	0x872120	
+special move argument	weapons	0x872141	
+special move flag	kill_victim_at_end	0xbfc4a0	0x2
+special move flag	damage_victim_at_end	0xbfc4b0	0x8000000000
+special move flag	kill_victim_at_release	0xbfc4c0	0x4
+special move flag	deactivate_victim_at_end	0xbfc4d0	0x8000
+special move flag	deactivate_victim_at_release	0xbfc4e0	0x10000
+special move flag	victim_tied_up	0xbfc4f0	0x40000
+special move flag	flash_victim_at_attack_end	0xbfc500	0x8
+special move flag	throw_kill_parts_up	0xbfc510	0x10
+special move flag	can_always_do	0xbfc520	0x1
+special move flag	can_use_on_boss	0xbfc530	0x1000
+special move flag	victim_ignores_attacks	0xbfc540	0x20
+special move flag	last_opponent_only	0xbfc550	0x40
+special move flag	stun_victim_at_end	0xbfc560	0x80
+special move flag	ai_only	0xbfc570	0x800
+special move flag	whip_only	0xbfc580	0x80000
+special move flag	targetting_only	0xbfc590	0x100000
+special move flag	deactivated_only	0xbfc5a0	0x2000
+special move flag	mash	0xbfc5b0	0x400000
+special move flag	cam_zoom	0xbfc5c0	0x10000000000
+special move flag	side_view	0xbfc5d0	0x800000000000
+special move flag	permanent_hold	0xbfc5e0	0x4000
+special move flag	only_near_obstacle	0xbfc5f0	0x20000
+special move flag	override_blocks	0xbfc600	0x200000
+special move flag	targeting	0xbfc610	0x1000000
+special move flag	throw_victim_at_end	0xbfc620	0x2000000
+special move flag	waggle_free	0xbfc630	0x4000000
+special move flag	exclude_players	0xbfc640	0x8000000
+special move flag	exclude_party	0xbfc650	0x20000000
+special move flag	override_draw	0xbfc660	0x10000000
+special move flag	can_be_interrupted_by_player	0xbfc670	0x40000000
+special move flag	tug_of_war	0xbfc680	0x80000000
+special move flag	continue_without_opponent	0xbfc690	0x200000000
+special move flag	finish_without_victim	0xbfc6a0	0x100000000000
+special move flag	launch_target_opponent	0xbfc6b0	0x800000000
+special move flag	lose_head	0xbfc6c0	0x1000000000
+special move flag	has_head	0xbfc6d0	0x2000000000
+special move flag	steal_from_victim_at_end	0xbfc6e0	0x4000000000
+special move flag	only_use_on_boss	0xbfc6f0	0x20000000000
+special move flag	fail_if_no_ground	0xbfc700	0x200000000000
+special move flag	dont_match_y	0xbfc710	0x400000000000
+special move flag	slam_on_hit_frame	0xbfc720	0x1000000000000
+special move flag	combo_only	0xbfc730	0x2000000000000
+special move flag	start_disabled	0xbfc740	0x4000000000000
+special move flag	die_air_victim_at_end	0xbfc750	0x8000000000000
+special move flag	finishing_move	0xbfc760	0x10000000000000
+special move flag	force_gap	0xbfc770	0x20000000000000
+special move flag	super_strength_only	0xbfc780	0x40000000000000
+special move flag	remove_from_victim_at_end	0xbfc790	0x80000000000000
+special move flag	use_only_on_enemies	0xbfc7a0	0x100000000000000
+special move flag	victim_add_as_defaultitem	0xbfc7b0	0x200000000000000
+vehicle type	CAR	0xe18f90	
+vehicle type	BOAT	0xe18f94	
+vehicle type	BIKE	0xe18f98	
+vehicle type	AMPHIBIOUS	0xe18f9c	
+vehicle type	AIRCRAFT2	0xe18fa0	
+vehicle type	AIRCRAFT	0xe18fa4	
+vehicle type	UFO_ABDUCTOR	0xe18fa8	
+vehicle type	TOW_TRUCK	0xe18fac	
+vehicle type	CHERRY_PICKER	0xe18fb0	
+vehicle type	LADDER_CAR	0xe18fb4	
+vehicle type	FIRE_BOAT	0xe18fb8	
+vehicle type	FIRE_HELICOPTER	0xe18fbc	
+vehicle type	CRAWLER_CRANE	0xe18fc0	
+vehicle type	BIG_DADDY	0xe18fc4	
+vehicle type	ROLLER	0xe18fc8	
+vehicle type	HOVERING_AIRCRAFT	0xe18fcc	
+vehicle wheel	RADIUS	0xe18fd0	
+vehicle wheel	CAMBER	0xe18fd8	
+vehicle wheel	SHOCKTRAVEL	0xe18fe0	
+vehicle wheel	SPRINGRATE	0xe18fe8	
+vehicle wheel	DAMPING	0xe18ff0	
+vehicle wheel	STEERING	0xe18ff8	
+vehicle wheel	LOCALPOS	0xe19000	
+vehicle wheel	DRIVE	0xe19008	
+vehicle wheel	FRICTION_CS	0xe19010	
+vehicle wheel	FRICTION_CF	0xe19018	
+vehicle wheel	TYREFRICTION_CS	0xe19020	
+vehicle wheel	TYREFRICTION_CF	0xe19028	
+vehicle wheel	WHEELSPECIAL	0xe19030	
+vehicle wheel	WHEELORIENTATION	0xe19038	
+vehicle wheel	WHEELSCALE_X	0xe19040	
+vehicle wheel	WHEELOFFSET_X	0xe19048	
+vehicle wheel	PFXENABLE	0xe19050	
+vehicle wheel	AXLESPECIAL	0xe19058	
+vehicle wheel	SHOCKSPECIAL	0xe19060	
+vehicle wheel	LOCALPOS_AXLE	0xe19068	
+vehicle wheel	LOCALPOS_SHOCK	0xe19070	
+vehicle wheel	SHOCK_AXLEPOS	0xe19078	
+vehicle wheel	SHOCK_RADIUS	0xe19080	
+vehicle wheel	AXLE_RADIUS	0xe19088	
+vehicle wheel	WHEELEND	0xe19090	
+vehicle emitter	LOCALPOS	0xe190a0	
+vehicle emitter	ORIENTATION_XYZ	0xe190a8	
+vehicle emitter	LOCALVEL_XYZ	0xe190b0	
+vehicle emitter	SUBDIVDIST	0xe190b8	
+vehicle emitter	EMITRATE_MINMAX	0xe190c0	
+vehicle emitter	ACTIVE	0xe190c8	
+vehicle emitter	VELOCITYLINKED	0xe190d0	
+vehicle emitter	INPUTLINKED	0xe190d8	
+vehicle emitter	FX_FINITE	0xe190e0	
+vehicle emitter	WATERONLY	0xe190e8	
+vehicle emitter	PROJECTEDRANGE	0xe190f0	
+vehicle emitter	PFXNAME	0xe190f8	
+vehicle emitter	SPECIALNAME	0xe19100	
+vehicle emitter	VEL_MINMAX	0xe19108	
+vehicle emitter	SCALE_XYZ_MIN	0xe19110	
+vehicle emitter	SCALE_XYZ_MAX	0xe19118	
+vehicle emitter	FX_FINITETIME	0xe19120	
+vehicle emitter	WEAPONLOCINDEX	0xe19128	
+vehicle emitter	LOCINDEX	0xe19130	
+vehicle emitter	EMITTEREND	0xe19138	
+vehicle attach	LOCALPOS	0xe19148	
+vehicle attach	ORIENTATION_XYZ	0xe19150	
+vehicle attach	SPECIALNAME	0xe19158	
+vehicle attach	ATTACHSPECIALEND	0xe19160	
+vehicle streak	LOCALPOS	0xe19170	
+vehicle streak	VEL_MINMAX	0xe19178	
+vehicle streak	WIDTH	0xe19180	
+vehicle streak	HEIGHT	0xe19188	
+vehicle streak	LIFE	0xe19190	
+vehicle streak	COLOUR	0xe19198	
+vehicle streak	LOCINDEX	0xe191a0	
+vehicle streak	STREAKEND	0xe191a8	
+vehicle sound	ENTERNAME	0xe191b8	
+vehicle sound	EXITNAME	0xe191c0	
+vehicle sound	DEATHNAME	0xe191c8	
+vehicle sound	TAKEOFF	0xe191d0	
+vehicle sound	LAND	0xe191d8	
+vehicle sound	HANDBRAKETURN	0xe191e0	
+vehicle sound	HARDTURN	0xe191e8	
+vehicle sound	MANOEUVRENAME	0xe191f0	
+vehicle sound	CHANGEFLIGHTLAYERUP	0xe191f8	
+vehicle sound	CHANGEFLIGHTLAYERDWN	0xe19200	
+vehicle sound	TERMINALVEL	0xe19208	
+vehicle sound	VELCURVEPOW	0xe19210	
+vehicle sound	IDLENAME	0xe19218	
+vehicle sound	IDLERANGE_START	0xe19220	
+vehicle sound	IDLERANGE_END	0xe19228	
+vehicle sound	IDLEVOL_START	0xe19230	
+vehicle sound	IDLEVOL_END	0xe19238	
+vehicle sound	IDLEFRQ_START	0xe19240	
+vehicle sound	IDLEFRQ_END	0xe19248	
+vehicle sound	REVNAME	0xe19250	
+vehicle sound	REVRANGE_START	0xe19258	
+vehicle sound	REVRANGE_END	0xe19260	
+vehicle sound	REVVOL_START	0xe19268	
+vehicle sound	REVVOL_END	0xe19270	
+vehicle sound	REVFRQ_START	0xe19278	
+vehicle sound	REVFRQ_END	0xe19280	
+vehicle sound	SFXEND	0xe19288	
+vehicle damage stage	LAYER_ON	0xe19298	
+vehicle damage stage	LAYER_OFF	0xe192a0	
+vehicle damage stage	DAMAGESTAGEEND	0xe192a8	
+vehicle light	LOCALPOS	0xe192b8	
+vehicle light	LOCINDEX	0xe192c0	
+vehicle light	ORIENTATION_XYZ	0xe192c8	
+vehicle light	COLOUR	0xe192d0	
+vehicle light	FOV	0xe192d8	
+vehicle light	ASPECT	0xe192e0	
+vehicle light	FALLOFF	0xe192e8	
+vehicle light	ROTVELY	0xe192f0	
+vehicle light	LIGHTSPECIAL	0xe192f8	
+vehicle light	LIGHTTEXTURE	0xe19300	
+vehicle light	LIGHTEND	0xe19308	
+vehicle	RTSVEHICLEHACK	0xe19318	
+vehicle	VEHICLETYPE	0xe19320	
+vehicle	DYNOOBJECT	0xe19328	
+vehicle	TRAILERNAME	0xe19330	
+vehicle	AUTOWHEELGEOMS	0xe19338	
+vehicle	WHEELBASE	0xe19340	
+vehicle	WHEELTRACK	0xe19348	
+vehicle	ENGINEPOWER	0xe19350	
+vehicle	STRAFEPOWERSCALE	0xe19358	
+vehicle	STRAFEMAXVEL	0xe19360	
+vehicle	BRAKEPOWER	0xe19368	
+vehicle	JUMPPOWER	0xe19370	
+vehicle	AERO_FA	0xe19378	
+vehicle	AERO_CD	0xe19380	
+vehicle	ROLLING_CF	0xe19388	
+vehicle	RADIUS	0xe19390	
+vehicle	CAMBER	0xe19398	
+vehicle	SHOCKTRAVEL	0xe193a0	
+vehicle	SPRINGRATE	0xe193a8	
+vehicle	DAMPING	0xe193b0	
+vehicle	TYREFRICTION_CS	0xe193b8	
+vehicle	TYREFRICTION_CF	0xe193c0	
+vehicle	WHEELSTART	0xe193c8	
+vehicle	FLIGHTCONTROL	0xe193d0	
+vehicle	MINVELOCITY	0xe193d8	
+vehicle	MAXVELOCITY	0xe193e0	
+vehicle	MAXBOOSTSPEED_PERSISTTIME	0xe193e8	
+vehicle	MAXBOOSTSPEED	0xe193f0	
+vehicle	BOOSTPFXSCALE	0xe193f8	
+vehicle	HOVERHEIGHT	0xe19400	
+vehicle	MINHOVERHEIGHT	0xe19408	
+vehicle	MAXHOVERHEIGHT	0xe19410	
+vehicle	IDLEHOVERHEIGHT	0xe19418	
+vehicle	DOCKINGHEIGHT	0xe19420	
+vehicle	DOCKINGANIMTRIGGERTIME	0xe19428	
+vehicle	AUTOTERRAINAVOID	0xe19430	
+vehicle	MAXTERRAINANGLE	0xe19438	
+vehicle	HOVERMODE	0xe19440	
+vehicle	AEROBATICS	0xe19448	
+vehicle	LOCALSTEERINGMODE	0xe19450	
+vehicle	CANREVERSE	0xe19458	
+vehicle	LOCALTRAILERPOS	0xe19460	
+vehicle	HOVERSPD_UP	0xe19468	
+vehicle	HOVERSPD_DOWN	0xe19470	
+vehicle	HOVERSPD_DEADZONE	0xe19478	
+vehicle	HOVERSPD_DAMPING	0xe19480	
+vehicle	HOVERSPD_TERRAINROT	0xe19488	
+vehicle	ROLLSCALETURNRATE	0xe19490	
+vehicle	CHASSISOFFSET	0xe19498	
+vehicle	WHEELOFFSET_X	0xe194a0	
+vehicle	WHEELSCALE_X	0xe194a8	
+vehicle	WHEELLAYERBIT	0xe194b0	
+vehicle	PFXSKIDSCALE	0xe194b8	
+vehicle	PFXBOOSTPOSLOCAL	0xe194c0	
+vehicle	PFXBOOSTPOSLOCAL2	0xe194c8	
+vehicle	PFXBOOSTPOSLOCAL3	0xe194d0	
+vehicle	FOLLOWHEIGHT	0xe194d8	
+vehicle	FOLLOWDISTANCE	0xe194e0	
+vehicle	PFX_BOOST_DURATION	0xe194e8	
+vehicle	PFX_TIMEGAP_BETW_BOOSTS	0xe194f0	
+vehicle	PFX_POWER_VEL_MULTIPLIER_BOOSTS	0xe194f8	
+vehicle	MAXVELOCITY_LAND	0xe19500	
+vehicle	LAYERBIT_WHEELS	0xe19508	
+vehicle	WHEELSPECIAL	0xe19510	
+vehicle	WHEELORIENTATION	0xe19518	
+vehicle	COMOFFSET	0xe19520	
+vehicle	SPAWNOFFSET	0xe19528	
+vehicle	AXLESPECIAL	0xe19530	
+vehicle	SHOCKSPECIAL	0xe19538	
+vehicle	TURNRATE1	0xe19540	
+vehicle	TURNRATE2	0xe19548	
+vehicle	TURNRATE1_LAND	0xe19550	
+vehicle	TURNRATE2_LAND	0xe19558	
+vehicle	TURNRATESCALE_AI	0xe19560	
+vehicle	BIKELEANSCALE	0xe19568	
+vehicle	BIKELEANMAX	0xe19570	
+vehicle	BIKELEANMAXLEFT	0xe19578	
+vehicle	BIKELEANMAXRIGHT	0xe19580	
+vehicle	BIKELEANRATE	0xe19588	
+vehicle	BIKELEMAXWHEELY	0xe19590	
+vehicle	BOATWATERLINE	0xe19598	
+vehicle	BOATWATERLINERISE	0xe195a0	
+vehicle	BOATBUOYANCYSCALE	0xe195a8	
+vehicle	FLUID_LAT_CD	0xe195b0	
+vehicle	FLUID_LONG_CD	0xe195b8	
+vehicle	FLUID_LAT_CD_IDLE	0xe195c0	
+vehicle	FLUID_LONG_CD_IDLE	0xe195c8	
+vehicle	IMPACTFORCE_ABSORB	0xe195d0	
+vehicle	IMPACTFORCE_PUNCH	0xe195d8	
+vehicle	DAMAGECLASS	0xe195e0	
+vehicle	THROWITEMPOS_FWD	0xe195e8	
+vehicle	THROWITEMPOS_RWD	0xe195f0	
+vehicle	EMITTERSTART	0xe195f8	
+vehicle	ADDSHAPE	0xe19600	
+vehicle	DEATHPFX	0xe19608	
+vehicle	HEATGLOWPFX	0xe19610	
+vehicle	ATTACHSPECIAL	0xe19618	
+vehicle	STREAKSTART	0xe19620	
+vehicle	LIGHTSTART	0xe19628	
+vehicle	SFXSTART	0xe19630	
+vehicle	DAMAGESTAGESTART	0xe19638	
+vfx	Begin	0xe06068	
+vfx	Particle	0xe06070	
+vfx	PART	0xe06078	
+vfx	SFX	0xe06080	
+vfx	VFX	0xe06088	
+vfx	Wait	0xe06090	
+vfx	WaitUntil	0xe06098	
+vfx	Move	0xe060a0	
+vfx	MoveTo	0xe060a8	
+vfx	Matrix	0xe060b0	
+vfx	Param	0xe060b8	
+vfx	Special	0xe060c0	
+vfx	Callback	0xe060c8	
+vfx	Flags	0xe060d0	
+vfx	End	0xe060d8	
+vfx	BEAM_BEGIN	0xe060e0	
+vfx	BEAM_TYPE	0xe060e8	
+vfx	BEAM_FADEOUT	0xe060f0	
+vfx	BEAM_MAXSECTIONLENGTH	0xe060f8	
+vfx	BEAM_MINSECTIONLENGTH	0xe06100	
+vfx	BEAM_DEVIATION	0xe06108	
+vfx	BEAM_DEVIATIONCAP	0xe06110	
+vfx	BEAM_STARTWIDTH	0xe06118	
+vfx	BEAM_ENDWIDTH	0xe06120	
+vfx	BEAM_DRIFTTIMEMIN	0xe06128	
+vfx	BEAM_DRIFTTIMEMAX	0xe06130	
+vfx	BEAM_UNITSPERREPEATU	0xe06138	
+vfx	BEAM_MATERIALSPECIAL	0xe06140	
+vfx	BEAM_MATERIALSCENE	0xe06148	
+vfx	BEAM_MINALPHA	0xe06150	
+vfx	BEAM_MAXALPHA	0xe06158	
+vfx	BEAM_ALPHASEEKSPEED	0xe06160	
+vfx	BEAM_INITALPHA	0xe06168	
+vfx	BEAM_SINEWAVELENGTH	0xe06170	
+vfx	BEAM_SINEFREQUENCY	0xe06178	
+vfx	BEAM_TEXTURESCROLLSPEED	0xe06180	
+vfx	BEAM_TRACELENGTH	0xe06188	
+vfx	BEAM_COLOUR	0xe06190	
+vfx	BEAM_SFX	0xe06198	
+vfx	BEAM_END	0xe061a0	
+game	supercounter_start	0x7dec97	
+game	buck_clearance	0x7dece8	
+game	jump_endtime	0x7ded36	
+game	jump_combatroll_defaulttorunspeed	0x7ded62	
+game	singlejump_slam	0x7ded8d	
+game	all_tightropes_slide	0x7dedb8	
+game	walljump	0x7dede3	
+game	keeponscreen_sidesonly	0x7deeea	
+game	hearts	0x7def15	
+game	name_beside_icon	0x7df060	
+game	fadetype_ingame	0x7df08b	
+game	fadetype_areachange	0x7df0cd	
+game	supercarry	0x7df10f	
+game	takeover_jumptoexit	0x7df241	
+game	superchar_path	0x7df26c	
+game	standard_alterego_duration	0x7df292	
+game	default_tiedup_locator	0x7df2d7	
+game	awkward_locator	0x7df31c	
+game	default_pants_locator	0x7df3ba	
+game	die_air	0x7df3ff	
+game	levelname	0x7df53a	
+game	items	0x7df610	
+game	grapples	0x7df745	
+game	specialmoves	0x7df909	
+game	climb	0x7df96e	
+game	high_jump_height	0x7dfa15	
+game	doublejump	0x7dfa41	
+game	lunge	0x7dfac7	
+game	objhitobj_killpartsspeed_punch	0x7dfb7a	
+game	objhitobj_killpartsspeed_slam	0x7dfba6	
+game	objhitobj_killpartsspeed_explosion	0x7dfbd2	
+game	takeover_noexitwhilejumping	0x7dfbfe	
+game	truehero_bottom	0x7dfc25	
+game	use_run_tilt	0x7dfc50	
+game	deadly_deep_water	0x7dfc7b	
+game	allow_swim_dive	0x7dfcee	
+game	float_jumpoutheight	0x7dfd19	
+game	dive	0x7dfd45	
+game	surface	0x7dfece	
+game	layer	0x7dff27	
+game	camera	0x7dff80	
+game	allowcutskip	0x7e003a	
+game	adaptive_difficulty	0x7e0079	
+game	area_collection	0x7e00a5	
+game	tag_on_release	0x7e00c9	
+game	losecoinswhendamaged	0x7e00ed	
+game	dof_disable	0x7e0111	
+game	dof_disable_cutonly	0x7e013d	
+game	lsv_min_intensity	0x7e016a	
+game	character_maxanimdist	0x7e01a4	
+game	character_maxblendshapedist	0x7e01dc	
+game	character_animframeratedistscale	0x7e0214	
+game	always_start_combos_first_anim	0x7e024c	
+game	easy_combos	0x7e0274	
+game argument	slidespeed	0x7dee16	
+game argument	checksurfacetype	0x7dee3f	
+game argument	anyonewithanims	0x7dee64	
+game argument	easyattach	0x7dee89	
+game argument	singlejumpsonly	0x7deeae	
+game argument	display	0x7def47	
+game argument	max	0x7def6f	
+game argument	extramax	0x7defa8	
+game argument	2in1	0x7defda	
+game argument	last_heart_flash	0x7defff	
+game argument	collect	0x7df024	
+game argument	throw	0x7df146	
+game argument	bash	0x7df16e	
+game argument	jump	0x7df196	
+game argument	always_throw	0x7df1bb	
+game argument	use_action_button	0x7df1e0	
+game argument	new_anims	0x7df205	
+game argument	auto	0x7df436	
+game argument	off	0x7df45a	
+game argument	speed	0x7df47c	
+game argument	jump_speed	0x7df4a8	
+game argument	no_gravity_chance	0x7df4d1	
+game argument	no_streaks	0x7df507	
+game argument	all	0x7df576	
+game argument	normal	0x7df58e	
+game argument	builder	0x7df5af	
+game argument	user	0x7df5d0	
+game argument	using_targeting	0x7df646	
+game argument	quick_targeting	0x7df677	
+game argument	special_cycles_items	0x7df6a8	
+game argument	sabre_out_on_attack	0x7df6d6	
+game argument	pick_up_get_out	0x7df703	
+game argument	swing_mode	0x7df776	
+game argument	360	0x7df79f	
+game argument	leftright	0x7df7c2	
+game argument	up_speed	0x7df7e7	
+game argument	down_speed	0x7df830	
+game argument	use_whip_glow_for_verticals	0x7df879	
+game argument	whip_hook_only_floor_targets	0x7df8a1	
+game argument	drop_wait	0x7df8c9	
+game argument	force_stun	0x7df936	
+game argument	normal_default_speed	0x7df9a6	
+game argument	magnet_default_speed	0x7df9d4	
+game argument	slam	0x7dfa6a	
+game argument	alwaysreachjump2height	0x7dfa8f	
+game argument	speed	0x7dfaf6	
+game argument	gravity	0x7dfb1c	
+game argument	slam	0x7dfb42	
+game argument	use_timeout	0x7dfcbf	
+game argument	off	0x7dfd79	
+game argument	down_time	0x7dfd9b	
+game argument	wait_time	0x7dfdcf	
+game argument	up_time	0x7dfe03	
+game argument	max_depth	0x7dfe37	
+game argument	hit_point_wait	0x7dfe68	
+game argument	can_stay_down	0x7dfe99	
+game argument	lookat_height_mul	0x7dffb6	
+game argument	per_level_cam_look_rot_mul	0x7dffdc	
+game argument	y_offset_seek_up_mul	0x7e0001	
+game	shoot_tapandrelease	0x6b3a6b	
+game	shooting	0x6b3a9d	
+game argument	do_los_checks	0x6b3ac6	
+game	whip_breakout_moving	0x6c9e2b	
+game	whip_breakout_moves	0x6c9e57	
+game	whip_tether_on_tie_up	0x6c9e83	
+game	whip_tap_grab_items	0x6c9eaf	
+game	whip_actiontarget	0x6c9edb	
+game	whip_actionspin	0x6c9f07	
+game	punch_gap	0x6b3c1b	
+game	punch_gap_characters	0x6b3c6b	
+game	fight_minspeed	0x6b3cad	
+game	punch_always_stun	0x6b3cda	
+game	stun_time	0x6b3d0c	
+game	sfx_lego_impact_threshold	0x6b62bc	
+game	sfx_lego_impact_lowspeed_scale	0x6b62e9	
+game	sfx_lego_impact_scale	0x6b6314	
+game	sfx_lego_slide_scale	0x6b633f	
+surface	default	0xe18140	0 0x0 1
+surface	kill	0xe18164	1 0x41 1
+surface	reflect	0xe18188	2 0x2 1
+surface	walljump	0xe181ac	3 0x200000 1
+surface	climb	0xe181d0	4 0x10000 1
+surface	magnet	0xe181f4	5 0x10400 1
+surface	studs	0xe18218	6 0x0 1
+surface	deflecto	0xe1823c	7 0x800 1
+surface	unused	0xe18260	8 0x0 1
+surface	trampoline	0xe18284	9 0x40000 1
+surface	misc2	0xe182a8	10 0x0 1
+surface	killreflect	0xe182cc	11 0x43 1
+surface	spark	0xe182f0	12 0x10 1
+surface	hot	0xe18314	13 0x60 1
+surface	misc1	0xe18338	14 0x0 1
+surface	phobiakill	0xe1835c	15 0x0 1
+surface	slippy	0xe18380	16 0x440 0.1
+surface	pushslippy	0xe183a4	17 0x20002 0.2
+surface	shield	0xe183c8	18 0x51 1
+surface	grabber	0xe183ec	19 0x200 1
+surface	nowallshuffle	0xe18410	20 0x800000 1
+surface	grabberreflect	0xe18434	21 0x202 1
+surface	unsafe	0xe18458	22 0x40 1
+surface	damage	0xe1847c	23 0xc0 1
+surface	misc3	0xe184a0	24 0x0 1
+surface	detonator	0xe184c4	25 0x1040 1
+surface	endhover	0xe184e8	26 0x400000 1
+surface	detonatorslippy	0xe1850c	27 0x1440 1
+surface	conveyor	0xe18530	28 0x100 1
+surface	unsafeconveyor	0xe18554	29 0x140 1
+surface	spinforwards	0xe18578	30 0x40 1
+surface	spinbackwards	0xe1859c	31 0x40 1
+surface word	wii_only	0x820146	
+surface word	turn_on	0x820162	
+surface word	turn_off	0x8201aa	
+surface word	phobia_on	0x8201f4	
+surface word	phobia_off	0x82023f	
+surface word	friction	0x82028c	
+surface word	debris	0x8202d4	
+surface word	sfx_footstep	0x820320	
+surface word	sfx_land	0x82035b	
+surface word	action	0x820392	
+surface flag	kill	0x81f535	1
+surface flag	water	0x81f54e	8
+surface flag	reflect	0x81f567	2
+surface flag	dust	0x81f580	4
+surface flag	ripple	0x81f599	0x10
+surface flag	hot	0x81f5b2	0x20
+surface flag	unsafe	0x81f5cb	0x40
+surface flag	damage	0x81f5e4	0x80
+surface flag	conveyor	0x81f5fd	0x100
+surface flag	grabber	0x81f616	0x200
+surface flag	slippy	0x81f62f	0x400
+surface flag	deflecto	0x81f648	0x800
+surface flag	detonator	0x81f661	0x1000
+surface flag	instantpush	0x81f67a	0x2000
+surface flag	killnondroids	0x81f693	0x4000
+surface flag	killnonparty	0x81f6ac	0x8000
+surface flag	climb	0x81f6c5	0x10000
+surface flag	endhover	0x81f6de	0x400000
+surface flag	push	0x81f6f7	0x20000
+surface flag	pushslippy	0x81f70d	0x20000
+surface flag	trampoline	0x81f723	0x40000
+surface flag	phobiakill	0x81f73c	0x80000
+surface flag	nowallshuffle	0x81f755	0x800000
+surface flag	shop	0x81f76e	0x1000000
+surface flag	customiser	0x81f787	0x2000000
+surface flag	stophiddenicons	0x81f7a0	0x4000000
+surface flag	stophiddenicon	0x81f7b6	0x4000000
+surface flag	levels	0x81f7cc	0x8000000
+surface flag	characters	0x81f7e5	0x10000000
+surface flag	cutscenes	0x81f7fe	0x20000000
+surface flag	extras	0x81f817	0x40000000
+surface flag	codes	0x81f830	0x80000000
+surface flag	deep	0x81f849	0x100000
+surface flag	potions	0x81f862	
+display	MaxDisplays	0x891cda	
+display	AddDisplayOfType	0x891d22	
+display argument	config	0x891d7d	
+anim index	index	0x7b7568	
+bus	reporterrors	0x5cb345	
+bus	bus	0x5cb35b	
+bus	connect	0x5cb374	
+bus argument	name	0x5c8a02	
+bus argument	Master	0x5c8a31	
+bus argument	SoundEffects	0x5c8a56	
+bus argument	Music	0x5c8a7b	
+bus argument	allchannels	0x5c8ad5	
+bus argument	fl	0x5c8b1a	
+bus argument	fr	0x5c8b3b	
+bus argument	fc	0x5c8b5c	
+bus argument	lfe	0x5c8b7d	
+bus argument	rl	0x5c8b9b	
+bus argument	rr	0x5c8bb9	
+bus argument	bl	0x5c8bd7	
+bus argument	br	0x5c8bf5	
+mixer setting	QuietToActionCrossfadeTime	0x747a81	
+mixer setting	ActionToQuietCrossfadeTime	0x747aa8	
+mixer setting	AmbienceFadeUpTime	0x747acb	
+mixer setting	MusicOffFadeDownTime	0x747aee	
+mixer setting	BankChangeCrossfadeTime	0x747b11	
+mixer setting	CutsceneCrossfadeTime	0x747b31	
+mixer setting	FMVVolume	0x747b51	
+mixer setting	StatusScreenBank	0x747b71	

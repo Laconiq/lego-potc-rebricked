@@ -103,6 +103,7 @@ class Coverage:
         self.events = bool(m.rows("particles/events.tsv"))
         self.budgets = bool(m.rows("misc/frame_budgets.tsv"))
         self.opened = bool(m.rows("misc/opened_files.tsv"))
+        self.definition_lines = m.column("misc/definition_lines.tsv", "file")
         self.samples = {r["file"].lower(): r for r in m.rows("audio/samples.tsv")}
         self.tracks = {r["file"].lower().rsplit("/", 1)[-1]: r for r in m.rows("audio/tracks.tsv")}
         self.audio_tables = {"audio/samples.cfg": bool(self.samples), "audio/tracks.cfg": bool(self.tracks),
@@ -290,9 +291,12 @@ class Coverage:
                 table = {"audio/samples.cfg": "audio/samples.tsv, groups.tsv", "audio/tracks.cfg": "audio/tracks.tsv",
                          "audio/sfxtypemap.cfg": "audio/events.tsv"}[path]
                 return "sound list", READ, "extract_audio.py", table, ""
-            if path.startswith("audio/"):
-                return "sound mixer settings", RAW, "", "", "text; copied to audio/config/ as it is (#258)"
-            return "beam effect types (vfx.cfg)", RAW, "", "", "text: BEAM_BEGIN blocks, read by the game at 0x78a35c (#258)"
+            family = "sound mixer settings" if path.startswith("audio/") else "beam effect types (vfx.cfg)"
+            if path in self.definition_lines:
+                table = {"audio/busses.cfg": "audio/busses.tsv", "audio/settings.cfg": "audio/mixer_settings.tsv"}
+                return (family, READ, "definitions.py",
+                        "misc/definition_lines.tsv, " + table.get(path, "misc/beams.tsv"), "")
+            return family, RAW, "", "", "text: run tools/definitions.py"
         if ext == "csv":
             if path == "levels/frameanalyser.csv" and self.budgets:
                 return "frame budget sheet", READ, "smallfiles.py", "misc/frame_budgets.tsv", ""
@@ -386,8 +390,11 @@ class Coverage:
             return "credits and word list", RAW, "", "", note + ": run tools/texts.py"
         family, note = OTHER_TEXT.get(path) or next((v for k, v in OTHER_TEXT.items() if k.endswith("/")
                                                      and path.startswith(k)), ("text", ""))
-        issue = {"game definitions": " (#258)"}.get(family, "")
-        return family, RAW, "", "", note + issue
+        if family == "game definitions":
+            if path in self.definition_lines:
+                return family, READ, "definitions.py", "misc/definition_lines.tsv and the table of its list", note
+            return family, RAW, "", "", note + ": run tools/definitions.py"
+        return family, RAW, "", "", note
 
     def table(self):
         rows = []

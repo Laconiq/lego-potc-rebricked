@@ -55,7 +55,7 @@ note gives the issue (`.giz` #213, `.dno` #226, `.ptl` and `.par` #210).
 | `.por` | 18 | 18 | 0 | 0 | 0 |
 | `.apj` | 7 | 7 | 0 | 0 | 0 |
 | `.ft2` | 7 | 7 | 0 | 0 | 0 |
-| `.cfg` | 6 | 3 | 0 | 0 | 3 |
+| `.cfg` | 6 | 6 | 0 | 0 | 0 |
 | `.gix` | 6 | 6 | 0 | 0 | 0 |
 | `.lua` | 5 | 5 | 0 | 0 | 0 |
 | `.fmv` | 3 | 3 | 0 | 0 | 0 |
@@ -96,8 +96,6 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 | level text files no table reaches | 111 | the same format as the others: intro and status rooms, `tech` files, builder sets (some define items: `item_type`, `pickup`, `act_idle`) | #257 |
 | `levels/krawlies/*.txt` | 19 | the scenes of a crowd figure by level of detail (`Level "Krawly_Crab_Hi" NXG_only`) | #257 |
 | `tech/spellitcontrollers.txt` | 3 | the gold bricks each harbor build asks for, named at `0x75d86a` | #257 |
-| game definitions | 14 | `stuff/bolttypes.txt` (projectiles, `0x941a47`), `stuff/ropes.txt` (rope types, not named), `stuff/securitydoortypes.txt` (`0x941a57`), `stuff/game.txt` (surfaces and their sounds, `0x94266b`), `chars/specialmoves.txt` (paired attacks, `0x942019`) and its `_ref`, five `stuff/vehicles/setups/*.txt`, `stuff/interactivedisplay/interactivedisplay.txt` (`0x941c89`), `chars/animindexes.txt` (`0x941c9d`), `chars/defined_locators.txt` (`0x941a07`) | #258 |
-| `stuff/vfx/vfx.cfg`, `audio/busses.cfg`, `audio/settings.cfg` | 3 | beam effects in `BEAM_BEGIN` blocks (`0x78a35c`); the mixer's busses (`0x6624b8`) and crossfade times (`0x8a168b`) | #258 |
 | `cut/startcutscene.txt` | 1 | comments only, left from an earlier game | none: nothing to lay out |
 | studio leftovers | 9 | four build logs (`builds/**/changelog*.txt`, 5.4 MB of closed bug titles), two version numbers, two test texts, `chars/commonhgos.txt` | none: nothing to lay out |
 | `stuff/ats/ats.txt`, `stuff/ps3.png` | 2 | the names of the two texture scripts; a console menu picture ([small-files.md](small-files.md)) | none |
@@ -107,6 +105,12 @@ read: every line is in `texts/credits.tsv` or `texts/bad_words.tsv` ([texts.md](
 
 The 406 builder base maps (`levels/builder/builderbasemap/*.txt`) are studio leftovers: no reader of them is in the
 PC exe, and `misc/builder_parts.tsv` lays them out all the same ([small-files.md](small-files.md)).
+
+The 14 game definition files (`stuff/bolttypes.txt`, `ropes.txt`, `securitydoortypes.txt`, `game.txt`,
+`chars/specialmoves.txt` and its `_ref`, the five vehicle setups, `interactivedisplay.txt`, `animindexes.txt`,
+`defined_locators.txt`) and the three `.cfg` left (`stuff/vfx/vfx.cfg`, `audio/busses.cfg`, `audio/settings.cfg`)
+are laid out line by line by `tools/definitions.py` ([definitions.md](definitions.md)): 17 files read. The PC
+game does not open `ropes.txt` and `specialmoves_ref.txt`; their tables exist all the same.
 
 Laid out since the first audit: `stuff/text/text.csv` ([texts.md](texts.md)), the 166 `_lighting.led`
 ([lights.md](lights.md)) and the 73 camera scenes `_cam_nxg.gsc` ([paths.md](paths.md)). A family an open issue is
