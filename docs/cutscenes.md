@@ -131,7 +131,11 @@ take that continues another (`..._introa1b` after `..._introa1a`) carries the cu
 zero, shifted by the first take's length.
 
 A moving camera reads its position and Euler angles from the move clip like any joint (z negated, `M Rz Ry Rx M`),
-and its focal length from the lens clip. The horizontal field of view is `2 atan(film width / 2 / focal)`.
+and its focal length from the lens clip. The game fits the film's height: the field of view from top to bottom is
+`2 atan(film height / 2 / focal)` (13.7 degrees for the 100 mm lens that opens Port Royal, 37.8 for 35 mm), and the
+width follows the window. Checked in game on two shots of `1-1portroyal_introa1a` in a 1.85 window
+(`captures/224_cutscene.jpg`): fitted on the film's width instead, as a film camera would be, the picture is 1.23
+times too tight; fitted on its height, soldiers, animals and actors stand at the same places as in the game.
 
 ## Checked
 

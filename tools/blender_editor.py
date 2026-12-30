@@ -1291,7 +1291,8 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
     for k, cam in enumerate(c.cameras):
         ob = bpy.data.objects.new(f"{name}:camera {k:02d}", bpy.data.cameras.new(f"{name}:camera {k:02d}"))
         top.objects.link(ob)
-        ob.data.sensor_fit, ob.data.sensor_width = "HORIZONTAL", cam["aperture"][0] * 25.4
+        # the game fits the film's height and lets the width follow the window (checked in game, docs/cutscenes.md)
+        ob.data.sensor_fit, ob.data.sensor_width = "VERTICAL", cam["aperture"][0] * 25.4
         ob.data.sensor_height = cam["aperture"][1] * 25.4
         ob.data.clip_start, ob.data.clip_end = plane("nearclip", 0.05), plane("farclip", 5000)
         views = [c.view(k, f) for f in (frames if cam["joint"] is not None else frames[:1])]

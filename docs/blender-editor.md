@@ -272,6 +272,12 @@ Measured in the game in original mode, with the scene stopped and the free camer
   is duller than the game, whose plastic shines under its own sun: light, not colours. `cut_bigchest` was not
   compared, it only appears in a cutscene.
 
+- **A cutscene** (`captures/224_cutscene.jpg`, two shots of `1-1portroyal_introa1a`): set, actors, animals and
+  faces are the game's, once the cameras fit the film's height ([cutscenes.md](cutscenes.md#cameras-and-cuts)).
+  Missing in Blender: the medallion (a prop found in no scene). Colours under a flat white light are the textures'
+  own (the gold gown is a dull gold, `lego_gold`); the game's light is what makes it bright yellow. The game does
+  not stop a cutscene with the scene ("still on"), so the frames were matched by eye, not by number.
+
 `--render` on a character lights it (a sun and a sky); scenery keeps its baked light.
 
 ## Logic overlays (`--logic`)

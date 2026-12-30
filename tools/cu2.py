@@ -215,7 +215,7 @@ def table(out):
               "\tprop_scenes"]
     played = scripts()
     cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation\tdrawn"]
-    views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\thorizontal_fov"]
+    views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\tvertical_fov"]
     for k in paths():
         c = Cutscene(dat.load(k))
         scenes.append(f"{k}\t{c.frames}\t{c.frames / RATE:.1f}\t{len(c.props)}\t{len(c.actors)}\t{len(c.cameras)}"
@@ -226,8 +226,9 @@ def table(out):
             if camera >= len(c.cameras):
                 continue
             m, focal = c.view(camera, max(frame, 0.0))
-            width = c.cameras[camera]["aperture"][0] * 25.4  # the film back is in inches
-            fov = math.degrees(2 * math.atan(width / 2 / focal)) if focal else 0.0
+            # the film back is in inches; the game fits its height (checked in game, docs/cutscenes.md)
+            height = c.cameras[camera]["aperture"][1] * 25.4
+            fov = math.degrees(2 * math.atan(height / 2 / focal)) if focal else 0.0
             views.append(f"{k}\t{frame:g}\t{camera}\t{int(c.cameras[camera]['joint'] is not None)}\t"
                          + "\t".join(f"{x:.3f}" for x in (*m[3, :3], *m[2, :3])) + f"\t{focal:g}\t{fov:.1f}")
         for kind, items in (("prop", c.props), ("actor", c.actors)):
