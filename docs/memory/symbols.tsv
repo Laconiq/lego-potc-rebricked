@@ -269,6 +269,14 @@ camera.sock_read	0x69a590	code	reads the `sock_start NN` ... `sock_end` blocks o
 camera.sock_words	0xe0a010	table	96 rows {char* name, function}, ended by a null name: the settings of a camera zone, circuit to split_cam_judder_fix_hack
 camera.sock_prefixes	0xe09fdc	table	12 char*: sock_cam_, sock_a_, sock_b_, sock_c_, sock_d_, sock_mid_, sock_left_, sock_right_, sock_look_, sock_lateral_, sock_trackin_, sock_limit_: the rails of a camera zone
 camera.sock_rails	0x69d510	code	builds `<prefix><NN>` (%s%.2i) for each of camera.sock_prefixes and looks the spline up: 0x574c60 first, then scene.spline_find in the camera scene
+graph.class	0x60db87	code	registers class ConvexGraph (led.class_new with 'ai_graph,99'), then one led.field_new per field; ConvexNode at 0x5d8461, ConvexEdge at 0x5d6f0e, ConvexLink at 0x5d7b8e, ConvexDynamicLink at 0x5d57ce; docs/paths.md
+graph.zone_names	0xe02018	table	16-byte rows {char* name, 0, bit, 0}: Base 1, Zone A 2 ... Zone H 0x100, Recovery Zone 0x200: the bits of a node's Zones (+0x2c)
+graph.capability_names	0xf58c38	table	16-byte rows {char* name, -, bit, 0}, empty in the exe: filled by graph.capability_add; the names of an edge's Flags (+0x3c) and of an AI link's Capability Flags
+graph.capability_add	0x5f5660	code	cdecl(long name, short name, bit): adds a capability; PermBlock 0x40000000 and Block 0x80000000 at 0x626f89, the game's 22 (Jump 1 ... HighJump 0x200000) at 0x40abb3 to 0x40adde through 0x6b4830
+graph.node_group_action	0x5fa8a0	code	script action NodeGroup: name=, zone=, cost=, activate/enable, deactivate/disable, setflag=jump, clearflag=jump, delete; a node's active bit is bit 0 of +0x3b, its cost byte (eighths) +0x39
+graph.edge_group_block	0x8d2800	code	script action BlockEdgeGroup name= [permanent] [FALSE]: sets (0x616590) or clears (0x616620) 0x40000000 at +0x3c of every edge of the group found by 0x5e9740
+graph.set_id_action	0x616dd0	code	script action SetGraphID [character=|name=] id=: writes the graph number at +0x75 of the character's AI and drops its route
+graph.edges_blocked	0x5e4ea0	code	thiscall(node, character): 1 when an edge of the node cannot be taken (too narrow, a node off, or Block 0x80000000)
 scene.splines_read	0x4d18f0	code	reads the spline list of a scene, after TXGH: 0x14-byte items, each read by 0x4ce290 (key: u32 from NU20 version 12, u16 before; then an array of float3 points); docs/paths.md
 scene.spline_find	0xa01760	code	cdecl(scene, name): the spline of a scene by name, case ignored; the list is at scene+0x4f0; 34 calls
 level.spline_names	0xe1b5a8	table	30 rows of 16 bytes {u32, char* name, u32, i32 -1}: the splines the game looks for by name in a level (start, point_cam, turn_around_*...), given to 0x7f29e0
