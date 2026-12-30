@@ -134,43 +134,168 @@ Each has a `FlowObject` with the fields every box shares:
 
 ## What the game does with it
 
-Read in `LEGOPirates.exe` ([memory/symbols.tsv](memory/symbols.tsv), `logic.*`), not checked in the running game:
+Read in `LEGOPirates.exe` ([memory/symbols.tsv](memory/symbols.tsv), `logic.*`). **Nothing here was run in the
+game**: each rule says "read" (the code was followed instruction by instruction) or "inferred" (what a helper does
+was taken from how it is called).
 
-- **A gizmo box fires when every wire that comes in is true** (`0x8893f0`); a box with no wire coming in fires at
-  once. It then turns each of its gizmos visible and active, unless it is `OutputOnly`.
-- **An output of a gizmo box is true when every gizmo of the box has it** (`0x889480`). The gizmo's class answers
-  for its own outputs and gives each a name:
+### A box and its state
 
-  | Type | Outputs, from 0 |
-  | --- | --- |
-  | `GizObstacle` | `AtEnd`, `NotAtStart`, `Proximity`, `AtStart`, `PlayingForward`, `Destroyed`, `WithinActiveFrames`, `Interact Complete (Grappled/Whipped)` |
-  | `Blowup` | `BlownUp`, `Punched`, `HitCharacter`, `Thrown` |
-  | `GizSwitch` | `Down`, `Failing`, `(unused)`, `Pulling`, then `Output 4` to `Output 7` |
-  | `GizDig` | `AtEnd`, `NotAtStart`, `AtStart` |
-  | `Door` | `Active`, `Was Used`, `Triggered`, `Come out of`, `Goal Level Loaded` |
-  | `Plug` | `Plugged`, `ID1` to `ID5`, `NotPlugged` |
-  | `Ledge` | `CanUse`, `Occupied`, `MultiOccupied`, `SetOccupied`, `SetMultiOccupied` |
-  | `Grapple` | `Active`, `Occupied`, `Occupied By 2` |
-  | `Teleport` | `Occupied`, `Not Occupied`, `In`, `Out` |
-  | `Techno` | `Active`, `Special Button Down`, `Got Handle` |
-  | `SecurityDoor` | `Finished`, `Failed Entry`, `Entry Granted`, `Success Trigger` |
-  | `MiniCut` | `Played`, `Playing` |
-  | `GizSpellIt` | `Finished`, `Building` |
-  | `GizHint` | `Played`, `Active` |
-  | `GizTurret` | `destroyed`, `fired`, then `Fired <n> Shots` |
-  | `TightRope`, `Zipup` | `Active`, then `Occupied` and `InUse` |
-  | `GizItem`, `GizmoPickup`, `GizTimer`, `LightBeam` | `Picked Up`, `Collected`, `Ping`, `Got Beam` |
-  | `Ladder`, `Tube`, `Pole` | `Active` |
+Every box is one object (`0x5c` bytes) whose class says how it fires and what its outputs answer: gizmo box
+(`FlowObjectGizmo`), condition (`FlowObjectCondition`), action (`FlowObjectAction`), frame
+(`FlowObjectPassThrough`). The word at `+0x38` holds the flags of the file and the state (read, `0x88a741` for
+the first, `0x585d90` for the second):
 
-  The wires use these outputs: `GizObstacle` 0 (2,459 wires), 2 (494), 4 (465), 6 (209), 3 (103), 1 (100), 5 (2);
-  `Blowup` 0 (1,733); `MiniCut` 1 (123) and 0 (51); `GizSwitch` 0 (228), 3 (62), 5 (32), 4 (27); `Plug` 0 (227);
-  `GizSpellIt` 0 (217); `GizDig` 0 (137); `Grapple` 1 (114). None leaves by an output its type does not have.
-  `ComplexGizmo` (outputs 0, 1, 2 in use), `PushBlocks2` (1, 2), `NuSpecial`, `CustomFlowBox` and `GizCutscene`
-  have no name here: the tables give the number.
+| Bit | Flag of the file | Bit | State |
+| --- | --- | --- | --- |
+| `0x1` | `StartInvisible` | `0x100` | armed: the box is tested at each update |
+| `0x2` | `FinishedInvisible` | `0x400` | has fired |
+| `0x4` | `FinishedDeactive` | `0x8` | waits for its children to fire (`Finished...`) |
+| `0x10` | `Reverse` | `0x40` | watches its inputs (`Reverse`, `RevInvis`) |
+| `0x20` | `RevInvis` | `0x200`, `0x800` | a `Loop` in its first two turns |
+| `0x80` | `MonitorInputs` | | |
+| `0x1000` | `OutputOnly` | | |
+
+`NotStoryMode` and `NotFreeplay` clear the bits `0x2` and `0x1` of the word at `+0x46`.
+
+- **At the start of a level** (read, `0x5857d0`): every box loses its state. A box with no wire coming in is
+  armed; so is a `Loop` whose inputs all come from its own loop. Every gizmo of a gizmo box that is not
+  `OutputOnly` is made inactive (still visible). The gizmos of a `StartInvisible` box that has a wire coming in
+  are also made invisible, as are those of a box that is not for this mode (`NotStoryMode` in the story,
+  `NotFreeplay` in free play).
+- **At each update** (read, `0x58c8f0` then `0x585d90`): the game goes through the boxes that are armed or that
+  watch their inputs. An armed box whose test passes **fires**: it is no longer armed, it is marked as fired, it
+  arms every box its wires go to, and those are tested in the same pass. So a box is tested from the moment one
+  of its inputs has fired, and it fires once: only a `Loop` arms a box that has fired before.
+- **A gizmo box fires when every wire that comes in is true** (read, `0x8893f0`); it then makes each of its gizmos
+  visible and active, unless it is `OutputOnly` or not for this mode. An action box fires on the same test and
+  runs its lines in order (read, `0x57c6e0`); a frame fires on the same test and does nothing (read, `0x57d050`).
+- **An output of a gizmo box is true when every gizmo of the box has it** (read, `0x889480`), asked from the gizmo
+  at that moment: it is not kept. The output of an action box or of a frame is "has fired", whatever its number
+  (read, `0x574e50`).
+
+### Conditions
+
+A condition fires when its test passes (read, `0x57c7d0`); *n* is the number after `Sum` and `Exactly`:
+
+| Type | Fires when | With no wire coming in |
+| --- | --- | --- |
+| `All` | every input is true | fires |
+| `Any` | at least one input is true | never |
+| `None` | no input is true | fires |
+| `Sum n` | at least *n* inputs are true | fires if *n* is 0 |
+| `Exactly n` | exactly *n* inputs are true | fires if *n* is 0 |
+| `Loop` | every input is true; for its first two turns, as many inputs as do not come from its own loop | fires |
+
+- **Its output 0 is "has fired"** and stays true from then on. **Output 1 is the opposite**: true as long as the
+  condition has not fired. Any other output is never true (read, `0x574f80`; 13 wires leave by output 1, none by
+  another).
+- **`MonitorInputs` makes the output follow the inputs**: the test above is run again each time the output is
+  asked, so output 0 goes false again when the inputs do, and output 1 true (read, same function). The game also
+  sets it by itself on every condition wired into a `Reverse` or `RevInvis` gizmo box when that box fires.
+- **`Loop` starts the boxes after it again** (read, `0x585e78`, `0x57cca0`): when it fires, the gizmos of every
+  gizmo box down its wires, up to the loop itself, are made inactive (`OutputOnly` boxes left alone), then its
+  children are armed as for any box, so the chain fires once more as its inputs come true. The loop counts the
+  wires that come back to it from its own chain (`0x57cc50`): for its first two turns it asks for that many true
+  inputs fewer, then for all of them. It cannot fire twice within 1.0 of the game's clock (inferred: one second).
+  Of the 366 loops, 356 have all their inputs from their own loop, 9 some and 1 none; the tables give the count
+  (`Loop (1 of 2 inputs from its own loop)`).
+
+### What a wire does to a gizmo
+
+Turning a gizmo on is two calls of its class (read, `0x6af0f0`): **visible** (slot 8), then **active** (slot 35).
+Every gizmo keeps the two as the bits `0x1` and `0x2` of its word at `+0x66`, and most outputs are false while the gizmo is
+not both, unless the box that asks is `OutputOnly`.
+
+| Flag | What the game does | Read at |
+| --- | --- | --- |
+| `StartInvisible` | invisible and inactive at the start of the level, until the box fires | `0x585912` |
+| `FinishedInvisible` | once every box its wires go to has fired, its gizmos are made inactive then invisible | `0x57cda0`, `0x6af130` |
+| `FinishedDeactive` | the same moment: inactive, still visible. With both flags, `FinishedInvisible` wins | `0x57cda0` |
+| `Reverse` | once fired, the box asks its inputs at each update: while one is false its gizmos are reversed (slot 36), and put forward again when all are true | `0x57cd40`, `0x6cd100` |
+| `RevInvis` | the same watch, and the gizmo is also made invisible and inactive while reversed, visible again after | `0x6cd100` |
+| `OutputOnly` | the box never touches its gizmos; its outputs are asked even from a gizmo that is off | `0x8893b0`, `0x889480` |
+
+A box with a `Finished...` flag and no wire going out never finishes. A child that is itself `Reverse` or
+`RevInvis` counts as fired only once it has finished too. A type whose class has no reverse (slot 36 answers 0)
+ignores `Reverse` and `RevInvis` altogether, the invisible part included.
+
+What "visible", "active" and "reversed" do, type by type (read in the three slots of each class; "flag only"
+means the class keeps the bit and its own update does the rest, which was not read; what a field of a gizmo
+holds, such as "dig progress", is inferred from its use):
+
+| Type | Visible | Active | Reversed |
+| --- | --- | --- | --- |
+| `GizObstacle` | shows or hides its scene object (`0x8101b0`) | on: its animation is put at its start and the obstacle plays as its own settings say; off: stopped and put back (`0x74a440`) | stopped, then played backwards at its own speed, and inactive; forward: active again (`0x718fa0`) |
+| `NuSpecial` | shows or hides its scene object | on: its animation plays forward from the start at speed 1; off: stopped and put back (`0x6c3300`) | plays at speed -1, then 1 again (`0x6c33a0`) |
+| `GizTimer` | flag only | on: the countdown starts, at `Timer`, or between the least time and `Timer` with `RandomTime`; `Ping` is true once it reaches 0 (`0x6c30d0`, `0x6c3090`) | none |
+| `ComplexGizmo` | passed to every part | on: every part is reset and its own logic starts again from nothing (`0x5857d0`); off: every part made inactive, its boxes disarmed (`0x71d700`) | none |
+| `Blowup` | shows or hides its object | flag only | inactive while reversed |
+| `GizSwitch` | flag, and its handle is refreshed | off: lets go of the character using it and puts its animation back | inactive while reversed |
+| `GizDig` | shows or hides its scene object | on: animation and dig progress put back to the start | none |
+| `MiniCut` | flag only | on: reset, then asked to play (`0x6f47d0`, inferred) | own, not read |
+| `Plug` | flag only | on: its count of plugged pieces is put back to 0 | inactive while reversed |
+| `Door` | flag only | passed to the gizmo it is tied to, and the door is reset when turned on | inactive while reversed |
+| `GizItem`, `GizmoPickup`, `LightBeam`, `CustomFlowBox` | own, not read | own, not read | inactive while reversed |
+| `Message`, `PushBlocks2`, `Techno` | flag only | flag only | none |
+| `GizSpellIt`, `Grapple`, `Ledge`, `Ladder`, `TightRope`, `SecurityDoor`, `GizHint`, `GizCutscene` | own, not read | own, not read | none |
+| `Tube`, `Pole`, `Teleport`, `GizTurret`, `Zipup` | own, not read | own, not read | own, not read |
+
+In the files, `Reverse` is on 170 `GizObstacle` boxes and 10 others, `RevInvis` on 22 `GizObstacle`, 6 `Tube` and 4
+`GizItem`; 4 of the `Reverse` boxes hold a type that ignores it (2 `Grapple`, 1 `Ledge`, 1 `GizSpellIt`).
+
+### Output names
+
+The gizmo's class answers for its own outputs (slot 32) and gives each a name (slot 34):
+
+| Type | Outputs, from 0 |
+| --- | --- |
+| `GizObstacle` | `AtEnd`, `NotAtStart`, `Proximity`, `AtStart`, `PlayingForward`, `Destroyed`, `WithinActiveFrames`, `Interact Complete (Grappled/Whipped)` |
+| `Blowup` | `BlownUp`, `Punched`, `HitCharacter`, `Thrown` |
+| `GizSwitch` | `Down`, `Failing`, `(unused)`, `Pulling`, then `Output 4` to `Output 7` |
+| `GizDig` | `AtEnd`, `NotAtStart`, `AtStart` |
+| `Door` | `Active`, `Was Used`, `Triggered`, `Come out of`, `Goal Level Loaded` |
+| `Plug` | `Plugged`, `ID1` to `ID5`, `NotPlugged` |
+| `PushBlocks2` | `Unplugged`, `Plugged`, `Being Pushed`, `Plugged 1` to `Plugged 5` |
+| `Ledge` | `CanUse`, `Occupied`, `MultiOccupied`, `SetOccupied`, `SetMultiOccupied` |
+| `Grapple` | `Active`, `Occupied`, `Occupied By 2` |
+| `Teleport` | `Occupied`, `Not Occupied`, `In`, `Out` |
+| `Techno` | `Active`, `Special Button Down`, `Got Handle` |
+| `SecurityDoor` | `Finished`, `Failed Entry`, `Entry Granted`, `Success Trigger` |
+| `MiniCut` | `Played`, `Playing` |
+| `GizSpellIt` | `Finished`, `Building` |
+| `GizHint` | `Played`, `Active` |
+| `NuSpecial` | `AtEnd`, `NotAtStart` |
+| `GizTurret` | `destroyed`, `fired`, then `Fired <n> Shots` |
+| `TightRope`, `Zipup` | `Active`, then `Occupied` and `InUse` |
+| `GizItem`, `GizmoPickup`, `GizTimer`, `LightBeam` | `Picked Up`, `Collected`, `Ping`, `Got Beam` |
+| `Ladder`, `Tube`, `Pole` | `Active` |
+
+The wires use these outputs: `GizObstacle` 0 (2,459 wires), 2 (494), 4 (465), 6 (209), 3 (103), 1 (100), 5 (2);
+`Blowup` 0 (1,733); `MiniCut` 1 (123) and 0 (51); `GizSwitch` 0 (228), 3 (62), 5 (32), 4 (27); `Plug` 0 (227);
+`GizSpellIt` 0 (217); `GizDig` 0 (137); `Grapple` 1 (114); `PushBlocks2` 1 (61) and 2 (2); `NuSpecial` 0 (7) and
+1 (1). None leaves by an output its type does not have. `CustomFlowBox` (outputs 0 and 1 in use) and
+`GizCutscene` (0, 5, 6: its events, in the `.giz`) have no name here: the tables give the number.
+
+**The outputs of a `ComplexGizmo` are those of its parts** (read, `0x71e770`). Its template in the `.giz`
+([level-files.md](level-files.md)) lists its parts with a u32 each: the game makes one output per bit set,
+among the bits under the number of outputs of the part's type, part after part, eight at most. The output
+answers what the part's own output answers and is called `<part>.<its name>` (`0x6e00b0`, `0x6e0120`): for the
+sword target, `Target_Plug:80000000, Target_Ob:1, blow_TARGET:80000000` gives the single output
+`Target_Ob.AtEnd`. Bits 30 and 31 were not read. Of the 450 wires that leave a `ComplexGizmo`, 447 get their
+name this way, and none leaves by an output its template does not make; 3 name a copy of `template1`, which
+several shared sets hold with different parts, and 44 names end in `output <n>` because the part is in no
+gizmo table. That a copy placed in a level keeps the order of its template is inferred.
+
+### Messages and gizmos made of others
+
 - **A message is a gizmo too** (type `Message`, named `msg_X` for the message `X`, `msg_Level.X` as well). The
   level's text file gives each output a number: `AIMessage "X" output0 0 output1 1`. **Output n is true while the
   message holds the number of `output<n>`** (`0x6c5450`), up to eight outputs; the gizmo must be visible and
   active, or its box `OutputOnly`. The tables show the number (`= 1`).
+- **The game makes three messages itself** at the start of a level (read, `0x89e730`; the function that finds a
+  message makes it when it is not there): `FreePlay`, which holds the free play flag, `Player2Active` and
+  `MissionMode`, each with `output0 1 output1 0`. No text file declares them; 19 boxes hold `msg_FreePlay`,
+  which the tables give as found (`made by the game`).
 - **A wire that enters a `msg_X` box does not set the message.** It turns the gizmo on like any other, and the
   class of this gizmo does nothing more with it. A message is set by the action `SetAIMessage "Name=X" "Val=1"`
   (same function as the script action, with `increment=` and `decrement=`) or by a script (`SetMessage`).
@@ -182,12 +307,12 @@ Read in `LEGOPirates.exe` ([memory/symbols.tsv](memory/symbols.tsv), `logic.*`),
 
 | Table | Rows | One row per |
 | --- | --- | --- |
-| `logic_boxes.tsv` | 15,456 | box: kind, name, place on the sheet, what it holds, flags, timer, number of wires in and out |
-| `logic_wires.tsv` | 15,184 | wire: the box and output it leaves (with the output's name), the box it enters |
+| `logic_boxes.tsv` | 15,456 | box: kind, name, place on the sheet, what it holds (for a `Loop`, how many of its inputs come from its own loop), flags, timer, number of wires in and out |
+| `logic_wires.tsv` | 15,184 | wire: the box and output it leaves (with the output's name: 11,749 have one), the box it enters |
 | `logic_gizmos.tsv` | 9,186 | gizmo of a box: `driven` or `watched` (`OutputOnly`), where the level has it, the script lines that name it |
 | `logic_actions.tsv` | 6,386 | name an action line gives (6,225; 161 lines give none): its kind, and where the level has it |
 | `logic_chains.tsv` | 12,853 | effect, end to end: see below |
-| `logic_unresolved.tsv` | 524 | thing that leads nowhere |
+| `logic_unresolved.tsv` | 505 | thing that leads nowhere |
 
 `files.tsv` gets the box counts of each `.git` in its `result` column.
 
@@ -195,7 +320,8 @@ Read in `LEGOPirates.exe` ([memory/symbols.tsv](memory/symbols.tsv), `logic.*`),
 
 `logic_chains.tsv` has one row per **effect**: a gizmo a box drives, or an action line. `waits_for` lists the gizmo
 outputs the effect waits for, found by walking up the wires through the conditions, timers, frames and action
-boxes on the way (listed in `via`); `the level's start` stands for a box no wire enters. `scripts` gives the far
+boxes on the way (listed in `via`; a wire that leaves a condition by its output 1 is marked `when false`, 11
+rows); `the level's start` stands for a box no wire enters. `scripts` gives the far
 end: the script states that read the message an action sets, or the script lines that name the gizmo.
 `sets_of_the_messages` says who sets each message the effect waits for.
 
@@ -222,7 +348,7 @@ scripts and the logic boxes that set and read it.
 | | Rows | Found | Not checked | Leads nowhere |
 | --- | --- | --- | --- | --- |
 | wires | 15,184 | 15,182 written at both ends, every one from a box that exists and by an output its type has | | 2, and 8 child links without their wire (`.led` only) |
-| gizmos of the boxes | 9,186 | 9,056 | 14 (`NuSpecial`, `CustomFlowBox`) | 116 |
+| gizmos of the boxes | 9,186 | 9,075 | 14 (`NuSpecial`, `CustomFlowBox`) | 97 |
 | names in action lines | 6,225 | 5,644 | 341 | 159, and 81 messages nobody reads |
 
 A gizmo is looked up as the scripts' names are: the gizmo tables of the level, its level editor objects, the shared
@@ -232,13 +358,11 @@ checked: scene objects that are in no collision file (240), cutscenes, music ban
 trail are looked up in the `sock_start` and `Trail_Start` blocks of the level's text files; all 65 socks and 112 of
 116 trails are there.
 
-`logic_unresolved.tsv`, 524 rows in 63 files:
+`logic_unresolved.tsv`, 505 rows in 62 files:
 
-- **275 names name nothing.** 116 gizmos of boxes: `Blowup` 43 (`ibu_SkelPuzzPaddle1` in Shipwreck Cove B),
-  `GizObstacle` 36 (`PillarBeams0_Ob` in Isla de Muerta A), `Message` 22, of which 19 are `msg_FreePlay` (no text
-  file declares it; the game has the name `FreePlay` in its code, so it may make that one itself) and 3 are
-  `msg_cheat_always_score_multipl`, cut at 30 letters where the harbor's text file declares
-  `cheat_always_score_multiply`. 159 names of action lines: `SetGizmoVisibility` 53, `ActivateGizmo` 50
+- **256 names name nothing.** 97 gizmos of boxes: `Blowup` 43 (`ibu_SkelPuzzPaddle1` in Shipwreck Cove B),
+  `GizObstacle` 36 (`PillarBeams0_Ob` in Isla de Muerta A), `Message` 3: `msg_cheat_always_score_multipl`, cut at
+  30 letters where the harbor's text file declares `cheat_always_score_multiply`. 159 names of action lines: `SetGizmoVisibility` 53, `ActivateGizmo` 50
   (`name=chrome_bell_block` in Tortuga A), `ActivateChar` 15, `SetGizmoDynamic` 12, `TurnOnFlowBox` 5 (`LoopTrue1`
   in Shipwreck Cove A: no box has that name). `builderbonus.git` alone has 46: its gizmos are in none of its files.
 - **81 messages set and never read** (52 names): `LowerSpawner` in London A (11 lines), `LastPillar`, `Parrot_Fly`.
@@ -251,11 +375,12 @@ trail are looked up in the `sock_start` and `Trail_Start` blocks of the level's 
 
 ## Not done
 
-- **Conditions.** The six types and their numbers are the game's; what each computes (`Sum 3`, `Loop`, `Exactly 2`,
-  `MonitorInputs`), and what the second output of a condition is (13 wires leave by output 1), was not read in the
-  code. The firing rule above was read for gizmo boxes only.
-- **What turning a gizmo on does**, type by type, and the flags (`Reverse`, `RevInvis`, `FinishedDeactive`): the
-  names say it, the code was not read. Nor were the actions' own functions.
-- **Output names** of `ComplexGizmo`, `PushBlocks2`, `NuSpecial`: their classes were not found. The names of a
-  `GizCutscene`'s outputs are its events, in the `.giz`.
-- **Nothing here was checked in the running game.** The rules come from the disassembly, the counts from the files.
+- **Nothing here was checked in the running game.** The rules come from the disassembly, the counts from the
+  files. One level played with a watch on the state word of a few boxes (`+0x38`) would confirm: the firing
+  order within one update, the two first turns of a `Loop` and its one second, what `Reverse` looks like on an
+  obstacle, and that a copy of a `ComplexGizmo` keeps the output order of its template.
+- **Gizmo types read only as far as their flags**: the rows marked "own, not read" in the table above, and what
+  the update of each type does with `active` once the bit is set. The actions' own functions were not read either.
+- **Bits 30 and 31 of a part of a `ComplexGizmo`**, the names of the outputs of a `CustomFlowBox`, and the number a
+  message starts with (a message nobody sets can still be true on one output).
+- **A node group given as a number** (62 lines), and the `Attributes` of the boxes and links of a `_flow.led`.

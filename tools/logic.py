@@ -34,6 +34,10 @@ import guard
 TOKEN = re.compile(r'(?:[^\s"{}]|"[^"]*"?)+|[{}]')
 # The condition types, in the order of the game's table (0xe1a768): the number is the `Type` of a _flow.led.
 CONDITIONS = ("All", "Any", "None", "Sum", "Loop", "Exactly")
+# What each computes from its inputs (the game's test, 0x57c7d0; docs/logic.md): n is the number written after it.
+COMPUTES = {"All": "every input true", "Any": "at least one input true", "None": "no input true",
+            "Sum": "at least n inputs true", "Exactly": "exactly n inputs true",
+            "Loop": "every input true, the ones from its own loop left out for its first two turns"}
 # The flags of a gizmo box: the word of a .git (the game's table at 0xe1a878) and the field of a _flow.led.
 FLAGS = (("StartInvisible", "Start Invisible"), ("FinishedInvisible", "End Invisible"),
          ("FinishedDeactive", "End Deactivate"), ("Reverse", "Reverse If Inputs False"),
@@ -60,9 +64,17 @@ OUTPUTS = {
     "Ladder": ("Active",), "Tube": ("Active",), "Pole": ("Active",), "GizHint": ("Played", "Active"),
     "SecurityDoor": ("Finished", "Failed Entry", "Entry Granted", "Success Trigger"),
     "GizTurret": ("destroyed", "fired"),
+    "PushBlocks2": ("Unplugged", "Plugged", "Being Pushed", "Plugged 1", "Plugged 2", "Plugged 3", "Plugged 4",
+                    "Plugged 5"),
+    "NuSpecial": ("AtEnd", "NotAtStart"),
 }
-# The outputs of the boxes that hold no gizmo: only the timer's has a name in the game.
-BOX_OUTPUTS = {"condition": (), "action": (), "collapse": (), "timer": ("Ping",)}
+# The outputs of the boxes that hold no gizmo. Only the timer's has a name in the game; a condition's two are
+# named here after what the game answers (0x574f80): output 0 its result, output 1 the opposite, any other never
+# true. An action box and a frame answer "has fired" whatever the output.
+BOX_OUTPUTS = {"condition": ("true", "false"), "action": (), "collapse": (), "timer": ("Ping",)}
+# The messages the game makes itself at the start of a level (0x89e730), with the number of each output: no text
+# file declares them. `FreePlay` holds the free play flag, `Player2Active` whether a second player is in.
+GAME_MESSAGES = {"freeplay": {0: "1", 1: "0"}, "player2active": {0: "1", 1: "0"}, "missionmode": {0: "1", 1: "0"}}
 # What a word of an action names: (action, key) first, then the key alone. Keys in lower case.
 ACTION_KINDS = {
     ("setaimessage", "name"): "message", ("turnonflowbox", "name"): "box", ("resetgizmotimer", "name"): "timer",
@@ -255,17 +267,129 @@ def targets(action, words):
     return out
 
 
-def output_name(box, output, values=None):
-    """What the output of a box is called: the game's name for the gizmo type, the number a message must hold."""
+def output_name(box, output, values=None, parts=None):
+    """What the output of a box is called: the game's name for the gizmo type, the number a message must hold,
+    the part and its output for a ComplexGizmo (`parts`: its outputs, from complex_outputs)."""
     if box is None:
         return ""
     if box["kind"] != "gizmo":
         names = BOX_OUTPUTS[box["kind"]]
     elif box["gizmos"] and box["gizmos"][0][0] == "Message":
         return f"= {values[output]}" if values and output in values else ""
+    elif parts is not None:
+        names = parts
     else:
         names = OUTPUTS.get(box["gizmos"][0][0] if box["gizmos"] else "", ())
     return names[output] if output < len(names) else ""
+
+
+def feedback(box, own):
+    """How many inputs of a Loop box come from its own loop, counted as the game does (0x57cc50): it walks down
+    the wires from each box the loop feeds, each box once, and counts every wire that comes back to the loop."""
+    count, seen = 0, set()
+    stack = [iter([c for c, _ in box["children"]])]
+    while stack:
+        number = next(stack[-1], None)
+        if number is None:
+            stack.pop()
+            continue
+        other = own.get((box["flow"], number))
+        if other is None:
+            continue
+        if other is box:
+            count += 1
+        elif len(stack) == 1 or id(other) not in seen:
+            if len(stack) > 1:
+                seen.add(id(other))
+            stack.append(iter([c for c, _ in other["children"]]))
+    return count
+
+
+class Complex:
+    """The outputs of the ComplexGizmo of every level, from the tables of tools/level_tables.py.
+
+    A complex gizmo is a group of gizmos; its template lists them with a u32 each, and the game makes one output
+    per bit set under the number of outputs of the part's type, part after part, eight at most (0x71e770). The
+    output is the part's own and is called `<part>.<name of the part's output>` (0x6e0120)."""
+
+    def __init__(self, tables):
+        import json
+        self.types = collections.defaultdict(dict)      # [file][gizmo] = type
+        self.templates = collections.defaultdict(dict)  # [file][template] = [(part, u32)]
+        self.placed = collections.defaultdict(dict)     # [file][gizmo] = template, the ComplexGizmo records
+        self.instances = collections.defaultdict(dict)  # [file][gizmo] = record it is a copy of
+        self.missing = []
+
+        def rows(name):
+            file = Path(tables) / f"{name}.tsv"
+            if not file.exists():
+                self.missing.append(name)
+                return
+            lines = file.read_text(encoding="utf-8").splitlines()
+            head = lines[0].split("\t")
+            for line in lines[1:]:
+                yield dict(zip(head, line.split("\t")))
+
+        for r in rows("gizmo_templates"):
+            parts = [p.rsplit(":", 1) for p in r.get("parts", "").split(",") if ":" in p]
+            self.templates[r["file"]][r["template"].lower()] = [(name, int(bits, 16)) for name, bits in parts]
+        for r in rows("gizmo_records"):
+            self.types[r["file"]].setdefault(r["name"].lower(), r["type"])
+            if r["type"] == "ComplexGizmo":
+                self.placed[r["file"]][r["name"].lower()] = json.loads(r["fields"])["template"].lower()
+        for r in rows("gizmo_instances"):
+            self.types[r["file"]].setdefault(r["name"].lower(), r["type"])
+            if r["type"] == "ComplexGizmo":
+                self.instances[r["file"]][r["name"].lower()] = r["template"].lower()
+        for r in rows("gizmo_placed"):
+            self.types[r["file"]].setdefault(r["name"].lower(), r["type"])
+        self.folders = collections.defaultdict(list)
+        for file in sorted(self.types):
+            self.folders[file.rsplit("/", 1)[0]].append(file)
+        self.sets = {}
+
+    def of_template(self, file, template):
+        """The output names of a template of a .giz, None when the file has no such template."""
+        if template not in self.templates[file]:
+            return None
+        names = []
+        for part, bits in self.templates[file][template]:
+            kind = self.types[file].get(part.lower(), "")
+            known = OUTPUTS.get(kind)
+            for n in range(len(known) if known else 8):
+                if bits >> n & 1 and len(names) < 8:
+                    names.append(f"{part}.{known[n] if known else f'output {n}'}")
+        return names
+
+    def loaded(self, folder):
+        """The .giz files of the shared sets a folder loads (`level "Builder_Barrels"` in its legosets.txt)."""
+        if folder not in self.sets:
+            import dat
+            text = dat.load(f"{folder}/legosets.txt").decode("latin-1") if f"{folder}/legosets.txt" in dat.A else ""
+            self.sets[folder] = [f for name in re.findall(r'(?im)^\s*level\s+"?([^"\s]+)', text)
+                                 for f in self.folders.get(f"levels/builder/{name.lower()}", ())]
+        return self.sets[folder]
+
+    def outputs(self, path, name):
+        """The output names of the ComplexGizmo a logic file names, None when the tables do not have it. The gizmo
+        is a record of a .giz next to the logic file, or a copy of a record of a shared set the level loads."""
+        folder, low = path.rsplit("/", 1)[0], name.lower()
+        near = self.folders.get(folder, [])
+        for file in near:
+            if low in self.placed[file]:
+                return self.of_template(file, self.placed[file][low])
+        for file in near:
+            record = self.instances[file].get(low)
+            if record:
+                for other in [*near, *self.loaded(folder)]:
+                    if record in self.placed[other]:
+                        return self.of_template(other, self.placed[other][record])
+                # a set the level's list does not name: any shared set, when they all agree
+                found = [self.of_template(other, self.placed[other][record]) for other in sorted(self.placed)
+                         if other.startswith("levels/builder/") and record in self.placed[other]]
+                if found and all(x == found[0] for x in found):
+                    return found[0]
+        return None
 
 
 def label(box):
@@ -347,6 +471,8 @@ def table(out):
             if area:
                 for name, numbers in message_values(dat.load(path).decode("latin-1")).items():
                     values[area].setdefault(name, numbers)
+
+    complex_gizmos = Complex(out)
 
     # The script ends, from the table of tools/scripts.py.
     by_gizmo = collections.defaultdict(lambda: collections.defaultdict(list))  # [level][gizmo] = [script line]
@@ -436,6 +562,8 @@ def table(out):
             return "found", "a timer of the logic"
         if kind == "Message":
             key = scripts.message_key(name)
+            if key not in values[area] and key in GAME_MESSAGES:
+                return "found", "made by the game: " + " ".join(f"output{k}={v}" for k, v in GAME_MESSAGES[key].items())
             if key not in values[area]:
                 return "nothing", "no AIMessage line declares it"
             numbers = values[area][key]
@@ -462,7 +590,14 @@ def table(out):
             (f"; {len(notes)} notes" if notes else "")
         def numbers(box):
             name = box["gizmos"][0][1] if box["gizmos"] and box["gizmos"][0][0] == "Message" else ""
-            return values[area].get(scripts.message_key(name)) if name else None
+            key = scripts.message_key(name)
+            return values[area].get(key, GAME_MESSAGES.get(key)) if name else None
+
+        def parts(box):
+            """The outputs of the ComplexGizmo of a box, None for another box or a gizmo the tables do not have."""
+            if box is None or box["kind"] != "gizmo" or not box["gizmos"] or box["gizmos"][0][0] != "ComplexGizmo":
+                return None
+            return complex_gizmos.outputs(path, box["gizmos"][0][1])
 
         def bad(box, what, name, status):
             t["logic_unresolved"].append(f"{path}\t{box['flow']}\t{box['id']}\t{what}\t{name}\t{status}")
@@ -485,11 +620,13 @@ def table(out):
                 if parent is None:
                     ends.append(f"box {number} (not there)")
                 elif parent["kind"] == "gizmo":
-                    name = output_name(parent, output, numbers(parent)) or f"output {output}"
+                    name = output_name(parent, output, numbers(parent), parts(parent)) or f"output {output}"
                     ends.append(f"{label(parent)}: {name}")
                 else:
                     text = f"{parent['kind']} {parent['id']} {label(parent)}".strip()
-                    if output:
+                    if output and parent["kind"] == "condition":
+                        text += f" (output {output}: {'when false' if output == 1 else 'never true'})"
+                    elif output:
                         text += f" (output {output})"
                     if text not in via:
                         via.append(text)
@@ -506,14 +643,18 @@ def table(out):
             if box["timer"]:
                 time, least, random = box["timer"]
                 timer = f"{least:g}-{time:g}" if random else f"{time:g}"
+            holds = describe(box)
+            if box["kind"] == "condition" and box["condition"][0] == "Loop":
+                holds += f" ({feedback(box, own)} of {len(box['parents'])} inputs from its own loop)"
             t["logic_boxes"].append("\t".join(map(str, [
-                path, box["flow"], box["id"], box["kind"], box["name"], f"{box['x']:g}", f"{box['y']:g}", describe(box),
+                path, box["flow"], box["id"], box["kind"], box["name"], f"{box['x']:g}", f"{box['y']:g}", holds,
                 " ".join(box["flags"]), timer, box["assist"] or "", len(box["parents"]), len(outputs)])))
             for parent, output in box["parents"]:
                 source = own.get((box["flow"], parent))
                 t["logic_wires"].append("\t".join(map(str, [
                     path, box["flow"], parent, source["kind"] if source else "", label(source), output,
-                    output_name(source, output, numbers(source) if source else None), box["id"], box["kind"], label(box)])))
+                    output_name(source, output, numbers(source) if source else None, parts(source)), box["id"],
+                    box["kind"], label(box)])))
                 if source is None:
                     bad(box, "wire from a box", f"box {parent}", "no such box")
                 elif not any(c == box["id"] and o in (None, output) for c, o in source["children"]):
@@ -524,6 +665,10 @@ def table(out):
                         bad(box, f"output {output} of a {kind}", label(source), "no such output")
                     elif kind == "Message" and numbers(source) is not None and output not in numbers(source):
                         bad(box, f"output {output} of a message", label(source), "no such output")
+                    elif parts(source) is not None and output >= len(parts(source)):
+                        bad(box, f"output {output} of a ComplexGizmo", label(source), "no such output")
+                elif source["kind"] == "condition" and output > 1:
+                    bad(box, f"output {output} of a condition", label(source), "no such output")
             for child, output in outputs:
                 other = own.get((box["flow"], child))
                 if other is None:
@@ -541,7 +686,8 @@ def table(out):
                 if status == "nothing":
                     bad(box, f"gizmo {kind}", name, "nothing")
                 if kind == "Message" and status == "found" and outputs:
-                    if not setters[area][scripts.message_key(name)]:
+                    key = scripts.message_key(name)
+                    if not setters[area][key] and not (key in GAME_MESSAGES and key not in values[area]):
                         bad(box, "message read", name, "never set")
                 if driven and kind != "Message":
                     if ends is None:
@@ -593,8 +739,8 @@ def table(out):
         index.write_text("\n".join(rows) + "\n", encoding="utf-8")
     result = {name: len(lines) - 1 for name, lines in t.items()}
     result["unresolved, by status"] = dict(counts)
-    if missing or names.missing:
-        result["tables not found"] = missing + names.missing
+    if missing or names.missing or complex_gizmos.missing:
+        result["tables not found"] = missing + names.missing + complex_gizmos.missing
     return result
 
 
