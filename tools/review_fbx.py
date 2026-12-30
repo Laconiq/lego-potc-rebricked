@@ -5,7 +5,8 @@
 Each FBX is read back in an empty Blender scene and rendered once (a character in its rest pose); the pictures are
 put on sheets of 48 under <folder>/review/, with review.tsv: per file its meshes, vertices, materials, images, bones,
 actions and shape keys, and what the picture measures (how much of it the model covers, how much of that is white).
-A file already rendered and not changed since is kept. --only renders the files it matches again, changed or not, and
+A file already rendered and not changed since is kept (its result line under tiles/ says so). A file Blender stops
+on is tried once more alone, then reported, and the command exits 1. --only renders the files it matches again, changed or not, and
 nothing else: the sheets and review.tsv are still written for every file, from the pictures already there.
 """
 import os
@@ -119,25 +120,43 @@ def main():
     if a.only:  # these files again, and only these: the others keep their picture, their row and their place
         todo = [f for f in files if re.search(a.only, f.relative_to(root).as_posix())]
     else:
-        todo = [f for f in files if not tile(f).exists() or tile(f).stat().st_mtime < f.stat().st_mtime]
-    for f in todo:
-        tile(f).parent.mkdir(parents=True, exist_ok=True)
-        for old in (tile(f), line(f)):  # a file that now fails or comes out empty must not keep its old picture
-            old.unlink(missing_ok=True)
+        # the result line is the proof that a file was rendered: an empty file has a line and no picture, and a
+        # Blender stopped half way leaves pictures without their line
+        todo = [f for f in files if not line(f).exists() or line(f).stat().st_mtime < f.stat().st_mtime]
     todo.sort(key=lambda f: -f.stat().st_size)
     chunks = [todo[i::a.jobs] for i in range(a.jobs)]
+    lost = []
+
+    def blender(part):
+        for f in part:
+            tile(f).parent.mkdir(parents=True, exist_ok=True)
+            for old in (tile(f), line(f)):  # a file that now fails or comes out empty must not keep its old picture
+                old.unlink(missing_ok=True)
+        args = [x for f in part for x in (str(f), str(tile(f)))]
+        r = subprocess.run([a.blender, "-b", "--factory-startup", "--python", __file__, "--", *args],
+                           capture_output=True, text=True, errors="replace")
+        for row in r.stdout.splitlines():
+            if row.startswith("REVIEW\t"):
+                cells = row.split("\t")
+                line(pathlib.Path(cells[1])).write_text("\t".join(cells[2:]), encoding="utf-8")
+        return [f for f in part if not line(f).exists()]
 
     def run(chunk):
-        for i in range(0, len(chunk), 40):  # a fresh Blender now and then: reading many files in one grows it
-            part = chunk[i:i + 40]
-            args = [x for f in part for x in (str(f), str(tile(f)))]
-            r = subprocess.run([a.blender, "-b", "--factory-startup", "--python", __file__, "--", *args],
-                               capture_output=True, text=True, errors="replace")
-            for row in r.stdout.splitlines():
-                if row.startswith("REVIEW\t"):
-                    cells = row.split("\t")
-                    line(pathlib.Path(cells[1])).write_text("\t".join(cells[2:]), encoding="utf-8")
-            print(f"rendered {len(part)} ({part[0].relative_to(root).as_posix()} ...)", flush=True)
+        # a fresh Blender now and then: reading many files in one grows it. At most 40 files and 1 GB of FBX
+        parts, size = [[]], 0
+        for f in chunk:
+            if parts[-1] and (len(parts[-1]) == 40 or size + f.stat().st_size > 1 << 30):
+                parts.append([])
+                size = 0
+            parts[-1].append(f)
+            size += f.stat().st_size
+        for part in parts:
+            missed = blender(part)
+            for f in missed:  # Blender stopped before this file (out of memory, killed): once more, alone
+                if blender([f]):
+                    lost.append(f)
+            print(f"rendered {len(part) - len(missed)} of {len(part)} ({part[0].relative_to(root).as_posix()} ...)"
+                  + (f", {len(missed)} again alone" if missed else ""), flush=True)
 
     if a.only and not todo:
         sys.exit(f"--only {a.only}: no file matches under {root}")
@@ -180,6 +199,9 @@ def main():
             "plain_materials", "images", "bones", "actions", "shape_keys", "hidden_large", "size")
     (out / "review.tsv").write_text("\n".join("\t".join(map(str, r)) for r in [head, *rows]), encoding="utf-8")
     print("sheets", len(list(out.glob("*.png"))), "in", out)
+    if lost:
+        sys.exit(f"{len(lost)} files not rendered, Blender stopped on each twice: run again\n  "
+                 + "\n  ".join(f.relative_to(root).as_posix() for f in lost))
 
 
 if __name__ == "__main__":
