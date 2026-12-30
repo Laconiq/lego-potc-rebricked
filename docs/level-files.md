@@ -8,7 +8,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 
 | File | Count | What | Table |
 | --- | --- | --- | --- |
-| `.giz` | 153 | gizmos: obstacles, breakables, ledges, pickups, doors... | `gizmo_types`, `gizmo_instances`, `gizmo_placed`, `obstacles`, `doors` |
+| `.giz` | 153 | gizmos: obstacles, breakables, ledges, pickups, doors... | `gizmo_types`, `gizmo_instances`, `gizmo_placed`, `obstacles`, `gizmo_records`, `doors` |
 | `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` (786 files) |
 | `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
 | `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
@@ -56,6 +56,27 @@ What reading all 153 files adds:
   "gizmo" part; what comes before is the type's own. The numbers are not named yet. Not laid out: the four
   sections of an older version (29, 32, 33, 34, in `levels/builder`) and two files that end differently
   (`builder_placeholder`, `vfx_gen`).
+- **Six simple types are read the same way** (`gizmo_records.tsv`, 210 records; `LAYOUTS` in
+  `tools/level_tables.py`, with `T` a text and `U` a text with a u32 length):
+
+  | Type | Version | Record, before the "gizmo" part |
+  | --- | --- | --- |
+  | `Ladder` | 5 | 16 bytes, u16, u8, u8 |
+  | `Zipup` | 12 | 9 f32, 2 u16, 10 u8, 3 u16, 2 u8 |
+  | `Tube` | 13 | u16, vec3, 6 u8, f32, u8 |
+  | `Pole` | 2, 3 | u16, vec3, u8, T, u8, vec3, u8; version 3 adds a vec3 |
+  | `TightRope` | 9 | T, 12 f32, 4 u16, 4 u8, T, T, 2 u16 |
+  | `Techno` | 11 | u16, T (its kind: `Winch`, `BarrelRunner`), u8, U (the obstacle it turns), u8, 4 f32 |
+
+  Three files differ and are named in `files.tsv` (two `Ladder` sections, one `Techno`).
+- **The record reader of the other types**, found by trying each candidate on every section until one ends on the
+  last byte (all of them sit at slot 46 of their record class): `Door` 0x731c50 (87 of 87 files whole), `Ledge`
+  0x6c1a20 (40 of 40), `Grapple` 0x6c0e70 (40 of 40), `GizDig` 0x6c3d50 (41 of 42), `MiniCut` 0x6c51a0 (61 of 61),
+  `GizSwitch` 0x6df2b0 (11 of 11), `GizCutscene` 0x726a40. Their records hold lists, so their layout is still to
+  write down from the emulator's read log. Not matched yet: `Blowup`, `ComplexGizmo`, `GizmoPickup`, `GizSpellIt`,
+  `GizItem`, `Plug`, `Teleport`, `PushBlocks2`, `GizTurret` (0x755d70 names it), `GizHint`, `LightBeam`, `Socket`,
+  `GizmoGroup`, `SecurityDoor`, `ShadowEditor`: their reader needs more of the running level than the emulator
+  stands in for, or their record does not end like the others.
 - `gizmo_placed.tsv` (33,068 rows) is every name followed by a world position inside the templates of the types that
   have one. It is found by that pattern, not by the layout of each type: a row can be a point of a path as well as the
   gizmo itself.
@@ -146,6 +167,6 @@ The layouts are in the header of `tools/apj.py`.
 
 ## Not done
 
-- The record of each gizmo type beyond obstacles and doors: the same method applies (`tools/re/emu_giz.py` with the
-  type's reader), one type at a time.
+- The record of the gizmo types not in `obstacles.tsv` or `gizmo_records.tsv`: the same method applies
+  (`tools/re/emu_giz.py` with the type's reader), one type at a time.
 - The shapes of a `.dno` that are not meshes, and the record around each mesh.

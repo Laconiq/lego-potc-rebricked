@@ -9,6 +9,7 @@
 - gizmo_placed.tsv      the names followed by a position inside the templates (ledges, pickups, obstacles...): found
                         by their pattern, not by the record layout of each type
 - obstacles.tsv         the obstacles field by field: place, box, scene objects, sounds, debris
+- gizmo_records.tsv     the records of the types whose layout is known (LAYOUTS), field by field
 - doors.tsv             the doors: name, level they lead to, trigger and arrival points
 - objects.tsv           the objects of the level editor files (.led): locators, areas, sounds, lights, particles, AI
 - object_sounds.tsv     the sounds a .sfx ties to the named objects of a scene
@@ -124,6 +125,57 @@ def obstacles(payload):
         out.append(r)
     if at != len(payload):
         raise ValueError(f"obstacles end at {at} of {len(payload)}")
+    return out
+
+
+# The record of a gizmo type, by section version, in the order the game reads it (the type's reader run in
+# tools/re/emu_giz.py): f f32, I u32, H u16, B u8, T a text (u8 length with its zero, the characters), U a text with
+# a u32 length, <n>s that many bytes. Every record then ends with its name, its position and 10 bytes.
+LAYOUTS = {
+    ("Ladder", 5): "16s H B B",
+    ("Zipup", 12): "f f f f f f f f f H H B B B B B B B B B B H H H B B",
+    ("Tube", 13): "H f f f B B B B B B f B",
+    ("Pole", 2): "H f f f B T B f f f B",
+    ("Pole", 3): "H f f f B T B f f f B f f f",
+    ("TightRope", 9): "T f f f f f f f f f f f f H H H H B B B B T T H H",
+    ("Techno", 11): "H T B U B f f f f",
+}
+
+
+def type_records(kind, payload):
+    """[{"name", "position", "values"}] of a section whose type is in LAYOUTS, read to the section's last byte."""
+    version, count = struct.unpack_from("<II", payload, 0)
+    layout = LAYOUTS.get((kind, version))
+    if layout is None:
+        raise ValueError(f"{kind} section of version {version}")
+    at, out = 8, []
+
+    def text(size="B"):
+        nonlocal at
+        n = struct.unpack_from("<" + size, payload, at)[0]
+        at += struct.calcsize(size)
+        s = payload[at:at + n]
+        at += n
+        if len(s) != n or not all(c == 0 or 32 <= c < 127 for c in s):
+            raise ValueError(f"no text at {at - n}")
+        return s.split(b"\0")[0].decode("latin-1")  # most end with a zero, a few do not
+
+    for _ in range(count):
+        values = []
+        for token in layout.split():
+            if token in "TU":
+                values.append(text("B" if token == "T" else "I"))
+            elif token.endswith("s"):
+                values.append(payload[at:at + int(token[:-1])].hex())
+                at += int(token[:-1])
+            else:
+                values.append(struct.unpack_from("<" + token, payload, at)[0])
+                at += struct.calcsize(token)
+        name = text()
+        out.append({"name": name, "position": struct.unpack_from("<3f", payload, at), "values": values})
+        at += 22
+    if at != len(payload):
+        raise ValueError(f"{kind} records end at {at} of {len(payload)}")
     return out
 
 
@@ -306,6 +358,7 @@ def table(out):
          "gizmo_placed": ["file\ttype\tname\tx\ty\tz"],
          "obstacles": ["file\tname\tx\ty\tz\tcentre_x\tcentre_y\tcentre_z\tsize_x\tsize_y\tsize_z\tobjects\tsound_a\tsound_b"
                        "\ttext_c\ttext_d\tdebris"],
+         "gizmo_records": ["file\ttype\tname\tx\ty\tz\tvalues"],
          "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"],
          "objects": ["file\tclass\tname\tx\ty\tz\tfields"],
          "object_sounds": ["file\tobject\tsound\tkind\ta\tb"],
@@ -330,6 +383,13 @@ def table(out):
                                                       + "\t".join(r["texts"]))
                         except (ValueError, struct.error) as e:
                             result = f"read; obstacles not laid out: {str(e)[:60]}"
+                    if name in {kind_ for kind_, _ in LAYOUTS} and count(payload):
+                        try:
+                            for r in type_records(name, payload):
+                                t["gizmo_records"].append(f"{k}\t{name}\t{r['name']}\t{xyz(r['position'])}\t"
+                                                          + json.dumps(_short(r["values"]), separators=(",", ":")))
+                        except (ValueError, struct.error) as e:
+                            result = f"read; {name} not laid out: {str(e)[:60]}"
                     if name == "Door":
                         n, found, whole = doors(payload)
                         for d in found:

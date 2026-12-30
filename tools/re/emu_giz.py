@@ -12,7 +12,8 @@ in the exe: the reader passes it to 0x863400), then the functions to stand in fo
 separated (0x810ac0 looks a scene object up by name). The game's file reads all go through 0xa05070(dst, n), which is
 served from the section here. Writes build/giz/shapes_<type>.pkl: how many records have each sequence of read sizes.
 
-GizObstacle, version 35: 124 of 131 files end on their last byte.
+GizObstacle, version 35: 124 of 131 files end on their last byte. The readers found so far are listed in
+docs/level-files.md.
 """
 import collections
 import pickle
@@ -23,6 +24,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import guard  # noqa: E402
 
+NOTHING = {0x7F80B0: 8}  # functions that need the running level: they return nothing here (address: argument bytes)
 SMALL_HEADER = ("GizObstacle", "GizSpellIt", "GizDig")  # u8 version and u16 count; u32 and u32 for the others
 
 
@@ -46,6 +48,11 @@ def main(kind, reader, stand_ins, only=""):
     e.stub(0xA05070, read, 0)
     for address in stand_ins:
         e.stub(address, lambda: e.alloc(0x400, "stand-in"), 0)
+    for address, pop in NOTHING.items():
+        e.stub(address, lambda: 0, pop)
+    table = e.alloc(0x100, "character types")  # a door looks the characters it names up in a table of 0x40 entries
+    e.uc.mem_write(table, b"\xff" * 0x100)
+    e.uc.mem_write(0xF6B234, struct.pack("<I", table))
     level = e.alloc(0x10000, "level")
     stack = e.uc.reg_read(UC_X86_REG_ESP)
     results, shapes = collections.Counter(), collections.Counter()
