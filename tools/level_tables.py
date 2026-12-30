@@ -215,7 +215,7 @@ LAYOUTS = {
     ("GizSpellIt", 7): "f " * 12 + "B { T f f f } H B f f f f f f f H H f f f f f B H B",
     ("GizItem", 7): "H H H T T H B",
     ("Plug", 17): "H H H H H f f f B B B",
-    ("GizTurret", 10): "T B { T f f f B B } " + "f " * 12 + "I " * 7 + "{ f f f } f f f f f f H H H f f f f B B H T B B B T H",
+    ("GizTurret", 10): "T B { T f f I B B } " + "f " * 12 + "I " * 7 + "{ f f f } f f f f f f H H H f f f f B B H T B B B T H",
     ("GizmoGroup", 2): "H f f T I T I T I",
     ("Teleport", 4): "H B T { T }",
     ("GizHint", 7): "f f f f f f f f f f T T T T f f f f f",
@@ -226,13 +226,14 @@ LAYOUTS = {
     ("GizCutscene", 2): "{ T T } B " + "T I I " * 8 + "B B",
     ("GizDig", 24): "f f f f f L f T B H H H f f f f B B H T",
     ("GizDig", 23): "f f f f f L f T B H H H f f f f B B H",
-    ("GizTurret", 9): "T B { T f f f B B } " + "f " * 12 + "I " * 7  # one record, its list empty: as version 10
+    ("GizTurret", 9): "T B { T f f I B B } " + "f " * 12 + "I " * 7  # as version 10, which only keeps the last text
                       + "{ f f f } f f f f f f H H H f f f f B B H T B B B T H",
     ("Blowup", 17): BLOWUP + "T T T f f B f f",
     ("Blowup", 16): BLOWUP + "T f f B f f",
     ("Blowup", 14): BLOWUP + "T f f B f T",
     ("Blowup", 12): BLOWUP + "T f f B",
-    # No reader in the game (its exe has no such type name): one record in buildertreesbasic, split by eye.
+    # No reader in the game (its exe has no such type name, and the file loader 0x775410 drops a section whose type
+    # it does not know): one record in buildertreesbasic, split by eye.
     ("GizBuildit", 14): "B H f f I B B f 21s f I B",
 }
 

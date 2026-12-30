@@ -62,8 +62,10 @@ What reading all 153 files adds:
 
   Four sections of `levels/builder` are older. Version 34 has no u16 before the three texts. Versions 29, 32 and
   33 also have a u16 where the u32 of the second "numbers" row is, and two u32 where the two u16 of the "texts" row
-  are. The sizes are the reads of the game's reader; that the one-byte reads of these records are the same empty
-  texts as in version 35 is inferred.
+  are. This is read in the reader: between versions 29 and 35 it only tests for "up to 33" (twice: the u16 in
+  place of the u32, the two u32 in place of the two u16) and for "35 and later" (the u16). Each text of the record
+  is read from one version on (10, 13, 14, 16, 24 and 26), so every one of these sections has all of them: a
+  one-byte read there is the length of an empty text.
 - **The "gizmo" part depends on the version of the file**, not of the section. The game reads it at 0x75fa80, the
   function that first calls the type's reader (slot 45 of the record class, the same for every type), and what a
   gizmo rides at 0x73e690. Read from that code:
@@ -103,7 +105,7 @@ What reading all 153 files adds:
   | `GizItem` | 7 | 3 u16, T, T (the item and its scene object), u16, u8 |
   | `Plug` | 17 | 5 u16, 3 f32, 3 u8 |
   | `Teleport` | 4 | u16, u8, T (the ability asked for), { T } |
-  | `GizTurret` | 9, 10 | T, u8, { T, vec3, u8, u8 } (its scene objects), 12 f32, 7 u32, { vec3 }, 6 f32, 3 u16, 4 f32, 2 u8, u16, T (what it fires), 3 u8, T, u16; small header |
+  | `GizTurret` | 9, 10 | T, u8, { T, 2 f32, u32, u8, u8 } (its scene objects), 12 f32, 7 u32, { vec3 }, 6 f32, 3 u16, 4 f32, 2 u8, u16, T (what it fires), 3 u8, T, u16; small header |
   | `GizHint` | 7 | 10 f32, 4 T (the last one the hint's text id), 5 f32; small header |
   | `GizCutscene` | 2 | { T, T } (folder and name of each cutscene it plays), u8, then eight events: T, u32 (which cutscene, or none), u32 (frame); 2 u8 |
   | `LightBeam` | 14 | 7 u16, 4 f32, u16 |
@@ -115,8 +117,11 @@ What reading all 153 files adds:
 
   Some of these gizmos ride a scene object (a minikit on its `KitCube`), named in the `rides` column. Every section
   of every file is read to its last byte, those of the eight older files included (versions 7 to 14: seven of
-  `levels/builder` and `vfx/vfx_gen`). The one `GizTurret` of version 9 has no scene object and empty texts: its
-  reads have the sizes of version 10, and what an element of its list would be is not known.
+  `levels/builder` and `vfx/vfx_gen`). The one `GizTurret` of version 9 has no scene object and empty texts. Its
+  record has the sizes of version 10: the reader's only test between the two is on its last text, which version 9
+  reads and drops and version 10 keeps. An element of its list is the element of every list of scene objects
+  (`0x863400`: a text, two f32, and a u32 of flags when the list's own version is above 1), followed by what the
+  type adds (`0x6c2930`: two u8 from section version 5 on, one u16 in versions 3 and 4, nothing before).
   "Small header": the section starts with a u8 version and a u16 count, like the obstacles, where the others have
   two u32 (`giz_header`).
 - **`ComplexGizmo`** has its own shape (`complex_gizmos`; 80 sections, version 5 and one of version 4): a group of
@@ -124,10 +129,16 @@ What reading all 153 files adds:
   name, a place, a u32 (1) and its parts, each a scene object name and a u32 of flags. Then a u32 count and the
   placed ones (456, in `gizmo_records.tsv`): a u16 of flags, the template, a u32 (from version 4; the game's reader
   is 0x71dc70), and the shared end. The templates are read by eye.
+- **The file loader** is `0x775410` (level, file name). It reads the version, the second u32 from version 16 on,
+  then section after section until a name length of 0: the name (into 32 bytes), the u32 size, and the type of
+  that name among those the game registered (`0x6cda10`, which compares the name with each type's). A known type
+  loads the section (slot 29 of the type, `0x75fc00` for most: the version and the count, as two u32 or as a u8
+  and a u16 when the type says so, then the records). **A name the game does not know, an empty section, or a
+  type that answers 0, and the loader reads `size` bytes one by one and drops them.** After the last section it
+  reads the instance list (`0x774f70`, from file version 2 on).
 - **Four types the game does not read**: its exe holds no type named `Socket`, `ShadowEditor`, `GizBuildit` or
-  `GizFlock`, so nothing in it can read those sections (that it steps over them by their size is inferred: each
-  section carries one). They are in five files of `levels/builder`, left by the tool that wrote them. Their layout
-  is therefore split by eye, from the values: `Socket` (version 2, two records in each of two files: a u8),
+  `GizFlock`, so the loader steps over those sections by their size, as read above. They are in five files of
+  `levels/builder`, left by the tool that wrote them. Their layout is therefore split by eye, from the values: `Socket` (version 2, two records in each of two files: a u8),
   `GizBuildit` (version 14, small header, one record `PushBlock_Bu`: u8, u16, 2 f32, u32 (1000), 2 u8, f32, 21
   zero bytes, f32 (1.75), u32, u8), `ShadowEditor` (70 bytes, no record: u8 version 13, u8 1, a vec3 that is a
   direction, (-2, -10, -2) or the same at length 1, 12 f32, a u32, an f32; one row of `gizmo_records.tsv` per file)
