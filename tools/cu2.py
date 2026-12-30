@@ -214,7 +214,7 @@ def table(out):
     scenes = ["cutscene\tframes\tseconds\tprops\tactors\tcameras\tcuts\tplayed\tlevel\tnext\tname_tag\ttrack_bank"
               "\tprop_scenes"]
     played = scripts()
-    cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation"]
+    cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation\tdrawn"]
     views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\thorizontal_fov"]
     for k in paths():
         c = Cutscene(dat.load(k))
@@ -235,7 +235,8 @@ def table(out):
                 clip = x["clip"] or x["root"] or {"joints": 0, "keys": 0}
                 p = x["matrix"][3, :3]
                 cast.append(f"{k}\t{kind}\t{x['name']}\t{p[0]:.3f}\t{p[1]:.3f}\t{p[2]:.3f}\t{clip['joints']}\t"
-                            f"{clip['keys']}\t{x['frames']}\t{int(x['shapes'])}")
+                            f"{clip['keys']}\t{x['frames']}\t{int(x['shapes'])}\t"
+                            + " ".join(f"{f:g}:{v}" for f, v in x["switch"]))
     (out / "cutscenes.tsv").write_text("\n".join(scenes) + "\n", encoding="utf-8")
     (out / "cast.tsv").write_text("\n".join(cast) + "\n", encoding="utf-8")
     (out / "cameras.tsv").write_text("\n".join(views) + "\n", encoding="utf-8")
