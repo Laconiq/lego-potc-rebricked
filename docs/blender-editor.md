@@ -268,7 +268,7 @@ The layers a root clip turns on are applied: Jack without his hat in the smithy,
 (`hide_viewport`, `hide_render`), which an FBX file does not carry. The cameras take the clip planes of the list.
 
 Not drawn: the fades of the list and its motion blur. They are kept on the cutscene's collection
-(`collection["nu20"]`: `fades`, a list of first frame, last frame, `in` or `out`, colour and iris;
+(`collection["nu20"]`: `fades`, one entry per fade with `first`, `last`, `way` (`in` or `out`), `colour` and `iris`;
 `camera_blur_exposure`, `character_blur_exposure`), and an FBX file carries neither them nor, depending on the
 program that reads it, the depth of field. Checked by eye on `1-1portroyal_introa3`
 (Elizabeth faints on the battlement,

@@ -1543,8 +1543,10 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
                    "props": len(c.props), "cameras": len(cams), "cuts": len(c.cuts), "sets": sets,
                    "not_placed": missing, "faces_without_a_body": [f["name"] for f in faces],
                    # what the list asks of the picture and Blender does not draw: the fades (first frame, last
-                   # frame, in or out, colour, iris) and the exposure of the motion blur
-                   "fades": [[a, b, way, *colour, int(iris)] for a, b, way, colour, iris in cu2.fades(script, c.frames)],
+                   # frame, in or out, colour, iris) and the exposure of the motion blur. One dict per fade: Blender
+                   # refuses a list that mixes numbers and text as a custom property
+                   "fades": [{"first": a, "last": b, "way": way, "colour": list(colour), "iris": bool(iris)}
+                             for a, b, way, colour, iris in cu2.fades(script, c.frames)],
                    "camera_blur_exposure": " ".join(script.get("camera_blur_exposure", [])),
                    "character_blur_exposure": " ".join(script.get("character_blur_exposure", []))}
     return top
