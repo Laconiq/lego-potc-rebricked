@@ -172,6 +172,8 @@ level itself fills the picture. What the sheets show and is the game's own data,
 - 152 files are `empty`: scenes and characters without a single draw (the camera rails `_cam`, `_terr`, three
   effects made of glow sprites, a few stubs and skeleton-only dummies; listed in
   [nu20.md](nu20.md#scenes-without-geometry));
+- 24 cutscenes are `empty` too: takes without an actor, 22 of them never played, whose props are the marks of a
+  synchronisation leader (`Synch_Line`, `Synch_Bar`, `Synch_Dot`) and come out without a mesh;
 - about 25 definitions are stubs without textures or layers (`bailiff`, `barmaid`, `skeleton_setup`...): the
   bare minifig with its yellow head and placeholder torso;
 - a hat or a hair piece exported alone is white: its colour comes from the definition that wears it.
