@@ -1,5 +1,5 @@
-"""Reader of the game's fonts (.ft2): the place of each glyph in the font's picture, the character each is for, the
-kerning pairs, and the picture itself (a DDS at the end of the file). Format notes: docs/fonts.md.
+"""Reader of the game's fonts (.ft2, and the one .fnt): the place of each glyph in the font's picture, the character
+each is for, the kerning pairs, and the picture itself (a DDS at the end of the file). Format notes: docs/fonts.md.
 
     python tools/ft2.py list                  every font: glyphs, characters, kerning pairs, picture
     python tools/ft2.py table <folder>        <font>.png, glyphs.tsv and kerning.tsv, for the extracted folder
@@ -16,6 +16,8 @@ class Font:
     def __init__(self, data):
         d = self.d = data
         size, version, magic = struct.unpack_from(">II4s", d, 0)
+        if magic != b"TNFN" and self._fnt():
+            return
         if magic != b"TNFN" or version != 1:
             raise ValueError(f"not a font: {magic!r} version {version}")
         self.u24, self.count, self.characters = struct.unpack_from(">HII", d, 24)
@@ -40,6 +42,30 @@ class Font:
         self.table_end, self.end = at, end
         self.picture = d[end:] if d[end:end + 4] == b"DDS " else b""
 
+    def _fnt(self):
+        """The other form (buttons_wii_pc.fnt): the same fields in little-endian, as the game holds them in memory.
+        Each list is reached through a pointer stored as an offset from its own place, the picture too, and the
+        file ends with the list of those pointers. True when the file is of that form."""
+        d = self.d
+        if len(d) < 80:
+            return False
+        size, first, picture = struct.unpack_from("<3I", d, 0)
+        if size + 4 > len(d) or len(d) != size + 4 + 4 * struct.unpack_from("<I", d, size)[0]:
+            return False
+        at = 4 + first  # the font itself: a zero, the version, then the fields of a .ft2
+        if struct.unpack_from("<I", d, at + 4)[0] != 1:
+            return False
+        self.u24, self.count, self.characters = struct.unpack_from("<3I", d, at + 8)
+        self.line, self.ascent, self.u42 = struct.unpack_from("<3f", d, at + 20)
+        glyphs, chars = (at + 52 + 4 * i + struct.unpack_from("<I", d, at + 52 + 4 * i)[0] for i in range(2))
+        self.glyphs = [struct.unpack_from("<3f", d, glyphs + 12 * i) for i in range(self.count)]
+        pairs = struct.unpack_from(f"<{2 * self.characters}H", d, chars)
+        self.chars = {c: g for c, g in zip(pairs[0::2], pairs[1::2]) if c not in (0, 0xFFFF) and g < self.count}
+        self.kerning = []  # its pointer is null
+        self.table_end = self.end = 8 + picture
+        self.picture = d[8 + picture:size] if d[8 + picture:12 + picture] == b"DDS " else b""
+        return True
+
     def size(self):
         """(width, height) of the picture."""
         if not self.picture:
@@ -50,7 +76,7 @@ class Font:
 
 def paths():
     import dat
-    return sorted(k for k in dat.A if k.endswith(".ft2"))
+    return sorted(k for k in dat.A if k.endswith((".ft2", ".fnt")))
 
 
 def table(out):
@@ -63,7 +89,7 @@ def table(out):
     show = lambda c: chr(c) if 0x20 < c < 0x530 and c != 0x7F else ""  # noqa: E731 (0x531 and up: the buttons)
     for k in paths():
         f = Font(dat.load(k))
-        name = k.rsplit("/", 1)[-1][:-len("_nxg.ft2")]
+        name = k.rsplit("/", 1)[-1].removesuffix("_nxg.ft2").removesuffix(".fnt")
         w, h = f.size()
         if f.picture:
             from PIL import Image

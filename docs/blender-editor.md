@@ -64,7 +64,9 @@ The whole harbor (about 10 s, a 14 MB `.blend`): the six scenes `levels/hub/hub_
 
 `super_minifig` holds every variant of a minifigure at once (peg leg, skeleton limbs, eight hairs) with a placeholder
 texture: hide what you do not want. Checked in Blender only (rest pose, bones inside the model, a pose per bone), not
-against the game. Not yet: writing a character back, the 13 older files with a version 5 skeleton.
+against the game. The 13 older files with a version 5 skeleton (`willturner`, `zombiepirate`, `pirateaccess`, `ufo`,
+three faces...) are read too: their layers hold the parts ([nu20.md](nu20.md#older-versions)); twelve come out with
+their meshes, and `dummychar` has none to show. Not yet: writing a character back.
 
 ### A character as the game shows it (`.cd`)
 
@@ -149,9 +151,11 @@ python -B tools/extract_all.py [files] [textures] [packs] [readme]
 `extract_fbx.py` runs one Blender per file, several at once, and writes under `extracted/fbx/`: `characters/` (one
 per definition, dressed, with the clips of its own packs), `animations/` (one per pack shared by several characters,
 on one of them: the bones have the same names on every character of that skeleton, so the takes play on the
-others), `models/` (character files no definition uses), `scenes/` (levels, props, hats, hair) and `cutscenes/`
-(one per take: actors, props and cameras as one animation). A file already
-there is kept; `report.tsv` lists each file with its result and the reason of a failure.
+others; the minifigs and the small characters each have a `Common_Shared` pack, 114 and 87 joints, and a
+definition means the one of its own family, `chars/<family>/sharedanims/`), `models/` (character files no
+definition uses), `scenes/` (levels, props, hats, hair) and `cutscenes/` (one per take: actors, props and cameras
+as one animation). A file already there is kept; `report.tsv` lists each file with its result and the reason of a
+failure.
 
 `extract_all.py` lays out the rest in `extracted/`: `game/` (every archive file under its path), `textures/` (the
 `.tex` files and the textures inside every scene and character, as PNG), `packs/` (the clips, sounds and scripts of

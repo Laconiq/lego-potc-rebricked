@@ -60,7 +60,11 @@ def plan():
         if model not in dat.A:
             continue
         used_models.add(model)
-        sets = [p for s in d.anim_sets for p in by_name.get(s.lower(), [])]
+        # two families share a pack name (Common_Shared of the minifigs, 114 joints, and of the small characters,
+        # 87): a shared set is the pack of the character's own family (chars/<family>/sharedanims) when it has one
+        family = "/".join(cd.split("/")[:2]) + "/sharedanims/"
+        named = [by_name.get(s.lower(), []) for s in d.anim_sets]
+        sets = [p for packs in named for p in ([q for q in packs if q.startswith(family)] or packs)]
         own = [p for p in sets if not shared(p)]
         used_packs.update(own)
         for p in sets:
