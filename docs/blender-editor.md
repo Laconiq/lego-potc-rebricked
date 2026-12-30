@@ -121,6 +121,25 @@ A character's material counts its vertex colour twice, as the game does: its sha
 multiplies texture, material colour and vertex colour as display values and lights the result afterwards, so the lit
 material converts each of them to linear light before Blender multiplies them (see "Checked against the game").
 
+Gold, chrome and the other materials with a cube map of their own get the game's reflection in that lit material
+(the rule and the numbers: [nu20.md](nu20.md#the-cube-map-reflection)). The cube map is unrolled once into the picture
+an Environment Texture node reads (`extracted/blender/<scene>/<number>_reflection.png`), looked up along Blender's
+reflected view, and reflectivity x specular map x cube map x strength is added to the colour as display values
+before it goes to Base Color, with the game's Fresnel factor for the materials that have one. Read in the game's
+shader and exe: the sum, its four factors, the Fresnel formula. Approximations:
+
+- the reflected view comes off the mesh's own normal. The game uses the normal map (the importer reads none) and
+  turns the result by a rotation of the level, taken as none here: the engraving of the medallion shows through its
+  specular map only, and the sky of the cube map may face another way than in the game;
+- the picture is the cube map's largest level, never blurred, and its alpha is dropped: the 36 materials whose alpha
+  stretches the cube map to five times its range (`HDRALPHA_ENVMAP`) reflect too little;
+- the colour x light comes out of a Principled BSDF under Blender's sun and sky, not the game's lights, and the
+  game's own highlight (specular colour x specular light) is the BSDF's, as before;
+- not done: the scene's cube map that plain plastic reflects (nothing of it here, so plastic
+  renders as before), the materials that refract (water, glass), the rim light, and scenery drawn with its baked
+  light, where a gold brick stays as dark as its colour texture. The FBX does not carry the reflection either: its
+  material is the colour texture alone.
+
 `--fbx` writes what was imported as one FBX: the meshes shown, one skeleton, every action as a take, the textures
 inside the file. The scale is the game's (a minifig is 0.4 unit tall). The format cannot hold all the .blend does, so
 the export changes three things (after the .blend is saved, which keeps the full version):
@@ -277,7 +296,8 @@ program that reads it, the depth of field. Checked by eye on `1-1portroyal_intro
 are plausible; not yet laid over a capture of the game. Those captures predate the placement of the props from
 their entry: until then every prop with a clip lay near the level's origin, out of the picture. Since:
 the medallion in Elizabeth's hand (`blender_cutscene_medallion.png`) and the HUD of `3-5maelstrom_outroa2`
-(`blender_cutscene_hud_hearts.png`). The medallion renders dark grey, not gold: its material is not read right yet.
+(`blender_cutscene_hud_hearts.png`). The medallion was dark grey in that picture; it is gold since its cube map is read
+(`captures/234_medallion.jpg`).
 
 ## Checked against the game
 
@@ -307,7 +327,9 @@ Measured in the game in original mode, with the scene stopped and the free camer
 
 - **A cutscene** (`captures/224_cutscene.jpg`, two shots of `1-1portroyal_introa1a`): set, actors, animals and
   faces are the game's, once the cameras fit the film's height ([cutscenes.md](cutscenes.md#cameras-and-cuts)).
-  Missing in Blender: the medallion (a prop found in no scene). Colours under a flat white light are the textures'
+  Missing in that picture: the medallion, placed and gold since (`captures/234_medallion.jpg`: the game, Blender at
+  frame 30, and the prop alone before and after its cube map was read; the reflections of the clouds differ, see
+  the approximations under "To another tool"). Colours under a flat white light are the textures'
   own (the gold gown is a dull gold, `lego_gold`); the game's light is what makes it bright yellow. The game does
   not stop a cutscene with the scene ("still on"), so the frames were matched by eye, not by number.
 

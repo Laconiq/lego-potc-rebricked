@@ -464,6 +464,26 @@ def look(m):
         "blend": {0: "opaque", 1: "alpha", 2: "add"}.get(b[0], f"blend{b[0]}"),
         "alpha_test": b[3] / 255 if b[1] & 4 else None,
         "two_sided": bool(b[4] & 2),
+        "reflection": reflection(m),
+    }
+
+
+def reflection(m):
+    """The cube map reflection of a material, None without one: what the game's pixel shader adds it with
+    (docs/nu20.md, "The cube map reflection"). source: "cubemap" for the material's own (texture slot 8), "scene" for
+    the one the level sets. fresnel: None, or the reflection's share facing the eye, the power of its rise towards
+    the edge and, where the surface colour fades as the reflection rises, the share of it that stays."""
+    s = m["stage_setup"]
+    if m["stage_pairs"][16] != 1:  # the exe defines ENVMAP on this (0x47d6d6)
+        return None
+    return {
+        "source": {1: "cubemap", 2: "scene"}.get(s[10], f"reflection{s[10]}"),
+        "reflectivity": m["u_cdc"][0],
+        "strength": m["u_cdc"][2],
+        "hdr_alpha": bool(m["stage_flags"][11]),
+        "fresnel": None if s[2] == 0 else {"facing": m["u_cdc"][5], "power": m["u_cdc"][6],
+                                           "colour_kept": m["u_d1c"][23] if s[2] == 2 else 1.0},
+        "refraction": {0: None, 1: "additive", 2: "blend"}.get(s[9], f"refraction{s[9]}"),
     }
 
 

@@ -14,6 +14,7 @@ import math
 import json
 import os
 import pathlib
+import struct
 import sys
 
 TOOLS = pathlib.Path(__file__).resolve().parent
@@ -98,12 +99,152 @@ def _multiply(nt, a, b):
     return node.outputs[0]
 
 
+REFLECTION_WIDTH = 512  # of the unrolled cube map: a 128 pixel face spans a quarter of it, as many pixels as it has
+
+
+def _cube_faces(dds):
+    """The six faces of a cube map DDS (+X, -X, +Y, -Y, +Z, -Z, each with its own mip levels) as six DDS files of one
+    image, which Blender can read. None for a DDS that is not a cube map with all its faces."""
+    height, width, _, _, mips = struct.unpack_from("<5I", dds, 12)
+    flags, fourcc, bits = struct.unpack_from("<I4sI", dds, 80)
+    if struct.unpack_from("<I", dds, 112)[0] & 0xFE00 != 0xFE00:
+        return None
+    block = {b"DXT1": 8, b"DXT3": 16, b"DXT5": 16}.get(fourcc) if flags & 4 else None
+    sizes = [(max(1, (width >> m) + 3 >> 2) * max(1, (height >> m) + 3 >> 2) * block) if block
+             else max(1, width >> m) * max(1, height >> m) * bits // 8 for m in range(max(1, mips))]
+    if 128 + 6 * sum(sizes) > len(dds):
+        return None
+    head = bytearray(dds[:128])
+    struct.pack_into("<I", head, 8, struct.unpack_from("<I", head, 8)[0] & ~0x20000)  # no mip count
+    struct.pack_into("<I", head, 28, 0)
+    struct.pack_into("<II", head, 108, 0x1000, 0)  # a texture, not a cube map
+    return [bytes(head) + dds[128 + f * sum(sizes):][:sizes[0]] for f in range(6)]
+
+
+def _reflection_image(img):
+    """A cube map (a Blender image made from the scene's DDS, of which Blender shows one face) unrolled into the
+    picture an Environment Texture node reads, cached beside it (<number>_reflection.png); None if the DDS is not a
+    cube map.
+
+    Each pixel of the picture is a direction of Blender's world; the game's direction is the same one with y and z
+    swapped (GAME_AXES), and Direct3D's rule gives the face and the place on it. The values are copied as stored."""
+    source = pathlib.Path(bpy.path.abspath(img.filepath))
+    file = source.with_name(source.stem + "_reflection.png")
+    if not file.exists():
+        faces = _cube_faces(source.read_bytes())
+        if faces is None:
+            return None
+        cube = []
+        for f, data in enumerate(faces):
+            part = source.with_name(f"{source.stem}_face{f}.{os.getpid()}.dds")
+            part.write_bytes(data)
+            face = bpy.data.images.load(str(part))
+            px = np.empty(face.size[0] * face.size[1] * 4, np.float32)
+            face.pixels.foreach_get(px)
+            cube.append(px.reshape(face.size[1], face.size[0], 4)[::-1])  # top row first, as Direct3D counts
+            bpy.data.images.remove(face)
+            part.unlink()
+        cube = np.stack(cube)
+        w, h = REFLECTION_WIDTH, REFLECTION_WIDTH // 2
+        lon, lat = np.meshgrid(((np.arange(w) + 0.5) / w - 0.5) * 2 * np.pi, ((np.arange(h) + 0.5) / h - 0.5) * np.pi)
+        # Blender's direction of that pixel (x, y, z) is the game's (x, z, y)
+        d = np.stack([-np.cos(lat) * np.cos(lon), np.sin(lat), np.cos(lat) * np.sin(lon)], -1)
+        axis = np.abs(d).argmax(-1)
+        major = np.take_along_axis(d, axis[..., None], -1)[..., 0]
+        x, y, z = (d[..., i] / np.abs(major) for i in range(3))
+        u = np.select([axis == 0, axis == 1], [np.where(major > 0, -z, z), x], np.where(major > 0, x, -x))
+        v = np.select([axis == 0, axis == 1], [-y, np.where(major > 0, z, -z)], -y)
+        n = cube.shape[1]
+        col, row = (np.clip(((c + 1) / 2 * n).astype(int), 0, n - 1) for c in (u, v))
+        out = bpy.data.images.new("reflection", w, h, alpha=True)
+        out.colorspace_settings.name = "Non-Color"
+        px = cube[axis * 2 + (major < 0), row, col]
+        px[..., 3] = 1  # the alpha is not a transparency (it stretches the range of some cube maps): not kept
+        out.pixels.foreach_set(px.ravel())
+        part = file.with_name(f"{file.name}.{os.getpid()}.png")
+        out.filepath_raw, out.file_format = str(part), "PNG"
+        out.save()
+        bpy.data.images.remove(out)
+        os.replace(part, file)
+    out = bpy.data.images.load(str(file), check_existing=True)
+    out.colorspace_settings.name = "Non-Color"
+    out.name = f"{img.name} reflection"
+    return out
+
+
+def _reflect(nt, out, look, imgs, specular):
+    """The game's cube map reflection added to a lit colour (out, linear), for a material with a cube map of its own.
+
+    The pixel shader adds reflectivity x specular map x cube map(reflected view) x strength to the surface colour
+    before the light multiplies it (extracted/9e3018.hlsl, "Add reflections"; the values: nu20.reflection). It adds
+    display values, so the colour goes back to display values for the sum. With a Fresnel mode the reflection is
+    scaled by facing + (1 - facing) x (1 - normal . view) ^ power, and in one mode the colour fades as it rises.
+    The reflected view is Blender's, off the mesh's own normal: the normal map is not read. Not done: the alpha of a
+    cube map that stretches it to 0-5 (HDRALPHA_ENVMAP), the materials that refract (water, glass)."""
+    r = look.get("reflection")
+    cube = look["textures"].get("cubemap")
+    env = None
+    if r and r["source"] == "cubemap" and r["refraction"] is None and cube is not None and cube < len(imgs):
+        env = _reflection_image(imgs[cube])
+    if env is None:
+        return out
+    coords = nt.nodes.new("ShaderNodeTexCoord")
+    node = nt.nodes.new("ShaderNodeTexEnvironment")
+    node.name = "reflection"
+    node.image = env
+    nt.links.new(coords.outputs["Reflection"], node.inputs["Vector"])
+    added = node.outputs["Color"]
+    if specular is not None:
+        added = _multiply(nt, added, specular)
+    scale = nt.nodes.new("ShaderNodeVectorMath")
+    scale.operation = "SCALE"
+    scale.inputs["Scale"].default_value = r["reflectivity"] * r["strength"]
+    nt.links.new(added, scale.inputs[0])
+    added = scale.outputs[0]
+    display = nt.nodes.new("ShaderNodeGamma")
+    display.inputs["Gamma"].default_value = 1 / DISPLAY_GAMMA
+    nt.links.new(out, display.inputs["Color"])
+    out = display.outputs["Color"]
+    if r["fresnel"]:
+        facing = nt.nodes.new("ShaderNodeLayerWeight")  # "Facing" at blend 0.5: 1 - |normal . view|
+        rise = nt.nodes.new("ShaderNodeMath")
+        rise.operation = "POWER"
+        nt.links.new(facing.outputs["Facing"], rise.inputs[0])
+        rise.inputs[1].default_value = r["fresnel"]["power"]
+        fresnel = nt.nodes.new("ShaderNodeMapRange")
+        nt.links.new(rise.outputs[0], fresnel.inputs["Value"])
+        fresnel.inputs["To Min"].default_value = r["fresnel"]["facing"]
+        scale = nt.nodes.new("ShaderNodeVectorMath")
+        scale.operation = "SCALE"
+        nt.links.new(added, scale.inputs[0])
+        nt.links.new(fresnel.outputs[0], scale.inputs["Scale"])
+        added = scale.outputs[0]
+        if r["fresnel"]["colour_kept"] < 1:  # the colour x (kept + (1 - kept) x (1 - fresnel))
+            fade = nt.nodes.new("ShaderNodeMapRange")
+            nt.links.new(fresnel.outputs[0], fade.inputs["Value"])
+            fade.inputs["To Min"].default_value = 1
+            fade.inputs["To Max"].default_value = r["fresnel"]["colour_kept"]
+            scale = nt.nodes.new("ShaderNodeVectorMath")
+            scale.operation = "SCALE"
+            nt.links.new(out, scale.inputs[0])
+            nt.links.new(fade.outputs[0], scale.inputs["Scale"])
+            out = scale.outputs[0]
+    total = nt.nodes.new("ShaderNodeVectorMath")
+    total.operation = "ADD"
+    nt.links.new(out, total.inputs[0])
+    nt.links.new(added, total.inputs[1])
+    linear = nt.nodes.new("ShaderNodeGamma")
+    linear.inputs["Gamma"].default_value = DISPLAY_GAMMA
+    nt.links.new(total.outputs[0], linear.inputs["Color"])
+    return linear.outputs["Color"]
+
+
 def material(name, look, imgs, baked=None):
     """colour texture x vertex colour x material colour, with alpha blend, alpha test or addition.
 
     BAKED (default): the surface is its own light, colour x the baked light of the second vertex colour, as the game
     draws its scenery. Otherwise (baked=False: characters, which the game lights) a Principled BSDF lit by the scene,
-    with the specular map."""
+    with the specular map and, for gold, chrome and the like, the reflection of the material's cube map (_reflect)."""
     baked = BAKED if baked is None else baked
     mat = bpy.data.materials.new(f"{name}:{look['name']}")
     mat.use_nodes = True
@@ -166,13 +307,15 @@ def material(name, look, imgs, baked=None):
         shader = surface.outputs[0]
     else:
         bsdf.inputs["Roughness"].default_value = 0.8
-        nt.links.new(out, bsdf.inputs["Base Color"])
         spec = look["textures"].get("specular")
+        specular = None
         if spec is not None and spec < len(imgs):
             node = nt.nodes.new("ShaderNodeTexImage")
             node.image = imgs[spec]
             node.image.colorspace_settings.name = "Non-Color"
-            nt.links.new(node.outputs["Color"], bsdf.inputs["Specular IOR Level"])
+            specular = node.outputs["Color"]
+            nt.links.new(specular, bsdf.inputs["Specular IOR Level"])
+        nt.links.new(_reflect(nt, out, look, imgs, specular), bsdf.inputs["Base Color"])
         shader = bsdf.outputs[0]
     transparent = nt.nodes.new("ShaderNodeBsdfTransparent").outputs[0]
     if look["blend"] == "add":  # added to what is behind
