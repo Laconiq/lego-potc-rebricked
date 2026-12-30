@@ -289,7 +289,7 @@ For every hub zone imported, a collection `hub_<zone> logic` with one child per 
 | `collision` | `tech/hub_<zone>_tech_terr.dno` (`seamless_patch.meshes`) | one see-through object per mesh, a colour per surface type (the u8 per face; 7 types in A: 0 to 6) |
 | `rails` | `tech/hub_<zone>_tech_cam_nxg.gsc` (`HGXT` splines) | tubes, named after the spline |
 | `gizmos` | `tech/hub_<zone>_tech.giz` | a named empty per instance (with its template), per door its arrival point, trigger and the line between, and the templates of the placed sections |
-| `dyno` | `tech/hub_<zone>_tech.dno` | a marker per object matrix (planks, gates, winches: what moves or breaks) |
+| `dyno` | `tech/hub_<zone>_tech.dno` (`tools/dno.py`) | every shape that is not a mesh, at its place and size: boxes, hulls, cylinders, capsules, spheres, and the ropes as tubes (planks, gates, rafts, winches: what moves or breaks). Grey: its object never moves; orange: left to the physics; blue: moved by the game. A thin yellow tube per joint, between its two objects |
 | `ai` | `hub_<zone>_ai_graph.led`, `hub_<zone>_ai.led` (`tools/led.py`) | the walking graph's convex nodes as faces; locators, areas (boxes), wander paths, links, creatures |
 
 Empties do not render: each carries a small solid marker. With `--harbor`, the overlays are the files the merged
@@ -298,10 +298,7 @@ cut to its zone and B's is lowered; B's and C's own logic collections hold only 
 `--overlay collision,rails` (one per `--render`, `-` for none) chooses what each render shows; `top:x,z,width` frames
 a top view on a point.
 
-**`*_tech.dno`**: pairs of big-endian 4x4 matrices (rows, translation last), 128 bytes a pair: the object's world
-matrix, then a small local offset (translation about 0.02). 190 world matrices in `hub_b_tech.dno` from `0x94f`; the
-names of the objects (`PlankB1`, `Bridge2_a`, `GoldWinch_01`...) are listed at the start of the file, their order
-against the matrices is not decoded yet.
+**`*_tech.dno`**: the format is in [level-files.md](level-files.md#dno).
 
 What the overlays show of the harbor's known defects:
 

@@ -12,7 +12,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 | `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` |
 | `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
 | `.git` | 99 | the logic of the gizmos, as text (18 other zones keep it in a `_flow.led`) | `logic_boxes`, `logic_wires`, `logic_gizmos`, `logic_actions`, `logic_chains`, `logic_unresolved`: `tools/logic.py`, [logic.md](logic.md) |
-| `.dno` | 321 | collision | `collision_names`, `collision`; the faces: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
+| `.dno` | 321 | collision: the objects of the physics, their shapes and joints | `collision_shapes`, `collision_joints`, `collision_names`, `collision`: `tools/dno.py`; the faces of a mesh: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
 | `.por` | 18 | the rooms of a level and the openings between them | `rooms`, `room_openings` |
 | `.anm` | 1 | the particle effects on named objects of `levels/builder/buildercore` | `object_effects` |
 | `.scp` | 781 | the scripts of the characters and of the levels, as text: states, conditions, actions | `script_states`, `script_lines`, `script_refs`, `script_unresolved`, `script_messages`, `script_users`, `script_commands`, `script_notes`: `tools/scripts.py`, [scripts.md](scripts.md) |
@@ -191,12 +191,63 @@ and no other file in the archives: `1-1PortRoyal_D` (4 texts, its cameras named 
 
 ## `.dno`
 
-Big-endian: u32 size of the rest, `SERIALISED`, three zero bytes, u16 version (20), u16 name count, u32 2, then the
-names (u32 length with its zero, the text): the objects of the scene the shapes belong to, 10,561 in all
-(`collision_names.tsv`). The shapes follow. Only the meshes are read, found by their five counts
-([seamless-harbor.md](seamless-harbor.md)): 504 in 234 files, 256,365 vertices and 232,528 faces; `collision.tsv` gives
-the counts and the box of each. The 87 files without a mesh (characters, vehicles, small props) hold other shapes,
-not laid out, and so does what sits between two meshes.
+The physics of a scene, of a character or of a vehicle: named objects, each with a place and its shapes, and the
+joints between two objects. `tools/dno.py` reads the whole file, `python tools/dno.py <archive path>` lists what it
+holds. The layout is the game's own reader (0x9a03b0, found from the `SERIALISED` string it checks), run on the 321
+files in an emulator (`python tools/re/emu_dno.py`): `tools/dno.py` makes the very same reads as the game, same
+offsets and sizes in the same order, and both end on the last byte of every file. So the sizes and the order of
+the fields are read from the code; what a field means is inferred from its values unless said otherwise.
+
+Big-endian: u32 size of the rest, `SERIALISED` and a zero, u32 version (20), then twelve lists, each a u16 count, a
+u32 version and its items:
+
+| # | List | In the game | Item |
+| --- | --- | --- | --- |
+| 0 | names | 10,561 | u32 length with the zero, the text: the names of the objects and of the joints (`collision_names.tsv`) |
+| 1 | matrices | 20,889 | 16 f32: rows, the place in the last one |
+| 2 | objects | 10,541 | 3 f32, u16 its name, u16 its matrix, 8 u8, 3 f32, u8 count and that many u16, 2 u8; from version 2 a u8 and 3 f32, from 3 a u32, from 4 two u32, from 6 a u16 (versions 2 to 6 are in the files, 6 in 288) |
+| 4 | joints | 249 in 26 files | 23 f32 (anchors and axes, then limits: 45 and -45 are degrees, 3.4e38 is none), 2 u16 the two objects, u8 kind, 3 u8, u16 its name, 3 f32, 2 u32 |
+| 5 | shapes | 13,160 | vec3 size, f32 radius, u16 its object, u16 its matrix, u16 its number in the list its kind uses, u16, 3 u8, u8 kind, 2 u8; from version 2 an f32 |
+| 6 | ropes | 34 in 5 files | u16 count, 3 u8, that many points (vec3) |
+| 7 | | 12 in 8 files | 4 u8, 2 u16, u8: not understood (Davy Jones, the Kraken...) |
+| 9 | hulls | 1,069 in 89 files | a convex solid: 16 f32, 5 u16 counts (n, n, faces, corners, n: n is twice the number of edges), the corners (vec3, u16 count, u16 first), a plane per face (unit normal and a zero), a (count, first) pair of u16 per face, three lists of n u16 |
+| 10 | meshes | 504 in 234 files | the ground and the walls ([seamless-harbor.md](seamless-harbor.md), `tools/terr.py`): 256,365 vertices and 232,528 faces; after the tree, one (u8, u8, u16, u8) per surface type |
+
+Lists 3, 8 and 11 are empty in every file. 65535 stands for "none" in every u16 that names another item.
+
+- **An object** is what the physics knows of a scene object: its name is the scene's (`Raft1`, `GoldGate1a`). The
+  first of its 8 u8 is 0 for the 1,184 that never move (`Chrome1`, `TightRopeBaseA`), 1 for the 1,307 left to the
+  physics (the rafts and their ropes, the limbs of a creature), 2 for the 8,050 the game moves (gates, planks,
+  doors): `motion` in the table, named from these examples.
+- **A shape** belongs to one object (120 have none). Its matrix is its place on the object, not in the level: the
+  place in the level is that matrix times the object's (`dno.matrix`). `collision_shapes.tsv` gives that place, the
+  size and the kind of each. The kinds, each built by its own case of the game's function 0x9a04b0, which shows
+  what it takes from the size:
+
+  | Kind | | In the game | Size |
+  | --- | --- | --- | --- |
+  | 1 | sphere | 135 | the radius first (cannonballs) |
+  | 2 | capsule | 1,523 | the radius, then half the height with its round ends |
+  | 3 | box | 8,358 | the three half sizes |
+  | 4 | hull | 1,114 | 1, 1, 1; its number in the hulls |
+  | 5 | mesh | 513 | 1, 1, 1; its number in the meshes |
+  | 6 | rope | 34 | 1, 1, 1; its number in the ropes; the only kind with a radius, its thickness (0.01) |
+  | 7 | "ellipsoid" | 329 | three different sizes, all given to its builder (skulls, fish, sand castles): the name is a guess |
+  | 10 | cylinder | 1,154 | the radius, then half the height (the chrome studs) |
+
+  8 and 9 have a case in the code and no shape in the files. That a capsule and a cylinder stand along y is
+  inferred (`Chrome1`: its centre is half its height above the ground).
+- **A mesh in a ground file** (`*_terr.dno`) has an object at the origin, but one: its vertices are in the level's
+  space, which is what `collision.tsv` gives. In the other files 296 of 430 mesh shapes sit on an object that is
+  moved or turned: their vertices are in the object's space.
+- **A hull**: the first of its three lists gives the corners around each face (checked on the 1,069: they lie in
+  one plane with the face's normal). The two others are taken by a corner's count and first and hold face numbers
+  and corner numbers, likely the faces and the corners around it. Its 16 f32 are not understood.
+- **A joint** (`collision_joints.tsv`) holds two objects together: the four rafts of the harbor are tied by five
+  ropes with ten joints (`|RaftRope1|DynoConstraintNode`: `RaftRope1` to `Raft1`). Five kinds (1, 2, 4, 5, 7), not
+  named.
+- In Blender the `dyno` overlay draws every shape that is not a mesh at its place and size
+  ([blender-editor.md](blender-editor.md#logic-overlays---logic)).
 
 ## `.por`
 
@@ -236,4 +287,4 @@ The layouts are in the header of `tools/apj.py`.
 ## Not done
 
 - What each number of a record means: the layouts give the type of every field, few are named.
-- The shapes of a `.dno` that are not meshes, and the record around each mesh.
+- In a `.dno`: the numbers of an object, of a joint and of a hull that are not named above, and list 7.

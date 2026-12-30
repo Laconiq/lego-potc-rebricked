@@ -17,6 +17,9 @@
 - object_effects.tsv    the particle effects a .anm puts on the named objects of a scene
 - collision.tsv         the meshes of a .dno: counts and box (the faces: tools/terr.py)
 - collision_names.tsv   the objects a .dno names
+- collision_shapes.tsv  every shape of a .dno (box, sphere, capsule, cylinder, hull, rope, mesh): its object, its
+                        place, its size (tools/dno.py)
+- collision_joints.tsv  the joints of a .dno: the two objects each one holds together
 - rooms.tsv             the rooms of a .por: the box of each and the openings it has
 - room_openings.tsv     the openings between two rooms: their plane and their outline
 
@@ -486,17 +489,10 @@ def portals(data):
 
 
 def collision_names(data):
-    """The names a .dno starts with (the objects its shapes belong to): u32 size of the rest, `SERIALISED`, three
-    zero bytes, u16 version (20), u16 count, u32 2, then each name (u32 length with its zero, the text). Big-endian."""
-    if data[4:14] != b"SERIALISED":
-        raise ValueError("not a serialised collision file")
-    version, count, two = struct.unpack_from(">HHI", data, 17)
-    at, names = 25, []
-    for _ in range(count):
-        n = struct.unpack_from(">I", data, at)[0]
-        names.append(data[at + 4:at + 4 + n - 1].decode("latin-1"))
-        at += 4 + n
-    return version, names
+    """(version, names) of a .dno: the names its objects and joints carry (tools/dno.py reads the whole file)."""
+    import dno
+    d = dno.read(data)
+    return d["version"], d["names"]
 
 
 def object_effects(data):
@@ -550,6 +546,9 @@ def table(out):
          "object_effects": ["file\tobject\teffect\tnumber\tx\ty\tz"],
          "collision": ["file\tmesh\tvertices\tfaces\tleaves\tsurface_types\tmin_x\tmin_y\tmin_z\tmax_x\tmax_y\tmax_z"],
          "collision_names": ["file\tname"],
+         "collision_shapes": ["file\tshape\tkind\tobject\tmotion\tx\ty\tz\tsize_x\tsize_y\tsize_z\tradius\titem"
+                              "\tdetail"],
+         "collision_joints": ["file\tname\tkind\tobject_a\tobject_b"],
          "rooms": ["file\troom\tx\ty\tz\thalf_x\thalf_y\thalf_z\tradius\tfaces\topenings"],
          "room_openings": ["file\topening\troom_a\troom_b\tnx\tny\tnz\td\tcorners"]}
     xyz = lambda p: "\t".join(f"{v:.3f}" for v in p)
@@ -630,19 +629,26 @@ def table(out):
             elif kind == ".git":
                 result = "text"
             elif kind == ".dno":
-                import terr
-                version, names = collision_names(data)
-                t["collision_names"] += [f"{k}\t{name}" for name in names]
-                try:
-                    found = sp.meshes(data)
-                except ValueError:
-                    found = []
-                for n in range(len(found)):
-                    m = terr.read(data, n)
-                    t["collision"].append(f"{k}\t{n}\t{m['nv']}\t{m['nf']}\t{m['nl']}\t{m['surfaces']}\t"
-                                          f"{xyz(m['vertices'].min(0))}\t{xyz(m['vertices'].max(0))}")
-                result = (f"names and {len(found)} meshes; the other shapes are not laid out" if found
-                          else "names; its shapes are not laid out")
+                import dno
+                d = dno.read(data)
+                t["collision_names"] += [f"{k}\t{name}" for name in d["names"]]
+                for n, m in enumerate(d["meshes"]):
+                    t["collision"].append(f"{k}\t{n}\t{m['vertices']}\t{m['faces']}\t{m['leaves']}\t{m['surfaces']}\t"
+                                          f"{xyz(m['min'])}\t{xyz(m['max'])}")
+                for n, s in enumerate(d["shapes"]):
+                    item = d[dno.ITEMS[s["kind"]]][s["item"]] if s["kind"] in dno.ITEMS else None
+                    detail = {4: lambda: f"{len(item['corners'])} corners, {len(item['faces'])} faces",
+                              5: lambda: f"{item['vertices']} vertices, {item['faces']} faces",
+                              6: lambda: f"{len(item['points'])} points"}.get(s["kind"], lambda: "")()
+                    t["collision_shapes"].append(
+                        f"{k}\t{n}\t{dno.KINDS.get(s['kind'], s['kind'])}\t" + "\t".join(dno.owner(d, s))
+                        + f"\t{xyz(dno.matrix(d, s)[3, :3])}\t{xyz(s['size'])}\t"
+                        + (f"{s['radius']:.3f}" if s["radius"] != -1 else "") + "\t"
+                        + (str(s["item"]) if item is not None else "") + "\t" + detail)
+                for j in d["joints"]:
+                    t["collision_joints"].append(
+                        f"{k}\t{d['names'][j['name']] if j['name'] != dno.NONE else ''}\t{j['kind']}\t"
+                        + "\t".join(dno.owner(d, {"object": o})[0] for o in j["objects"]))
             else:
                 result = "not read"
         except (ValueError, struct.error, IndexError, StopIteration, KeyError, TypeError, UnicodeDecodeError) as e:

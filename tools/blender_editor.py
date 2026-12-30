@@ -1564,22 +1564,36 @@ def ai(coll, graph_led, ai_led):
         ob["type"] = x["AI Type Name"]
 
 
-def dyno(coll, dno):
-    """The dyno objects of a *_tech.dno (planks, gates, winches: what moves or breaks): the file holds pairs of
-    big-endian 4x4 matrices (rows, translation last), a world matrix then a small local offset. A marker per world
-    matrix, at its stored height: B's are not lowered with B in the merged harbor (docs/seamless-harbor.md)."""
-    import struct
-    o, n = 0, 0
-    while o < len(dno) - 64:
-        m = struct.unpack_from(">16f", dno, o)
-        if (m[3], m[7], m[11], m[15]) == (0, 0, 0, 1) and all(abs(v) <= 1.01 for v in m[:11]) \
-                and all(abs(v) < 300 for v in m[12:15]) and max(abs(v) for v in m[12:15]) > 0.5 \
-                and abs(abs(np.linalg.det(np.array(m).reshape(4, 4)[:3, :3])) - 1) < 0.05:
-            marker(f"dyno {n:03d}", m[12:15], coll, "doors", 0.05)
-            n += 1
-            o += 128
+DYNO_COLOURS = {"fixed": (0.55, 0.55, 0.6), "physics": (1.0, 0.45, 0.1), "moved": (0.2, 0.6, 1.0), "": (0.8, 0.2, 0.8)}
+
+
+def dyno(coll, data):
+    """The shapes of a *_tech.dno that are not meshes (tools/dno.py): the boxes, hulls, cylinders and ropes of what
+    moves or breaks (planks, gates, rafts, winches), each at its place and size, coloured by how its object moves
+    (grey: fixed, orange: left to the physics, blue: moved by the game). At their stored height: B's are not lowered
+    with B in the merged harbor (docs/seamless-harbor.md)."""
+    import dno
+    d = dno.read(data)
+    for n, s in enumerate(d["shapes"]):
+        if s["kind"] == 5:  # a mesh: `collision` draws those of the ground file
             continue
-        o += 1
+        name, motion = dno.owner(d, s)
+        points, faces, edges = dno.solid(d, s)
+        label = f"dyno {n:03d} {name}".rstrip()
+        if edges:
+            ob = tube(label, points, coll, "doors", max(s["radius"], 0.01))
+        else:
+            me = bpy.data.meshes.new(label)
+            me.from_pydata(points, [], faces)
+            me.materials.append(flat(f"dyno {motion}".rstrip(), DYNO_COLOURS.get(motion, DYNO_COLOURS[""]), 0.45))
+            ob = place(bpy.data.objects.new(label, me), coll)
+        ob["kind"], ob["motion"] = dno.KINDS.get(s["kind"], str(s["kind"])), motion
+    for j in d["joints"]:
+        ends = [np.array(d["matrices"][d["objects"][k]["matrix"]]).reshape(4, 4)[3, :3].tolist()
+                for k in j["objects"] if k != dno.NONE and d["objects"][k]["matrix"] != dno.NONE]
+        if len(ends) == 2:
+            name = d["names"][j["name"]].split("|")[-1] if j["name"] != dno.NONE else ""
+            tube(f"joint {name}".rstrip(), ends, coll, "rails", 0.008)
 
 
 def logic_files(zone, harbor):

@@ -261,6 +261,7 @@ the unsorted vertices of the first ramp fix. The method that found it: the same 
 | per face, two u16 with the top bit set (not understood) | 4 per face |
 | per face, a u8: its surface type, below the fifth count | 1 per face |
 | tree nodes, 2 x leaves - 1 of them: two floats along the node's axis, a u16, a u8 axis (0 x, 1 y, 2 z; 3 marks a leaf, whose u16 is its number) | 11 each |
+| per surface type (the fifth count): u8, u8, u16, u8, not understood; the whole file: [level-files.md](level-files.md#dno) | 5 each |
 
 Found while adding faces from Blender (`tools/terr.py`, [blender-editor.md](blender-editor.md)):
 
