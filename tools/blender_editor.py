@@ -550,7 +550,9 @@ def _texture_animations(d, name, mats, imgs, animate=True):
                     frames.append(begin + count)
                     values.append(clip.track(k, {**track, "loops": False, "wraps": False}, track["start"] + length)
                                   if begin == track["start"] else values[0])
-                if any(v is None for v in values):
+                # a flipbook step that names no picture of the scene (0xffff in a level of Isla Cruces) is not shown:
+                # what the game draws then is not known
+                if any(v is None for v in values) or kind == "texture" and any(not 0 <= v < len(imgs) for v in values):
                     unseen += 1
                     continue
                 if action is None:
