@@ -116,7 +116,8 @@ Named by the one `SecurityDoor` gizmo of the game (`1-1portroyal_c_tech.giz`, fi
 
 ## Ground surfaces and game settings (`stuff/game.txt`)
 
-Read at start (`0x94266b`) by `0x7debb0`, the reader of a level's own settings file. It tries 54 first words in a
+Read at start (`0x94266b`) by `0x7debb0`, which has that one caller: it reads this file only (a level's own text
+has other readers, [level-text.md](level-text.md)). It tries 54 first words in a
 chain of comparisons; a line none of them takes goes to the game object (virtual `+0x2cc`), then to a list of
 managers until one takes it (`0x6cb440`, their virtual `+0x58`). (code) Four such readers were found from the words
 the file uses: `0x6b3a60` (`shoot_tapandrelease`, `shooting`), `0x6c9e20` (six `whip_*` words), `0x6b3c10`
@@ -134,8 +135,8 @@ the same values. (files)
 action (`+0x1e`), a phobia mask (`+0x20`). `surface <name> <word> <value>...` finds the row by name (`0x81f4b0`)
 and reads the pairs (`0x820120`): `turn_on` and `turn_off` a flag by name (`0x81f530`: 34 names, bits in
 `definition-words.tsv`), `phobia_on`, `phobia_off`, `friction`, `debris`, `sfx_footstep`, `sfx_land`, `action`;
-`wii_only` ends the line. (code) A second reader takes `surface` lines the same way from a file opened with the
-word `terrain` (`0x82041e`), not followed.
+`wii_only` ends the line. (code) A level's own text may hold `surface` lines too: `0x8203e0` reads them
+with the same `0x820120` ([level-text.md](level-text.md)).
 
 `surfaces.tsv` lists the 32 with the flags and friction compiled in the exe and what `game.txt` adds to eight of
 them. The footsteps: `misc1` grass, `misc2` dirt, `misc3` wood, `endhover` sand, `unused` stone; the other 27 have no
