@@ -151,7 +151,8 @@ there is kept; `report.tsv` lists each file with its result and the reason of a 
 `.tex` files and the textures inside every scene and character, as PNG), `packs/` (the clips, sounds and scripts of
 each `.pac`; a clip also inflated) and a `README.md` of what each folder holds. Nothing of `extracted/` is committed.
 The sounds are laid out by `extract_audio.py` ([audio.md](audio.md)), the tables of the animation sets by
-`animset.py` and those of the cutscenes by `cu2.py` ([cutscenes.md](cutscenes.md)).
+`animset.py`, those of the cutscenes by `cu2.py` ([cutscenes.md](cutscenes.md)) and those of the particle effects by
+`ptl.py` ([particles.md](particles.md)).
 
 `python -B tools/review_fbx.py [--only <regex>] [--jobs 6]` opens every FBX again in an empty Blender scene, renders
 it and lays the pictures out as contact sheets in `extracted/fbx/review/`, with `review.tsv` (meshes, materials,
