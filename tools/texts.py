@@ -1,7 +1,8 @@
-"""Every text of the game in every language (stuff/text/text.csv), with where each is used. Notes: docs/texts.md.
+"""Every text of the game in every language (stuff/text/text.csv), with where each is used, then the credits and the
+list of forbidden words of the same folder. Notes: docs/texts.md.
 
     python tools/texts.py list [folder]      counts: rows, uses, unused, missing, per language, per font
-    python tools/texts.py table <folder>     the five tables below (extracted/texts)
+    python tools/texts.py table <folder>     the seven tables below (extracted/texts)
 
 The uses come from the archives (level, cutscene and builder text files, scripts), from the exe image when
 build/exe_mem.bin exists (python tools/re/exe.py dump), and from three tables laid out by other tools next to
@@ -17,6 +18,10 @@ build/exe_mem.bin exists (python tools/re/exe.py dump), and from three tables la
                        empty or identical to English, characters needed and how many each text font lacks
 - text_glyphs.tsv      one row per character a variant needs and a text font lacks
 - text_tags.tsv        one row per [[tag]]: what the PC game makes of it, and how many texts carry it
+- credits.tsv          one row per line of english_credits.txt and american_credits.txt: kind, what the line does
+                       (a text, a label of text.csv, a colour, the duration), the text, the colour it is drawn in
+- bad_words.tsv        one row per line of badwords.txt: the language of its section, the word the game keeps, the
+                       words of the line it drops, and how the word is matched
 """
 import collections
 import csv
@@ -56,6 +61,21 @@ FORMAT = re.compile(r"%(?:%|[-0-9.]*[A-Za-z])")
 FIND = 0x4738F0  # text.find
 NUMBERED = ((0xE177C0, 211), (0xC0E058, 77))  # text.ids, text.ids_game: rows {u32 number, char *label}
 EXE = "LEGOPirates.exe"
+CREDITS = ("stuff/text/english_credits.txt", "stuff/text/american_credits.txt")
+CREDITS_READ = CREDITS[0]  # the only one this game opens (0xa0576e)
+# The kinds of a credits line, in the order of the exe's table (0xe39608), which is the number kept in the entry.
+CREDIT_KINDS = ("heading", "company", "title", "name", "credit", "thanks")
+CREDIT_COLOUR = (255, 255, 255, 128)  # of every kind before a `colour` line (the table's +0xc, read in the image)
+CREDIT_DURATION = 120.0  # before a `duration` line (0xa7451c)
+CREDIT_ENTRIES = 1000  # the lines the game keeps (0xa05b2e)
+# First words of a credits line that are a condition (0xa05835): the line is dropped, or goes on with the next word.
+CREDIT_DROPPED = ("360_only", "ps2_only", "ps3_only", "wii_only")
+CREDIT_KEPT = ("pc_only", "bink")
+CREDIT_LANGUAGE = {"english_only": 2, "american_only": 3, "french_only": 5, "german_only": 4, "italian_only": 7,
+                   "spanish_only": 6, "danish_only": 10}
+BAD_WORDS = "stuff/text/badwords.txt"
+BAD_WORD_WHOLE = 4  # a word of fewer characters is matched as a whole word only (0x48590e)
+BOM = b"\xef\xbb\xbf"  # the reader tests for it when it opens a text file (0x45923b)
 USE_KINDS = ("character_sheet", "area", "level", "film", "cutscene_tag", "cutscene_subtitle", "script_hint",
              "hint_gizmo", "builder_piece", "interface", "exe_find", "exe_number", "exe_code", "exe_data")
 
@@ -471,6 +491,99 @@ def tag_rows(texts, table):
             for w, s in sorted(seen.items())]
 
 
+# ---------------------------------------------------------------------------------------------- credits, bad words
+
+def credit_byte(word, scale):
+    """A colour number as the game keeps it (0xa052b0): a float held between 0 and 1, times 255 (128 for the
+    fourth), cut to a whole number."""
+    try:
+        value = struct.unpack("<f", struct.pack("<f", float(word)))[0]
+    except (ValueError, OverflowError):
+        value = 0.0
+    return int(min(max(value, 0.0), 1.0) * scale)
+
+
+def credit_rows(texts, language=2):
+    """Rows of credits.tsv, each file read as the game's loader does (0xa05700) for a language number of the exe
+    (2: English): (file, opened by the game, order, condition, kind, what, text, shown, colour, scale, entry)."""
+    import dat
+    out = []
+    for file in CREDITS:
+        colours = {k: list(CREDIT_COLOUR) for k in CREDIT_KINDS}
+        scales, duration, entries = {}, CREDIT_DURATION, 0
+        opened = "yes" if file == CREDITS_READ else "no"
+        for order, line in enumerate(game_lines(dat.load(file).removeprefix(BOM)), 1):
+            words = [w.decode("utf-8") for w in game_words(line)]
+            row = {"file": file, "opened": opened, "order": order, "condition": "", "kind": words[0].lower(),
+                   "what": "", "text": " ".join(words[1:]), "shown": "", "colour": "", "scale": "", "entry": ""}
+            out.append(row)
+            first = words[0].lower()
+            if first in CREDIT_DROPPED or first in CREDIT_LANGUAGE and CREDIT_LANGUAGE[first] != language:
+                row.update(condition=first, kind="", what="dropped: " + first)
+                continue
+            if first in CREDIT_KEPT or first in CREDIT_LANGUAGE:
+                words = words[1:]
+                row.update(condition=first, kind=words[0].lower() if words else "", text=" ".join(words[1:]))
+            if not words:
+                row["what"] = "dropped: no word"
+            elif words[0].lower() == "duration":
+                try:
+                    value = float(words[1])
+                except (IndexError, ValueError):
+                    value = 0.0
+                if duration != CREDIT_DURATION:
+                    row["what"] = "dropped: the duration is set already"
+                elif value <= 0:
+                    row["what"] = "dropped: no value above 0"
+                else:
+                    duration, row["what"] = value, "duration"
+            elif words[0].lower() not in CREDIT_KINDS:
+                row["what"] = "dropped: unknown word"
+            elif len(words) < 2:
+                row["what"] = "dropped: no text"
+            elif words[1].lower() == "colour":
+                kind = words[0].lower()
+                for i, word in enumerate(words[2:6]):
+                    colours[kind][i] = credit_byte(word, 128 if i == 3 else 255)
+                row.update(what="colour", colour="%02x%02x%02x%02x" % tuple(colours[kind]))
+            elif words[1].lower() == "scale":
+                kind = words[0].lower()
+                try:
+                    scales[kind] = abs(float(words[2]))
+                    row.update(what="scale", scale=scales[kind])
+                except (IndexError, ValueError):
+                    row["what"] = "dropped: no value"
+            elif entries >= CREDIT_ENTRIES:
+                row["what"] = f"dropped: more than {CREDIT_ENTRIES} lines"
+            else:
+                kind = words[0].lower()
+                entries += 1
+                row.update(what="text", text=words[1], shown=words[1], entry=entries, scale=scales.get(kind, ""),
+                           colour="%02x%02x%02x%02x" % tuple(colours[kind]))
+                if words[1].lower() == "tagname" and len(words) > 2:
+                    status, found = texts.find(words[2], "Credit")
+                    shown = texts.rows[found][texts.head.index("ENGLISH")] if found is not None else " "
+                    row.update(what="label" if found is not None else f"label, {status}", text=words[2], shown=shown)
+    return out
+
+
+def bad_word_rows():
+    """(rows of bad_words.tsv, lines the game's reader gives). A row: (language, order, word, dropped, match). The
+    language is the one a comment names above the section (`; Italian`); the game does not read it."""
+    import dat
+    data = dat.load(BAD_WORDS).removeprefix(BOM)
+    out, language = [], ""
+    for line in data.split(b"\n"):
+        text, _, comment = line.partition(b";")
+        if comment.strip().decode("utf-8", "replace").upper() in COLUMN:
+            language = COLUMN[comment.strip().decode("utf-8").upper()]
+        words = [w.decode("utf-8") for w in game_words(text.rstrip(b"\r"))]
+        if words:
+            match = "whole word" if len(words[0]) < BAD_WORD_WHOLE else "anywhere"
+            out.append((language, len(out) + 1, words[0], " ".join(words[1:]), match))
+    return out, len(game_lines(data))
+
+
 def write(path, head, body):
     with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write("\t".join(head) + "\n")
@@ -509,6 +622,22 @@ def summary(texts, table, used, langs, lacking, fonts):
     return lines
 
 
+def other_summary(credits, words, lines):
+    out = []
+    for file in CREDITS:
+        mine = [r for r in credits if r["file"] == file]
+        what = collections.Counter(r["what"] if r["what"] != "text" else r["kind"] for r in mine)
+        out.append(f"{file}: {len(mine)} lines, {sum(r['entry'] != '' for r in mine)} entries: "
+                   + ", ".join(f"{k} {v}" for k, v in sorted(what.items())))
+    per = collections.Counter(w[0] or "none" for w in words)
+    out.append(f"{BAD_WORDS}: {len(words)} words"
+               + ("" if len(words) == lines else f" (DIFFERENT from the game's reader: {lines} lines)") + ": "
+               + ", ".join(f"{k} {v}" for k, v in per.items())
+               + f"; {len({w[2].lower() for w in words})} different, {sum(bool(w[3]) for w in words)} lines with "
+               f"words dropped, {sum(w[4] == 'whole word' for w in words)} matched as whole words only")
+    return out
+
+
 def build(folder):
     texts, table, used, notes = collect(folder)
     fonts = glyphs()
@@ -532,12 +661,19 @@ def table(out):
             write(out / "text_tags.tsv",
                   ("tag", "on_pc", "cells", "cells_on_pc", "cells_used", "variants", "first_label"),
                   tag_rows(texts, rows_))]
-    return "\n".join(done + summary(texts, rows_, used, langs, lacking, fonts) + notes)
+    credits = credit_rows(texts)
+    words, lines = bad_word_rows()
+    done += [write(out / "credits.tsv", list(credits[0]), [list(r.values()) for r in credits]),
+             write(out / "bad_words.tsv", ("language", "order", "word", "dropped", "match"), words)]
+    return "\n".join(done + summary(texts, rows_, used, langs, lacking, fonts) + other_summary(credits, words, lines)
+                     + notes)
 
 
 def listing(folder):
     texts, rows_, used, notes, fonts, langs, lacking = build(folder)
-    return "\n".join(summary(texts, rows_, used, langs, lacking, fonts) + notes)
+    words, lines = bad_word_rows()
+    return "\n".join(summary(texts, rows_, used, langs, lacking, fonts)
+                     + other_summary(credit_rows(texts), words, lines) + notes)
 
 
 if __name__ == "__main__":

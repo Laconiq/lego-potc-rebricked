@@ -102,10 +102,12 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 | game definitions | 14 | `stuff/bolttypes.txt` (projectiles, `0x941a47`), `stuff/ropes.txt` (rope types, not named), `stuff/securitydoortypes.txt` (`0x941a57`), `stuff/game.txt` (surfaces and their sounds, `0x94266b`), `chars/specialmoves.txt` (paired attacks, `0x942019`) and its `_ref`, five `stuff/vehicles/setups/*.txt`, `stuff/interactivedisplay/interactivedisplay.txt` (`0x941c89`), `chars/animindexes.txt` (`0x941c9d`), `chars/defined_locators.txt` (`0x941a07`) | #258 |
 | `stuff/vfx/vfx.cfg`, `audio/busses.cfg`, `audio/settings.cfg` | 3 | beam effects in `BEAM_BEGIN` blocks (`0x78a35c`); the mixer's busses (`0x6624b8`) and crossfade times (`0x8a168b`) | #258 |
 | `cut/cutscenes_main.txt`, `frateoverrides.txt`, `startcutscene.txt` | 3 | the list of the cutscene lists (`0x942654`); frame rate overrides per cutscene (not named); comments only | #259 |
-| `stuff/text/*_credits.txt`, `badwords.txt` | 3 | the credits by kind of line (`0xa0577c`); the words a custom name may not hold (`0x9421ab`) | #262 |
 | `chars/minifigs/genericpirates/pirate1.cd` | 1 | a definition no table names | #263 |
 | studio leftovers | 9 | four build logs (`builds/**/changelog*.txt`, 5.4 MB of closed bug titles), two version numbers, two test texts, `chars/commonhgos.txt` | none: nothing to lay out |
 | `stuff/ats/ats.txt`, `stuff/ps3.png` | 2 | the names of the two texture scripts; a console menu picture ([small-files.md](small-files.md)) | none |
+
+The credits and the forbidden words (`stuff/text/english_credits.txt`, `american_credits.txt`, `badwords.txt`) are
+read: every line is in `texts/credits.tsv` or `texts/bad_words.tsv` ([texts.md](texts.md)).
 
 Laid out since the first audit: `stuff/text/text.csv` ([texts.md](texts.md)), the 166 `_lighting.led`
 ([lights.md](lights.md)) and the 73 camera scenes `_cam_nxg.gsc` ([paths.md](paths.md)). A family an open issue is

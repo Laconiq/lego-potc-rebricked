@@ -342,3 +342,12 @@ posteffect.class	0x630590	code	registers class PostEffect: the fields of a post 
 scene.light_read	0x488f20	code	reads one light of a scene's DLGT chunk (0x340 bytes in memory) into the offsets light.class names
 scene.light_base_read	0x4880e0	code	common part of scene.light_read: name, kind, matrix, colours, intensities, radii, spot cone
 scene.light_boxes_read	0x47fb80	code	reads a light's shadow boxes: a byte of six bits, then the matrix of each box present
+credits.load	0xa05700	code	load function of the level "credits" (set at 0x8ae528): reads stuff\text\english_credits.txt when the game number is 3, else <language>_credits.txt; one entry of 0x18 bytes per text line; docs/texts.md
+credits.kinds	0xe39608	table	six rows of 0x18 bytes, the kinds of a credits line: name, size, a float, colour at start, colour (set by a `colour` line), number at +0x17: heading, company, title, name, credit, thanks
+credits.entries	0xfa1930	ptr	the block of 1,000 credits entries of 0x18 bytes (text, x, y, size, colour, alignment, kind); count at 0xfa192c
+credits.duration	0xe39600	f32	the `duration` of the credits file, 120 before it is read
+game.number	0xf6d258	u32	which game the engine runs as, an index into the names at 0xe0d7c0 (lego, CloneWars, LegoCity, Pirates, Harry2): 3
+language.file_name	0x8230c0	code	cdecl(language number) -> lower-case name for a file name: japanese, german, french, spanish, italian, danish, czech, polish, russian, hungarian, english for any other
+badwords.load	0x485720	code	cdecl(file, 0, 0), from 0x9421b9 with stuff\text\badwords.txt: keeps the first word of each line as 16-bit text, "!" in front of a word under four characters
+badwords.list	0xe577a0	ptr	the list of pointers to the forbidden words, ended by a null; count at 0xe577a4 (both 0 in the image)
+badwords.test	0x46b920	code	replaces a name that holds a forbidden word (0x46b7c0 finds one: separators at 0xc93c40, pairs of equal characters at 0xc93c20); one caller, through 0x46ba20, at 0x65e76c

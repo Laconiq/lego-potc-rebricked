@@ -1,10 +1,12 @@
 # The game's texts (`stuff/text/text.csv`)
 
 Every sentence the game shows comes from one file, `stuff/text/text.csv`: 1,056 texts under 1,020 labels, each in 16
-language columns. `tools/texts.py` lays it out with where each label is used.
+language columns. `tools/texts.py` lays it out with where each label is used, and the two other kinds of file of the
+folder with it: [the credits](#the-credits-stufftext_creditstxt) and
+[the forbidden words](#the-forbidden-words-stufftextbadwordstxt).
 
     python -B tools/texts.py list                    # the counts below
-    python -B tools/texts.py table extracted/texts   # the five tables
+    python -B tools/texts.py table extracted/texts   # the seven tables
 
 | Table | Rows | What |
 |---|---|---|
@@ -13,6 +15,8 @@ language columns. `tools/texts.py` lays it out with where each label is used.
 | `text_languages.tsv` | 16 | one row per variant: column, `LanguageVal` ids, the exe's language number and font, cells empty or identical to English, characters needed and how many each text font lacks |
 | `text_glyphs.tsv` | 128 | one row per character a variant needs and a text font lacks, with how many rows need it |
 | `text_tags.tsv` | 24 | one row per `[[tag]]`: what the PC game makes of it and how many cells carry it |
+| `credits.tsv` | 738 | one row per line of the two credits files: `file`, `opened` (does this game open the file), `order`, `condition`, `kind`, `what` the line does, `text`, `shown`, `colour`, `scale`, `entry` |
+| `bad_words.tsv` | 611 | one row per line of `badwords.txt`: `language` of its section, `order`, the `word` the game keeps, the words `dropped`, how it is matched (`match`) |
 
 `on_pc` is `yes` when the lookup below returns the row for its label, `by type` when it does only among the rows of
 its type, else `no:` with the reason (another platform, another row of the label first). `used` is `yes` when at
@@ -40,8 +44,8 @@ cells, two blank lines and a closing ` *** DONE *** `.
 - **TYPE**: `LegoAPI` 352, `TRC` 195 (the console makers' required messages), `Char` 176, `Hint` 90, `Game` 83,
   `Framework` 71, `None` 48, `Level` 31, `Builder` 3, `Patch` 3, `Credit` 2, `Subtitle` 2.
 
-`stuff/text/` also holds `english_credits.txt`, `american_credits.txt` and `badwords.txt`, which this page does not
-cover.
+`stuff/text/` also holds `english_credits.txt`, `american_credits.txt` and `badwords.txt`: the two sections before
+"Not read".
 
 ## How the game reads it
 
@@ -222,6 +226,119 @@ What the tables mark:
   PC (`HINT_STORYMODE` in German, `HINT_FREEPLAY` in Russian and Czech, `HINT_SUPERSTRENGTH` in Russian,
   `PC_ADJUST_SENSITIVE_JOYMOUSE_WITH_JOY` in Brazilian). German `DONKEY` has `[TAG]` with single brackets, which the
   tag code leaves as written; Dutch `%1` for `%i` and Norwegian `&s` for `%s` are in console rows.
+
+## The credits (`stuff/text/*_credits.txt`)
+
+Two files, UTF-8 with a byte order mark, CRLF lines, read with the same line and word readers as `text.csv` (the
+reader tests for the three marks `FF FE`, `FE FF` and `EF BB BF` when it opens a file, `0x459209`; that it then
+skips them is **inferred**, the first line is an ordinary one).
+
+| File | Bytes | Lines | Entries | Opened by this game |
+|---|---|---|---|---|
+| `english_credits.txt` | 20,659 | 704 | 697 | yes, in every language |
+| `american_credits.txt` | 799 | 34 | 27 | no |
+
+    company colour 1.0 1.00 1.0
+    name    colour 1.0 0.80 0.4
+    duration 300.0
+    company tagname "CREDITS_GAMETITLE"
+    credit  ""
+    heading "DEVELOPED BY"
+    title   "COMPANY DIRECTOR"
+    name    "Jon Burton"
+
+**Which file** (`credits.load`, `0xa05700`, **read in the code**). The loader is the load function of the level
+`credits` (set at `0x8ae528`). It tests the engine's game number (`0xf6d258`, an index into the names `lego`,
+`CloneWars`, `LegoCity`, `Pirates`, `Harry2` at `0xe0d7c0`; 3 in the image): for 3 it opens
+`stuff\text\english_credits.txt` whatever the language; for another game it would glue the lower-case name of the
+language (`0x8230c0`) and `_credits.txt`. So **no language has a credits file of its own in this game**, and that
+name function never gives `american` (American is `english` there): nothing opens `american_credits.txt`, in this
+game or in another. The file is a shorter list (seven titles, a `duration` of 30 with a comment about "24 concept
+art frames"); **inferred**: a leftover of an earlier game or of a test. The translated lines of the credits are the
+labels of `text.csv` (below).
+
+**A line** (**read in the code**). The first word decides, compared without case:
+
+- a condition: `360_only`, `ps2_only`, `ps3_only` or `wii_only` drops the line; `pc_only` or `bink` is skipped and
+  the line goes on; `english_only`, `american_only`, `french_only`, `german_only`, `italian_only`, `spanish_only`
+  or `danish_only` keeps the line for that language (numbers 2, 3, 5, 4, 7, 6, 10 of `0xe00020`) and drops it for
+  the others. Neither file uses one;
+- `duration <number>`: the length of the credits (`0xe39600`, 120 before the file is read). It is taken only while
+  the value is still 120 and when the number is above 0, so the first such line wins. The unit and what the scroll
+  does with it were not read (**inferred**: seconds; 300 in the English file);
+- one of six kinds, a table of the exe (`0xe39608`, six rows of 0x18 bytes, in this order, which is the number kept
+  with each line): `heading`, `company`, `title`, `name`, `credit`, `thanks`. Any other first word drops the line,
+  and so does a kind with nothing after it.
+
+After the kind:
+
+- `colour r g b [a]`: sets the colour of every later line of that kind. Each number is held between 0 and 1,
+  multiplied by 255 (the fourth by 128) and cut to a whole number (`0xa052b0`); a number that is missing leaves the
+  byte as it was. Every kind starts at white with an alpha of 128 (`ffffff80`). The files give three numbers:
+  `company` white, `heading` and `title` `ffff7f`, `name`, `credit` and `thanks` `ffcc66`;
+- `scale <number>`: the text size of the kind (its absolute value). Neither file uses it; the table's own sizes are
+  0.4 for a heading, 0.6 for a company, 0.45 for a title, a name and a credit, 0.3 for thanks. Each row has a
+  second number (1.65, 1.65, 0.825, 0.825, 1.65, 0.5) the loader does not use; what reads it was not looked for;
+- `tagname <label>`: the text is the label looked up in `text.csv` among the rows of type `Credit`
+  (`0x46b3b0`, then `text.find`). The two `Credit` rows of the file are the two labels used, `CREDITS_GAMETITLE`
+  and `CREDITS_GAMESUBTITLE`: the title is the only part of the credits that changes with the language;
+- anything else is the text itself, one word: the text must be quoted. `credit ""` is a blank line (an empty pair
+  of quotes is one space), which is how the file spaces its blocks (29 of the 423 `credit` lines, 3 `thanks`).
+
+Each text line becomes an entry of 0x18 bytes (text, x, y, size, colour, alignment, kind) in a block of 1,000
+(`0xfa1930`, count at `0xfa192c`); lines past 1,000 are dropped. The loader places the entries as it reads them: a
+running height grows by the size of the kind divided by the company's, and `thanks` lines go three to a row. The
+placement was read in outline only; `credits.tsv` gives the order, not the positions.
+
+`credits.tsv` holds every line of both files. `what` is `text`, `label` (a `tagname`; `text` is then the label and
+`shown` the English text), `colour`, `scale`, `duration` or `dropped: <why>`; `colour` is the colour of the entry
+(or the one a `colour` line sets) as `rrggbbaa`; `entry` numbers the lines the game keeps. English file: 118
+headings, 8 companies (2 of them labels), 22 titles, 29 names, 423 credits, 97 thanks, 6 colour lines and the
+duration. The loader was not run: the table is the code above written in Python (`credit_rows`).
+
+## The forbidden words (`stuff/text/badwords.txt`)
+
+5,416 bytes, UTF-8 with a byte order mark, CRLF lines: one word a line, in six sections that a comment names. The
+words are not repeated here; `bad_words.tsv` has them.
+
+| Section | Words | Matched as whole words only |
+|---|---|---|
+| `; English` | 146 | 13 |
+| `; Italian` | 84 | 2 |
+| `;French` | 78 | 3 |
+| `;German` | 107 | 1 |
+| `; Spanish` | 98 | 3 |
+| `;Danish` | 98 | 9 |
+| all | 611 | 31 |
+
+510 different words: some are in several sections, and 35 are repeated in their own.
+
+**Loader** (`0x485720`, called once at start-up with the file's name, `0x9421b9`; **read in the code**). Two passes
+with the ordinary line and word readers: the first counts the lines that have a word, the second keeps **the first
+word of each line** as 16-bit characters in a list of pointers (`0xe577a0`, count at `0xe577a4`). So:
+
+- the section names are comments (`;`): the game has **one list for every language**. The `language` column of the
+  table comes from those comments, not from the game;
+- a space, a tab or a comma ends the word: on the 23 lines that hold several words the game keeps the first and
+  drops the rest (`dropped` in the table). A hyphen is kept;
+- a word of fewer than four characters gets a `!` in front (`0x48590e`), which the test below reads as "whole word
+  only".
+
+**Test** (`0x46b920`, through `0x46ba20`; **read in the code**, but for its one caller). For each word of the list,
+`0x46b7c0` looks for it in the name:
+
+- two characters are the same when equal or when a table of seven pairs says so (`0x46b5e0`; the table at
+  `0xc93c20`, read in the image): `a` and `@`, `a` and `4`, `e` and `3`, `i` and `1`, `l` and `1`, `o` and `0`,
+  `t` and `7`. Where upper and lower case are folded was not read (`0x46b640`, called first, was not read either);
+- the separators are the characters ``!$%^&*()_+-={}[]@~#?<>,.`` and the space (`0xc93c40`). Separators between the
+  letters of the name are skipped, so a word is found with dots or spaces put between its letters;
+- a word marked `!` must start at the beginning of the name or after a separator and end at the end of the name or
+  before a separator; any other word is found anywhere in the name;
+- on a match the name is replaced by the text the caller gives (or emptied).
+
+The one caller is `0x65e76c`, a loop over a list of names: which names (the issue of this table says a custom
+character's) was **not traced**. In the memory image the list is empty (`0xe577a0` and its count are 0), although
+the image was taken from a running game: whether the PC game frees it, or fails to load it, is **not known**.
 
 ## Not read
 

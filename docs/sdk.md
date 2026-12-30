@@ -44,7 +44,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the fonts (`.ft2`): picture, glyph boxes, kerning | `python -B tools/ft2.py list`, `python -B tools/ft2.py table <folder>` | [fonts.md](fonts.md) |
 | Read the videos (`.fmv`) and write them as MP4 | `python -B tools/fmv.py list`, `python -B tools/fmv.py table <folder>` | [video.md](video.md) |
 | Lay out the small files (frame budgets, texture scripts, lists of opened files) | `python -B tools/smallfiles.py table <folder>` | [small-files.md](small-files.md) |
-| List every text of the game in the 16 language variants, with where each is used, what is missing, untranslated, or lacks a glyph | `python -B tools/texts.py list`, `python -B tools/texts.py table <folder>` | [texts.md](texts.md) |
+| List every text of the game in the 16 language variants, with where each is used, what is missing, untranslated, or lacks a glyph; lay out the credits and the forbidden words | `python -B tools/texts.py list`, `python -B tools/texts.py table <folder>` | [texts.md](texts.md) |
 | See which files of the archives a tool reads, file by file, and what is left | `python -B tools/coverage.py table extracted` | [coverage.md](coverage.md) |
 | Lay every character out side by side (sheet, parts, abilities, weapons, price, completion, names, uses) | `python -B tools/character_tables.py table <folder>` | [characters.md](characters.md#the-character-tables) |
 | Read a save: header, checksums, progress per category (read only, on a copy of the save) | `python -B tools/savefile.py list <save>`, `python -B tools/savefile.py table <save> <folder>` | [save.md](save.md) |

@@ -368,9 +368,14 @@ class Coverage:
                 return "level settings", PART, "levelmap.py, scripts.py, collectibles.py", ", ".join(tables), LEVEL_TEXT
             return ("level settings", RAW, "", "",
                     "text, the format of the level settings files; no table holds a line of this one (#257)")
+        if path in CREDIT_TEXT:
+            table, note = CREDIT_TEXT[path]
+            if self.m.rows("texts/" + table):
+                return "credits and word list", READ, "texts.py", "texts/" + table, note
+            return "credits and word list", RAW, "", "", note + ": run tools/texts.py"
         family, note = OTHER_TEXT.get(path) or next((v for k, v in OTHER_TEXT.items() if k.endswith("/")
                                                      and path.startswith(k)), ("text", ""))
-        issue = {"game definitions": " (#258)", "credits and word list": " (#262)"}.get(family, "")
+        issue = {"game definitions": " (#258)"}.get(family, "")
         return family, RAW, "", "", note + issue
 
     def table(self):
@@ -382,6 +387,12 @@ class Coverage:
         return rows
 
 
+# The credits and the forbidden words: the table of tools/texts.py that holds every line, and a note.
+CREDIT_TEXT = {
+    "stuff/text/badwords.txt": ("bad_words.tsv", "the words a name may not hold, read at 0x9421ab"),
+    "stuff/text/english_credits.txt": ("credits.tsv", "the credits in every language, read at 0xa0577c"),
+    "stuff/text/american_credits.txt": ("credits.tsv", "a shorter list of credits; the game does not open it"),
+}
 # The text files no rule above reads: what each is. An address is where the exe image uses the file's name.
 OTHER_TEXT = {
     "stuff/game.txt": ("game definitions", "ground surfaces with their footstep sounds, and other lists (0x94266b)"),
@@ -398,9 +409,6 @@ OTHER_TEXT = {
     "chars/specialmoves_ref.txt": ("game definitions", "the reference of specialmoves.txt, with its comments"),
     "chars/animindexes.txt": ("game definitions", "five animation numbers by name (0x941c9d)"),
     "chars/defined_locators.txt": ("game definitions", "the eleven attachment points of a character (0x941a07)"),
-    "stuff/text/badwords.txt": ("credits and word list", "the words a custom name may not hold (0x9421ab)"),
-    "stuff/text/english_credits.txt": ("credits and word list", "the credits: headings, names, colours (0xa0577c)"),
-    "stuff/text/american_credits.txt": ("credits and word list", "the credits of the American version"),
     "stuff/ats/ats.txt": ("texture script list", "names the two texture scripts (docs/small-files.md)"),
     "stuff/version.txt": ("studio leftover", "a version number (0x942634)"),
     "stuff/status_screen/": ("level settings", "the settings file of the status screen scene"),
