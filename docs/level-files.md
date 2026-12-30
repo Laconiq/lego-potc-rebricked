@@ -9,7 +9,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 | File | Count | What | Table |
 | --- | --- | --- | --- |
 | `.giz` | 153 | gizmos: obstacles, breakables, ledges, pickups, doors... | `gizmo_types`, `gizmo_instances`, `gizmo_placed`, `doors` |
-| `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` (701 files) |
+| `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` (786 files) |
 | `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
 | `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
 | `.dno` | 321 | collision | none: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
@@ -44,14 +44,28 @@ What reading all 153 files adds:
 
 ## `.led`
 
-Read by `tools/led.py` (the format is in its header). 701 of the 787 files come out by field: 49,008 objects, children
-included (25,268 edges and 10,114 nodes of the walk graphs, 3,194 locators, 1,221 links, 817 particle holders, 655
-lights, 539 sounds, 518 creatures). `objects.tsv` gives the class, the name, the position when the object has one,
-and its other fields as JSON (a list of more than 16 values is given by its length).
+Read by `tools/led.py` (the format is in its header). 786 of the 787 files come out by field and are written back
+byte for byte: 54,682 objects, children included (25,718 edges and 10,311 nodes of the walk graphs, 3,454 locators,
+1,384 links, 821 particle holders, 659 lights, 539 sounds, 607 creatures). `objects.tsv` gives the class, the name,
+the position when the object has one, and its other fields as JSON (a list of more than 16 values is given by its
+length).
 
-The 86 that do not are all under `levels/`: 35 `_anim` files, 19 `_flow` files (a `FlowObjectAction` or
-`FlowObjectPassThrough` longer than its fields), 29 files with more than one class editor, and a few `_ai` files that
-end before their class list. `files.tsv` names each with its error.
+- **A base class or a member object is named by its number.** A field whose flags carry `0x80000000` holds another
+  class inline, and its type is then that class's place in the class list, not a type: the field's name is often the
+  class's name (`Placeable`), but not always (`Track`, `PositionX`... of a `KeyframeTrack Matrix` are each a
+  `KeyframeTrack`; `Convex Edge` is a `ConvexEdge`).
+- **The components of an inline class follow its fields.** A `KeyframeTrack Matrix` is ten tracks in a row, each
+  followed by the list of its keys.
+- **29 files have a `FileInfo` chunk** between `StreamInfo` and `Editors`.
+- **Animations** (`_anim.led`, 352 `Animation 2.0` objects): a name, an end frame and tracks; a track names what it
+  drives (`EdRef name`) and holds keys (2,259): frame, value, transition type, spline in and out. A matrix track is
+  nine of them (position, rotation, scale), a colour track three.
+- **Flows** (`_flow.led`, 19 `GizFlow`): the graph that wires the gizmos of a level: 1,320 `FlowObjectGizmo` boxes,
+  each naming its gizmo (type and name, e.g. `Blowup` `fuseEND_Bl`), with its place on the editor's sheet, its
+  inputs and what it does when they are true.
+
+The one left, `levels/2-deadmanschest/2-3dutchmankey/2-3dutchmankey_d/tech/2-3dutchmankey_a_tech.led`, is a stray
+copy of Tortuga's tech file in an older layout (fields without their last number, another `PRM`); no level asks for it.
 
 ## `.sfx`
 
@@ -105,4 +119,4 @@ The layouts are in the header of `tools/apj.py`.
 
 ## Not done
 
-- The record of each gizmo type, beyond the doors; the 86 `.led` files above.
+- The record of each gizmo type, beyond the doors.

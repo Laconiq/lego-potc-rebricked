@@ -2,7 +2,7 @@
 led.py dump <file.led> | led.py objects <file.led> [class]
 
 A .led is a tree of chunks: u32 size (the whole chunk), u32 length of the name with its zero, the name, then the
-payload. `StreamInfo`, then `Editors` around everything else: type list, class list, then object lists (`OLST`: u16 0,
+payload. `StreamInfo`, sometimes `FileInfo`, then `Editors` around everything else: type list, class list, then object lists (`OLST`: u16 0,
 u16 count, then the objects) of objects (`MOBJ`: 5 bytes, a `PRM` chunk of parameters, an `OLST` of children).
 
 A scene resource (class SceneResource) loads a .gsc into the level: hub_a_tech.led lists `Hub_A_TECH_scene`,
@@ -105,8 +105,10 @@ class Led:
 
     def __init__(self, b):
         size, name, body = header(b, 0)
-        self.stream = b[:size]
-        size, name, body = header(b, size)
+        while name != 'Editors':   # `StreamInfo`, and in 29 files `FileInfo`, come first
+            self.stream = b[:size]
+            more, name, body = header(b, size)
+            size += more
         self.editors = b[body:body + 4]
         size, name, body = header(b, body + 4)
         end = body + size - (8 + len(name) + 1)
@@ -131,7 +133,8 @@ class Led:
                         t = struct.unpack_from('<I', b, p)[0]
                         fname, p = text(b, p + 4)
                         flags = struct.unpack_from('<I', b, p + 8)[0]
-                        kind = 'Base' if flags & 0x80000000 else self.types[t][0]   # a base class, its fields inline
+                        # a base class or a member object, its fields inline: the type is then a class number
+                        kind = ('Base', t) if flags & 0x80000000 else self.types[t][0]
                         fields.append((kind, fname, struct.unpack_from('<i', b, p + 12)[0] >= 0))
                         p += 16
                 elif xn == 'Components':
@@ -181,9 +184,12 @@ class Led:
                     return struct.unpack_from('<' + FORMATS[tn], b, o)[0], o + sizes[tn]
                 if tn in FLOATS:
                     return list(struct.unpack_from('<%df' % (sizes[tn] // 4), b, o)), o + sizes[tn]
-                if tn == 'Base':
-                    sub = {}
-                    o = self.read_fields(b, o, self.cls(fname), sub)
+                if isinstance(tn, tuple):
+                    sub, c2 = {}, self.classes[tn[1]]
+                    o = self.read_fields(b, o, c2, sub)
+                    for pname, cname in c2.parts:   # its own components follow it (the keys of an animation track)
+                        sub[pname] = self.read_list(b, o)[1]
+                        o += header(b, o)[0]
                     return sub, o
                 if tn == 'ClassObject':   # one byte when empty, the only case met
                     if b[o]: raise ValueError('a class object that is not empty')
@@ -209,7 +215,10 @@ class Led:
                 if tn == 'String': return string(v)
                 if tn in FORMATS: return struct.pack('<' + FORMATS[tn], v)
                 if tn in FLOATS: return struct.pack('<%df' % len(v), *v)
-                if tn == 'Base': return self.write_fields(v, self.cls(fname))[0]
+                if isinstance(tn, tuple):
+                    c2 = self.classes[tn[1]]
+                    fields, rest = self.write_fields(v, c2)
+                    return fields + b''.join(self.write_list(cname, x) for (pname, cname), x in zip(c2.parts, rest))
                 return v
             out.append(struct.pack('<H', len(v)) + b''.join(one(e) for e in v) if many else one(v))
         return b''.join(out), values[len(c.fields):]
