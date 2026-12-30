@@ -1,0 +1,460 @@
+"""Which files of the archives a tool reads, file by file. Notes: docs/coverage.md.
+
+    python tools/coverage.py table <folder>     <folder>/coverage.tsv and coverage_summary.tsv (folder: extracted)
+    python tools/coverage.py summary <folder>   the same, and the summary printed as the table of docs/coverage.md
+
+- coverage.tsv: one row per file of the archives (dat.A): extension, size, family, status, and the tool and the
+  table (or folder) that lay it out;
+- coverage_summary.tsv: per extension, the files read, read in part, being worked on and raw only.
+
+A file is `read` when a tool lays out what it holds: a table with its rows, or the file in a common format (PNG,
+FBX, MP4). `in part` says in `note` what is left out. `in progress` is a family an open issue is laying out.
+`raw only` is everything else: the file is copied under <folder>/game/ and nothing more, even when a tool opens
+it on the way to something else.
+
+Nothing here opens a file of the archives. The answer comes from what the other tools wrote under <folder>: a
+table that names the file in one of its columns, an output file that stands for it, or a rule by name below, each
+with the table that must exist for it to hold. Run it again after a new tool: a rule to add is a few lines of
+`decide`.
+"""
+import collections
+import csv
+import sys
+from pathlib import Path
+
+import guard
+
+import dat
+
+READ, PART, PROGRESS, RAW = "read", "in part", "in progress", "raw only"
+# The families other issues are laying out right now: (test on the path, issue, what the family is).
+IN_PROGRESS = (
+    (lambda p: p == "stuff/text/text.csv", 253, "the texts of the game in every language"),
+    (lambda p: p.endswith("_lighting.led"), 254, "level lights"),
+    (lambda p: p.endswith("_cam_nxg.gsc"), 255, "camera rails of a level"),
+    (lambda p: p.endswith("_graph.led"), 255, "AI walk graph of a level"),
+)
+# Level text files: the words some tool lays out, and the rest.
+LEVEL_TEXT = ("its characters (area_characters.tsv), messages (script_messages.tsv), track bank (levels.tsv) and "
+              "collectible lines (collectibles.tsv) are laid out; its other settings (clip distances, background "
+              "colours, water, ripples, animation sets) are in no table (#257)")
+
+
+def key(path):
+    return path.strip().replace("\\", "/").lower()
+
+
+class Made:
+    """What the other tools wrote under a folder: the tables by column, and the output files."""
+
+    def __init__(self, folder):
+        self.folder = Path(folder)
+        self.missing = []
+        self.cache = {}
+        self.have = {key(p): p for p in dat.A}
+
+    def rows(self, table):
+        if table not in self.cache:
+            file = self.folder / table
+            if not file.exists():
+                self.missing.append(table)
+                self.cache[table] = []
+            else:
+                csv.field_size_limit(1 << 30)
+                with open(file, encoding="utf-8", errors="replace", newline="") as f:
+                    self.cache[table] = list(csv.DictReader(f, delimiter="\t"))
+        return self.cache[table]
+
+    def column(self, table, column, prefix=""):
+        """The archive paths a column of a table names, in lower case."""
+        return {prefix + key(r.get(column) or "") for r in self.rows(table)} & set(self.have)
+
+    def exists(self, *parts):
+        return (self.folder.joinpath(*parts)).exists()
+
+
+class Coverage:
+    def __init__(self, folder):
+        m = self.m = Made(folder)
+        self.files = {key(r["file"]): r["result"] for r in m.rows("levels/files.tsv")}
+        self.objects = m.column("levels/objects.tsv", "file")
+        self.logic = m.column("levels/logic_boxes.tsv", "file")
+        self.sheets = m.column("characters/character_sheet_fields.tsv", "sheet")
+        self.definitions = m.column("characters/characters.tsv", "definition", "chars/")
+        self.models = {"chars/" + key(r["model"]) + "_nxg.ghg" for r in m.rows("characters/characters.tsv")}
+        self.sets_of = m.column("animations/character_sets.tsv", "character")
+        self.cutscenes = m.column("cutscenes/cutscenes.tsv", "cutscene")
+        self.fonts = m.column("fonts/fonts.tsv", "file")
+        self.videos = m.column("video/videos.tsv", "file")
+        self.gui = m.column("gui/properties.tsv", "file")
+        self.lua = m.column("gui/scripts.tsv", "file")
+        self.ats = m.column("misc/texture_scripts.tsv", "script")
+        self.projects = bool(m.rows("animations/projects.tsv"))
+        self.tags = bool(m.rows("animations/tags.tsv"))
+        self.particles = bool(m.rows("particles/effects.tsv")) and bool(m.rows("particles/parts.tsv"))
+        self.events = bool(m.rows("particles/events.tsv"))
+        self.budgets = bool(m.rows("misc/frame_budgets.tsv"))
+        self.opened = bool(m.rows("misc/opened_files.tsv"))
+        self.samples = {r["file"].lower(): r for r in m.rows("audio/samples.tsv")}
+        self.tracks = {r["file"].lower().rsplit("/", 1)[-1]: r for r in m.rows("audio/tracks.tsv")}
+        self.audio_tables = {"audio/samples.cfg": bool(self.samples), "audio/tracks.cfg": bool(self.tracks),
+                             "audio/sfxtypemap.cfg": bool(m.rows("audio/events.tsv"))}
+        self.fbx = {}
+        report = m.folder / "fbx" / "report.tsv"
+        if report.exists():
+            for line in report.read_text(encoding="utf-8").splitlines():
+                kind, name, result, why = (line.split("\t") + ["", "", ""])[:4]
+                self.fbx[kind, key(name)] = (result, why)
+        else:
+            m.missing.append("fbx/report.tsv")
+        self.cast = m.column("levels/area_characters.tsv", "file")
+        self.script_lists = m.column("levels/script_users.tsv", "where")
+        self.declared = {f"{key(r['area'])}/{key(r['declared_in'])}" for r in m.rows("levels/script_messages.tsv")
+                         if r.get("declared_in")}
+        self.music, self.compass = set(), set()
+        for r in m.rows("levels/levels.tsv"):
+            if r.get("music") and r.get("dir"):
+                base = f"levels/{key(r['dir'])}/{r['file'].lower()}"
+                self.music.add(base + "_audio.txt" if base + "_audio.txt" in m.have else base + ".txt")
+        for r in m.rows("levels/areas.tsv"):
+            self.compass.add(f"levels/{key(r.get('dir') or '')}/compass.txt")
+        self.lists = {"levels/levels.txt": "levels.tsv", "levels/areas.txt": "areas.tsv, area_levels.tsv",
+                      "levels/episodes.txt": "films.tsv"}
+
+    def decide(self, path):
+        """(family, status, tool, table or folder, note) of an archive path in lower case."""
+        m = self.m
+        ext = path.rsplit(".", 1)[-1] if "." in path.rsplit("/", 1)[-1] else ""
+        for test, issue, what in IN_PROGRESS:
+            if test(path):
+                return what, PROGRESS, "", "", f"#{issue}"
+        side = self.files.get(path, "")
+        if ext == "gsc":
+            if path.endswith("_lr.gsc"):
+                return ("scene (NU20), standard graphics", RAW, "", "",
+                        "the `_lr` twin of a scene: tools/nu20.py opens it, no tool lays it out (#261)")
+            result, why = self.fbx.get(("scenes", path[:-8]), ("", ""))
+            if result in ("kept", "written"):
+                return ("scene (NU20)", PART, "extract_fbx.py, extract_all.py textures",
+                        f"fbx/scenes/{path[:-8]}.fbx, textures/{path[:-8]}/",
+                        "meshes, textures, object and vertex animations; materials, shaders and the display list "
+                        "are not laid out (#174, #175)")
+            return "scene (NU20)", RAW, "", "", f"not written as FBX: {why or 'not in fbx/report.tsv'}"
+        if ext == "ghg":
+            name = path[:-8]
+            if ("models", name) in self.fbx and self.fbx["models", name][0] in ("kept", "written"):
+                where = f"fbx/models/{name}.fbx"
+            elif path in self.models:
+                where = "fbx/characters/ (through its definitions)"
+            elif m.exists("textures", name):
+                return ("character model (NU20)", PART, "extract_all.py textures", f"textures/{name}/",
+                        "its textures only: no definition of the character list uses it")
+            else:
+                return "character model (NU20)", RAW, "", "", ""
+            return ("character model (NU20)", PART, "extract_fbx.py, extract_all.py textures", where,
+                    "meshes, skeleton, textures; materials and shaders are not laid out (#174)")
+        if ext == "tex":
+            if m.exists("textures", path[:-4] + ".png") or m.exists("textures", path[:-4] + ".dds"):
+                return "texture (DDS)", READ, "extract_all.py textures", f"textures/{path[:-4]}.png", ""
+            return "texture (DDS)", RAW, "", "", ""
+        if ext == "wav" and path.startswith("audio/samples/"):
+            short = path[len("audio/samples/"):]
+            row = self.samples.get(("voices/" + short[3:]) if short.startswith("vo/") else "sfx/" + short)
+            if row:
+                return ("sound sample (WAV)", READ, "extract_audio.py", "audio/samples.tsv",
+                        "no line of samples.cfg names it" if "not in samples.cfg" in row["flags"] else "")
+            return "sound sample (WAV)", RAW, "", "", ""
+        if ext == "ogg":
+            row = self.tracks.get(path.rsplit("/", 1)[-1])
+            if row:
+                return ("music, ambience or cutscene track (Ogg)", READ, "extract_audio.py", "audio/tracks.tsv",
+                        "no line of tracks.cfg names it" if "not in tracks.cfg" in row["flags"] else "")
+            return "music, ambience or cutscene track (Ogg)", RAW, "", "", ""
+        if ext == "led":
+            if path in self.logic:
+                return "gizmo logic (_flow.led)", READ, "logic.py", "levels/logic_boxes.tsv, logic_wires.tsv", ""
+            if path in self.objects:
+                return "level editor objects", READ, "level_tables.py", "levels/objects.tsv", ""
+            if side == "read":
+                return "level editor objects", READ, "level_tables.py", "levels/files.tsv", "holds no object"
+            return "level editor objects", RAW, "", "", side
+        if ext == "scp":
+            if side.startswith("read"):
+                return "AI or level script", READ, "scripts.py", "levels/script_states.tsv, script_lines.tsv", ""
+            return "AI or level script", RAW, "", "", side
+        if ext == "as":
+            if side.startswith("animation set"):
+                return "animation set", READ, "animset.py", "animations/actions.tsv, triggers.tsv", ""
+            return "animation set", RAW, "", "", side
+        if ext == "cd":
+            if path in self.definitions:
+                return "character definition", READ, "character_tables.py", "characters/character_parts.tsv", ""
+            if path in self.sets_of:
+                return ("character definition", PART, "animset.py", "animations/character_sets.tsv",
+                        "its animation sets only: it is not in the character list, so no table holds its parts (#263)")
+            return "character definition", RAW, "", "", "no table names it (#263)"
+        if ext in ("giz", "git", "sfx", "por", "anm", "dno"):
+            family, tool, tables, note = {
+                "giz": ("gizmos", "level_tables.py", "levels/gizmo_types.tsv, gizmo_records.tsv, obstacles.tsv, "
+                        "doors.tsv", "to the last byte; some fields have no name yet (#213)"),
+                "git": ("gizmo logic", "logic.py", "levels/logic_boxes.tsv, logic_wires.tsv", ""),
+                "sfx": ("sounds on scene objects", "level_tables.py", "levels/object_sounds.tsv", ""),
+                "por": ("rooms and openings", "level_tables.py", "levels/rooms.tsv, room_openings.tsv", ""),
+                "anm": ("effects on scene objects", "level_tables.py", "levels/object_effects.tsv", ""),
+                "dno": ("collision", "level_tables.py, dno.py", "levels/collision_shapes.tsv, collision.tsv",
+                        "to the last byte; some fields are only sized (#226)")}[ext]
+            if side in ("read", "text"):
+                return family, READ, tool, tables, note
+            return family, RAW, "", "", side
+        if ext == "pac":
+            if dat.A[m.have[path]][1][2] <= 24:
+                return "character pack", READ, "extract_all.py packs", "", "an empty pack: a header and no file"
+            if not m.exists("packs", path[:-4]):
+                return "character pack", RAW, "", "", "not unpacked under packs/"
+            if path in ("audio/globalsfx_pc.pac", "audio/restsfx_pc.pac"):
+                return "sound pack", READ, "extract_all.py packs", f"packs/{path[:-4]}/", "the samples (.wav) again"
+            if path == "chars/animprojects.pac":
+                return ("definition pack", READ, "extract_all.py packs", f"packs/{path[:-4]}/",
+                        "every .cd and .as again")
+            if any((m.folder / "packs" / path[:-4]).glob("*.cbs")):
+                return ("character pack", PART, "extract_all.py packs, extract_fbx.py", f"packs/{path[:-4]}/",
+                        "its clips (.an3) are takes of the FBX files; its blend shape clips (.cbs) are opened by "
+                        "tools/cbs.py and laid out nowhere (#206)")
+            return ("character pack", READ, "extract_all.py packs, extract_fbx.py", f"packs/{path[:-4]}/",
+                    "its clips (.an3) are takes of the FBX files")
+        if ext == "cu2":
+            if path in self.cutscenes:
+                return ("cutscene", PART, "cu2.py, extract_fbx.py", "cutscenes/cutscenes.tsv, cast.tsv, cameras.tsv",
+                        "cast, placements, clips, cameras and cuts; the rest of the camera block and the last "
+                        "block are not read (#215, #235)")
+            return "cutscene", RAW, "", "", ""
+        if ext in ("pak", "fpk"):
+            if m.exists("game"):
+                return ("pack of archive files", READ, "extract_all.py paks", "game/",
+                        "every entry is a copy of an archive file, but nine level texts written beside the pack")
+            return "pack of archive files", RAW, "", "", ""
+        if ext in ("ptl", "par"):
+            family = "particle effects" if ext == "ptl" else "brick debris"
+            if self.particles:
+                general = path.startswith("stuff/general.")
+                tables = {"ptl": "particles/effects.tsv, curves.tsv" if general else "particles/emitters.tsv",
+                          "par": "particles/parts.tsv, part_emitters.tsv"}[ext]
+                return family, READ, "ptl.py", tables, "some fields have no name yet (#210)"
+            return family, RAW, "", "", ""
+        if ext in ("gip", "gix", "gil"):
+            if path in self.gui:
+                return "interface page or project", READ, "gui.py", "gui/properties.tsv, widgets.tsv, pages.tsv", ""
+            return "interface page or project", RAW, "", "", ""
+        if ext == "lua":
+            if path in self.lua:
+                return ("interface script (Lua)", READ, "gui.py", "gui/scripts.tsv",
+                        "its functions and what they call; the file is source text")
+            return "interface script (Lua)", RAW, "", "", ""
+        if ext == "apj":
+            if self.projects:
+                return "animation project", READ, "apj.py", "animations/projects.tsv", ""
+            return "animation project", RAW, "", "", ""
+        if ext == "tgd":
+            if self.tags:
+                return "tag names by hash", READ, "apj.py", "animations/tags.tsv", ""
+            return "tag names by hash", RAW, "", "", ""
+        if ext in ("ft2", "fnt"):
+            if path in self.fonts:
+                return "font", READ, "ft2.py", "fonts/fonts.tsv, glyphs.tsv, kerning.tsv", ""
+            return "font", RAW, "", "", ""
+        if ext == "fmv":
+            if path in self.videos:
+                return "video", READ, "fmv.py", "video/videos.tsv, <name>.mp4", "colours to confirm (#233)"
+            return "video", RAW, "", "", ""
+        if ext == "ats":
+            if path in self.ats:
+                return "texture script", READ, "smallfiles.py", "misc/texture_scripts.tsv", ""
+            return "texture script", RAW, "", "", ""
+        if ext == "cfg":
+            if self.audio_tables.get(path):
+                table = {"audio/samples.cfg": "audio/samples.tsv, groups.tsv", "audio/tracks.cfg": "audio/tracks.tsv",
+                         "audio/sfxtypemap.cfg": "audio/events.tsv"}[path]
+                return "sound list", READ, "extract_audio.py", table, ""
+            if path.startswith("audio/"):
+                return "sound mixer settings", RAW, "", "", "text; copied to audio/config/ as it is (#258)"
+            return "beam effect types (vfx.cfg)", RAW, "", "", "text: BEAM_BEGIN blocks, read by the game at 0x78a35c (#258)"
+        if ext == "csv":
+            if path == "levels/frameanalyser.csv" and self.budgets:
+                return "frame budget sheet", READ, "smallfiles.py", "misc/frame_budgets.tsv", ""
+            return "sheet", RAW, "", "", ""
+        if ext == "png":
+            return "picture (PNG)", RAW, "", "", "the PlayStation 3 menu picture, already a PNG (docs/small-files.md)"
+        if ext == "txt":
+            return self.text(path)
+        return "unknown", RAW, "", "", ""
+
+    def text(self, path):
+        name = path.rsplit("/", 1)[-1]
+        if name.startswith("nufilestat-opened"):
+            if self.opened:
+                return "list of opened files", READ, "smallfiles.py", "misc/opened_files.tsv", ""
+            return "list of opened files", RAW, "", "", ""
+        if path in self.sheets:
+            return "character sheet", READ, "character_tables.py", "characters/character_sheet_fields.tsv", ""
+        if path in self.lists:
+            if self.m.rows("levels/levels.tsv"):
+                return "list of levels, areas or films", READ, "levelmap.py", "levels/" + self.lists[path], ""
+            return "list of levels, areas or films", RAW, "", "", ""
+        if path == "chars/collection.txt":
+            if self.definitions:
+                return ("character roster", READ, "character_tables.py", "characters/characters.tsv",
+                        "the roster columns (unlock, area, price, code)")
+            return "character roster", RAW, "", "", ""
+        if path == "stuff/particleeffecttypes.txt":
+            if self.events:
+                return "effect of each game event", READ, "ptl.py", "particles/events.tsv", ""
+            return "effect of each game event", RAW, "", "", ""
+        if name == "compass.txt":
+            if path in self.compass and self.m.rows("levels/collectibles.tsv"):
+                return ("compass trails and zone links", READ, "collectibles.py, levelmap.py",
+                        "levels/collectibles.tsv, level_links.tsv", "")
+            return "compass trails and zone links", RAW, "", "", ""
+        if name == "script.txt":
+            if path in self.script_lists:
+                return "list of the scripts of a level", READ, "scripts.py", "levels/script_users.tsv", ""
+            return "list of the scripts of a level", RAW, "", "", ""
+        if path.startswith("cut/"):
+            # tools/cu2.py reads the `cutscene_start` blocks of every text file under cut/; three hold none.
+            without = {"cutscenes_main.txt": "the list of the cutscene lists (`txt_file` lines), read at 0x942654",
+                       "frateoverrides.txt": "frame rate overrides per cutscene and character; the exe image does "
+                                             "not name it",
+                       "startcutscene.txt": "comments only"}
+            if name not in without and self.cutscenes:
+                return ("cutscene list", PART, "cu2.py, levelmap.py", "cutscenes/cutscenes.tsv, levels/levels.tsv",
+                        "level, next cutscene, name tag, track bank and props of each cutscene; its other flags "
+                        "(blur, clip distances, borders) are in no table (#259)")
+            return "cutscene settings", RAW, "", "", without.get(name, "") + " (#259)"
+        if name == "legosets.txt":
+            return ("shared sets a level loads", PART, "scripts.py, logic.py", "levels/script_refs.tsv",
+                    "followed to find a level's gizmos (the `found` column); no table lists the sets of a level (#257)")
+        if path in ("chars/hgopathnames.txt", "chars/chardata.txt"):
+            return ("character name list", PART, "scripts.py", "levels/script_refs.tsv",
+                    "its names only, to tell a character in a script line; the paths beside them are in no table")
+        if path.startswith("levels/builder/builderbasemap/"):
+            return ("builder base map", RAW, "", "",
+                    "text: the height map and the base map of a LEGO part by its size in studs (#260)")
+        if path.startswith("levels/krawlies/"):
+            return ("crowd figure detail levels", RAW, "", "",
+                    "text: the scenes of a crowd figure by level of detail (`Level \"Krawly_Crab_Hi\" NXG_only`) (#257)")
+        if path.startswith("levels/"):
+            if name.endswith("_audio.txt"):
+                if path in self.music:
+                    return ("level sound settings", PART, "levelmap.py", "levels/levels.tsv",
+                            "its Trackbank line (the `music` column); the SampleOverride and SampleDisable lines "
+                            "are in no table (#257)")
+                return ("level sound settings", RAW, "", "",
+                        "text: Trackbank, SampleOverride, SampleDisable lines (#257)")
+            if name == "spellitcontrollers.txt":
+                return ("gold brick builds of the harbor", RAW, "", "",
+                        "text: the gold bricks each build asks for, read by the game at 0x75d86a (#257)")
+            tables = [t for t, hit in (("levels/area_characters.tsv", path in self.cast),
+                                       ("levels/script_messages.tsv", path in self.declared),
+                                       ("levels/levels.tsv", path in self.music)) if hit]
+            if tables:
+                return "level settings", PART, "levelmap.py, scripts.py, collectibles.py", ", ".join(tables), LEVEL_TEXT
+            return ("level settings", RAW, "", "",
+                    "text, the format of the level settings files; no table holds a line of this one (#257)")
+        family, note = OTHER_TEXT.get(path) or next((v for k, v in OTHER_TEXT.items() if k.endswith("/")
+                                                     and path.startswith(k)), ("text", ""))
+        issue = {"game definitions": " (#258)", "credits and word list": " (#262)"}.get(family, "")
+        return family, RAW, "", "", note + issue
+
+    def table(self):
+        rows = []
+        for path in sorted(self.m.have):
+            family, status, tool, where, note = self.decide(path)
+            ext = path.rsplit(".", 1)[-1] if "." in path.rsplit("/", 1)[-1] else ""
+            rows.append((path, ext, str(dat.A[self.m.have[path]][1][2]), family, status, tool, where, note))
+        return rows
+
+
+# The text files no rule above reads: what each is. An address is where the exe image uses the file's name.
+OTHER_TEXT = {
+    "stuff/game.txt": ("game definitions", "ground surfaces with their footstep sounds, and other lists (0x94266b)"),
+    "stuff/bolttypes.txt": ("game definitions", "the projectile types: effects, speed, damage, sounds (0x941a47)"),
+    "stuff/ropes.txt": ("game definitions", "the rope types: mode, shadow, material; the exe image does not name "
+                                            "the file"),
+    "stuff/securitydoortypes.txt": ("game definitions", "the access panels a character type opens (0x941a57)"),
+    "stuff/interactivedisplay/interactivedisplay.txt": ("game definitions", "the four film maps of the harbor "
+                                                                             "(0x941c89)"),
+    "stuff/vehicles/setups/": ("game definitions", "a vehicle's physics: power, brakes, drag (Stuff\\Vehicles\\"
+                                                   "Setups\\%s.txt)"),
+    "chars/specialmoves.txt": ("game definitions", "the paired attacks: attacker, victim, distance, chance "
+                                                   "(0x942019)"),
+    "chars/specialmoves_ref.txt": ("game definitions", "the reference of specialmoves.txt, with its comments"),
+    "chars/animindexes.txt": ("game definitions", "five animation numbers by name (0x941c9d)"),
+    "chars/defined_locators.txt": ("game definitions", "the eleven attachment points of a character (0x941a07)"),
+    "stuff/text/badwords.txt": ("credits and word list", "the words a custom name may not hold (0x9421ab)"),
+    "stuff/text/english_credits.txt": ("credits and word list", "the credits: headings, names, colours (0xa0577c)"),
+    "stuff/text/american_credits.txt": ("credits and word list", "the credits of the American version"),
+    "stuff/ats/ats.txt": ("texture script list", "names the two texture scripts (docs/small-files.md)"),
+    "stuff/version.txt": ("studio leftover", "a version number (0x942634)"),
+    "stuff/status_screen/": ("level settings", "the settings file of the status screen scene"),
+    "framework-data/frameworkdataversion.txt": ("studio leftover", "a version number (0x674051)"),
+    "framework-data/gui/test.txt": ("studio leftover", "five bytes of test text"),
+    "rbh_testfolder/": ("studio leftover", "test text"),
+    "builds/": ("studio leftover", "the studio's build logs: the issues closed in each build"),
+    "chars/commonhgos.txt": ("studio leftover", "two model paths under a `DO NOT USE` comment"),
+}
+
+
+def summary(rows):
+    """[(extension, files, read, in part, in progress, raw only, bytes)], the extensions with most files first."""
+    count = collections.defaultdict(collections.Counter)
+    for _, ext, size, _, status, *_ in rows:
+        count[ext][status] += 1
+        count[ext]["files"] += 1
+        count[ext]["bytes"] += int(size)
+    out = [(e, c["files"], c[READ], c[PART], c[PROGRESS], c[RAW], c["bytes"])
+           for e, c in sorted(count.items(), key=lambda x: (-x[1]["files"], x[0]))]
+    return out + [("all", *(sum(r[i] for r in out) for i in range(1, 7)))]
+
+
+def write(folder):
+    folder = Path(folder)
+    c = Coverage(folder)
+    rows = c.table()
+    head = "path\textension\tbytes\tfamily\tstatus\ttool\ttable\tnote"
+    (folder / "coverage.tsv").write_text("\n".join([head] + ["\t".join(r) for r in rows]) + "\n", encoding="utf-8")
+    total = summary(rows)
+    head = "extension\tfiles\tread\tin_part\tin_progress\traw_only\tbytes"
+    (folder / "coverage_summary.tsv").write_text(
+        "\n".join([head] + ["\t".join(map(str, r)) for r in total]) + "\n", encoding="utf-8")
+    for name in sorted(set(c.m.missing)):
+        print(f"{name} is missing in {folder}: the files it would cover count as raw only", file=sys.stderr)
+    return rows, total
+
+
+def families(rows):
+    """[(family, status, files, extensions, a note)] of what is not read, the largest first."""
+    out = collections.defaultdict(lambda: [0, set(), ""])
+    for _, ext, _, family, status, _, _, note in rows:
+        if status != READ:
+            entry = out[family, status]
+            entry[0] += 1
+            entry[1].add(ext)
+            entry[2] = entry[2] or note
+    return sorted(((f, s, n, ", ".join(sorted(e)), note) for (f, s), (n, e, note) in out.items()),
+                  key=lambda r: (-r[2], r[0]))
+
+
+if __name__ == "__main__":
+    guard.limit()
+    if len(sys.argv) == 3 and sys.argv[1] in ("table", "summary"):
+        made, totals = write(sys.argv[2])
+        if sys.argv[1] == "table":
+            print("files, read, in part, in progress, raw only:", totals[-1][1:6])
+        else:
+            print("| Extension | Files | Read | In part | In progress | Raw only |\n|---|---|---|---|---|---|")
+            for e, *n in totals:
+                print(f"| `.{e}` |" if e != "all" else "| all |", " | ".join(f"{x:,}" for x in n[:5]), "|")
+            print("\n| Family | Status | Files | Extensions | What |\n|---|---|---|---|---|")
+            for f, s, n, e, note in families(made):
+                print(f"| {f} | {s} | {n:,} | {e} | {note} |")
+    else:
+        sys.exit(__doc__)
