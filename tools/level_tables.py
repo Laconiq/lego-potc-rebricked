@@ -62,6 +62,29 @@ def count(payload):
     return n if n <= len(payload) else ""  # ShadowEditor starts another way: no count
 
 
+def gizmo_end(payload, at):
+    """The part every gizmo record ends with: its name (u8 length, text), its position, 8 bytes, a u8 that says it
+    rides a scene object (then: the object's name and a vec3, its place on it), and a last u8.
+    Returns (name, position, the 8 bytes, the object or "", its offset or None, offset after)."""
+    n = payload[at]
+    raw = payload[at + 1:at + 1 + n]
+    if len(raw) != n or not all(c == 0 or 32 <= c < 127 for c in raw):
+        raise ValueError(f"no name at {at}")
+    at += 1 + n
+    position = struct.unpack_from("<3f", payload, at)
+    rest, rides = payload[at + 12:at + 20], payload[at + 20]
+    at += 21
+    on, offset = "", None
+    if rides == 1:
+        n = payload[at]
+        on = payload[at + 1:at + 1 + n].split(b"\0")[0].decode("latin-1")
+        offset = struct.unpack_from("<3f", payload, at + 1 + n)
+        at += 13 + n
+    elif rides:
+        raise ValueError(f"gizmo end flag {rides} at {at - 1}")
+    return raw.split(b"\0")[0].decode("latin-1"), position, tuple(rest), on, offset, at + 1
+
+
 def doors(payload):
     """The records of a Door section of version 9, as the game reads them (0x731c50, tools/re/emu_giz.py):
     "point" (a vec3), "turn" (two angles, 65536 a turn), "path" (the points walked through it: u16, vec3, u16),
@@ -96,11 +119,7 @@ def doors(payload):
         r["characters"] = [fixed() for _ in range(take("H")[0])]
         r["arrive"] = take("3f")
         r["rest"] = take("HHB")
-        n = payload[at]
-        r["name"] = payload[at + 1:at + 1 + n].split(b"\0")[0].decode("latin-1")
-        at += 1 + n
-        r["trigger"] = take("3f")
-        at += 10
+        r["name"], r["trigger"], _, r["on"], _, at = gizmo_end(payload, at)
         out.append(r)
     if at != len(payload):
         raise ValueError(f"doors end at {at} of {len(payload)}")
@@ -147,10 +166,8 @@ def obstacles(payload):
         r["texts"].append(text())
         rest.append(take("BBB"))
         r["texts"].append(text())
-        r["name"], r["position"] = text(), take("3f")
-        rest.append(tuple(payload[at:at + 10]))
-        at += 10
-        r["rest"] = rest
+        r["name"], r["position"], end, r["on"], r["offset"], at = gizmo_end(payload, at)
+        r["rest"] = rest + [end]
         out.append(r)
     if at != len(payload):
         raise ValueError(f"obstacles end at {at} of {len(payload)}")
@@ -160,7 +177,7 @@ def obstacles(payload):
 # The record of a gizmo type, by section version, in the order the game reads it (the type's reader run in
 # tools/re/emu_giz.py): f f32, I u32, H u16, B u8, T a text (u8 length with its zero, the characters), U a text with
 # a u32 length, <n>s that many bytes, O a scene object it hangs from (a text, then a vec3 and a u16 angle when the text is not empty). Every
-# record then ends with its name, its position and 10 bytes.
+# record then ends with the part gizmo_end reads. PREAMBLE: bytes between the count and the first record.
 LAYOUTS = {
     ("Ladder", 5): "16s H B B",
     ("Zipup", 12): "f f f f f f f f f H H B B B B B B B B B B H H H B B",
@@ -171,7 +188,11 @@ LAYOUTS = {
     ("Techno", 11): "H T B U B f f f f",
     ("Ledge", 9): "H B T T H H O",
     ("Grapple", 15): "T f f f H f B f H B T B B T B B",
+    ("GizmoPickup", 13): "B B B H f",
 }
+
+
+PREAMBLE = {"GizmoPickup": 28}  # seven f32, the same in every file: 0, 10, 1, 100, 5, -6, -6
 
 
 def type_records(kind, payload):
@@ -180,7 +201,7 @@ def type_records(kind, payload):
     layout = LAYOUTS.get((kind, version))
     if layout is None:
         raise ValueError(f"{kind} section of version {version}")
-    at, out = 8, []
+    at, out = 8 + PREAMBLE.get(kind, 0), []
 
     def text(size="B"):
         nonlocal at
@@ -208,9 +229,8 @@ def type_records(kind, payload):
             else:
                 values.append(struct.unpack_from("<" + token, payload, at)[0])
                 at += struct.calcsize(token)
-        name = text()
-        out.append({"name": name, "position": struct.unpack_from("<3f", payload, at), "values": values})
-        at += 22
+        name, position, _, on, offset, at = gizmo_end(payload, at)
+        out.append({"name": name, "position": position, "values": values, "on": on, "offset": offset})
     if at != len(payload):
         raise ValueError(f"{kind} records end at {at} of {len(payload)}")
     return out
@@ -395,7 +415,7 @@ def table(out):
          "gizmo_placed": ["file\ttype\tname\tx\ty\tz"],
          "obstacles": ["file\tname\tx\ty\tz\tcentre_x\tcentre_y\tcentre_z\tsize_x\tsize_y\tsize_z\tobjects\tsound_a\tsound_b"
                        "\ttext_c\ttext_d\tdebris"],
-         "gizmo_records": ["file\ttype\tname\tx\ty\tz\tvalues"],
+         "gizmo_records": ["file\ttype\tname\tx\ty\tz\tvalues\trides"],
          "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"
                    "\ttarget_b\ttarget_c\tcharacters\tturn_degrees\tflags"],
          "objects": ["file\tclass\tname\tx\ty\tz\tfields"],
@@ -425,7 +445,8 @@ def table(out):
                         try:
                             for r in type_records(name, payload):
                                 t["gizmo_records"].append(f"{k}\t{name}\t{r['name']}\t{xyz(r['position'])}\t"
-                                                          + json.dumps(_short(r["values"]), separators=(",", ":")))
+                                                          + json.dumps(_short(r["values"]), separators=(",", ":"))
+                                                          + "\t" + r["on"])
                         except (ValueError, struct.error) as e:
                             result = f"read; {name} not laid out: {str(e)[:60]}"
                     if name == "Door" and len(payload) > 8:

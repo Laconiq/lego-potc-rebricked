@@ -52,13 +52,13 @@ What reading all 153 files adds:
   | objects | u8 3 (the list's version), u8 count; each: text, 2 f32 (1 and 64 mostly), u32, u16: the scene objects the obstacle is made of |
   | numbers | 3 f32, u8, u32, u16, u16, vec3, f32, u16 |
   | texts | three texts (two sounds, then a name), u16, u16, a text (a scene object or a dyno), u8 x 3, a text (debris or effect) |
-  | gizmo | text (its name, the template the instances use), vec3 position, 10 bytes |
+  | gizmo | text (its name, the template the instances use), vec3 position, 8 bytes, u8: 1 when it rides a scene object (then a text, the object, and a vec3, its place on it), u8 |
 
   A text is a u8 length with the zero, then the characters; 0 for none. Every type's record ends with the same
   "gizmo" part; what comes before is the type's own. The numbers are not named yet. Not laid out: the four
-  sections of an older version (29, 32, 33, 34, in `levels/builder`) and two files that end differently
-  (`builder_placeholder`, `vfx_gen`).
-- **Eight simple types are read the same way** (`gizmo_records.tsv`, 1,237 records; `LAYOUTS` in
+  sections of an older version (29, 32, 33, 34, in `levels/builder`) and two files the game's reader does not get
+  through either (`builder_placeholder`, `vfx_gen`).
+- **Nine simple types are read the same way** (`gizmo_records.tsv`, 9,783 records, every section to its last byte; `LAYOUTS` in
   `tools/level_tables.py`, with `T` a text and `U` a text with a u32 length):
 
   | Type | Version | Record, before the "gizmo" part |
@@ -70,13 +70,14 @@ What reading all 153 files adds:
   | `TightRope` | 9 | T, 12 f32, 4 u16, 4 u8, T, T, 2 u16 |
   | `Techno` | 11 | u16, T (its kind: `Winch`, `BarrelRunner`), u8, U (the obstacle it turns), u8, 4 f32 |
   | `Ledge` | 9 | u16 angle, u8, T and T (the ledges before and after it), 2 u16, T (a scene object it hangs from; when there is one, a vec3 and a u16 angle follow) |
+  | `GizmoPickup` | 13 | u8 its kind, a letter: `g` (4,493), `s` (3,035), `b` (633), `m` (291: the minikits, `m_pup` on a `KitCube`), `p` (56), `r` (21: the red hats, `Cheat_...`); the first three and `p` are likely the gold, silver, blue and purple studs; then u8, u8, u16, f32; 28 bytes come before the first record (7 f32, the same in every file) |
   | `Grapple` | 15 | T, vec3, u16, f32, u8, f32, u16, u8, T, u8, u8, T, u8, u8 |
 
-  Three files differ and are named in `files.tsv` (two `Ladder` sections, one `Techno`).
+  31 of these gizmos ride a scene object (a minikit on its `KitCube`), named in the `rides` column.
 - **The record reader of the other types**, found by trying each candidate on every section until one ends on the
   last byte (all of them sit at slot 46 of their record class): `GizDig` 0x6c3d50 (41 of 42), `MiniCut` 0x6c51a0 (61 of 61),
   `GizSwitch` 0x6df2b0 (11 of 11), `GizCutscene` 0x726a40. Their records hold lists, so their layout is still to
-  write down from the emulator's read log. Not matched yet: `Blowup`, `ComplexGizmo`, `GizmoPickup`, `GizSpellIt`,
+  write down from the emulator's read log. Not matched yet: `Blowup` (0x6dd690 is likely), `ComplexGizmo`, `GizSpellIt`,
   `GizItem`, `Plug`, `Teleport`, `PushBlocks2`, `GizTurret` (0x755d70 names it), `GizHint`, `LightBeam`, `Socket`,
   `GizmoGroup`, `SecurityDoor`, `ShadowEditor`: their reader needs more of the running level than the emulator
   stands in for, or their record does not end like the others.

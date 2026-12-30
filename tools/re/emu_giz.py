@@ -1,7 +1,7 @@
 """Run the game's own reader of one gizmo type on every .giz, in the emulator of tools/re/emu.py.
 
 A section of a .giz is a version, a count and that many records. The game reads a record with the type's own
-function (version tests, optional texts, lists), then its name (u8 length, text), its position and 10 bytes. This
+function (version tests, optional texts, lists), then the part every type shares (level_tables.gizmo_end). This
 runs that function on each record and checks that the section ends on its last byte; the sizes of the reads, in
 order, give the layout, which tools/level_tables.py then reads without the emulator (`obstacles`).
 
@@ -9,7 +9,8 @@ order, give the layout, which tools/level_tables.py then reads without the emula
 
 Arguments: the type, the address of its record reader (thiscall(record, level, version); found from the type's name
 in the exe: the reader passes it to 0x863400), then the functions to stand in for with an empty object, comma
-separated (0x810ac0 looks a scene object up by name). The game's file reads all go through 0xa05070(dst, n), which is
+separated (0x810ac0 looks a scene object up by name). main() also takes the record class's function table (the
+reader is its slot 46) and the bytes between the count and the first record (28 for GizmoPickup). The game's file reads all go through 0xa05070(dst, n), which is
 served from the section here. Writes build/giz/shapes_<type>.pkl: how many records have each sequence of read sizes.
 
 GizObstacle, version 35: 124 of 131 files end on their last byte. The readers found so far are listed in
@@ -28,7 +29,7 @@ NOTHING = {0x7F80B0: 8}  # functions that need the running level: they return no
 SMALL_HEADER = ("GizObstacle", "GizSpellIt", "GizDig")  # u8 version and u16 count; u32 and u32 for the others
 
 
-def main(kind, reader, stand_ins, only=""):
+def main(kind, reader, stand_ins, only="", table=0, preamble=0):
     import dat
     import emu
     import level_tables
@@ -62,16 +63,17 @@ def main(kind, reader, stand_ins, only=""):
             continue
         small = kind in SMALL_HEADER
         version, count = struct.unpack_from("<BH" if small else "<II", payload, 0)
-        e.data, e.pos, e.heap = payload, 3 if small else 8, emu.HEAP + 0x100000
+        e.data, e.pos, e.heap = payload, (3 if small else 8) + preamble, emu.HEAP + 0x100000
         e.uc.reg_write(UC_X86_REG_ESP, stack)
         done = 0
         try:
             for _ in range(count):
                 e.log.clear()
-                e.call(reader, e.alloc(0x2000, "record"), level, version)
+                record = e.alloc(0x2000, "record")
+                e.uc.mem_write(record, struct.pack("<I", table))  # its class, for the readers that call their own
+                e.call(reader, record, level, version)
                 shapes[(version, " ".join(str(n) for _, n in e.log))] += 1
-                n = payload[e.pos]
-                e.pos += 1 + n + 12 + 10  # the name, the position, 10 bytes
+                e.pos = level_tables.gizmo_end(payload, e.pos)[-1]  # the name, the position, what it rides
                 done += 1
             result = "whole" if e.pos == len(payload) else f"ends at {e.pos} of {len(payload)}"
         except Exception as error:  # the emulator's own errors included
