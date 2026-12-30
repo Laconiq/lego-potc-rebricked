@@ -169,7 +169,8 @@ The sounds are laid out by `extract_audio.py` ([audio.md](audio.md)), the tables
 `python -B tools/review_fbx.py [--only <regex>] [--jobs 6]` opens every FBX again in an empty Blender scene, renders
 it and lays the pictures out as contact sheets in `extracted/fbx/review/`, with `review.tsv` (meshes, materials,
 textures missing, result). In a level it hides the few objects far larger than the rest (sky domes, the sea) so the
-level itself fills the picture. What the sheets show and is the game's own data, not a fault of the export:
+level itself fills the picture. `--only` renders the files it matches again, changed or not, and nothing else:
+the sheets and `review.tsv` are still written for every file, from the pictures already there. What the sheets show and is the game's own data, not a fault of the export:
 
 - 152 files are `empty`: scenes and characters without a single draw (the camera rails `_cam`, `_terr`, three
   effects made of glow sprites, a few stubs and skeleton-only dummies; listed in

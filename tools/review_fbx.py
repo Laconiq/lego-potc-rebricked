@@ -5,7 +5,8 @@
 Each FBX is read back in an empty Blender scene and rendered once (a character in its rest pose); the pictures are
 put on sheets of 48 under <folder>/review/, with review.tsv: per file its meshes, vertices, materials, images, bones,
 actions and shape keys, and what the picture measures (how much of it the model covers, how much of that is white).
-A file already rendered and not changed since is kept.
+A file already rendered and not changed since is kept. --only renders the files it matches again, changed or not, and
+nothing else: the sheets and review.tsv are still written for every file, from the pictures already there.
 """
 import os
 import pathlib
@@ -109,15 +110,20 @@ def main():
     ap.add_argument("--per", type=int, default=48)
     ap.add_argument("--blender", default=r"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe")
     a = ap.parse_args()
-    root = pathlib.Path(a.fbx)
+    root = pathlib.Path(a.fbx).resolve()  # Blender reads a relative render path from its own folder: no picture
     out = root / "review"
-    files = sorted(f for f in root.rglob("*.fbx") if "review" not in f.parts and len(f.relative_to(root).parts) > 1
-                   and (not a.only or re.search(a.only, f.relative_to(root).as_posix())))
+    files = sorted(f for f in root.rglob("*.fbx")
+                   if "review" not in f.relative_to(root).parts and len(f.relative_to(root).parts) > 1)
     tile = lambda f: out / "tiles" / f.relative_to(root).with_suffix(".png")
     line = lambda f: out / "tiles" / f.relative_to(root).with_suffix(".txt")
-    todo = [f for f in files if not tile(f).exists() or tile(f).stat().st_mtime < f.stat().st_mtime]
+    if a.only:  # these files again, and only these: the others keep their picture, their row and their place
+        todo = [f for f in files if re.search(a.only, f.relative_to(root).as_posix())]
+    else:
+        todo = [f for f in files if not tile(f).exists() or tile(f).stat().st_mtime < f.stat().st_mtime]
     for f in todo:
         tile(f).parent.mkdir(parents=True, exist_ok=True)
+        for old in (tile(f), line(f)):  # a file that now fails or comes out empty must not keep its old picture
+            old.unlink(missing_ok=True)
     todo.sort(key=lambda f: -f.stat().st_size)
     chunks = [todo[i::a.jobs] for i in range(a.jobs)]
 
@@ -133,6 +139,8 @@ def main():
                     line(pathlib.Path(cells[1])).write_text("\t".join(cells[2:]), encoding="utf-8")
             print(f"rendered {len(part)} ({part[0].relative_to(root).as_posix()} ...)", flush=True)
 
+    if a.only and not todo:
+        sys.exit(f"--only {a.only}: no file matches under {root}")
     print(f"{len(files)} files, {len(todo)} to render", flush=True)
     with ThreadPoolExecutor(a.jobs) as pool:
         list(pool.map(run, [c for c in chunks if c]))
