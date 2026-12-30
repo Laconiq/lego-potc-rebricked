@@ -11,6 +11,8 @@
 - doors.tsv             the doors: name, level they lead to, trigger and arrival points
 - objects.tsv           the objects of the level editor files (.led): locators, areas, sounds, lights, particles, AI
 - object_sounds.tsv     the sounds a .sfx ties to the named objects of a scene
+- rooms.tsv             the rooms of a .por: the box of each and the openings it has
+- room_openings.tsv     the openings between two rooms: their plane and their outline
 
 Formats: docs/level-files.md. The readers of .giz sections, instances and .led are those of tools/seamless_patch.py
 and tools/led.py, made for the harbor; this runs them on every level.
@@ -149,6 +151,51 @@ def led_objects(data):
     return out
 
 
+def portals(data):
+    """A .por: the rooms of a level and the openings between them, which the game uses to draw only the rooms that
+    can be seen (docs/level-files.md). Big-endian, read as the game does (0x4cec90). Returns (name, rooms, openings):
+    a room is {"matrix": 4x4 rows (a box: its half sizes on the diagonal, its centre in the last row), "radius",
+    "planes": its faces as (nx, ny, nz, d), "portals": the openings it has}; an opening is {"rooms": the two it
+    joins, "plane", "corners": its outline}."""
+    size, version, magic, kind = struct.unpack_from(">II4sI", data, 0)
+    if magic != b"TROP" or kind != 2:
+        raise ValueError(f"not a portal file: {magic!r} {kind}")
+    at = 16
+
+    def take(fmt):
+        nonlocal at
+        v = struct.unpack_from(">" + fmt, data, at)
+        at += struct.calcsize(">" + fmt)
+        return v
+
+    openings = []
+    for _ in range(take("I")[0]):
+        first, corners, *plane, a, b, flag, one = take("IH4fHHBI")
+        openings.append({"first": first, "count": corners, "plane": plane, "rooms": (a, b), "flag": flag})
+    rooms = []
+    for _ in range(take("I")[0]):
+        matrix = take("16f")
+        first_plane, first_portal, radius, one, _, plane_count, portal_count, _ = take("IIffHxBBB")
+        rooms.append({"matrix": [matrix[i:i + 4] for i in range(0, 16, 4)], "radius": radius,
+                      "first_plane": first_plane, "plane_count": plane_count,
+                      "first_portal": first_portal, "portal_count": portal_count})
+    planes = [take("4f") for _ in range(take("I")[0])]
+    corners = [take("3f") for _ in range(take("I")[0])]
+    lists = take(f"{take('I')[0]}H")
+    order = take(f"{take('I')[0]}H")
+    count, _, length = take("III")      # the openings again; the second is the name's length, or 0 without a name
+    name = data[at:at + length].split(b"\0")[0].decode("latin-1")
+    at += length
+    if at != len(data):
+        raise ValueError(f"portal file ends at {at} of {len(data)}")
+    for o in openings:
+        o["corners"] = corners[o["first"]:o["first"] + o["count"]]
+    for r in rooms:
+        r["planes"] = planes[r["first_plane"]:r["first_plane"] + r["plane_count"]]
+        r["portals"] = list(lists[r["first_portal"]:r["first_portal"] + r["portal_count"]])
+    return name, rooms, openings
+
+
 def paths():
     import dat
     return sorted(k for k in dat.A if k.endswith(KINDS))
@@ -165,7 +212,9 @@ def table(out):
          "gizmo_placed": ["file\ttype\tname\tx\ty\tz"],
          "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"],
          "objects": ["file\tclass\tname\tx\ty\tz\tfields"],
-         "object_sounds": ["file\tobject\tsound\tkind\ta\tb"]}
+         "object_sounds": ["file\tobject\tsound\tkind\ta\tb"],
+         "rooms": ["file\troom\tx\ty\tz\thalf_x\thalf_y\thalf_z\tradius\tfaces\topenings"],
+         "room_openings": ["file\topening\troom_a\troom_b\tnx\tny\tnz\td\tcorners"]}
     xyz = lambda p: "\t".join(f"{v:.3f}" for v in p)
     for k in paths():
         data, kind, result = dat.load(k), k[k.rindex("."):], "read"
@@ -195,6 +244,16 @@ def table(out):
             elif kind == ".sfx":
                 for row in object_sounds(data):
                     t["object_sounds"].append(f"{k}\t{row[0]}\t{row[1]}\t{row[2]}\t{row[3]:.6g}\t{row[4]:.6g}")
+            elif kind == ".por":
+                _, rooms, openings = portals(data)
+                for n, r in enumerate(rooms):
+                    m = r["matrix"]
+                    half = [sum(v * v for v in row[:3]) ** 0.5 for row in m[:3]]
+                    t["rooms"].append(f"{k}\t{n}\t{xyz(m[3][:3])}\t{xyz(half)}\t{r['radius']:.3f}\t{len(r['planes'])}\t"
+                                      + ",".join(map(str, r["portals"])))
+                for n, o in enumerate(openings):
+                    t["room_openings"].append(f"{k}\t{n}\t{o['rooms'][0]}\t{o['rooms'][1]}\t{xyz(o['plane'])}\t"
+                                              + " ".join(",".join(f"{v:.3f}" for v in c) for c in o["corners"]))
             elif kind == ".git":
                 result = "text"
             elif kind == ".dno":

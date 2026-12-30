@@ -13,7 +13,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 | `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
 | `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
 | `.dno` | 321 | collision | none: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
-| `.por` | 18 | portals | not read |
+| `.por` | 18 | the rooms of a level and the openings between them | `rooms`, `room_openings` |
 | `.anm` | 1 | named effects of `levels/builder/buildercore` | not read |
 
 `files.tsv` lists every one of these 1,474 files with its size and its result; a file that is not read carries the
@@ -68,6 +68,26 @@ and no other file in the archives: `1-1PortRoyal_D` (4 texts, its cameras named 
 (2) and `4-1London_E` (2), plus `null/null.txt`. `levels/levels.txt` still names the last two.
 `python -B tools/extract_all.py paks` writes them next to the others in `extracted/game/`.
 
+## `.por`
+
+Eighteen levels are cut into rooms: the game draws a room only when the camera is in it or sees it through an
+opening. The file is **big-endian**, unlike every other file here, and is read as the game does (0x4cec90):
+
+| Part | Content |
+| --- | --- |
+| header | u32 size of the rest, u32 1, `TROP`, u32 2 |
+| openings | u32 count; each 23 bytes: u32 first corner, u16 corner count (always 4), plane (4 f32), the two rooms it joins (2 u16), u8 0, u32 1 |
+| rooms | u32 count; each 86 bytes: a 4x4 matrix (the box: half sizes on the three axes, centre in the last row), u32 first face, u32 first entry of its opening list, f32 radius (the half diagonal of the box), f32 1, 3 zero bytes, u8 face count (always 6), u8 opening count, u8 0 |
+| faces | u32 count, a plane (4 f32) each: six per room |
+| corners | u32 count, 3 f32 each: four per opening; a file without an opening still holds one zero corner |
+| opening lists | u32 count, u16 each: the openings of each room, one room after the other |
+| room order | u32 count, u16 each: 0, 1, 2... |
+| end | u32 opening count, u32 name length, then the name again as a string (u32 length, characters, a zero): the level, e.g. `1-2Tortuga_A`. `1-3pearlvinter_a` has no name: length 0 and an empty string |
+
+Over the 18 files: 76 rooms and 86 openings, every file read to its last byte. Each opening has four corners that
+lie on its plane, joins two existing rooms, and is listed by exactly those two rooms. Six files have rooms and no
+opening (`1-1portroyal_a`, `2-3dutchmankey_introb`, `3-4shipwreckcove_b`, `4-2queenann_c`, `hub_b`, `hub_b_freeplay`).
+
 ## Animation projects and tags
 
 `python tools/apj.py table extracted/animations` writes `projects.tsv`, the 682 entries of the six `chars/pirates_*.apj`
@@ -77,5 +97,4 @@ The layouts are in the header of `tools/apj.py`.
 
 ## Not done
 
-- `.por` is big-endian, unlike every other file here (`TROP`, version 1): likely left from a console build.
 - The record of each gizmo type, beyond the doors; the 86 `.led` files above; `.anm`.
