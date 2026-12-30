@@ -1001,10 +1001,14 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
         body = c.clip(entry["clip"]["at"]) if entry["clip"] else None
         if clip is None:
             ob.matrix_basis = _blender_matrix(entry["matrix"])
+            if not entry.get("switch"):
+                return
+            _placement_keys(ob, label, frames, [ob.matrix_basis.copy()] * len(frames),
+                            [c.drawn(entry, f) for f in frames])
             return
         values = [clip.values(f)[0] for f in frames]
         _placement_keys(ob, label, frames, [_blender_matrix(c.placement(clip, v)) for v in values],
-                        [c.shown(clip, v, f, body) for v, f in zip(values, frames)])
+                        [c.shown(clip, v, f, body) and c.drawn(entry, f) for v, f in zip(values, frames)])
 
     # the set, and the prop scenes: an object of the game ("special") is named, a prop takes those of its name
     sets = [files[f"{x.lower()}_nxg.gsc"] for x in script.get("level", []) if f"{x.lower()}_nxg.gsc" in files]
@@ -1017,6 +1021,17 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
     for scene in sets + props:
         data = dat.load(scene)
         listed |= {nu20.names(data)(o).lower() for o, _ in nu20.special_draws(nu20.display(data))}
+    # a take played inside a level also moves objects of that level's other scenes (the chairs of a tavern)
+    for scene in sorted(p for s in sets for p in dat.A if p.startswith(s.rsplit("/", 1)[0] + "/")
+                        and p.endswith("_nxg.gsc") and p not in sets + props):
+        data = dat.load(scene)
+        try:
+            here = {nu20.names(data)(o).lower() for o, _ in nu20.special_draws(nu20.display(data))}
+        except (ValueError, KeyError, IndexError):
+            continue
+        if here & (wanted - listed):
+            props.append(scene)
+            listed |= here
     always = _builder_objects()
     props += sorted({always[n] for n in wanted - listed if n in always})
     for scene in (sets if scenery else []) + props:

@@ -49,7 +49,7 @@ A **prop** entry is 92 bytes, an **actor** entry 100:
 | 68 | | pointer to the root clip (1 joint) |
 | 72 | | pointer to the body clip (114 joints for a minifig) |
 | 76 | pointer to its clip (1 joint) | pointer to a blend shape animation, or 0 |
-| 80 | pointer to something else, or 0 | |
+| 80 | pointer to its step list (drawn or not), or 0 | |
 
 Names are those of the cutscene's own cast: characters (`JackSparrow_Captain`, `RedCoat`), animals, ships,
 ropes, and props made for the scene (`CUT_HatTricorner`). 510 of the 3,197 names are also the name of a
@@ -101,7 +101,9 @@ The block the header points to at 0x10:
 | 0x18 | pointer to the clip of their lens: same joints, 7 channels, the focal length in mm first |
 | 0x1c | f32 proportions of the picture (1.778; 1.333 in 6 files) |
 | 0x20 | pointer to the cuts |
-| 0x28, 0x30, 0x38 | other lists on the same times (a rising number per cut, a one-joint clip, a short list): not read |
+| 0x28 | pointer to a step list on the frames of the cuts: a number per cut (0, 1, 2... in 76 files, with repeats in the others); what it selects is not known |
+| 0x30 | pointer to a one-joint clip of 4 channels: not read |
+| 0x38 | pointer to a short step list (48 files): `0xff` or a number that is not a camera's; not known |
 
 A camera:
 
@@ -116,8 +118,15 @@ A camera:
 | 0x4c | f32 x 2 film back in inches (1.417 x 0.945, a 36 x 24 mm frame) |
 | 0x54 | u32 0 to 3, unknown |
 
-The cuts: a u16 count, a u16 (the last frame), a pointer to f32 frames and a pointer to as many bytes, the index
-of the camera that takes over at each. The view at a frame is the last cut of the list that is not after it. A
+A **step list** is a u16 count, a u16 (the last frame), a pointer to f32 frames and a pointer to as many bytes: the
+value from each frame on. The value at a frame is that of the last step of the list that is not after it.
+
+The cuts are a step list: the index of the camera that takes over at each.
+
+A prop has one too (6,435 of the 9,759 props; 5,579 change during the take): 1 while it is drawn, 0 while it is
+not. An egg is drawn only while it breaks, a hat until it sits on a head, and a prop that changes shape is two
+props that swap (`CUT_Medallion` until frame 212, another from 212 to 237). The step lists of the props follow
+each other in the file, after the one at 0x38 of the camera block. A
 take that continues another (`..._introa1b` after `..._introa1a`) carries the cuts of the first at frames below
 zero, shifted by the first take's length.
 
@@ -147,5 +156,5 @@ and its focal length from the lens clip. The horizontal field of view is `2 atan
   body is a face (19 or 20 targets); a body's own are its two hands (2 x 4), or a creature's shapes.
 - A take holds more keys than it plays: `1-1portroyal_introa1a` has 792 and hands over at frame 744, where the
   cuts of the next take start.
-- Not read: the lists of the camera block at 0x28 to 0x38.
+- Read but not understood: the lists of the camera block at 0x28 and 0x38. Not read: the clip at 0x30.
 - Not checked against the game: neither the placements nor a camera have been drawn over a capture yet.

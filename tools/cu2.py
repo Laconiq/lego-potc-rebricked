@@ -51,11 +51,7 @@ class Cutscene:
                                  "focal": focal, "aperture": (width, height)})
         self.camera_move, self.camera_lens = self._ptr(at + 8), self._ptr(at + 0x18)
         self.aspect = struct.unpack_from("<f", self.d, at + 0x1c)[0]
-        cuts = self._ptr(at + 0x20)
-        if cuts is not None:
-            n = struct.unpack_from("<H", self.d, cuts)[0]
-            frames, cameras = self._ptr(cuts + 4), self._ptr(cuts + 8)
-            self.cuts = list(zip(struct.unpack_from(f"<{n}f", self.d, frames), self.d[cameras:cameras + n]))
+        self.cuts = self._steps(self._ptr(at + 0x20))
 
     def clip(self, at):
         """The clip at an offset (an entry's root or clip "at", camera_move, camera_lens), read by tools/an3.py."""
@@ -102,6 +98,11 @@ class Cutscene:
         span = body or clip
         return frame is None or span.keys == 1 or span.origin <= frame <= max(span.last_frame, span.origin + span.keys - 1)
 
+    def drawn(self, entry, frame):
+        """Whether a prop is drawn at a frame by its own step list (an egg only while it breaks, a hat until it
+        is on a head); a prop without a list always is."""
+        return bool(self.step(entry.get("switch") or [], frame, 1))
+
     @staticmethod
     def layers(clip, v):
         """The layers of the character drawn, one bit each (-1: all), for a root clip of 12 or 13 channels; None
@@ -110,8 +111,7 @@ class Cutscene:
 
     def camera(self, frame):
         """The index of the camera that films a frame: the last cut of the list that is not after it."""
-        live = [c for f, c in self.cuts if f <= frame] or [c for f, c in self.cuts[:1]]
-        return live[-1] if live else (0 if self.cameras else None)
+        return self.step(self.cuts, frame, 0 if self.cameras else None)
 
     def view(self, k, frame):
         """(matrix, focal length in mm) of camera k at a frame. The matrix is in the game's space, row vectors, like
@@ -123,6 +123,21 @@ class Cutscene:
             if self.camera_lens is not None:
                 focal = self.clip(self.camera_lens).values(frame)[cam["joint"]][0]
         return m, focal
+
+    def _steps(self, at):
+        """A step list: u16 count, u16 last frame, a pointer to the frames (f32) and one to a byte each: the value
+        from that frame on. The cuts are one (the camera), a prop has one (drawn or not)."""
+        if at is None:
+            return []
+        n = struct.unpack_from("<H", self.d, at)[0]
+        frames, values = self._ptr(at + 4), self._ptr(at + 8)
+        return list(zip(struct.unpack_from(f"<{n}f", self.d, frames), self.d[values:values + n]))
+
+    @staticmethod
+    def step(steps, frame, default=None):
+        """The value of a step list at a frame: that of the last step of the list that is not after it."""
+        live = [v for f, v in steps if f <= frame] or [v for f, v in steps[:1]]
+        return live[-1] if live else default
 
     def _ptr(self, o):
         v = struct.unpack_from("<I", self.d, o)[0]
@@ -154,7 +169,8 @@ class Cutscene:
                     "matrix": np.frombuffer(self.d, "<f4", 16, e).reshape(4, 4).astype("f8"),
                     "root": self._clip(e + root), "clip": self._clip(clip and e + clip),
                     "shapes": size == 100 and self._ptr(e + shapes) is not None,
-                    "shapes_at": self._ptr(e + shapes) if size == 100 else None}
+                    "shapes_at": self._ptr(e + shapes) if size == 100 else None,
+                    "switch": self._steps(self._ptr(e + shapes)) if size == 92 else []}
             item["frames"] = max([c["frames"] for c in (item["root"], item["clip"]) if c] or [0])
             out.append(item)
         return out

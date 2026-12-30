@@ -194,14 +194,17 @@ A cutscene plays in Blender, one frame of the game per frame (30 a second, from 
 - **each actor** from its definition, under the name `<cutscene>:actor NNN <name>`: one action holds its body clip
   (every bone whole: a cutscene clip does not lean on the rest pose) and its root clip on the armature object;
 - **each prop**: the objects of that name in the prop scenes of the list or in the set, under an empty the clip
-  moves. A prop none of them holds (a sword, a rifle, a chest) is an object of the builder scenes
-  (`levels/builder/`), which the game always has loaded: the one that holds it is imported too;
+  moves. A take played inside a level also moves objects of that level's other scenes (the chairs of the palace,
+  in its `tech` scene): the scenes of the set's folder that hold one are imported too. A prop none of them holds
+  (a sword, a rifle, a chest) is an object of the builder scenes (`levels/builder/`), which the game always has
+  loaded: the one that holds it is imported too;
 - **the cameras**, one object each, with the focal length and the film back of the file (36 mm wide, fitted
   across), moved and zoomed by their clips, and **a timeline marker per cut** bound to its camera: Blender changes
   camera at such a marker, in the viewport and in a render of the animation.
 
-An actor or a prop has a scale of zero at the frames where it is not drawn: outside the span of its clip, or when
-its clip says "not shown" (the animators hide a character between its shots). `--view frame:N` renders frame N through
+An actor or a prop has a scale of zero at the frames where it is not drawn: outside the span of its clip, when
+its clip says "not shown" (the animators hide a character between its shots), or when the prop's own step list
+turns it off ([cutscenes.md](cutscenes.md#cameras-and-cuts)). `--view frame:N` renders frame N through
 the camera of its cut. The collection's `nu20` property lists what was not placed (`not_placed`). `--fbx` writes one
 animation the length of the take, with the cameras; the cuts are not in the file (the format has no place for
 them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every cutscene without its set.
@@ -214,8 +217,9 @@ them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every c
 Over the 228 cutscenes: 3,002 of the 3,029 bodies have a definition of their name (the 27 others are leftovers,
 `KingGeorge_OLD`, `TheEmpress_TEMP`, a bare `horse`: the game's own table of character names, `chars/hgopathnames.txt`, has none of them, so the
 game does not draw them either). Of the props of the takes the game plays, 6,317 are in a
-scene of their list and 520 in a builder scene; 618 are in neither: a long tail of 482 names (a soldier's hat, a
-chair, oars, the sync marks of the animators, water and splashes). All 228 export to FBX.
+scene of their list, 111 in another scene of the set's level and 520 in a builder scene; 507 are in none: a long
+tail of names (a soldier's hat, oars in a take whose list has no boat, `_OLD` and `_TEMP` objects, the sync marks
+of the animators, water and splashes) that no loaded scene holds, so the game has nothing to draw for them. All 228 export to FBX.
 
 The layers a root clip turns on are applied: Jack without his hat in the smithy, a ship without its rigging
 (`captures/blender_cutscene_midtro1_jack.jpg`). A layer that changes during the take is keyed on its objects
