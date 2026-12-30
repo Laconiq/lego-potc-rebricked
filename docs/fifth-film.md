@@ -79,10 +79,10 @@ A fifth film needs: an `EPISODE5` block, 5 areas appended after THERIDE (22 to 2
 Verified on copies of the 100% save; the save itself was not touched.
 
 - File: 315,448 bytes. Header `0x2028` (`HMGR`, version 1, UTF-16 strings), then blocks of `0xdd50` (five full
-  identical copies, a sixth cut short). Block: u32 1, float percentage shown on the load screen, 8 unknown bytes
-  (not CRC32, FNV, MD5 or a byte sum), then the save block.
+  identical copies, a sixth cut short). Block: u32 1, float percentage shown on the load screen, two checksums,
+  then the save block. The whole layout and the checksum are in [save.md](save.md).
 - In memory the save block has a fixed size `0xb140` (`0x89bd52`). Levels at +0x18 (600 slots of 0x34), areas at
-  +0x79f8 (72 slots of 0x14), a table at +0x7f98 (0xe0 bytes, probably 8 film records of 0x1c), progress at +0x80a8,
+  +0x79f8 (72 slots of 0x14), 8 film records of 0x18 at +0x7f98, progress at +0x80a8,
   characters at +0xad58. In the 100% save, level slots 467 to 598 and area slots 22 to 71 are zero.
 - Totals are built at startup (`0x89c1c0`): `points.total` (`0xf776cc`) adds weights over roster, areas, levels, hats
   and minikits; `bricks.total` (`0xf776e4`) one per category that gives a gold brick. Default weights (`0x89c1e6`):

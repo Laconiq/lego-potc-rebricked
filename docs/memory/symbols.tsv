@@ -71,6 +71,31 @@ points.add	0x7dda30	code	cdecl(points): adds to the save's points, capped at poi
 points.characters	0xf76b60	i32	roster lines that count in the completion (flag 2 at +9 of a collection entry), one point each
 save.ask	0x93c5e0	code	thiscall(0xf7f8c0, world, force): asks for an automatic save
 game	0xf6ce1c	ptr	game object; +0x20b8 the 27 saved variables, one byte each
+save.episodes	0xf7aefc	ptr	save+0x7f98: 0x18 per film
+save.custom	0xf775d0	ptr	save+0x80bc: the customiser's ten characters, 0x46c each, name at +0x454
+save.new	0x89d120	code	new game: clears the 0xb140 bytes of the block and writes the defaults
+save.pointers	0x89e96b	code	inside the setup: where every save.* pointer is set from the block
+points.total_build	0x89c1c0	code	builds points.total and bricks.total from the tables at startup (reached through 0x6adc10)
+progress.recount_body	0x89c7a0	code	what progress.recount jumps to: every record that counts, with its weight
+points.weights	0x40cd60	code	sets this game's weights (0xf776b9 on) and which things give a gold brick (0xf776d8 on)
+bricks.add	0x7ddab0	code	cdecl(): one more gold brick, capped at bricks.total
+hats.count_found	0x822dc0	code	cdecl(found *, total *): Red Hats found, the callback at 0xe18894; 2 points each
+#
+# --- save file (docs/save.md)
+saves	0xe4a304	ptr	the save manager: +4 the slot descriptor of the GAME file, +0x70 its buffer, +0xf8 the slot in use
+savefile.folder	0x52ecc0	code	cdecl(out): the profile folder, from SHGetFolderPath
+savefile.slot_path	0x46c590	code	thiscall(saves, slot): "<folder>SavedGames\Slot<n>"
+savefile.name	0x46c610	code	thiscall(saves, descriptor, number): "GAME1.<game>SaveGameData"
+savefile.header	0x46c7a0	code	thiscall(saves, FILE *, name): writes the 0x2028 bytes of the HMGR header
+savefile.pad	0x46c4c0	code	thiscall(saves, data, size, total, FILE *): writes the block again and again up to the slot's size
+savefile.write	0x481550	code	thiscall(saves, request): opens the file, header, then the copies of the block
+savefile.read	0x46c3f0	code	thiscall(saves, out, path, size, offset): reads the header, then size bytes of the first block
+savefile.sign	0x480ab0	code	thiscall(saves, kind, ...): the two checksums of the block (+8 of its percentage, +0xc of its data), then asks for the write
+savefile.verify	0x480f30	code	thiscall(saves, request): checksum of the data read; a wrong one marks the save corrupt (0xe577ec bit 8)
+savefile.percent	0x4740b0	code	thiscall(saves, slot, out): the percentage of a slot for the load screen, with its checksum
+savefile.size	0x8252a0	code	thiscall(LegoSaveGame): size of the block's data, the game's own part + 0xb540
+savefile.common	0x825310	code	thiscall(LegoSaveGame, stream): what follows the 0xb140 bytes: zero, version, the game's part, 0x075bcd15
+savefile.stream	0x75f887	code	inside the game's event handler: the 0xb140 bytes of save go through the stream, then the percentage
 #
 # --- Red Hats and characters
 hats	0xe1882c	ptr	{rows, count}: rows of 0x18, +0 definition (char *name, char *label), +4 price, +0x12 already given
