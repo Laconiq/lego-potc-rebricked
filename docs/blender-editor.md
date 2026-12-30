@@ -212,12 +212,17 @@ them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every c
   the armature's `shape NN` and `<side> hand NN` properties, as with `--anims`.
 
 Over the 228 cutscenes: 3,002 of the 3,029 bodies have a definition of their name (the 27 others are leftovers,
-`KingGeorge_OLD`, `TheEmpress_TEMP`, a bare `horse`). Of the props of the takes the game plays, 6,317 are in a
+`KingGeorge_OLD`, `TheEmpress_TEMP`, a bare `horse`: the game's own table of character names, `chars/hgopathnames.txt`, has none of them, so the
+game does not draw them either). Of the props of the takes the game plays, 6,317 are in a
 scene of their list and 520 in a builder scene; 618 are in neither: a long tail of 482 names (a soldier's hat, a
 chair, oars, the sync marks of the animators, water and splashes). All 228 export to FBX.
 
-Not done: those props, the layers a root clip turns on and off (a hat taken off, a sword drawn), and the picture
-settings of the list (blur, fades, clip planes). Checked by eye on `1-1portroyal_introa3` (Elizabeth faints on the battlement,
+The layers a root clip turns on are applied: Jack without his hat in the smithy, a ship without its rigging
+(`captures/blender_cutscene_midtro1_jack.jpg`). A layer that changes during the take is keyed on its objects
+(`hide_viewport`, `hide_render`), which an FBX file does not carry. The cameras take the clip planes of the list.
+
+Not done: those props, and the blur and the fades of the list. Checked by eye on `1-1portroyal_introa3`
+(Elizabeth faints on the battlement,
 `captures/blender_cutscene_a3_*.png`), the opening (`blender_cutscene_a1a_sheet.jpg`) and the smithy
 (`blender_cutscene_midtro1_sheet.jpg`): poses, placements, hats, expressions, open and closed hands and framings
 are plausible; not yet laid over a capture of the game.
