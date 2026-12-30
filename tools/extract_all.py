@@ -1,12 +1,13 @@
 """The game's content laid out in extracted/, to browse and work on: files, textures, packs, and a README of it all.
 
-    python -B tools/extract_all.py [files] [textures] [packs] [readme] [--out <folder>]     (no step: all of them)
+    python -B tools/extract_all.py [files] [textures] [packs] [paks] [readme] [--out <folder>]   (no step: all)
 
 - files      game/<archive path>             every file of the GAME*.DAT archives, as it is (decompressed)
 - textures   textures/<archive path>.png     the texture files (.tex, which are DDS), and
              textures/<scene>/<n> <name>.png  the textures held inside each scene (.gsc) and character (.ghg)
 - packs      packs/<pack>/<file>             what a character's .pac holds (clips, sounds, scripts); a clip (.an3)
                                              is also written inflated (.ani9, docs/an3.md)
+- paks       game/<pack's folder>/<file>     the few files only a .pak or .fpk holds (the texts of three cut rooms)
 - readme     README.md                       what each folder holds, with counts, and how each was made
 
 The FBX files (fbx/) are made by tools/extract_fbx.py. A file already there with the same size is kept. extracted/
@@ -131,6 +132,26 @@ def packs():
     print("packs:", counts)
 
 
+def paks():
+    """The files only a .pak or .fpk holds, next to the others: every other entry of these packs is a copy of an
+    archive file (3,170 of 3,179, by content), so only the missing ones are written."""
+    seen = {p.lower() for p in dat.A}
+    counts = {"packs": 0, "entries": 0, "only in a pack": 0}
+    for path in (p for p in sorted(dat.A) if p.endswith((".pak", ".fpk"))):
+        counts["packs"] += 1
+        folder = pathlib.PurePosixPath(path).parent
+        for name, data in pack_entries(dat.load(path)):
+            counts["entries"] += 1
+            inside = name.replace("\\", "/").lower()
+            # An entry is named from the root (chars/, stuff/) or from the pack's own folder.
+            if inside in seen or str(folder / inside) in seen:
+                continue
+            counts["only in a pack"] += 1
+            write(OUT / "game" / folder / inside, data)
+            print("only in", path + ":", inside)
+    print("paks:", counts)
+
+
 def readme():
     def count(folder, pattern="*"):
         found = [f for f in (OUT / folder).rglob(pattern) if f.is_file()] if (OUT / folder).exists() else []
@@ -158,6 +179,7 @@ tool keeps the files already there.
 | `fbx/` | characters, animations, models and scenes as FBX, textures inside ({count('fbx', '*.fbx')}) | `python -B tools/extract_fbx.py run` |
 | `audio/` | the sounds, voices and music as the game stores them (WAV, Ogg), with `sounds.tsv` ({count('audio')}) | `python -B tools/extract_audio.py` |
 | `animations/` | tables: the actions of every animation set, what each triggers (footsteps, sounds, particles) and the sounds of each character | `python -B tools/animset.py table extracted/animations` |
+| `animations/projects.tsv`, `tags.tsv` | the animation sets and character definitions of each project (`.apj`), and the names of `cctags.tgd` | `python -B tools/apj.py table extracted/animations` |
 | `cutscenes/` | tables: every cutscene with its length, and its cast with their placements | `python -B tools/cu2.py table extracted/cutscenes` |
 | `particles/` | tables: every particle effect with its fields and curves, the emitters placed in the levels, the brick debris types | `python -B tools/ptl.py table extracted/particles` |
 | `levels/` | tables: what each level places and wires: gizmos, doors, level editor objects (locators, areas, sounds, lights, AI), sounds on objects; `files.tsv` says which files are read | `python -B tools/level_tables.py table extracted/levels` |
@@ -209,8 +231,8 @@ def main():
         OUT = pathlib.Path(args[args.index("--out") + 1]).resolve()
         del args[args.index("--out"):args.index("--out") + 2]
     dat.load(next(p for p in dat.A if p.endswith(".txt")))
-    for step in args or ["files", "textures", "packs", "readme"]:
-        {"files": files, "textures": textures, "packs": packs, "readme": readme}[step]()
+    for step in args or ["files", "textures", "packs", "paks", "readme"]:
+        {"files": files, "textures": textures, "packs": packs, "paks": paks, "readme": readme}[step]()
 
 
 if __name__ == "__main__":

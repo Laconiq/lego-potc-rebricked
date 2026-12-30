@@ -60,6 +60,21 @@ without a zero, u16 number of its sounds); then the sounds in the same order (u1
 floats). 2,623 sounds in 95 files. The kind is 4 for 1,959 of them (a sound played once: the first float looks like a
 frame of the object's animation) and 6 for 361 (a loop, `_Lp`); the floats are given as they are.
 
+## Rooms the game no longer has
+
+The 81 `.pak` and `.fpk` packs hold copies of archive files: 3,170 of their 3,179 entries are a loose file, byte for
+byte. The 9 others are in `levels/levelstxt.pak` and are the settings of three rooms with no scene, no collision
+and no other file in the archives: `1-1PortRoyal_D` (4 texts, its cameras named `DOCKFREEPLAY`), `3-4ShipwreckCove_C`
+(2) and `4-1London_E` (2), plus `null/null.txt`. `levels/levels.txt` still names the last two.
+`python -B tools/extract_all.py paks` writes them next to the others in `extracted/game/`.
+
+## Animation projects and tags
+
+`python tools/apj.py table extracted/animations` writes `projects.tsv`, the 682 entries of the six `chars/pirates_*.apj`
+that hold some (`pirates_builder.apj` holds none): which animation sets (291) and character definitions (391) each
+project gathers, and whether a set loads by itself; and `tags.tsv`, the 562 names of `cctags.tgd` with their hash.
+The layouts are in the header of `tools/apj.py`.
+
 ## Not done
 
 - `.por` is big-endian, unlike every other file here (`TROP`, version 1): likely left from a console build.
