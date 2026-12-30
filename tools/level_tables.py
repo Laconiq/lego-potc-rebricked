@@ -11,6 +11,7 @@
 - doors.tsv             the doors: name, level they lead to, trigger and arrival points
 - objects.tsv           the objects of the level editor files (.led): locators, areas, sounds, lights, particles, AI
 - object_sounds.tsv     the sounds a .sfx ties to the named objects of a scene
+- object_effects.tsv    the particle effects a .anm puts on the named objects of a scene
 - rooms.tsv             the rooms of a .por: the box of each and the openings it has
 - room_openings.tsv     the openings between two rooms: their plane and their outline
 
@@ -196,6 +197,32 @@ def portals(data):
     return name, rooms, openings
 
 
+def object_effects(data):
+    """A .anm (one file, buildercore): the particle effects that play on named objects of the scene.
+    Returns (object, [(effect, number, on, (x, y, z))]): where each effect sits on the object. u32 version (6),
+    u32 count; an object is a 20-byte name, u32 effect count, 20 zero bytes, its effects, 12 zero bytes; an
+    effect is a 16-byte name, u32 number (the same for one name: 60 SPARK1, 39 BULLET_SPARK), u32 1, 3 f32,
+    4 bytes."""
+    version, count = struct.unpack_from("<II", data, 0)
+    if version != 6:
+        raise ValueError(f"effect file version {version}")
+    at, out = 8, []
+    for _ in range(count):
+        name = data[at:at + 20].split(b"\0")[0].decode("latin-1")
+        n = struct.unpack_from("<I", data, at + 20)[0]
+        at += 44
+        effects = []
+        for _ in range(n):
+            number, on, x, y, z = struct.unpack_from("<II3f", data, at + 16)
+            effects.append((data[at:at + 16].split(b"\0")[0].decode("latin-1"), number, on, (x, y, z)))
+            at += 40
+        at += 12
+        out.append((name, effects))
+    if at != len(data):
+        raise ValueError(f"effect file ends at {at} of {len(data)}")
+    return out
+
+
 def paths():
     import dat
     return sorted(k for k in dat.A if k.endswith(KINDS))
@@ -213,6 +240,7 @@ def table(out):
          "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"],
          "objects": ["file\tclass\tname\tx\ty\tz\tfields"],
          "object_sounds": ["file\tobject\tsound\tkind\ta\tb"],
+         "object_effects": ["file\tobject\teffect\tnumber\tx\ty\tz"],
          "rooms": ["file\troom\tx\ty\tz\thalf_x\thalf_y\thalf_z\tradius\tfaces\topenings"],
          "room_openings": ["file\topening\troom_a\troom_b\tnx\tny\tnz\td\tcorners"]}
     xyz = lambda p: "\t".join(f"{v:.3f}" for v in p)
@@ -254,6 +282,11 @@ def table(out):
                 for n, o in enumerate(openings):
                     t["room_openings"].append(f"{k}\t{n}\t{o['rooms'][0]}\t{o['rooms'][1]}\t{xyz(o['plane'])}\t"
                                               + " ".join(",".join(f"{v:.3f}" for v in c) for c in o["corners"]))
+            elif kind == ".anm":
+                for name, effects in object_effects(data):
+                    for effect, number, on, position in effects or [("", "", "", ())]:
+                        t["object_effects"].append(f"{k}\t{name}\t{effect}\t{number}\t"
+                                                   + (xyz(position) if position else chr(9) * 2))
             elif kind == ".git":
                 result = "text"
             elif kind == ".dno":

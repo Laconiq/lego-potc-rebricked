@@ -14,7 +14,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 | `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
 | `.dno` | 321 | collision | none: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
 | `.por` | 18 | the rooms of a level and the openings between them | `rooms`, `room_openings` |
-| `.anm` | 1 | named effects of `levels/builder/buildercore` | not read |
+| `.anm` | 1 | the particle effects on named objects of `levels/builder/buildercore` | `object_effects` |
 
 `files.tsv` lists every one of these 1,474 files with its size and its result; a file that is not read carries the
 reason.
@@ -88,6 +88,14 @@ Over the 18 files: 76 rooms and 86 openings, every file read to its last byte. E
 lie on its plane, joins two existing rooms, and is listed by exactly those two rooms. Six files have rooms and no
 opening (`1-1portroyal_a`, `2-3dutchmankey_introb`, `3-4shipwreckcove_b`, `4-2queenann_c`, `hub_b`, `hub_b_freeplay`).
 
+## `.anm`
+
+One file, `levels/builder/buildercore/buildercore.anm`: the particle effects that play on twelve objects of the
+shared scene (the nine firework rockets, the fuse of the barrel, the sparkle of a finished build), the same names
+its `.giz` and its scene carry. Little-endian: u32 version (6), u32 object count; an object is a 20-byte name, u32
+effect count, 20 zero bytes, its effects, then 12 zero bytes; an effect is a 16-byte name (`SPARK1`, `BULLET_SPARK`,
+`CRUSADE_FOUNT3`), u32 number (the same for one name), u32 1, its place on the object (3 f32) and 4 bytes.
+
 ## Animation projects and tags
 
 `python tools/apj.py table extracted/animations` writes `projects.tsv`, the 682 entries of the six `chars/pirates_*.apj`
@@ -97,4 +105,4 @@ The layouts are in the header of `tools/apj.py`.
 
 ## Not done
 
-- The record of each gizmo type, beyond the doors; the 86 `.led` files above; `.anm`.
+- The record of each gizmo type, beyond the doors; the 86 `.led` files above.
