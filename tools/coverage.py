@@ -90,6 +90,7 @@ class Coverage:
         self.models = {"chars/" + key(r["model"]) + "_nxg.ghg" for r in m.rows("characters/characters.tsv")}
         self.sets_of = m.column("animations/character_sets.tsv", "character")
         self.cutscenes = m.column("cutscenes/cutscenes.tsv", "cutscene")
+        self.cut_lists = m.column("cutscenes/flags.tsv", "list") | m.column("cutscenes/lists.tsv", "list")
         self.fonts = m.column("fonts/fonts.tsv", "file")
         self.videos = m.column("video/videos.tsv", "file")
         self.gui = m.column("gui/properties.tsv", "file")
@@ -328,16 +329,18 @@ class Coverage:
                 return "list of the scripts of a level", READ, "scripts.py", "levels/script_users.tsv", ""
             return "list of the scripts of a level", RAW, "", "", ""
         if path.startswith("cut/"):
-            # tools/cu2.py reads the `cutscene_start` blocks of every text file under cut/; three hold none.
-            without = {"cutscenes_main.txt": "the list of the cutscene lists (`txt_file` lines), read at 0x942654",
-                       "frateoverrides.txt": "frame rate overrides per cutscene and character; the exe image does "
-                                             "not name it",
-                       "startcutscene.txt": "comments only"}
-            if name not in without and self.cutscenes:
-                return ("cutscene list", PART, "cu2.py, levelmap.py", "cutscenes/cutscenes.tsv, levels/levels.tsv",
-                        "level, next cutscene, name tag, track bank and props of each cutscene; its other flags "
-                        "(blur, clip distances, borders) are in no table (#259)")
-            return "cutscene settings", RAW, "", "", without.get(name, "") + " (#259)"
+            # tools/cu2.py lays out every line of the text files under cut/ that is not a comment.
+            if path in self.cut_lists:
+                if name == "cutscenes_main.txt":
+                    return ("list of the cutscene lists", READ, "cu2.py", "cutscenes/lists.tsv",
+                            "`txt_file` lines and two clip distances, read at 0x942654")
+                return ("cutscene list", READ, "cu2.py, levelmap.py",
+                        "cutscenes/flags.tsv, cutscenes.tsv, words.tsv, levels/levels.tsv", "")
+            if name == "frateoverrides.txt" and self.m.rows("cutscenes/frame_overrides.tsv"):
+                return ("cutscene settings", READ, "cu2.py", "cutscenes/frame_overrides.tsv",
+                        "frame percentages per cutscene, character and prop; the game does not open the file")
+            return ("cutscene settings", RAW, "", "",
+                    "comments only: nothing to lay out" if name == "startcutscene.txt" else "")
         if name == "legosets.txt":
             return ("shared sets a level loads", PART, "scripts.py, logic.py", "levels/script_refs.tsv",
                     "followed to find a level's gizmos (the `found` column); no table lists the sets of a level (#257)")

@@ -5,26 +5,87 @@
 
     python tools/cu2.py list
     python tools/cu2.py show cut/1-theblackpearl/1-1portroyal/1-1portroyal_introa1a_pc.cu2
-    python tools/cu2.py table <folder>      # cutscenes.tsv, cast.tsv and cameras.tsv
+    python tools/cu2.py table <folder>      # cutscenes.tsv, cast.tsv, cameras.tsv, and the lists: flags.tsv,
+                                            # lists.tsv, words.tsv, frame_overrides.tsv
     python tools/cu2.py props               # the props the game finds no model for, and the count per source
 
 ## The lists that play them
 
-`cut/<film>/<level>.txt` holds one block per cutscene the game plays, between `cutscene_start` and `cutscene_end`:
+`cut/cutscenes_main.txt` is the list of the lists. The game reads it once at start (`0x942654`, reader `0x748230`):
+30 `txt_file` lines, each naming a list, then `global_nearclip 0.1` and `global_farclip 1000`, kept in the
+cutscene player (+0xa8, +0xac; what reads them back is not read). The last `txt_file` line, for
+`cut\gizcutscenes.txt`, ends with `force_gizcutscenes`: every block of that list gets the bits that
+`can_be_gizcutscene` sets (`0x6db0e0`, `0x77ad20`). The 30 lists are 28 `cut/<film>/<level>.txt`,
+`cut/titles/titles.txt` and `cut/gizcutscenes.txt`.
 
-| Line | Meaning |
-| --- | --- |
-| `dir`, `file` | the folder and the name of the `.cu2` |
-| `level` | the set: a level folder of its own (`1-1PortRoyal_IntroA`), with its scene |
-| `commonObject` | a scene of `commonobjects/` holding props of the take, as many lines as needed ([where a prop's model comes from](#where-a-props-model-comes-from)) |
-| `next_playcutscene`, `next_playlevel` | what follows |
-| `name_tag`, `TrackBank` | the tag of the take and its sound bank |
-| `dont_draw_special`, `dont_draw_gizmo...` | objects of the set hidden during the take |
-| `camera_blur_exposure`, `character_blur_exposure`, `fade_at_start`, `fade_at_end`, `fade_screen`, `nearclip`, `farclip` | the picture ([below](#the-picture-blur-and-fades)) |
+A list holds one block per cutscene the game plays, between `cutscene_start` and `cutscene_end`: 187 blocks,
+2,465 lines. A line is a word and what follows; `//` starts a comment, and so does `;` in `cutscenes_main.txt`.
+The game looks the word up, without case, in a table of 55 words and their functions (`0xe0cda0`), and each
+function fills a record of 0xcc bytes (`0xf6d09c` while the block is read). `cutscene_start` (`0x77ad20`) makes
+the record: 30 frames per second, no level, no next level. `cutscene_end` (`0x7487f0`) adds it to the game's list
+and numbers it.
+
+What each function stores is **read in the code**. What the stored value then does is **inferred from the word**
+unless the line says "read" (left to read: #273). Lines: how many of the 2,465 use the word.
+
+| Word | Lines | Stored | Meaning |
+| --- | --- | --- | --- |
+| `dir` (or `path`), `file` (or `name`) | 187, 187 | +0x0c, +0x08 names | the folder and the name of the `.cu2`: `cut\<dir>\<file>.cu2` (read) |
+| `level` | 187 | +0x10 level number | the set: a level folder of its own (`1-1PortRoyal_IntroA`), with its scene. Also the next level while no `next_playlevel` was given (read: `0x6b6d30`) |
+| `commonObject` (or `common_object`) | 777 | a list of scenes | a scene of `commonobjects/` holding props of the take ([where a prop's model comes from](#where-a-props-model-comes-from)) (read) |
+| `next_playcutscene` | 94 | +0x20 name | the take that follows |
+| `next_playlevel` | 56 | +0x24 level number | the level loaded after the take ([levels.md](levels.md)) |
+| `arrival_door` | 4 | +0x28 name | the door of the next level the players arrive by (`INTERDOOR2`, `Bathhouse`) |
+| `dynamicload_cutscenesequence` | 1 | +0x2c name | a take to load while this one plays (`4-2QueenAnn_Outro`, named by `4-2queenann_midtro`) |
+| `name_tag` (or `tag_name`) | 92 | +0x18 a text | the label of a text of `text.csv` (`1-1_CLIP1`): the title of the take (read: the text is looked up, `0x6b70a0`; where it shows is not) |
+| `TrackBank` | 85 | +0xb8 | its sound bank, looked up by name (read) |
+| `level_intro` | 51 | +0xca bit 1 | the take opens its level. Read: `0x7704bc` plays the take found for a level unless it has this bit and `0x6ff1b0` answers yes (a test on `play_once`, `play_always_in_area` and the takes already seen, not read further) |
+| `play_always_in_area` | 1 | +0xca bit 4 cleared | `titles_start` only; one of the tests of `0x6ff1b0` |
+| `titles_cutscene` | 1 | +0xc9 bits 4 and 5, +0xca bit 4 cleared | `titles` only: the take behind the title screen. Read: the start of a take (`0x7b2e1b`) and `0x6daf30` test bit 4 on every take of the chain; what they then do is not read |
+| `disable_borders` | 1 | +0xc9 bit 5 | `titles_start` only: no black bars |
+| `camera_blur_exposure`, `character_blur_exposure` | 176, 176 | +0x3c, +0x40 floats | two numbers of the motion blur ([below](#the-picture-blur-and-fades)): 1 and 0.5 in 165 takes, 0 and 0 in 8, 1 and 0.1 in 2, 1 and no number in one; 11 takes give neither |
+| `fade_at_start`, `fade_at_end`, `fade_screen` (or `fadescreen`) | 47, 42, 7 | fade records | [below](#the-picture-blur-and-fades) (read) |
+| `nearclip`, `farclip` | 16, 17 | +0x30 float, +0x34 u16 | the clip distances of the take ([below](#the-picture-blur-and-fades)); 12 and 14 lines count on PC (read) |
+| `lsv_scale` | 1 | +0x38 float | 100000 in `1-1portroyal_outrob`; kept as 0 when not above a threshold (`0x6b6f70`); what it scales is not read |
+| `stop_debris` | 7 | +0x44 float | a number: 1 in 5 takes, 586 in `1-5islademuerta_midtro2a` (a frame, by its size), nothing in one; what reads it is not read |
+| `subtitle` | 2 | a text record | a text on screen: `text_char` or `text` and a label, `colour` r g b a, `align` (`bottom_left`...), `start_time`, `end_time`, `fade_time`, `pos` (words read at `0x749430`): the place cards of `4-mainintro` and `4-1london_introa` |
+| `dont_draw_special` | 118 | names at +0xa8 | an object of the set hidden during the take |
+| `dont_draw_gizmo` | 22 | names at +0x84 | a gizmo hidden by its name |
+| `dont_draw_gizmo_type` | 46 | a bit per type at +0xb4 | every gizmo of a type (`GizmoPickup`, `GizHint`, `zipUp`), looked up without case among the game's gizmo types (read: `0x6cda10`; an unknown name is dropped) |
+| `dont_draw_any_gizmos` | 62 | +0xc9 bit 6, names at +0x90 and +0x9c | every gizmo, but those named after `except` (1 line) and the instances of those named after `except_instancesof` (7 lines: candles and fires) (read: `0x7489a0`) |
+| `dont_draw_any_ropes` | 2 | +0xc9 bit 7 | no rope of the level: when the take starts the game clears a byte of the object at `0xe3a03c` (`0x7b2f4b`; that it is the ropes' switch is inferred) |
+
+Words of the table no list uses: `can_be_gizcutscene` and `in_game` (+0xc9 bit 0; the first also bit 1),
+`looping` (bit 3), `draw_krawlies` (+0xca bit 0), `allowed_in_freeplay` (bit 2), `play_once` (bit 3),
+`disable_rigid_postrender` and `disable_rigid_callbacks` (bit 5 cleared), `fpsec` (+0x14, 30 without it: every take
+plays at 30 frames per second), `movie` (+0x12), `play_sfx`, `disable_debris`, `cutsceneplayerobj`,
+`rigid_callbacks_start`, `enable_auto_dump` (the last five not read). A new record has bits 4 and 5 of +0xca set.
+
+Every word of the 30 lists is in the game's table. `extracted/cutscenes/` has them as tables:
+
+| Table | Rows | Content |
+| --- | --- | --- |
+| `flags.tsv` | 2,465 | every line of every block: the cutscene, its list and line number, the word, the value |
+| `lists.tsv` | 32 | every line outside a block: the 30 `txt_file` lines with the blocks of each list, the two global distances |
+| `words.tsv` | 55 | the game's table: word, function, what it stores, the lines that use it |
+| `frame_overrides.tsv` | 53 | `cut/frateoverrides.txt` (below) |
+
+`cu2.lines()` gives every line, `cu2.scripts()` the blocks by cutscene.
+
+Two more files under `cut/` are **not read by the game**:
+
+- `frateoverrides.txt`: per cutscene, `char <name> fpwii,100` and `rigid <name> fpwii,100` lines (35 and 18, under
+  17 `cutscene` lines; `#` starts a comment). Its own header says it overrides "the joint animation and rigid
+  object frame percentage values" per platform. Read in the exe image: neither the file's name nor `fpwii` nor any
+  other of its words is there, and the only file names the cutscene code builds are `cut\<dir>\<file>.cu2` and
+  those of the `txt_file` lines, which do not name it. Inferred: it is a file of the studio's exporter (how many
+  keys a clip keeps), and every line of it is for the Wii. Two of its cutscenes have no `.cu2`
+  (`3-3DutchmanEscape_IntroA`, `4-1Fountain_Midtro1`).
+- `startcutscene.txt`: comments only, left from an earlier game (`cut\ident\Ij2_IDENT.cu2`).
 
 187 of the 228 files are named by a list, and the set of each of them exists. The 41 others are never played:
 earlier cuts of a scene (`1-1portroyal_introa2`, since split into `introa2_1`, `introa2_1b` and `introa2_2`) and
-whole takes (`1-2tortuga_intro`). `cutscenes.tsv` has a `played` column. `cu2.scripts()` reads the lists.
+whole takes (`1-2tortuga_intro`). `cutscenes.tsv` has a `played` column.
 
 ## Layout
 
@@ -241,7 +302,12 @@ not of that depth of field: 1 and 0.5 in nearly all of the 176 takes that give t
 The colour is black without `rgb`; `circular` closes the picture as an iris (no list of the game uses it).
 
 `nearclip` and `farclip` (`0x6b6ee0`, `0x6b6f30`) take a number, then the machine it is for: the line counts on PC
-when nothing follows the number or when `nxg` does, so `0.01 wii` does not.
+when nothing follows the number or when `nxg` does, so `0.01 wii` does not. Three lines write the number between
+angle brackets (`<0.1>`, one of them for PC): how the number reader takes that is not read.
+
+The fades and the two exposures are lines of the list, kept in the list's record: none of them is in the camera
+block of the `.cu2`, whose unread fields are other things (the numbers at +0x28 and +0x38, the clip at +0x30).
+`flags.tsv` has every one of these lines per cutscene.
 
 ## Checked
 

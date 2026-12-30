@@ -7,7 +7,8 @@ its values(frame) every channel of every joint.
 
     python tools/cu2.py list                      every cutscene: frames, props, actors, cameras, cuts
     python tools/cu2.py show <archive path>       the cast of one, its cameras and its cuts
-    python tools/cu2.py table <folder>            cutscenes.tsv, cast.tsv and cameras.tsv, for the extracted folder
+    python tools/cu2.py table <folder>            cutscenes.tsv, cast.tsv and cameras.tsv, for the extracted folder;
+                                                  and the lists: flags.tsv, lists.tsv, words.tsv, frame_overrides.tsv
     python tools/cu2.py props                     where the game takes the props of the takes it plays from
 """
 import math
@@ -295,6 +296,131 @@ def fades(script, frames):
     return sorted(out)
 
 
+# The words the game knows in a cutscene list, in the order of its table (0xe0cda0: name, function), each with its
+# function and what that function does with the line. A field is one of the block's record (0xcc bytes, 0xf6d09c
+# while its block is read); "" where the function was not read.
+WORDS = (
+    ("cutscene_start", 0x77ad20, "a new record: fpsec 30, no level, no next level, flags +0xca = 0x30"),
+    ("cutscene_end", 0x7487f0, "the record joins the game's list and takes its number (+0x16)"),
+    ("path", 0x6b6cd0, "+0x0c name: the folder under cut/"), ("dir", 0x6b6cd0, "+0x0c name: the folder under cut/"),
+    ("name", 0x6b6d00, "+0x08 name: the file, without _pc.cu2"),
+    ("file", 0x6b6d00, "+0x08 name: the file, without _pc.cu2"),
+    ("level", 0x6b6d30, "+0x10 u16 level number; also +0x24 while no next_playlevel was given"),
+    ("can_be_gizcutscene", 0x6b6e50, "+0xc9 bits 0 and 1"), ("trackbank", 0x6db050, "+0xb8 the track bank found"),
+    ("movie", 0x6b7030, "+0x12 u8 a number found by name (0x85c670)"),
+    ("common_object", 0x715de0, "one more prop scene, CommonObjects\\<name>.gsc"),
+    ("commonobject", 0x715de0, "one more prop scene, CommonObjects\\<name>.gsc"),
+    ("allowed_in_freeplay", 0x6b7060, "+0xca bit 2"), ("play_once", 0x6b7070, "+0xca bit 3"),
+    ("play_always_in_area", 0x6b7080, "+0xca bit 4 cleared"),
+    ("disable_rigid_postrender", 0x6b7090, "+0xca bit 5 cleared"),
+    ("disable_rigid_callbacks", 0x6b7090, "+0xca bit 5 cleared"),
+    ("name_tag", 0x6b70a0, "+0x18 a text by its label"), ("tag_name", 0x6b70a0, "+0x18 a text by its label"),
+    ("fpsec", 0x6db090, "+0x14 u16 frames per second, rounded"), ("in_game", 0x6b6fc0, "+0xc9 bit 0"),
+    ("level_intro", 0x6b6fd0, "+0xca bit 1"), ("looping", 0x6b6fe0, "+0xc9 bit 3"),
+    ("titles_cutscene", 0x6b6ff0, "+0xc9 bits 4 and 5, +0xca bit 4 cleared"),
+    ("disable_borders", 0x6b7020, "+0xc9 bit 5"), ("next_playlevel", 0x6b6d80, "+0x24 u16 level number"),
+    ("next_playcutscene", 0x6b6dc0, "+0x20 name"), ("dynamicload_cutscenesequence", 0x6b6df0, "+0x2c name"),
+    ("arrival_door", 0x6b6e20, "+0x28 name"), ("play_sfx", 0x749220, ""),
+    ("lsv_scale", 0x6b6f70, "+0x38 f32, 0 when not above a threshold"),
+    ("camera_blur_exposure", 0x6b6e80, "+0x3c f32"), ("character_blur_exposure", 0x6b6ea0, "+0x40 f32"),
+    ("stop_debris", 0x6b6e60, "+0x44 f32"), ("disable_debris", 0x715d50, ""),
+    ("fade_screen", 0x748e30, "two fades, out then in"), ("fadescreen", 0x748e30, "two fades, out then in"),
+    ("fade_at_start", 0x748fd0, "a fade in"), ("fade_at_end", 0x7490f0, "a fade out"),
+    ("subtitle", 0x749430, "a text on screen: text or text_char, colour, align, start_time, end_time, pos"),
+    ("cutsceneplayerobj", 0x748840, ""), ("cutsceneplayer_obj", 0x748840, ""),
+    ("dont_draw_special", 0x748d60, "a name added to the list at +0xa8"),
+    ("dont_draw_gizmo", 0x748bb0, "a name added to the list at +0x84"),
+    ("dont_draw_gizmo_type", 0x748c80, "a bit per gizmo type (0x6cda10 finds it by name) at +0xb4"),
+    ("dont_draw_any_gizmos", 0x7489a0, "+0xc9 bit 6; after `except` names for the list at +0x90, after "
+                                       "`except_instancesof` names for the list at +0x9c"),
+    ("dont_draw_any_ropes", 0x6b6ec0, "+0xc9 bit 7"), ("draw_krawlies", 0x6b6ed0, "+0xca bit 0"),
+    ("nearclip", 0x6b6ee0, "+0x30 f32, unless a word other than nxg follows"),
+    ("farclip", 0x6b6f30, "+0x34 u16, unless a word other than nxg follows"),
+    ("txt_file", 0x6db0e0, "outside a block: reads that list; force_gizcutscenes sets +0xc9 bit 1 of its blocks"),
+    ("rigid_callbacks_start", 0x749ac0, ""),
+    ("global_nearclip", 0x6db1c0, "f32 at +0xa8 of the cutscene player"),
+    ("global_farclip", 0x6db1e0, "u16 at +0xac of the cutscene player"), ("enable_auto_dump", 0x7e5ed0, ""),
+)
+MAIN, OVERRIDES = "cut/cutscenes_main.txt", "cut/frateoverrides.txt"
+
+
+def lines():
+    """Every line of the text files under cut/ that is not a comment, as (list, line number, cutscene, word, value):
+    the cutscene is the archive path of the .cu2 its block names, "" outside a block. The value is what follows the
+    word, without the quotes when it is one quoted name. cut/frateoverrides.txt is not a list: overrides()."""
+    import dat
+    for p in sorted(dat.A):
+        if not (p.startswith("cut/") and p.endswith(".txt")) or p == OVERRIDES:
+            continue
+        block = None
+        for n, line in enumerate(dat.load(p).decode("latin-1").splitlines(), 1):
+            words = line.split("//")[0].split(None, 1)
+            if not words or words[0].startswith(";"):
+                continue
+            key, value = words[0].lower(), " ".join(words[1].split()) if len(words) > 1 else ""
+            if value.count('"') == 2 and value[0] == value[-1] == '"':
+                value = value[1:-1]
+            if key == "cutscene_start":
+                block = []
+            elif key == "cutscene_end" and block is not None:
+                named = {k: v for _, k, v in block}
+                folder = named.get("dir", "").lower().replace(chr(92), "/")
+                path = f"cut/{folder}/{named.get('file', '').lower()}_pc.cu2"
+                yield from ((p, m, path, k, v) for m, k, v in block)
+                block = None
+            elif block is not None:
+                block.append((n, key, value))
+            else:
+                yield p, n, "", key, value
+
+
+def overrides():
+    """The rows of cut/frateoverrides.txt, a file the game does not open (docs/cutscenes.md): (line number, cutscene,
+    "char" or "rigid", name, setting). A `cutscene` line names the take the next lines are for; # starts a comment."""
+    import dat
+    cutscene = ""
+    for n, line in enumerate(dat.load(OVERRIDES).decode("latin-1").splitlines(), 1):
+        words = line.split("#")[0].split()
+        if len(words) >= 2 and words[0].lower() == "cutscene":
+            cutscene = words[1]
+        elif len(words) >= 2 and words[0].lower() in ("char", "rigid"):
+            yield n, cutscene, words[0].lower(), words[1], " ".join(words[2:])
+
+
+def list_tables(out):
+    """flags.tsv (every line of a block of the lists), lists.tsv (every line outside a block: the list of the lists
+    and its two settings), words.tsv (the words the game knows, with the lines that use each) and
+    frame_overrides.tsv. Returns their row counts and the words used that the game does not know."""
+    import collections
+    import dat
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    known, used, blocks = {w for w, _, _ in WORDS}, collections.Counter(), collections.Counter()
+    flags, lists = ["cutscene\tlist\tline\tword\tvalue\tknown"], ["list\tline\tword\tvalue\toption\tblocks\tknown"]
+    rows = list(lines())
+    for p, n, cutscene, key, value in rows:
+        used[key] += 1
+        if cutscene and key == "file":
+            blocks[p] += 1
+    for p, n, cutscene, key, value in rows:
+        if cutscene:
+            flags.append(f"{cutscene}\t{p}\t{n}\t{key}\t{value}\t{int(key in known)}")
+            continue
+        name, _, option = value.replace('"', " ").strip().partition(" ")
+        count = ""
+        if key == "txt_file":
+            name = name.lower().replace("\\", "/")
+            count = blocks[name] if name in dat.A else "no file"
+        lists.append(f"{p}\t{n}\t{key}\t{name}\t{option.strip()}\t{count}\t{int(key in known)}")
+    words = ["word\tfunction\tdoes\tlines"] + [f"{w}\t{at:#x}\t{does}\t{used[w]}" for w, at, does in WORDS]
+    takes = {k.rsplit("/", 1)[-1][:-len("_pc.cu2")] for k in paths()}
+    frames = ["line\tcutscene\tkind\tname\tsetting\tcutscene_file"] + [
+        f"{n}\t{c}\t{kind}\t{name}\t{setting}\t{int(c.lower() in takes)}" for n, c, kind, name, setting in overrides()]
+    for name, table in (("flags", flags), ("lists", lists), ("words", words), ("frame_overrides", frames)):
+        (out / f"{name}.tsv").write_text("\n".join(table) + "\n", encoding="utf-8")
+    return len(flags) - 1, len(lists) - 1, len(words) - 1, len(frames) - 1, sorted(set(used) - known)
+
+
 def levels():
     """The rows of levels/levels.txt by the name of their file, lower case: {"dir": [...], "common_dir": [...], ...}."""
     import dat
@@ -452,6 +578,7 @@ if __name__ == "__main__":
             print(f"cut at {frame:6g}: camera {camera:2d} at {m[3, :3].round(2).tolist()} focal {focal:g} mm")
     elif cmd == "table":
         print("cutscenes, cast rows, cuts:", table(sys.argv[2]))
+        print("list lines in blocks, outside, words, frame overrides, unknown words:", list_tables(sys.argv[2]))
     elif cmd == "props":
         import collections
         played, count, anywhere = scripts(), collections.Counter(), everywhere()

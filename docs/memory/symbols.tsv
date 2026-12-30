@@ -196,6 +196,9 @@ cutscene.start	0x7b2e54	code	decides whether the scene can be skipped
 cutscene.skip	0x6daad0	code	first press shows the prompt, the second one skips
 cutscene.player	0xe39fb8	ptr	+0xa0: this scene can be skipped
 cutscene.playing	0xe39fb8+a1	u8	1 while a cutscene plays, 0 as soon as the player has control
+cutscene.read_lists	0x748230	code	thiscall(player, file name): reads cut\cutscenes_main.txt at start (called at 0x942658)
+cutscene.list_record	0xf6d09c	ptr	the record (0xcc bytes) of the cutscene_start block being read; fields in docs/cutscenes.md
+cutscene.word_txt_file	0x6db0e0	code	the txt_file word: outside a block, reads the list it names (0x6da5f0); force_gizcutscenes sets 0xf6d073 for its blocks
 startup.sequence	0xf81268	ptr	logo screen at launch; its skip function is 0x66df00
 #
 # --- vertex animation (BSCB, the crowd figures) and the time of what moves in a scene: docs/nu20.md
@@ -314,7 +317,7 @@ tables.customiser_parts	0xc90a10	table	24 rows of 4 bytes: names from None and H
 tables.test_definitions	0xc92ed8	table	12 rows of 4 bytes: twelve definition names from Skeleton_Setup1 on (use inferred from the names)
 tables.glows	0xe0ca00	table	56 rows of 12 bytes: GLOW_* names: {name, number, 0} (use inferred from the names)
 tables.character_sounds	0xe0cd18	table	32 rows of 4 bytes: CHARSFX 0 to CHARSFX 31 (use inferred from the names)
-tables.cutscene_words	0xe0cda0	table	55 rows of 8 bytes: words of a cutscene text file: {name, function} (use inferred from the names)
+tables.cutscene_words	0xe0cda0	table	55 rows of 8 bytes: words of a cutscene text file: {name, function}; what each function stores: docs/cutscenes.md, extracted/cutscenes/words.tsv
 tables.pickup_colours	0xe0d10c	table	9 rows of 4 bytes: nine colour names from red to yellow (use inferred from the names)
 tables.animation_flags	0xe14938	table	20 rows of 16 bytes: flag names of an animation, written as sentences: {name, 0, u64 bits} (use inferred from the names)
 tables.area_modes	0xe15c78	table	13 rows of 8 bytes: words from one_player_only on: {name, function} (use inferred from the names)

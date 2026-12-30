@@ -51,6 +51,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | List the collectibles of every level (ships in a bottle, compass treasures, red hats, gold bricks), with totals | `python -B tools/collectibles.py list`, `python -B tools/collectibles.py table <folder>` | [collectibles.md](collectibles.md) |
 | List the paths of every level (camera rails and zones, AI routes, splines, door paths), as tables | `python -B tools/paths.py table <folder>`, `python -B tools/paths.py splines <scene>` | [paths.md](paths.md) |
 | List the lights of every level (lighting files and scene lights), its fog, bloom and exposure | `python -B tools/lights.py list`, `python -B tools/lights.py table <folder>` | [lights.md](lights.md) |
+| Read the cutscenes (`.cu2`) and the lists that play them: cast, placements, cameras, cuts, every line of the lists, the words the game knows | `python -B tools/cu2.py list`, `python -B tools/cu2.py table <folder>` | [cutscenes.md](cutscenes.md) |
 | Follow the map of the game: films, areas, levels, the links between them, the story chain of each film | `python -B tools/levelmap.py list`, `python -B tools/levelmap.py table <folder>` | [levels.md](levels.md) |
 | Read the interface pages (`.gix`, `.gil`, `.gip`): objects, texts, textures, event functions | `python -B tools/gui.py list`, `python -B tools/gui.py table <folder>` | [gui.md](gui.md) |
 | Read the models of a scene (`.gsc`) | `python -B tools/nu20.py stats <archive path>`, `nu20.meshes()` | [nu20.md](nu20.md) |
