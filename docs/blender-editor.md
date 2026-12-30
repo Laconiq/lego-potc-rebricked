@@ -34,7 +34,8 @@ The whole harbor (about 10 s, a 14 MB `.blend`): the six scenes `levels/hub/hub_
 - A root empty `game axes` turns the game's Y-up space into Blender's Z-up one (game x, y, z = Blender x, z, y). An
   object's own matrix is the one stored in the scene, unchanged: read and written as is.
 - Materials: colour texture x vertex colour (key 2) x material colour, times the light baked per vertex (key 6), as an
-  emission: the game draws its scenery unlit, with its light baked in. Alpha blend, alpha test (with its reference) and
+  emission: the game draws its scenery unlit, with its light baked in. A scene with no baked light at all (a prop, a
+  hat, a builder model) gets the lit material of a character instead, alone as inside a cutscene. Alpha blend, alpha test (with its reference) and
   additive materials are kept; back faces are culled unless the material is two-sided. The water has no colour texture
   (its shader works from normal maps and reflections), so it gets a stand-in sea colour.
 - Textures are written once to `extracted/blender/<scene>/NNN.dds` and packed by name (`<scene>:NNN <texture name>`).
@@ -270,7 +271,7 @@ Measured in the game in original mode, with the scene stopped and the free camer
 - **Not settled**: the run. The nearest frames of `Run_DEF` and `WALK_DEF` cover 80 to 83 % of a running Jack, about
   the same for both, which suggests the game mixes two clips at that speed; which ones is not read yet. The lit view
   is duller than the game, whose plastic shines under its own sun: light, not colours. `cut_bigchest` was not
-  compared, it only appears in a cutscene.
+  compared with the game either (see below).
 
 - **A cutscene** (`captures/224_cutscene.jpg`, two shots of `1-1portroyal_introa1a`): set, actors, animals and
   faces are the game's, once the cameras fit the film's height ([cutscenes.md](cutscenes.md#cameras-and-cuts)).
@@ -278,7 +279,16 @@ Measured in the game in original mode, with the scene stopped and the free camer
   own (the gold gown is a dull gold, `lego_gold`); the game's light is what makes it bright yellow. The game does
   not stop a cutscene with the scene ("still on"), so the frames were matched by eye, not by number.
 
-`--render` on a character lights it (a sun and a sky); scenery keeps its baked light.
+- **Three more characters** (`captures/194_characters.jpg`, Port Royal's courtyard in original mode above, Blender
+  below with the game's camera): Barbossa, a generic pirate (`lego_pirate1`) and the zombie pirate have the game's
+  prints, faces, hats and colours of skin, brows and beard; Will Turner's hair is brown as in the game. No blue brow,
+  grey face or white hat is left. Blender stays duller (the zombie's hat is brown where the game's sun makes it
+  orange). A face must be read inside a clip: in the rest pose every mouth and brow of the face is drawn at once.
+- **A model and its FBX**: Barbossa and the zombie pirate render alike from the import and from their FBX read back
+  into an empty Blender; so does the prop `cut_bigchest` (`captures/196_chest_blend_fbx.jpg`, 5 levels of 255 apart
+  at most). The chest's colour in the game was not compared: every cutscene that shows it is at night or under water.
+
+`--render` on a character or a prop lights it (a sun and a sky); scenery keeps its baked light.
 
 ## Logic overlays (`--logic`)
 

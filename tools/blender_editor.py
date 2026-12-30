@@ -257,12 +257,14 @@ def import_scene(path, d=None, baked=None):
     casters = bpy.data.collections.new(f"{name} shadow casters")
     coll.children.link(casters)
     root = root_object()
+    # a model without baked light (a prop, a hat, a builder model) has no shadow copy: its plain bricks look like one
+    lit = any(k == LIGHT_KEY for m in draws for vb, _ in m["streams"] for k, _, _ in vb["elements"])
+    if baked is None and not lit:
+        baked = False  # the game lights it like a character: with nothing baked, the unlit view would be flat
     mats = [material(name, nu20.look(m), imgs, baked) for m in umtl["materials"]]
     for i, mat in enumerate(mats):
         mat["nu20_index"] = i  # a new object with this material is added to a draw of it (export_scene)
     meshes, skipped, posed = {}, set(), {}
-    # a model without baked light (a prop, a hat, a builder model) has no shadow copy: its plain bricks look like one
-    lit = any(k == LIGHT_KEY for m in draws for vb, _ in m["streams"] for k, _, _ in vb["elements"])
     for n, (di, mi, ma, lm) in enumerate(nu20.placements(disp)):
         if not any(k == 0 for vb, _ in draws[di]["streams"] + draws[di]["instance_streams"] for k, _, _ in vb["elements"]):
             skipped.add(di)  # no positions in the file: none in the game's files
