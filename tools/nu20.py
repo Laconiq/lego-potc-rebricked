@@ -220,7 +220,7 @@ def draw(r, version):
         m[name] = read()
 
     m["streams"] = streams()  # +0x20: vertex streams, each with an unknown u32
-    m["instance_streams"] = streams()  # +0x64
+    m["instance_streams"] = streams()  # +0x64: the poses of a vertex animation, one position stream each (poses)
     m["ib"] = r.pointer(lambda: index_buffer(r), "ib")  # +0x08
     field("first", r.u32)  # +0x0c: first index in the index buffer
     field("count", r.u32)  # +0x10: index count (a triangle list: 3 per triangle)
@@ -756,12 +756,42 @@ def geometry(d, m):
         for key, _, _ in vb["elements"]:
             if key not in out:
                 out[key] = stream(d, vb, key, start, n)
+    if 0 not in out and m["instance_streams"]:
+        out[0] = poses(d, m)[0]  # a vertex animation: the positions are those of its first pose
     if m["primitive"] != 0:
         raise ValueError(f"primitive {m['primitive']}")
     out["faces"] = indices(d, m["ib"], m["first"], m["count"]).reshape(-1, 3)
     if len(out["faces"]) and out["faces"].max() >= n:
         raise ValueError("index outside the draw")
     return out
+
+
+def poses(d, m):
+    """The poses of a draw animated by its vertices, (poses, vertices, 4) as x, y, z, 1, or None for any other draw.
+
+    Such a draw (a crowd figure of levels/krawlies, seaweed, a net, a shock wave) has no position in its own stream,
+    only normal, colour and UV. Its second list of streams (+0x64) holds one stream per pose, positions alone as four
+    halves, each as long as the draw. The game blends two of them at a time, as the clips of BSCB say (pose_clips).
+    In the 103 files of the game that have some, a draw without positions always has poses, and the other way round."""
+    if not m["instance_streams"]:
+        return None
+    return np.stack([stream(d, vb, 0, offset // vb["stride"], m["vertices"]) for vb, offset in m["instance_streams"]])
+
+
+def pose_clips(d):
+    """BSCB (version 2): the clips of the draws animated by their vertices, [(name, [(clip, steps)])].
+
+    name is the NTBL offset of a special of DISP (`u_b4`: its draws are the animated ones, special_draws), clip the
+    NTBL offset of the clip's name (Idle, Walk, Fly...) and steps a list of (pose, next pose, blend): the positions
+    are those of `pose` moved blend / 256 of the way to `next pose`. A loop ends on a step back to its first pose.
+    One step per frame of the game is assumed. Empty in a scene without such a draw."""
+    end = struct.unpack_from(">I", d, 0)[0] + 4
+    at = d.find(b"BCSB" + struct.pack(">I", 2), 0, end)
+    if at < 0:
+        return []
+    r = Reader(d, at)
+    r.chunk("BSCB")
+    return r.array(lambda: (r.u32(), r.array(lambda: (r.u32(), r.array(lambda: (r.u16(), r.u16(), r.u8()))))))
 
 
 # --- Writing: a scene rewritten in place, every size and count kept consistent (#172) --------------------------------

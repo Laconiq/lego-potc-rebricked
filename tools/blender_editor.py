@@ -248,13 +248,12 @@ def import_scene(path, d=None, baked=None):
     mats = [material(name, nu20.look(m), imgs, baked) for m in umtl["materials"]]
     for i, mat in enumerate(mats):
         mat["nu20_index"] = i  # a new object with this material is added to a draw of it (export_scene)
-    meshes, skipped = {}, set()
+    meshes, skipped, posed = {}, set(), {}
     # a model without baked light (a prop, a hat, a builder model) has no shadow copy: its plain bricks look like one
     lit = any(k == LIGHT_KEY for m in draws for vb, _ in m["streams"] for k, _, _ in vb["elements"])
     for n, (di, mi, ma, lm) in enumerate(nu20.placements(disp)):
-        if not any(k == 0 for vb, _ in draws[di]["streams"] for k, _, _ in vb["elements"]):
-            # no positions in the file (normals and colours only): the sea of a "tech" scene, shaped as the game runs
-            skipped.add(di)
+        if not any(k == 0 for vb, _ in draws[di]["streams"] + draws[di]["instance_streams"] for k, _, _ in vb["elements"]):
+            skipped.add(di)  # no positions in the file: none in the game's files
             continue
         if di not in meshes:
             me = mesh(f"{name}:draw{di}", d, draws[di])
@@ -271,11 +270,76 @@ def import_scene(path, d=None, baked=None):
         # writes a matrix only where the object moved from this
         ob["nu20_basis"] = [v for row in ob.matrix_basis for v in row]
         caster = lit and is_caster(draws[di], umtl["materials"][ma] if ma is not None else None)
+        if draws[di]["instance_streams"]:
+            caster = False
+            posed.setdefault(di, ob)  # a mesh placed twice is animated through its first object
         (casters if caster else coll).objects.link(ob)
     casters.hide_render = casters.hide_viewport = True
+    actions = _vertex_animations(d, draws, disp, posed)
     coll["nu20"] = {"path": path, "draws": len(draws), "placements": len(coll.objects),
-                    "materials": len(mats), "textures": len(imgs), "without_positions": sorted(skipped)}
+                    "materials": len(mats), "textures": len(imgs), "without_positions": sorted(skipped),
+                    "vertex_animated": len(posed), "vertex_clips": actions}
     return coll
+
+
+def _vertex_animations(d, draws, disp, posed):
+    """The draws animated by their vertices (a crowd figure, seaweed, a shock wave: nu20.poses): one shape key per
+    pose, "pose 000" (the mesh itself) onwards, and one action per clip of the scene (nu20.pose_clips), a key per
+    step. An action belongs to an object: it moves properties "draw<n> pose NNN" that drive the shape keys, so that
+    an FBX holds every clip as a take. A model in several draws (a figure and its sword) has them on its first
+    object, which drives the others. posed: {draw index: its object}. Returns the number of actions."""
+    import nu20
+    if not posed:
+        return 0
+    name = nu20.names(d)
+    clips = dict(nu20.pose_clips(d))
+    models = [(offset, [di for di, _ in pairs if di in posed]) for offset, pairs in nu20.special_draws(disp)]
+    models = [(offset, mine) for offset, mine in models if mine]
+    models += [(None, [di]) for di in posed if not any(di in mine for _, mine in models)]
+    count = 0
+    for offset, mine in models:
+        owner, first = posed[mine[0]], mine[0]
+        for di in mine:
+            ob, frames = posed[di], nu20.poses(d, draws[di])[:, :, :3]
+            if ob.data.shape_keys:
+                continue  # a mesh two models share
+            ob.shape_key_add(name="pose 000")
+            for k in range(1, len(frames)):
+                prop = f"draw{first} pose {k:03d}"
+                owner[prop] = 0.0
+                key = ob.shape_key_add(name=f"pose {k:03d}")
+                key.data.foreach_set("co", frames[k].astype(np.float32).ravel())
+                driver = key.driver_add("value").driver
+                driver.type = "SUM"
+                var = driver.variables.new()
+                var.targets[0].id = owner
+                var.targets[0].data_path = f'["{prop}"]'
+        total = max(len(draws[di]["instance_streams"]) for di in mine)
+        for clip, entries in clips.get(offset, []):
+            weights = np.zeros((len(entries), total))
+            for f, (a, b, blend) in enumerate(entries):
+                weights[f, a] += 1 - blend / 256
+                weights[f, b] += blend / 256
+            label = name(clip)
+            action = bpy.data.actions.new(label if len(models) == 1 or label == name(offset) else f"{name(offset)} {label}")
+            action.use_fake_user = True
+            if not owner.animation_data:
+                owner.animation_data_create()
+            owner.animation_data.action = action
+            times = np.arange(1, len(entries) + 1, dtype=np.float64)
+            for k in range(1, total):
+                # every action keys every pose, so that none stays on from the action played before
+                moving = weights[:, k].any()
+                fc = _fcurve(action, owner, f'["draw{first} pose {k:03d}"]', 0, "poses")
+                fc.keyframe_points.add(len(entries) if moving else 1)
+                fc.keyframe_points.foreach_set(
+                    "co", np.column_stack((times, weights[:, k])).ravel() if moving else (1.0, 0.0))
+                for point in fc.keyframe_points:
+                    point.interpolation = "LINEAR"
+                fc.update()
+            action["nu20"] = {"clip": label, "frames": len(entries), "draw": first}
+            count += 1
+    return count
 
 
 def _blender_matrix(m):
@@ -800,6 +864,14 @@ def export_fbx(out, scale=1.0, take=False):
                 arm.animation_data.action_slot = held[1]
         elif arm.animation_data:
             arm.animation_data.action = None  # every action is exported, none as "the" animation
+    for o in bpy.data.objects:
+        if take or o.type != "MESH" or not (o.animation_data and o.animation_data.action):
+            continue
+        # a mesh animated by its vertices (_vertex_animations): the same, and back to its first pose, or the take of
+        # another model of the scene would hold this one's clip too
+        o.animation_data.action = None
+        for prop in [k for k in o.keys() if " pose " in k]:
+            o[prop] = 0.0
     # The colour of a brick is in its vertices (x the material's colour), not in a texture: the texture of a LEGO
     # piece is a mask of studs or of its underside. The format has no vertex colour in a material, so a mesh of a few
     # colours gets one material per colour: plain, or with a copy of its texture tinted by it.

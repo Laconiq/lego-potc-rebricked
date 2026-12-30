@@ -39,6 +39,11 @@ The whole harbor (about 10 s, a 14 MB `.blend`): the six scenes `levels/hub/hub_
   (its shader works from normal maps and reflections), so it gets a stand-in sea colour.
 - Textures are written once to `extracted/blender/<scene>/NNN.dds` and packed by name (`<scene>:NNN <texture name>`).
 - `<scene> shadow casters`, hidden: the grey copies of the scenery drawn into the shadow map only.
+- A draw animated by its vertices (a crowd figure of `levels/krawlies/`, seaweed, a shock wave:
+  [nu20.md](nu20.md#vertex-animation-the-crowd-figures)) is a mesh with one shape key per pose (`pose 000`, the mesh
+  itself, onwards) and one action per clip (`Idle`, `Walk`, `Fly`...), a key per step. The action belongs to the
+  object: it moves its `draw<n> pose NNN` properties, which drive the shape keys, so an FBX holds every clip as a
+  take. A figure in two draws (the pirate and his sword) has them on its first object.
 - With `--harbor`, `<scene> stand-ins`, hidden: what each zone's scene draws of its neighbours, cut away with the
   areas the mod uses in the merged harbor ([seamless-harbor.md](seamless-harbor.md)). A placed object goes when the
   middle of its vertices is outside its zone; baked geometry (at the origin) loses its faces outside. B is lowered by
@@ -160,8 +165,9 @@ it and lays the pictures out as contact sheets in `extracted/fbx/review/`, with 
 textures missing, result). In a level it hides the few objects far larger than the rest (sky domes, the sea) so the
 level itself fills the picture. What the sheets show and is the game's own data, not a fault of the export:
 
-- 241 files are `empty`: scenes without a single draw (`_cam`, `_terr`, the stand-ins of the crowd `krawly_*`,
-  a few dummies);
+- 152 files are `empty`: scenes and characters without a single draw (the camera rails `_cam`, `_terr`, three
+  effects made of glow sprites, a few stubs and skeleton-only dummies; listed in
+  [nu20.md](nu20.md#scenes-without-geometry));
 - about 25 definitions are stubs without textures or layers (`bailiff`, `barmaid`, `skeleton_setup`...): the
   bare minifig with its yellow head and placeholder torso;
 - a hat or a hair piece exported alone is white: its colour comes from the definition that wears it.

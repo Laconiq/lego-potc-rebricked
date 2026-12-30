@@ -204,8 +204,14 @@ tool keeps the files already there.
 - `fbx/report.tsv`: every file with its result; a failure carries the reason (most are scenes and characters in an
   older version of the format, which the reader does not know yet).
 
-- An FBX of 0.0 MB is a scene the game keeps without geometry (cameras, terrain, the crowd's stand-ins): the
-  review sheets mark it `empty`.
+- An FBX of 0.0 MB is a scene or a character the game keeps without geometry, which the review sheets mark
+  `empty`: the camera rails of a level (`_cam`: splines), its `_terr` scene (the ground is the `.dno` collision
+  file), three effects made of glow sprites and pictures (`vfx_fireworkexplode_a`, `vfx_explosion_a`,
+  `cut_lampbeam`; their pictures are in `textures/`), four empty stubs and the skeleton-only dummy characters
+  (`dummychar`, `phantom_minifig`). The list is in `docs/nu20.md`, "Scenes without geometry".
+- The crowd figures and small animals (`fbx/scenes/levels/krawlies/`), and the seaweed, nets and shock waves of a
+  few levels, are animated by their vertices: one shape key per pose (`pose 000` onwards) and one take per clip
+  (`Idle`, `Walk`, `Fly`...).
 
 Sizes are the game's: a minifig is 0.4 unit tall. Guide and limits: `docs/blender-editor.md`, `docs/an3.md`,
 `docs/nu20.md`, `docs/audio.md`, `docs/cutscenes.md`, `docs/particles.md`, `docs/fonts.md`,
