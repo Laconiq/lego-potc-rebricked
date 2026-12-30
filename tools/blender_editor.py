@@ -800,6 +800,7 @@ def import_character(path, lod=0, d=None, definition=None):
     count = 0
     for number, (layer, first, rigid, skinned) in enumerate(skel["layers"]):
         sub = bpy.data.collections.new(f"{name}:{layer}")
+        sub["nu20_layer"] = number
         coll.children.link(sub)
         for flags, joint, special in skel["parts"][first:first + rigid + skinned]:
             offset, pairs = specials[special]
@@ -883,6 +884,9 @@ def import_animations(arm, skel, pac, only=None):
     actions = []
     faces, shapes, hands = cbs.files(data), _face_drivers(arm), _hand_drivers(arm)
     faces = {n.lower(): v for n, v in faces.items()}
+    # the blend shape file an action of the pack's animation set gives each clip, and the parts its objects move
+    bound = cbs.bound(pac, data) if not pathlib.Path(pac).is_file() else {}
+    parts = _shape_parts(arm)
     for name, packed in an3.clips(data).items():
         if only and not re.search(only, name, re.I):
             continue
@@ -921,11 +925,18 @@ def import_animations(arm, skel, pac, only=None):
         # them, so that an expression does not stay on from the action played before.
         face = faces.get(cbs.partner(name))
         keyed = cbs.Shapes(cbs.inflate(face)).keys() if face and shapes else {}
-        if not face and shapes:
-            # a creature has no "_face" file: its clip's own .cbs moves its body's shapes, when it has one object
-            own = faces.get(re.sub(r"(_ps3)?\.an3$", "", name.lower()) + ".cbs")
-            own = cbs.Shapes(cbs.inflate(own)) if own else None
-            keyed = own.keys() if own and own.objects == 1 and own.targets == len(shapes) else {}
+        # the body's own file: the one an action gives the clip, otherwise the "_hands" file of its name, or the
+        # file of its name. Each of its objects moves one part of the model (cbs.drives): a hand of a minifig, the
+        # face of Davy Jones (his beard) and his right hand, the hands and feet of a monkey, the eyes of an animal.
+        stem = re.sub(r"(_ps3)?\.an3$", "", name.lower())
+        body = faces.get(bound.get(name.lower()) or cbs.partner(name, "hands")) or faces.get(stem + ".cbs")
+        body = cbs.Shapes(cbs.inflate(body)) if body and parts else None
+        held = {}
+        for number, part in enumerate(cbs.drives(body, parts) if body else ()):
+            if part == "shape" and not face:
+                keyed = body.keys(number)
+            elif part in HAND_OBJECTS:
+                held[part] = body.keys(number)
         for target in shapes:
             fc = _fcurve(action, arm, f'["shape {target:02d}"]', 0, "face")
             points = keyed.get(target, [(0, 0.0)])
@@ -934,21 +945,17 @@ def import_animations(arm, skel, pac, only=None):
             for point in fc.keyframe_points:
                 point.interpolation = "LINEAR"
             fc.update()
-        # the grips of the hands the same way: the clip's "_hands" file, one object per hand
-        grip = faces.get(cbs.partner(name, "hands"))
-        grip = cbs.Shapes(cbs.inflate(grip)) if grip and hands else None
-        for number, side in enumerate(HAND_OBJECTS):
-            held = grip.keys(number) if grip and number < grip.objects else {}
+        for side in HAND_OBJECTS:
             for target in hands.get(side, ()):
                 fc = _fcurve(action, arm, f'["{side} hand {target:02d}"]', 0, "hands")
-                points = held.get(target, [(0, 0.0)])
+                points = held.get(side, {}).get(target, [(0, 0.0)])
                 fc.keyframe_points.add(len(points))
                 fc.keyframe_points.foreach_set("co", np.array([(f + 1, w) for f, w in points], np.float64).ravel())
                 for point in fc.keyframe_points:
                     point.interpolation = "LINEAR"
                 fc.update()
         action["nu20"] = {"clip": name, "frames": clip.frames, "keys": clip.keys, "flags": clip.flags,
-                          "face": bool(keyed), "hands": bool(grip)}
+                          "face": bool(keyed), "hands": bool(held)}
         actions.append(action)
     return actions
 
@@ -996,7 +1003,23 @@ def _face_drivers(arm):
     return sorted(targets)
 
 
-HAND_OBJECTS = ("right", "left")  # the objects of a "_hands" file, in its order
+# The hands as a blend shape animation numbers them: object 0 the left one. A minifig's hand layers come in that
+# order (TT0_LeftHand, TT1_RightHand), and the hand that keeps its clip shape in every sword clip is the right one.
+HAND_OBJECTS = ("left", "right")
+
+
+def _shape_parts(arm):
+    """What cbs.slots gives for a character file, from the character in the scene: one entry per layer that holds
+    meshes with shape keys, in the order of the layers: ("left" or "right" for a hand layer of a minifig, "shape"
+    for another: what _face_drivers drives; None; the target counts of its meshes)."""
+    out = []
+    home = arm.users_collection[0] if arm.users_collection else None
+    for sub in sorted(home.children if home else (), key=lambda c: c.get("nu20_layer", 0)):
+        counts = {len(o.data.shape_keys.key_blocks) - 1 for o in sub.objects if o.type == "MESH" and o.data.shape_keys}
+        if counts:
+            side = next((s for s in HAND_OBJECTS if f"{s}hand" in sub.name.lower()), "shape")
+            out.append((side, None, counts))
+    return out
 
 
 def _hand_drivers(arm):

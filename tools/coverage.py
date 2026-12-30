@@ -251,9 +251,10 @@ class Coverage:
                 return ("definition pack", READ, "extract_all.py packs", f"packs/{path[:-4]}/",
                         "every .cd and .as again")
             if any((m.folder / "packs" / path[:-4]).glob("*.cbs")):
-                return ("character pack", PART, "extract_all.py packs, extract_fbx.py", f"packs/{path[:-4]}/",
-                        "its clips (.an3) are takes of the FBX files; its blend shape clips (.cbs) are opened by "
-                        "tools/cbs.py and laid out nowhere (#206)")
+                return ("character pack", READ, "extract_all.py packs, extract_fbx.py, cbs.py",
+                        f"packs/{path[:-4]}/, animations/blend_shapes.tsv",
+                        "its clips (.an3) are takes of the FBX files, with the curves of its blend shape clips "
+                        "(.cbs): which part each moves is inferred, and those that fit no part are listed")
             return ("character pack", READ, "extract_all.py packs, extract_fbx.py", f"packs/{path[:-4]}/",
                     "its clips (.an3) are takes of the FBX files")
         if ext == "cu2":

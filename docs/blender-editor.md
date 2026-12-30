@@ -167,11 +167,16 @@ FBX as blend shapes. They are the blend shapes of the model (`nu20.morph_targets
 clip (`tools/cbs.py`, docs/an3.md): curves of the armature's `shape NN` properties, which drive the shape keys, so one
 action plays body and face together. In the FBX each take has its blend shape curves.
 
-A minifig's hands have four shape keys each (`shape 00` to `shape 03`: the grips, stored as one offset per
-vertex), driven by the armature's `right hand NN` and `left hand NN` properties. With `--anims` an action holds
-the curves of its clip's `_hands` file, whose first object is the right hand (the skeleton lists the right hand's
-locator first, and a clip with a sword closes that one). Seen on Jack with his sword drawn; not compared with the
-game.
+A minifig's hands have four shape keys each (`shape 00` to `shape 03`, stored as one offset per vertex: a looser
+clip, closed, flat, wide open), driven by the armature's `left hand NN` and `right hand NN` properties. With
+`--anims` an action holds the curves of the blend shape file its clip plays with: the one an action of the pack's
+animation set pairs with the clip, otherwise the file of its name ([an3.md](an3.md#which-file-goes-with-a-clip)).
+Each object of the file moves one layer of the model, in the order of the layers: the left hand then the right
+hand of a minifig, the face then the right hand of Davy Jones, the hands and feet of a monkey, the eyes of an
+animal ([an3.md](an3.md#which-mesh-an-object-moves): inferred from the files, not read in the game's code). Seen
+on Jack Sparrow walking with his sword drawn, in Blender and in the FBX read back (`captures/206_hands.jpg`): the
+left hand closes and opens, the right hand keeps the clip shape that holds the hilt. Davy Jones blinks. Not
+compared with the game.
 
 Checked by reading the FBX back in an empty Blender scene and rendering it: characters with their skeleton, actions,
 textures and the 20 shape keys of the face; props, hats, a minikit and a builder model of the older versions; the
@@ -269,7 +274,8 @@ them: `cameras.tsv` of `cu2.py table` has them). `extract_fbx.py` writes every c
 
 - **the faces and the hands**: a face is an actor of its own in the file, without a body. It goes to the body whose
   definition wears a face of that name, and the faces no definition names (`face_Male` for a soldier) to the
-  minifigs left, in the order of the list. The grips of the hands are in the body's own entry. Both are curves of
+  minifigs left, in the order of the list. The grips of the hands are in the body's own entry (its first object
+  the left hand, as in a pack). Both are curves of
   the armature's `shape NN` and `<side> hand NN` properties, as with `--anims`.
 
 Over the 228 cutscenes: 3,002 of the 3,029 bodies have a definition of their name (the 27 others are leftovers,

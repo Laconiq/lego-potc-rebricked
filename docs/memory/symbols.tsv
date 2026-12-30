@@ -429,3 +429,6 @@ shaders.source_add	0x538a60	code	adds one named source text (name, address, leng
 file.has_size	0x459790	code	1 when the named file's size is above zero; used on __DISC__ at 0x537d66
 disc_marker	0xe5927c	u8	1 when __DISC__ exists beside the exe (set at 0x537d77); 9 readers, 0x941d36 loads chars\ANIMPROJECTS.pac only when set
 language.registry_read	0x52e0d0	code	RegQueryValueExA of LanguageVal (the value Steam's installScript.vdf writes), inside the function at 0x52e060
+# --- animation sets (.as) and their files: docs/an3.md
+animset.files_load	0x544ce0	code	thiscall(action, set, ...): for the nine joint files then the nine blend shape files of an action (names at +0x10 and +0x34), asks <name><suffix><_ps3.an3 or .cbs> of the set's .pac (chars\<folder><set>.pac); the handles go to +0x68 and +0x8c, same place in both lists. Called for every action of a set at 0x55867b
+animset.suffixes	0xdf9524	table	the suffix a set adds to its file names, by the set's +0x2c: "", _IMP, _DEF

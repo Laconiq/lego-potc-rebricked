@@ -111,11 +111,11 @@ the rest pose.
 
 ## Blend shape animations (`.cbs`)
 
-What moves a face during a clip (blinks, brows, mouths), and the hands. A character's `.pac` holds them beside its
-clips: `IDLE1_face_DEF.cbs` goes with `Idle1_DEF_ps3.an3` (the names differ in case), `JUMP_hands_DEF.cbs` with the
-hands. 3,744 in the game: 1,665 for faces (1,590 with a clip of the same pack, 1,569 of those of the same length),
-1,693 for hands, 386 others. `tools/cbs.py` reads them all; `tools/blender_editor.py --anims` puts the face's on the
-action of its clip.
+What moves a face during a clip (blinks, brows, mouths), the hands of a minifig, the beard of Davy Jones, the hands
+and feet of a monkey and the eyes of an animal. A character's `.pac` holds them beside its clips. 3,744 in the game,
+in 125 packs: 1,665 named `<clip>_face`, 1,693 named `<clip>_hands`, 386 others. `tools/cbs.py` reads them all,
+`python tools/cbs.py table extracted/animations` lists them (`blend_shapes.tsv`: the action that names each, the
+parts it moves), and `tools/blender_editor.py --anims` puts them on the action of their clip.
 
 Deflated like a clip (224 are stored as they are); inflated, a big-endian memory image. Its pointers are absolute
 and share one base, the first of them (at 4).
@@ -128,8 +128,11 @@ and share one base, the first of them (at 4).
 | 0x14 | u16 objects, u16 targets per object: 1 x 19 for a face, 2 x 4 for the hands |
 | 0x18 | 2 u16, not read |
 | 0x1c | pointers: the table (one u32 per object and target), the flags (one byte each), a third block not read |
+| 0x28 | u32: how many objects the list below was numbered among (2 for two hands; 47 in 59 files), 0 without a list |
+| 0x2c | u16: the length of the list, u16 0 |
+| 0x30 | pointer to the list: one byte per object, the number of the part it moves (see below) |
 
-A cutscene holds the same header from 0x10 on, little-endian, with keys of its own
+A cutscene holds the same header from 0x10 on, little-endian, with keys of its own and no list
 ([cutscenes.md](cutscenes.md#checked)).
 
 A target whose flag has bit 2 is animated: its table entry points to a curve. Otherwise the entry is a float, the
@@ -138,10 +141,91 @@ weight it holds through the clip (0 for most). A curve is three pointers (a byte
 per key: the weight in the high 16 bits, a byte not read, the low byte of the frame (a frame smaller than the one
 before is past a multiple of 256). Every curve of the game starts at frame 0 and ends at the last frame.
 
-Target `n` of a face is blend shape `n` of its model (`nu20.morph_targets`): 0 and 1 close the eyes, and the idle
-clip of Jack Sparrow blinks four times with them. **Verified** by rendering his face through three clips.
+### Which file goes with a clip
+
+**Read in the code** (`0x544ce0`, the loader of an animation set's files): an action (`Character Anim Entry` of the
+`.as`, [tools/animset.py](../tools/animset.py)) has nine "Joint Animation File N" and nine "Blend Shape Animation
+File N". The loader walks both lists the same way: each name, followed by the set's suffix (`""`, `_IMP` or `_DEF`,
+table at `0xdf9524`, picked by the set's field at +0x2c) and by `_ps3.an3` or `.cbs`, is asked from the set's
+`.pac`; the handles go to the action at +0x68 (clips) and +0x8c (blend shapes). So blend shape file N plays with
+clip N of the same action, whatever its name.
+
+**Read in the tables** (`actions.tsv`, `blend_shapes.tsv`): the 308 sets pair 2,250 clips with a blend shape file
+of their pack, 2,036 different files: 1,655 of the `_hands` files and 381 of the others. Three pairs are not
+namesakes: the donkey's `Slide` plays `RUNSTOP`, Bootstrap Bill's `Sword_idle` plays `Idle_hands`, and `build` of
+the small characters plays `BUILDIT_hands`. `cbs.bound` gives the pairs of a pack; the importer falls back on the
+name (`<clip>_hands`, then `<clip>`) for a clip no action names.
+
+No action names a `_face` file: a face is a character of its own (`face_jacksparrow`), worn by the body. How the
+game finds a face's file is **not read**; the importer takes the file named after the clip (1,590 of the 1,665
+have a clip of their name in their pack, 75 have none and are not applied).
+
+### Which mesh an object moves
+
+**Inferred** from the files and the models; the code that hands the weights to the meshes is not read.
+
+A character file has blend shapes on a few parts ([nu20.md](nu20.md#blend-shapes)), and these parts sit in its
+first layers. An object of a file moves the parts of one layer: the number in the file's list, or the object's
+place without a list, counts the layers that hold such parts, in the order of the layers (`cbs.slots`,
+`cbs.drives`):
+
+| Model | Layers with blend shapes, in order | Files |
+|---|---|---|
+| minifig (`super_minifig`), small character (`super_small`) | `TT0_LeftHand`, `TT1_RightHand`: each the hand and the hand of the skeleton pirates, 4 targets (3 for the small hand) | 2 x 4, 2 x 3, 1 x 4 |
+| Davy Jones | `TT0_Beard` (`Face_Mesh`: 21 targets, and 5 on its second draw), `TT1_RightHand` (4) | 2 x 21 |
+| monkeys | `TT0_Hands` (`HandsFeet` and its skeleton twin, 12) | 1 x 12 |
+| donkey, goat, dog, chicken, parrot, pig | the eyes (1) | 1 x 1, 2 x 1 |
+
+What supports it:
+
+- Davy Jones is the one model with two different parts. In his 195 files object 0 alone animates targets up to
+  20, and its targets 0 and 1 close his eyes twice in `Sword_idle` (**verified** in Blender and in the FBX read
+  back: eyes open at frame 22, shut at frame 34). His one `_hands` file lists `1, 0` and animates its object 1.
+- **Object 0 is the left hand of a minifig, object 1 the right one.** The action `ATTACK10` of `holding.as` has
+  the triggers "Stolen Hat Right Hand On" at frame 77 and "Stolen Hat Left Hand On" at frame 112. In
+  `ATTACK10_hands` object 1 goes from the flat shape (target 2) to the closed one (target 1) at frames 75 to 78
+  and back at 112 to 116; object 0 closes at 111 to 115 and opens at 127 to 131. And in every sword clip of Jack
+  Sparrow and Barbossa object 1 holds no shape at all (the hand at rest is the clip that holds the hilt) while
+  object 0 moves as it does without a sword.
+- The four targets of a hand, seen in Blender: 0 a looser clip, 1 closed (curled), 2 flat, 3 wide open.
+- A list of 47 (59 files, written `0 45 1 46` or `0 1 45 46`, 4 x 4 targets): 0 and 1 are the hands; 45 and 46
+  are never animated in any file. They are taken for the two hands of the skeleton pirates and left out.
+- 18 files list their hands as `1 0`, and one file of Jack Sparrow (`Compass_Idle_hands`) has the right hand
+  alone (`1`).
+
+A file moves a part only if it has the target count of one of the parts it names; a part with more targets than
+the file is left alone. Over the 3,744 files (`blend_shapes.tsv`, column `drives`):
+
+| | Files | |
+|---|---|---|
+| applied | 3,482 | 1,590 faces, 1,518 `_hands`, 374 others |
+| a face without a clip of its name | 75 | |
+| named by no action | 43 | 38 `_hands` and 5 others: the game never asks for them |
+| no part with its target count | 144 | 137 `_hands` (86 of 1 x 6, 25 of 1 x 1, 18 of 1 x 8, 6 of 1 x 19: other rigs; 2 of the phantom minifig, whose model has no blend shape) and 7 others |
+
+The 386 others, one by one:
+
+- 195 of Davy Jones (2 x 21): his face and his right hand, applied;
+- 42 of the monkeys (1 x 12), 53 of the dog, 18 of the parrot, 15 of the pig, 12 of the goat, 8 of the chicken,
+  6 of the donkey (1 x 1; five of the goat and three of the pig have a second object, past the model's one part):
+  applied;
+- 25 in the packs of the minifigs (2 x 4, 4 x 4, 1 x 4: `Dive_down`, `RIDE35`, Will Turner's `Sword_Out`,
+  Ragetti's `Throw_Eye`...): hands files without `_hands` in their name, bound by their action, applied;
+- 5 named by no action, in the builder packs left from LEGO Indiana Jones (`BUILDER_DOUBLEJUMP` twice,
+  `Salah_push`, `Salah_walk` 7 x 17, `Satipo_fall` 10 x 16): not applied;
+- 7 with a target count no part has: `Block61` to `Block65` (2 x 19) and `attacked19` (1 x 1) on the minifig,
+  `ATTACK37` (1 x 19) on the monkey: not applied.
+
+Two `_hands` files of the access pirate (4 x 1 and 5 x 1, version 2) fit only his parrot's one target and are
+counted as applied to it. 17 of the 125 packs are listed by no character definition (`models` is 0 in their rows): their files are
+measured against the character file of their folder, or the minifig.
+
+**Verified** by rendering: Jack Sparrow's face through three clips (blinks with targets 0 and 1); his hands on
+`sword_walk` in Blender and in the FBX read back (`captures/206_hands.jpg`: the left hand closed at frame 28 and
+flat open at frame 90, the right hand in its clip shape at both).
 
 Not known: the byte of each key and the per-key table (slopes, probably: weights are joined by straight lines
-here), the first float of a curve, why some weights leave 0 to 1 (seen from -0.98 to 2.75), and which meshes the
-386 others move. The `hands` files drive the four grips of each hand of a minifig (first object the right hand):
-`tools/blender_editor.py --anims` puts them on the action too.
+here), the first float of a curve, the third block of the header, why some weights leave 0 to 1 (seen from -0.98
+to 2.75), what the game does with a file whose target count fits no part, and whether a hands object also moves
+the skeleton hand of its layer (the importer drives both: a definition shows one of the two). Nothing here was
+compared with the running game.

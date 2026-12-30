@@ -6,6 +6,8 @@ Format notes: docs/an3.md, "Blend shape animations".
 
     python tools/cbs.py list <archive path of a .pac>
     python tools/cbs.py dump <archive path of a .pac> <name>
+    python tools/cbs.py table <folder>      blend_shapes.tsv: every file of the game, the action that names it and
+                                            the parts of the models it moves
 """
 import struct
 import sys
@@ -29,6 +31,13 @@ class Shapes:
         at = lambda p: p - base if p else None
         self.frames = struct.unpack_from(e + "f", d, start)[0]
         self.objects, self.targets, self.u18, self.u1a = struct.unpack_from(e + "4H", d, start + 4)
+        # which part of the model each object moves: its number among the parts that have blend shapes, in the
+        # file's own list when it has one (some files list their two hands as 1, 0), otherwise its place.
+        # `scene` is the count the list was numbered in: 2 for two hands, 47 in the files that also carry the two
+        # hands of the skeleton pirates as 45 and 46 (never animated). A cutscene has no list.
+        self.scene, listed, _, list_at = struct.unpack_from(e + "I2HI", d, start + 0x18) if packed else (0, 0, 0, 0)
+        self.listed = list(d[list_at - base:list_at - base + listed]) if list_at and listed else None
+        self.order = self.listed if self.listed and len(self.listed) == self.objects else list(range(self.objects))
         table, flags, _ = (at(p) for p in struct.unpack_from(e + "3I", d, start + 0xc))
         count = self.objects * self.targets
         self.flags = d[flags:flags + count]
@@ -60,7 +69,8 @@ class Shapes:
             self.curves[divmod(k, self.targets)] = out
 
     def keys(self, obj=0):
-        """{target: [(frame, weight)]} of one object (the face has one; the hands two)."""
+        """{target: [(frame, weight)]} of one object (the face has one; the hands two), by its place in the file:
+        `order[obj]` says which part of the model that is."""
         out = {t: v for (o, t), v in self.curves.items() if o == obj}
         out.update({t: [(0, w)] for (o, t), w in self.constants.items() if o == obj})
         return out
@@ -95,8 +105,165 @@ def partner(clip, kind="face"):
     return f"{head}_{kind}_{tail}.cbs" if head else f"{stem}_{kind}.cbs"
 
 
+def bindings(animation_set, names):
+    """{clip: blend shape file}, both as the pack names them in lower case, for the clips an action of the
+    animation set (the .as beside the pack, tools/animset.py) gives a blend shape file to. The game pairs the two
+    by their place in the action: "Joint Animation File N" with "Blend Shape Animation File N" (0x544ce0), each
+    name followed by the set's suffix ("", "_DEF" or "_IMP": 0xdf9524) and by "_ps3.an3" or ".cbs". Which suffix a
+    set uses is not read here: the one that gives a file of the pack is taken. names: the files of the pack."""
+    import animset
+    names = {n.lower() for n in names}
+    out = {}
+    for entry in animset.AnimSet(animation_set).entries:
+        for n in range(1, 10):
+            clip, shapes = (entry.get(f"{kind} Animation File {n}", "") for kind in ("Joint", "Blend Shape"))
+            for suffix in ("_DEF", "", "_IMP") if clip and shapes else ():
+                pair = f"{clip}{suffix}_ps3.an3".lower(), f"{shapes}{suffix}.cbs".lower()
+                if pair[0] in names and pair[1] in names:
+                    out.setdefault(*pair)
+                    break
+    return out
+
+
+def bound(pac, data=None):
+    """bindings() of a pack by its archive path: {} when it has no animation set beside it."""
+    import dat
+    name = pac[:-4] + ".as"
+    if not pac.lower().endswith(".pac") or name not in dat.A:
+        return {}
+    data = dat.load(pac) if data is None else data
+    count = struct.unpack_from("<I", data, 4)[0] if len(data) >= 24 else 0
+    names = [data[at:data.index(b"\0", at)].decode("latin-1")
+             for at in (struct.unpack_from("<I", data, 24 + k * 28)[0] for k in range(count))]
+    try:
+        return bindings(dat.load(name), names)
+    except (struct.error, IndexError, UnicodeDecodeError, ValueError):
+        return {}
+
+
+def slots(model):
+    """The parts of a character file (.ghg) that blend shape animations move, in the order an object of a file
+    numbers them: [(layer, name of its first part, {target counts of its draws})], one per layer that holds a part
+    with blend shapes, in the order of the layers. The two hand layers of a minifig each hold the hand and the hand
+    of the skeleton pirates (a definition shows one of them): one entry each, the left hand first."""
+    import nu20
+    draws, _ = nu20.meshes(model)
+    specials = nu20.special_draws(nu20.display(model))
+    name = nu20.names(model)
+    skeletons = nu20.skeletons(model)
+    out = []
+    for layer, first, rigid, skinned in skeletons[0]["layers"] if skeletons else ():
+        counts, part = set(), None
+        for _, _, special in skeletons[0]["parts"][first:first + rigid + skinned]:
+            offset, pairs = specials[special]
+            found = {len(t) for t in (nu20.morph_targets(draws[di]) for di, _ in pairs) if t}
+            if found and part is None:
+                part = name(offset)
+            counts |= found
+        if counts:
+            out.append((layer, part, counts))
+    return out
+
+
+def drives(shapes, parts):
+    """For each object of a blend shape animation, the layer of `parts` (slots() of a model) it moves, or None:
+    its number is past the model's parts (the hands of the skeleton pirates in a list of 47, the second object of
+    a goat's file), or the part has more targets than the file. A file that has not the target count of any part
+    it names moves nothing: it is left from another rig (six, seven or eight grips for a hand that has four)."""
+    named = [parts[n] if n < len(parts) else None for n in shapes.order]
+    fits = any(p and shapes.targets in p[2] for p in named)
+    return [p[0] if fits and p and min(p[2]) <= shapes.targets else None for p in named]
+
+
+def table(folder):
+    """blend_shapes.tsv: one row per .cbs of the game. Returns the number of rows and of files applied."""
+    import pathlib
+    import an3
+    import chardef
+    import dat
+    paths = sorted(dat.A)
+    packs = [p for p in paths if p.endswith(".pac")]
+    by_name = {}
+    for p in packs:
+        by_name.setdefault(p.rsplit("/", 1)[-1][:-4], []).append(p)
+    models, parts = {}, {}  # pack -> the character files whose definitions list it (as tools/extract_fbx.py does)
+    for cd in (p for p in paths if p.endswith(".cd")):
+        try:
+            d = chardef.Definition(dat.load(cd))
+        except ValueError:
+            continue
+        model = chardef.archive_path(d.model, "_nxg.ghg")
+        if model not in dat.A:
+            continue
+        family = "/".join(cd.split("/")[:2]) + "/sharedanims/"
+        for named in (by_name.get(s.lower(), []) for s in d.anim_sets):
+            for p in [q for q in named if q.startswith(family)] or named:
+                models.setdefault(p, set()).add(model)
+    common = {}
+    for p, found in models.items():
+        for model in found:
+            common.setdefault(p.split("/")[1], {}).setdefault(model, 0)
+            common[p.split("/")[1]][model] += 1
+
+    def beside(pac):
+        """The model of a pack no definition lists (`models` is 0 in its rows): the character file of its
+        folder, otherwise the one most definitions of its family use (the minifig for chars/minifigs)."""
+        here = [p for p in paths if p.endswith("_nxg.ghg") and p.rsplit("/", 1)[0] == pac.rsplit("/", 1)[0]]
+        family = common.get(pac.split("/")[1], {})
+        return here or sorted(family, key=family.get)[-1:]
+
+    rows = [["pack", "file", "kind", "frames", "objects", "targets", "object_list", "animated", "actions", "clip",
+             "models", "drives"]]
+    applied = 0
+    for pac in packs:
+        data = dat.load(pac)
+        packed = files(data)
+        if not packed:
+            continue
+        clips = {n.lower() for n in an3.clips(data)}
+        named = {}
+        for clip, name in bound(pac, data).items():
+            named.setdefault(name, []).append(clip)
+        for name, body in packed.items():
+            s = Shapes(inflate(body))
+            low = name.lower()
+            kind = "face" if "_face" in low else "hands" if "_hands" in low else "body"
+            users = named.get(low, [])
+            clip = users[0] if users else next((c for c in clips if partner(c) == low), "")
+            moved = sum(1 for o in range(s.objects) if s.keys(o))
+            if kind == "face":
+                # a face is a character of its own; no action names its files, they go with the clip of their name
+                what = "the face (by its clip's name)" if clip else "nothing: no clip of its name in the pack"
+            elif not users:
+                what = "nothing: no action names it"
+            else:
+                seen = []
+                for model in sorted(models.get(pac) or beside(pac)):
+                    if model not in parts:
+                        parts[model] = slots(dat.load(model))
+                    hit = [x for x in drives(s, parts[model]) if x]
+                    text = " + ".join(hit) if hit else "nothing: no part of the model with its target count"
+                    if text not in seen:
+                        seen.append(text)
+                real = [t for t in seen if not t.startswith("nothing")]
+                what = " | ".join(real or seen)
+            applied += not what.startswith("nothing")
+            rows.append([pac, name, kind, f"{s.frames:g}", s.objects, s.targets,
+                         " ".join(map(str, s.listed)) if s.listed is not None else "", moved, len(users), clip,
+                         len(models.get(pac, ())), what])
+    out = pathlib.Path(folder)
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "blend_shapes.tsv").write_text("\n".join("\t".join(map(str, r)) for r in rows) + "\n", encoding="utf-8")
+    return len(rows) - 1, applied
+
+
 if __name__ == "__main__":
     import dat
+    import guard
+    guard.limit()
+    if sys.argv[1] == "table":
+        print("blend shape animations %d, applied %d" % table(sys.argv[2]))
+        sys.exit()
     packed = files(dat.load(sys.argv[2]))
     for name, data in packed.items():
         if sys.argv[1] == "dump" and name != sys.argv[3]:
