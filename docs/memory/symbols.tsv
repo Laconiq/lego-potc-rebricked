@@ -159,7 +159,7 @@ krawly.draw	0x410f30	code	slot 7 of KrawlyBigBugPiratesTest (table 0xa73bfc): pi
 krawly.manager_draw	0x435cf0	code	thiscall(cPiratesKrawlieManager part): clip 1 of model 0 on one clock for all, 0xe3a0d4 += time step x 30, back by 24 past 24
 poses.other_user	0x607a30	code	thiscall(object not identified, float time step): its clip time advances by time step x 26.5 (0xbcdf50), animation at +0x2060, records at +0x2080
 ala3.update	0x491110	code	cdecl(scene, float time step): each entry's time (+0x8c) += speed (+0x80) x time step x ala3.rate, or x the scene's rate (+0x640, else 1.0) when ala3.rate is 0; the loop over the entries starts at 0x491230
-ala3.rate	0xe5a4a4	f32	frames of ALA3 a second; 60.0 in the memory image. Set by 0x48f240: 60.0 at the start of LegoGameBase (0x774d61), 30.0 by a method of PiratesGame (0x42cecf); which holds in a level is not traced
+ala3.rate	0xe5a4a4	f32	frames of ALA3 a second; 30.0 in the running game (title screen, harbor, a level; read on 2026-12-30), 60.0 in the older memory image. Set by 0x48f240: 60.0 at the start of LegoGameBase (0x774d61), then 30.0 by a method of PiratesGame (0x42cecf)
 ala3.draw_special	0x4c8de0	code	draws a special; if its ALA3 entry (+0xcc) has a BSCB model (+0xa4, from 1) and not bit 7 of +0xa7: poses.at on clip 0 at the entry's time modulo the steps (0x4c931e). The loader makes the entry at least as long as the clip (0x4d7847)
 #
 # --- scripts of the levels (.git, .scp): names in script-actions.tsv and script-conditions.tsv
