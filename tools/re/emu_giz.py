@@ -1,0 +1,86 @@
+"""Run the game's own reader of one gizmo type on every .giz, in the emulator of tools/re/emu.py.
+
+A section of a .giz is a version, a count and that many records. The game reads a record with the type's own
+function (version tests, optional texts, lists), then its name (u8 length, text), its position and 10 bytes. This
+runs that function on each record and checks that the section ends on its last byte; the sizes of the reads, in
+order, give the layout, which tools/level_tables.py then reads without the emulator (`obstacles`).
+
+    python tools/re/emu_giz.py GizObstacle 6db7d0 810ac0 [file name part]
+
+Arguments: the type, the address of its record reader (thiscall(record, level, version); found from the type's name
+in the exe: the reader passes it to 0x863400), then the functions to stand in for with an empty object, comma
+separated (0x810ac0 looks a scene object up by name). The game's file reads all go through 0xa05070(dst, n), which is
+served from the section here. Writes build/giz/shapes_<type>.pkl: how many records have each sequence of read sizes.
+
+GizObstacle, version 35: 124 of 131 files end on their last byte.
+"""
+import collections
+import pickle
+import struct
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import guard  # noqa: E402
+
+SMALL_HEADER = ("GizObstacle", "GizSpellIt", "GizDig")  # u8 version and u16 count; u32 and u32 for the others
+
+
+def main(kind, reader, stand_ins, only=""):
+    import dat
+    import emu
+    import level_tables
+    from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
+    e = emu.Emu(b"", 0)
+
+    def read():
+        dst, n = e.arg(0), e.arg(1)
+        chunk = e.data[e.pos:e.pos + n]
+        if len(chunk) != n:
+            raise EOFError(f"{e.pos} wants {n}")
+        e.uc.mem_write(dst, chunk)
+        e.log.append((e.pos, n))
+        e.pos += n
+        return 0
+
+    e.stub(0xA05070, read, 0)
+    for address in stand_ins:
+        e.stub(address, lambda: e.alloc(0x400, "stand-in"), 0)
+    level = e.alloc(0x10000, "level")
+    stack = e.uc.reg_read(UC_X86_REG_ESP)
+    results, shapes = collections.Counter(), collections.Counter()
+    for path in sorted(p for p in dat.A if p.endswith(".giz") and only in p):
+        payload = dict(level_tables.giz_sections(dat.load(path))[1]).get(kind)
+        if payload is None or len(payload) < 3:
+            continue
+        small = kind in SMALL_HEADER
+        version, count = struct.unpack_from("<BH" if small else "<II", payload, 0)
+        e.data, e.pos, e.heap = payload, 3 if small else 8, emu.HEAP + 0x100000
+        e.uc.reg_write(UC_X86_REG_ESP, stack)
+        done = 0
+        try:
+            for _ in range(count):
+                e.log.clear()
+                e.call(reader, e.alloc(0x2000, "record"), level, version)
+                shapes[(version, " ".join(str(n) for _, n in e.log))] += 1
+                n = payload[e.pos]
+                e.pos += 1 + n + 12 + 10  # the name, the position, 10 bytes
+                done += 1
+            result = "whole" if e.pos == len(payload) else f"ends at {e.pos} of {len(payload)}"
+        except Exception as error:  # the emulator's own errors included
+            result = f"stopped in record {done} of {count}: {error} (eip {e.uc.reg_read(UC_X86_REG_EIP):#x})"
+        results[(version, result if result == "whole" else "not whole")] += 1
+        if result != "whole":
+            print(path.rsplit("/", 1)[-1], "version", version, result)
+    for key, n in sorted(results.items()):
+        print(n, *key)
+    out = Path(__file__).resolve().parents[2] / f"build/giz/shapes_{kind}.pkl"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(pickle.dumps(shapes))
+    print(len(shapes), "sequences of reads ->", out)
+
+
+if __name__ == "__main__":
+    guard.limit(minutes=25)
+    a = sys.argv[1:]
+    main(a[0], int(a[1], 16), [int(x, 16) for x in a[2].split(",") if x] if len(a) > 2 else [], a[3] if len(a) > 3 else "")

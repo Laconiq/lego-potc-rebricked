@@ -8,6 +8,7 @@
 - gizmo_instances.tsv   the instances of a .giz: name, type, template, position
 - gizmo_placed.tsv      the names followed by a position inside the templates (ledges, pickups, obstacles...): found
                         by their pattern, not by the record layout of each type
+- obstacles.tsv         the obstacles field by field: place, box, scene objects, sounds, debris
 - doors.tsv             the doors: name, level they lead to, trigger and arrival points
 - objects.tsv           the objects of the level editor files (.led): locators, areas, sounds, lights, particles, AI
 - object_sounds.tsv     the sounds a .sfx ties to the named objects of a scene
@@ -74,6 +75,56 @@ def doors(payload):
                     "trigger": struct.unpack("<3f", m.group(4)), "arrive": struct.unpack("<3f", m.group(1))})
         o = m.end()
     return struct.unpack_from("<I", payload, 4)[0], out, o == len(payload)
+
+
+def obstacles(payload):
+    """The records of a GizObstacle section of version 35, field by field, as the game reads them (0x6db7d0, run in
+    tools/re/emu_giz.py). A record: "centre" and "size" (two vec3 around two floats: its box), "objects" (the scene
+    objects it is made of: name, two floats, two numbers), "texts" (five names: two sounds, two others, a debris
+    or effect), "name" and "position" (the gizmo itself), and under "rest" the numbers between, unnamed."""
+    version, count = struct.unpack_from("<BH", payload, 0)
+    if version != 35:
+        raise ValueError(f"obstacle section of version {version}")
+    at, out = 3, []
+
+    def take(fmt):
+        nonlocal at
+        v = struct.unpack_from("<" + fmt, payload, at)
+        at += struct.calcsize("<" + fmt)
+        return v
+
+    def text():
+        nonlocal at
+        n = payload[at]
+        s = payload[at + 1:at + 1 + n]
+        at += 1 + n
+        if n and s[-1:] != b"\0":
+            raise ValueError(f"no text at {at - 1 - n}")
+        return s[:-1].decode("latin-1")
+
+    for _ in range(count):
+        r = {"centre": take("3f")}
+        rest = [take("2f")]
+        r["size"] = take("3f")
+        rest += [take("HIIBB"), take("5f"), take("B")]
+        list_version, n = take("BB")
+        if list_version != 3:
+            raise ValueError(f"object list of version {list_version} at {at}")
+        r["objects"] = [(text(), *take("ffIH")) for _ in range(n)]
+        rest += [take("3f"), take("BIHH"), take("3f"), take("f"), take("H")]
+        r["texts"] = [text(), text(), text()]
+        rest.append(take("HH"))
+        r["texts"].append(text())
+        rest.append(take("BBB"))
+        r["texts"].append(text())
+        r["name"], r["position"] = text(), take("3f")
+        rest.append(tuple(payload[at:at + 10]))
+        at += 10
+        r["rest"] = rest
+        out.append(r)
+    if at != len(payload):
+        raise ValueError(f"obstacles end at {at} of {len(payload)}")
+    return out
 
 
 def placed(payload):
@@ -253,6 +304,8 @@ def table(out):
          "gizmo_types": ["file\tversion\ttype\ttemplates\tbytes"],
          "gizmo_instances": ["file\tname\ttype\ttemplate\tx\ty\tz"],
          "gizmo_placed": ["file\ttype\tname\tx\ty\tz"],
+         "obstacles": ["file\tname\tx\ty\tz\tcentre_x\tcentre_y\tcentre_z\tsize_x\tsize_y\tsize_z\tobjects\tsound_a\tsound_b"
+                       "\ttext_c\ttext_d\tdebris"],
          "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"],
          "objects": ["file\tclass\tname\tx\ty\tz\tfields"],
          "object_sounds": ["file\tobject\tsound\tkind\ta\tb"],
@@ -269,6 +322,14 @@ def table(out):
                 version, sections, at = giz_sections(data)
                 for name, payload in sections:
                     t["gizmo_types"].append(f"{k}\t{version}\t{name}\t{count(payload)}\t{len(payload)}")
+                    if name == "GizObstacle":
+                        try:
+                            for r in obstacles(payload):
+                                t["obstacles"].append(f"{k}\t{r['name']}\t{xyz(r['position'])}\t{xyz(r['centre'])}\t"
+                                                      f"{xyz(r['size'])}\t{','.join(o[0] for o in r['objects'])}\t"
+                                                      + "\t".join(r["texts"]))
+                        except (ValueError, struct.error) as e:
+                            result = f"read; obstacles not laid out: {str(e)[:60]}"
                     if name == "Door":
                         n, found, whole = doors(payload)
                         for d in found:

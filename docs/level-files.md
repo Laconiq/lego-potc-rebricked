@@ -8,7 +8,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 
 | File | Count | What | Table |
 | --- | --- | --- | --- |
-| `.giz` | 153 | gizmos: obstacles, breakables, ledges, pickups, doors... | `gizmo_types`, `gizmo_instances`, `gizmo_placed`, `doors` |
+| `.giz` | 153 | gizmos: obstacles, breakables, ledges, pickups, doors... | `gizmo_types`, `gizmo_instances`, `gizmo_placed`, `obstacles`, `doors` |
 | `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` (786 files) |
 | `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
 | `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
@@ -38,6 +38,24 @@ What reading all 153 files adds:
   asks for (characters, levels), and `tools/level.py` walks it right in 62 of the 87 files only. Every record ends the
   same way: the arrival point, -2.0, a u8, the name, the trigger point, 10 zero bytes. Cut there, 347 of the 348 doors
   come out (one of the two of `buildercore.giz` does not); 183 name the level they lead to.
+- **An obstacle record is read field by field** (`obstacles.tsv`, 3,529 records in 125 of the 131 files that have
+  some). The layout comes from the game's own reader (0x6db7d0), run on every file in an emulator
+  (`tools/re/emu_giz.py`), which ends on the last byte of the section in 124 files. Version 35, after the u8 version
+  and the u16 count:
+
+  | Part | Content |
+  | --- | --- |
+  | box | vec3 centre, 2 f32, vec3 size |
+  | numbers | u16, u32, u32, u8, u8, 5 f32, u8 |
+  | objects | u8 3 (the list's version), u8 count; each: text, 2 f32 (1 and 64 mostly), u32, u16: the scene objects the obstacle is made of |
+  | numbers | 3 f32, u8, u32, u16, u16, vec3, f32, u16 |
+  | texts | three texts (two sounds, then a name), u16, u16, a text (a scene object or a dyno), u8 x 3, a text (debris or effect) |
+  | gizmo | text (its name, the template the instances use), vec3 position, 10 bytes |
+
+  A text is a u8 length with the zero, then the characters; 0 for none. Every type's record ends with the same
+  "gizmo" part; what comes before is the type's own. The numbers are not named yet. Not laid out: the four
+  sections of an older version (29, 32, 33, 34, in `levels/builder`) and two files that end differently
+  (`builder_placeholder`, `vfx_gen`).
 - `gizmo_placed.tsv` (33,068 rows) is every name followed by a world position inside the templates of the types that
   have one. It is found by that pattern, not by the layout of each type: a row can be a point of a path as well as the
   gizmo itself.
@@ -128,5 +146,6 @@ The layouts are in the header of `tools/apj.py`.
 
 ## Not done
 
-- The record of each gizmo type, beyond the doors.
+- The record of each gizmo type beyond obstacles and doors: the same method applies (`tools/re/emu_giz.py` with the
+  type's reader), one type at a time.
 - The shapes of a `.dno` that are not meshes, and the record around each mesh.

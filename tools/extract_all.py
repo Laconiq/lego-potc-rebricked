@@ -183,7 +183,7 @@ tool keeps the files already there.
 | `cutscenes/` | tables: every cutscene with its length, its cast with their placements, and the camera of every cut | `python -B tools/cu2.py table extracted/cutscenes` |
 | `fonts/` | every font: its picture, the box of each character in it, the kerning pairs (`buttons_wii_pc.fnt`, a little-endian variant without a picture, is not read) | `python -B tools/ft2.py table extracted/fonts` |
 | `particles/` | tables: every particle effect with its fields and curves, the emitters placed in the levels, the brick debris types | `python -B tools/ptl.py table extracted/particles` |
-| `levels/` | tables: what each level places and wires: gizmos, doors, level editor objects (locators, areas, sounds, lights, AI), sounds on objects, rooms and their openings, effects on objects, collision meshes; `files.tsv` says which files are read | `python -B tools/level_tables.py table extracted/levels` |
+| `levels/` | tables: what each level places and wires: gizmos, obstacles field by field, doors, level editor objects (locators, areas, sounds, lights, AI), sounds on objects, rooms and their openings, effects on objects, collision meshes; `files.tsv` says which files are read | `python -B tools/level_tables.py table extracted/levels` |
 | `fbx/review/` | contact sheets: every FBX opened again in Blender and rendered, with `review.tsv` | `python -B tools/review_fbx.py` |
 | `blender/` | the importer's texture cache (DDS), by scene | `tools/blender_editor.py` |
 | `cache/` | decompressed archive files under hashed names: a shortcut for the tools, not for browsing | `tools/dat.py` |
