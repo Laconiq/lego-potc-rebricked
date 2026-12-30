@@ -25,7 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import guard  # noqa: E402
 
-NOTHING = {0x7F80B0: 8}  # functions that need the running level: they return nothing here (address: argument bytes)
+NOTHING = {0x7F80B0: 8, 0x7F05C0: 8, 0x62B0D0: 0}  # functions that need the running level: they return nothing here (address: argument bytes)
 SMALL_HEADER = ("GizObstacle", "GizSpellIt", "GizDig")  # u8 version and u16 count; u32 and u32 for the others
 
 

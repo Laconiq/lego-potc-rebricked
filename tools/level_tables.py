@@ -189,6 +189,8 @@ LAYOUTS = {
     ("Ledge", 9): "H B T T H H O",
     ("Grapple", 15): "T f f f H f B f H B T B B T B B",
     ("GizmoPickup", 13): "B B B H f",
+    ("Blowup", 17): "T T f f f f f B T T T T T T T T T f f f B B T B f f B B H T T T f f B f f",
+    ("Blowup", 16): "T T f f f f f B T T T T T T T T T f f f B B T B f f B B H T T T f f B f f",
 }
 
 
@@ -445,7 +447,7 @@ def table(out):
                         try:
                             for r in type_records(name, payload):
                                 t["gizmo_records"].append(f"{k}\t{name}\t{r['name']}\t{xyz(r['position'])}\t"
-                                                          + json.dumps(_short(r["values"]), separators=(",", ":"))
+                                                          + json.dumps([_short(v) for v in r["values"]], separators=(",", ":"))
                                                           + "\t" + r["on"])
                         except (ValueError, struct.error) as e:
                             result = f"read; {name} not laid out: {str(e)[:60]}"
