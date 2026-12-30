@@ -32,7 +32,7 @@ note gives the issue (`.giz` #213, `.dno` #226, `.ptl` and `.par` #210).
 
 | Extension | Files | Read | In part | In progress | Raw only |
 |---|---|---|---|---|---|
-| `.gsc` | 2,112 | 73 | 1,003 | 0 | 1,036 |
+| `.gsc` | 2,112 | 73 | 2,039 | 0 | 0 |
 | `.txt` | 1,488 | 523 | 396 | 0 | 569 |
 | `.wav` | 950 | 950 | 0 | 0 | 0 |
 | `.tex` | 948 | 948 | 0 | 0 | 0 |
@@ -78,6 +78,7 @@ Read in part, by the bytes left out:
 | Family | Files | Laid out | Left out | Issue |
 |---|---|---|---|---|
 | scenes `_nxg.gsc` | 1,003 | meshes, textures, object and vertex animations (FBX, PNG) | materials, shaders, the display list | #174, #175 |
+| scenes `_lr.gsc` | 1,036 | the standard-graphics copy of each scene, counted and compared with its `_nxg` twin (`misc/scene_pairs.tsv`, one row per texture in `scene_pair_textures.tsv`); the 15 without a twin also as FBX and PNG ([nu20.md](nu20.md#standard-graphics-the-_lr-scenes)) | the 1,021 with a twin are not written as FBX or PNG (the twin is); materials, the display list | #174, #175 |
 | character models `.ghg` | 189 | meshes, skeleton, textures | materials, shaders | #174 |
 | cutscenes `.cu2` | 228 | cast, placements, clips, cameras, cuts | the rest of the camera block, the last block | #215, #235 |
 | character packs `.pac` | 125 | the files of the pack, its clips as FBX takes | the blend shape clips (`.cbs`): `tools/cbs.py` opens them, no output holds them | #206 |
@@ -89,7 +90,6 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 | Family | Files | What it is | Issue |
 |---|---|---|---|
 | walk graphs `*_graph.led` | 80 | the ground characters walk on, as convex nodes and their edges (class `ConvexGraph`); `tools/led.py` reads the file, no table lays it out | #267 |
-| scenes `_lr.gsc` | 1,036 | the standard-graphics twin of each scene, same NU20 format (`02UN`, version 0x12), named at `0x4541f3`; `tools/nu20.py` opens them; 15 have no `_nxg` twin | #261 |
 | `cut/startcutscene.txt` | 1 | comments only, left from an earlier game | none: nothing to lay out |
 | studio leftovers | 9 | four build logs (`builds/**/changelog*.txt`, 5.4 MB of closed bug titles), two version numbers, two test texts, `chars/commonhgos.txt` | none: nothing to lay out |
 | `stuff/ats/ats.txt`, `stuff/ps3.png` | 2 | the names of the two texture scripts; a console menu picture ([small-files.md](small-files.md)) | none |

@@ -200,6 +200,13 @@ cutscene.read_lists	0x748230	code	thiscall(player, file name): reads cut\cutscen
 cutscene.list_record	0xf6d09c	ptr	the record (0xcc bytes) of the cutscene_start block being read; fields in docs/cutscenes.md
 cutscene.word_txt_file	0x6db0e0	code	the txt_file word: outside a block, reads the list it names (0x6da5f0); force_gizcutscenes sets 0xf6d073 for its blocks
 startup.sequence	0xf81268	ptr	logo screen at launch; its skip function is 0x66df00
+files.suffixes	0xe3e250	table	the file suffixes by platform, 24 bytes each, count at 0xe3a240: the suffix backwards, +0xd kind (3 a scene), +0xe length, +0x10 platform mask, +0x14 detail mask; filled at 0x454080 (`_nxg.gsc` platforms 0x170 detail 2, `_lr.gsc` platform 0x10 detail 1)
+files.suffix_add	0x453fa0	code	cdecl(kind, platform mask, detail mask), suffix in edi: adds an entry to files.suffixes
+files.set_platform	0x454000	code	cdecl(platform, standard): files.platform and files.detail (1 when standard is set, 2 otherwise); called with (4, UseHires == 0) at 0x4543c0 and 0x45cfe7
+files.platform	0xe4165d	i8	the platform whose suffixes are used: 4 on PC (bit 0x10 of the masks)
+files.detail	0xc92f50	i32	2 with UseHires (enhanced graphics), 1 without: tested against the detail mask of a suffix
+files.resuffix	0x454480	code	cdecl(out, path, size, -1): the path with the suffix of its kind for this platform and detail (`_nxg.gsc` becomes `_lr.gsc` without UseHires); the scene loader calls it at 0x49306a
+files.suffix_of	0x454540	code	cdecl(out, size, kind, platform): the suffix of a kind of file, first entry of files.suffixes that fits
 #
 # --- vertex animation (BSCB, the crowd figures) and the time of what moves in a scene: docs/nu20.md
 game.time_step	0xf76670	f32	the time step of the game in seconds (0xf76674: its inverse); 1/60 by default (0xbffa94), set by 0x89e8c0 and the main loop

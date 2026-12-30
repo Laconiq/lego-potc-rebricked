@@ -56,6 +56,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the cutscenes (`.cu2`) and the lists that play them: cast, placements, cameras, cuts, every line of the lists, the words the game knows | `python -B tools/cu2.py list`, `python -B tools/cu2.py table <folder>` | [cutscenes.md](cutscenes.md) |
 | Follow the map of the game: films, areas, levels, the links between them, the story chain of each film | `python -B tools/levelmap.py list`, `python -B tools/levelmap.py table <folder>` | [levels.md](levels.md) |
 | Read the interface pages (`.gix`, `.gil`, `.gip`): objects, texts, textures, event functions | `python -B tools/gui.py list`, `python -B tools/gui.py table <folder>` | [gui.md](gui.md) |
+| Compare the two copies of every scene, enhanced (`_nxg.gsc`) and standard graphics (`_lr.gsc`) | `python -B tools/scene_pairs.py list`, `python -B tools/scene_pairs.py table <folder>` | [nu20.md](nu20.md#standard-graphics-the-_lr-scenes) |
 | Read the models of a scene (`.gsc`) | `python -B tools/nu20.py stats <archive path>`, `nu20.meshes()` | [nu20.md](nu20.md) |
 | Open a scene or the whole harbor in Blender, render it headless | `tools/blender_editor.py` (add-on and command line) | [blender-editor.md](blender-editor.md) |
 | Open a character in Blender with its skeleton and its animations | `tools/blender_editor.py import <.cd or .ghg> --anims <.pac>`, `python -B tools/chardef.py <.cd>`, `python -B tools/an3.py list <.pac>` | [blender-editor.md](blender-editor.md#characters-ghg), [an3.md](an3.md) |

@@ -100,6 +100,9 @@ def plan():
         jobs.append(("models", model[:-8], model, beside))
     for scene in (p for p in paths if p.endswith("_nxg.gsc")):
         jobs.append(("scenes", scene[:-8], scene, []))
+    # the standard-graphics copy (_lr.gsc) of a scene that has no other: 15 hats and hair (docs/nu20.md)
+    for scene in (p for p in paths if p.endswith("_lr.gsc") and p[:-7] + "_nxg.gsc" not in dat.A):
+        jobs.append(("scenes", scene[:-7], scene, []))
     for take in (p for p in paths if p.endswith("_pc.cu2")):
         jobs.append(("cutscenes", take[4:-7], take, []))
     return jobs

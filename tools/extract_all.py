@@ -82,6 +82,8 @@ def textures():
         counts["files"] += 1
         counts["kept as dds"] += not picture(OUT / "textures" / path[:-4], dat.load(path))
     models = [p for p in paths if p.endswith(("_nxg.gsc", "_nxg.ghg"))]
+    # the standard-graphics copy (_lr.gsc) of a scene that has no other: 15 hats and hair (docs/nu20.md)
+    models += [p for p in paths if p.endswith("_lr.gsc") and p[:-7] + "_nxg.gsc" not in dat.A]
     for n, path in enumerate(models, 1):
         try:
             inside = nu20.textures(dat.load(path))
@@ -91,7 +93,7 @@ def textures():
         for k, t in enumerate(inside):
             name = pathlib.PurePosixPath(t["name"].replace("\\", "/")).stem
             counts["inside"] += 1
-            counts["kept as dds"] += not picture(OUT / "textures" / path[:-8] / safe(f"{k:03d} {name}"), t["dds"])
+            counts["kept as dds"] += not picture(OUT / "textures" / path[:path.rindex("_")] / safe(f"{k:03d} {name}"), t["dds"])
         if n % 100 == 0:
             print("textures", n, "/", len(models), counts, flush=True)
     print("textures:", counts)
@@ -187,6 +189,7 @@ tool keeps the files already there.
 | `misc/` | tables of the small files: the studio's frame budget per level, the two texture scripts, the files the studio's runs opened, the base maps of the level builder's parts (read by nothing in the PC game) | `python -B tools/smallfiles.py table extracted/misc` |
 | `misc/definition_lines.tsv`, `misc/bolt_types.tsv`, `rope_types.tsv`, `security_door_types.tsv`, `special_moves.tsv`, `beams.tsv`, `vehicle_setups.tsv`, `vehicle_setup_blocks.tsv`, `surfaces.tsv`, `game_settings.tsv`, `interactive_displays.tsv`, `anim_indexes.tsv`, `defined_locators.tsv`, `audio/busses.tsv`, `audio/mixer_settings.tsv` | tables: the game's definition lists, one row per block or line and one column per word: projectile types, rope types, the access panel, paired attacks, beams, vehicle physics, ground surfaces and the other game settings, the film maps, anim indexes, attachment points, the mixer's busses and fade times; every line of the seventeen files with whether the game's reader knows its word (`docs/definitions.md`) | `python -B tools/definitions.py table extracted` |
 | `texts/` | tables: every text of `stuff/text/text.csv` in the 16 language variants, with whether the PC game can return it and what names it (character sheets, areas, cutscenes, hints, interface pages, the exe); the labels named and missing; per variant the cells empty or identical to English and the characters each text font lacks; the `[[tags]]`; the lines of the credits and the forbidden words by language | `python -B tools/texts.py table extracted/texts` |
+| `misc/scene_pairs.tsv`, `misc/scene_pair_textures.tsv` | tables: every scene with its enhanced (`_nxg.gsc`) and standard-graphics (`_lr.gsc`) copies side by side: who exported each and when, bytes, draws, triangles, vertices, objects, materials, textures, and what differs; one row per texture with its size on each side | `python -B tools/scene_pairs.py table extracted/misc` |
 | `coverage.tsv`, `coverage_summary.tsv` | tables: every file of the archives with the tool and the table that read it, or `raw only`; the count per extension (`docs/coverage.md`) | `python -B tools/coverage.py table extracted` (after every other tool) |
 | `characters/` | tables: every character of the character list with its sheet, parts, abilities, weapons, roster line (unlock, price, completion) and where it is used; its name in each language; every sheet line with the function that reads it; every object of its definition; the definitions no project lists, with what the files say about why | `python -B tools/character_tables.py table extracted/characters` (after `scripts.py` and `cu2.py`) |
 | `gui/` | tables: the interface projects (`.gix`, `.gil`) and their pages (`.gip`): every page with its objects (name, kind, parent, place, size, texture, text, event function), animation keys, timeline events, the functions the pages call and the `.lua` scripts | `python -B tools/gui.py table extracted/gui` |
@@ -214,7 +217,9 @@ tool keeps the files already there.
   the clips of its own packs as takes. The faces alone are in `fbx/characters/chars/minifigs/super_characters/faces/`.
 - `fbx/animations/<pack>.fbx`: a pack shared by several characters, on one of them. The bones have the same names on
   every character of that skeleton (114 joints for every minifig), so the takes play on the others.
-- `fbx/models/`: character files no definition uses. `fbx/scenes/`: the levels, props, hats and hair.
+- `fbx/models/`: character files no definition uses. `fbx/scenes/`: the levels, props, hats and hair, from the
+  enhanced-graphics copy of each scene (`_nxg.gsc`); 15 hats and hair exist only as the standard-graphics copy
+  (`_lr.gsc`) and come from it (`misc/scene_pairs.tsv`, `sides` = `lr only`).
 - `fbx/report.tsv`: every file with its result; a failure carries the reason (most are scenes and characters in an
   older version of the format, which the reader does not know yet).
 

@@ -116,6 +116,7 @@ class Coverage:
                 self.fbx[kind, key(name)] = (result, why)
         else:
             m.missing.append("fbx/report.tsv")
+        self.pairs = {key(r["scene"]): r["sides"] for r in m.rows("misc/scene_pairs.tsv") if r.get("lr_bytes")}
         self.cast = m.column("levels/area_characters.tsv", "file")
         self.script_lists = m.column("levels/script_users.tsv", "where")
         self.declared = {f"{key(r['area'])}/{key(r['declared_in'])}" for r in m.rows("levels/script_messages.tsv")
@@ -144,8 +145,17 @@ class Coverage:
         side = self.files.get(path, "")
         if ext == "gsc":
             if path.endswith("_lr.gsc"):
-                return ("scene (NU20), standard graphics", RAW, "", "",
-                        "the `_lr` twin of a scene: tools/nu20.py opens it, no tool lays it out (#261)")
+                family, sides = "scene (NU20), standard graphics", self.pairs.get(path[:-7], "")
+                if not sides:
+                    return family, RAW, "", "", "not in misc/scene_pairs.tsv: run tools/scene_pairs.py"
+                result = self.fbx.get(("scenes", path[:-7]), ("", ""))[0]
+                if sides == "lr only" and result in ("kept", "written"):
+                    return (family, PART, "scene_pairs.py, extract_fbx.py, extract_all.py textures",
+                            f"misc/scene_pairs.tsv, fbx/scenes/{path[:-7]}.fbx, textures/{path[:-7]}/",
+                            "the only copy of the scene: meshes and textures; materials are not laid out (#174)")
+                return (family, PART, "scene_pairs.py", "misc/scene_pairs.tsv, scene_pair_textures.tsv",
+                        "counted and compared with its `_nxg` twin, which is the one written as FBX and PNG"
+                        if sides == "both" else "counted; not written as FBX")
             result, why = self.fbx.get(("scenes", path[:-8]), ("", ""))
             if result in ("kept", "written"):
                 return ("scene (NU20)", PART, "extract_fbx.py, extract_all.py textures",
