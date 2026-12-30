@@ -22,8 +22,8 @@ DOCS = ROOT / "docs/memory"
 BASE, CODE_END = 0x400000, 0xA32000
 # first row, bytes per row, column of the function, file: lists of {name, function, ...} that the game's script reader walks
 TABLES = {
-    "script-actions": [(0xE1E9A8, 12, 4), (0xE266B8, 12, 4)],
-    "script-conditions": [(0xE1D8E8, 12, 4), (0xE022E8, 12, 4)],
+    "script-actions": [(0xE1E9A8, 12, 4), (0xE266B8, 12, 4), (0xE025A0, 12, 4), (0xC8FB80, 12, 4)],
+    "script-conditions": [(0xE1D8E8, 12, 4), (0xE022E8, 12, 4), (0xC8DBE8, 12, 4)],
     "config-words": [(0xDB6508, 8, 4), (0xE153F8, 8, 4), (0xE15F58, 8, 4), (0xE0C6C8, 8, 4)],
 }
 

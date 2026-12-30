@@ -15,9 +15,12 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 | `.dno` | 321 | collision | `collision_names`, `collision`; the faces: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
 | `.por` | 18 | the rooms of a level and the openings between them | `rooms`, `room_openings` |
 | `.anm` | 1 | the particle effects on named objects of `levels/builder/buildercore` | `object_effects` |
+| `.scp` | 781 | the scripts of the characters and of the levels, as text: states, conditions, actions | `script_states`, `script_lines`, `script_refs`, `script_unresolved`, `script_messages`, `script_users`, `script_commands`, `script_notes`: `tools/scripts.py`, [scripts.md](scripts.md) |
+| `.as` | 308 | the animation sets of the characters (not scripts) | `extracted/animations/actions.tsv`: `tools/animset.py`, [audio.md](audio.md) |
 
-`files.tsv` lists every one of these 1,474 files with its size and its result; a file that is not read carries the
-reason.
+`files.tsv` lists every one of these 2,563 files with its size and its result; a file that is not read carries the
+reason. The rows of the `.scp` and `.as` files are added by `python tools/scripts.py table extracted/levels`, which
+also looks up every name a script gives (a gizmo, a message, a locator, an area, a character) in the tables above.
 
 ## `.giz`
 

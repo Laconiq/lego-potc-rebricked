@@ -617,6 +617,9 @@ def table(out):
         except (ValueError, struct.error, IndexError, StopIteration, KeyError, TypeError, UnicodeDecodeError) as e:
             result = f"not read: {type(e).__name__} {str(e)[:80]}"
         t["files"].append(f"{k}\t{kind[1:]}\t{len(data)}\t{result}")
+    listed = out / "files.tsv"  # the rows tools/scripts.py adds for the .scp and .as files stay
+    if listed.exists():
+        t["files"] += [x for x in listed.read_text(encoding="utf-8").splitlines() if x.split("\t")[1:2] in (["scp"], ["as"])]
     for name, lines in t.items():
         (out / f"{name}.tsv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return {name: len(lines) - 1 for name, lines in t.items()}
