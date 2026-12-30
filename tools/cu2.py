@@ -125,17 +125,47 @@ def paths():
     return sorted(k for k in dat.A if k.endswith(".cu2"))
 
 
+def scripts():
+    """What the game's lists (cut/<film>/<level>.txt) say of each cutscene they play, by the archive path of its
+    file: {"level": the set it plays in, "commonobject": its prop scenes, "next_playcutscene", "name_tag",
+    "trackbank", ...}, every value a list. A cutscene no list names is never played."""
+    import dat
+    out = {}
+    for p in sorted(dat.A):
+        if not (p.startswith("cut/") and p.endswith(".txt")):
+            continue
+        cur = None
+        for line in dat.load(p).decode("latin-1").splitlines():
+            words = line.split("//")[0].split(None, 1)
+            if not words:
+                continue
+            key, value = words[0].lower(), words[1].strip().strip('"') if len(words) > 1 else ""
+            if key == "cutscene_start":
+                cur = {}
+            elif key == "cutscene_end" and cur is not None:
+                folder = cur["dir"][0].lower().replace("\\", "/")
+                out[f"cut/{folder}/{cur['file'][0].lower()}_pc.cu2"] = cur
+                cur = None
+            elif cur is not None:
+                cur.setdefault(key, []).append(value)
+    return out
+
+
 def table(out):
     import dat
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    scenes = ["cutscene\tframes\tseconds\tprops\tactors\tcameras\tcuts"]
+    scenes = ["cutscene\tframes\tseconds\tprops\tactors\tcameras\tcuts\tplayed\tlevel\tnext\tname_tag\ttrack_bank"
+              "\tprop_scenes"]
+    played = scripts()
     cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation"]
     views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\thorizontal_fov"]
     for k in paths():
         c = Cutscene(dat.load(k))
         scenes.append(f"{k}\t{c.frames}\t{c.frames / RATE:.1f}\t{len(c.props)}\t{len(c.actors)}\t{len(c.cameras)}"
-                      f"\t{len(c.cuts)}")
+                      f"\t{len(c.cuts)}\t{int(k in played)}\t" + "\t".join(
+                          ",".join(played.get(k, {}).get(key, [])) for key in
+                          ("level", "next_playcutscene", "name_tag", "trackbank", "commonobject")))
         for frame, camera in c.cuts:
             if camera >= len(c.cameras):
                 continue

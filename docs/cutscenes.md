@@ -7,6 +7,24 @@
     python tools/cu2.py show cut/1-theblackpearl/1-1portroyal/1-1portroyal_introa1a_pc.cu2
     python tools/cu2.py table <folder>      # cutscenes.tsv, cast.tsv and cameras.tsv
 
+## The lists that play them
+
+`cut/<film>/<level>.txt` holds one block per cutscene the game plays, between `cutscene_start` and `cutscene_end`:
+
+| Line | Meaning |
+| --- | --- |
+| `dir`, `file` | the folder and the name of the `.cu2` |
+| `level` | the set: a level folder of its own (`1-1PortRoyal_IntroA`), with its scene |
+| `commonObject` | a scene of `commonobjects/` holding props of the take, as many lines as needed; a prop is named after an object of one of them or of the set |
+| `next_playcutscene`, `next_playlevel` | what follows |
+| `name_tag`, `TrackBank` | the tag of the take and its sound bank |
+| `dont_draw_special`, `dont_draw_gizmo...` | objects of the set hidden during the take |
+| `camera_blur_exposure`, `character_blur_exposure`, `fade_at_start`, `fade_at_end`, `nearclip`, `farclip` | the picture |
+
+187 of the 228 files are named by a list, and the set of each of them exists. The 41 others are never played:
+earlier cuts of a scene (`1-1portroyal_introa2`, since split into `introa2_1`, `introa2_1b` and `introa2_2`) and
+whole takes (`1-2tortuga_intro`). `cutscenes.tsv` has a `played` column. `cu2.scripts()` reads the lists.
+
 ## Layout
 
 A little-endian memory image: pointers are absolute, and the address the image was saved at is in the header.
