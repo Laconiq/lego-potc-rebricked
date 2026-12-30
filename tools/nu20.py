@@ -459,7 +459,8 @@ def look(m):
     b = m["render_bits"]
     return {
         "name": m["name"],
-        "colour": [((m["colour"] >> s) & 255) / 255 for s in (16, 8, 0, 24)],  # ARGB in the file, RGBA here
+        # 0xAABBGGRR in the file: the game keeps the u32 and reads its bytes in memory order as R, G, B, A (0x4b9af0)
+        "colour": [((m["colour"] >> s) & 255) / 255 for s in (0, 8, 16, 24)],
         "textures": {TEXTURE_SLOTS.get(i, f"slot{i}"): t for i, t in enumerate(m["textures"]) if t != 0xFFFFFFFF},
         "blend": {0: "opaque", 1: "alpha", 2: "add"}.get(b[0], f"blend{b[0]}"),
         "alpha_test": b[3] / 255 if b[1] & 4 else None,
@@ -571,7 +572,8 @@ def display(d, at=None):
     out["u_b8"] = _u32s(r)
     out["matrices_at"] = []
     out["matrices"] = r.array(lambda: (out["matrices_at"].append(r.p), [r.f32() for _ in range(12)])[1])
-    # 0x4d1aa0: glow sprites (lamp beams, candles, fire): two u32, then points of x, y, z, two sizes, ARGB colour
+    # 0x4d1aa0: glow sprites (lamp beams, candles, fire): two u32, then points of x, y, z, two sizes, a u32 colour
+    # (byte order not settled, #279: the importer reads A, R, G, B, the material colour is 0xAABBGGRR)
     out["sprites"] = r.array(lambda: (r.u32(), r.u32(), r.array(lambda: ([r.f32() for _ in range(5)], r.u32()))))
     out["end"] = r.p
     return out
