@@ -45,7 +45,7 @@ are not counted here: [game-folder.md](game-folder.md) names each.
 | `.dno` | 321 | 321 | 0 | 0 | 0 |
 | `.as` | 308 | 308 | 0 | 0 | 0 |
 | `.pac` | 254 | 129 | 125 | 0 | 0 |
-| `.cu2` | 228 | 0 | 228 | 0 | 0 |
+| `.cu2` | 228 | 228 | 0 | 0 | 0 |
 | `.ghg` | 189 | 0 | 189 | 0 | 0 |
 | `.ogg` | 161 | 161 | 0 | 0 | 0 |
 | `.giz` | 153 | 153 | 0 | 0 | 0 |
@@ -83,7 +83,6 @@ Read in part, by the bytes left out:
 | scenes `_nxg.gsc` | 1,003 | meshes, textures, object and vertex animations (FBX, PNG) | materials, shaders, the display list | #174, #175 |
 | scenes `_lr.gsc` | 1,036 | the standard-graphics copy of each scene, counted and compared with its `_nxg` twin (`misc/scene_pairs.tsv`, one row per texture in `scene_pair_textures.tsv`); the 15 without a twin also as FBX and PNG ([nu20.md](nu20.md#standard-graphics-the-_lr-scenes)) | the 1,021 with a twin are not written as FBX or PNG (the twin is); materials, the display list | #174, #175 |
 | character models `.ghg` | 189 | meshes, skeleton, textures | materials, shaders | #174 |
-| cutscenes `.cu2` | 228 | cast, placements, clips, cameras, cuts | the rest of the camera block, the last block | #215, #235 |
 | character packs `.pac` | 125 | the files of the pack, its clips as FBX takes | the blend shape clips (`.cbs`): `tools/cbs.py` opens them, no output holds them | #206 |
 | `chars/hgopathnames.txt`, `chars/chardata.txt` | 2 | the names, to tell a character in a script | the model path beside each name (`.hgo`, a kind of file the PC archives do not hold) and the `validate` / `remap` lines | none |
 

@@ -199,6 +199,14 @@ cutscene.playing	0xe39fb8+a1	u8	1 while a cutscene plays, 0 as soon as the playe
 cutscene.read_lists	0x748230	code	thiscall(player, file name): reads cut\cutscenes_main.txt at start (called at 0x942658)
 cutscene.list_record	0xf6d09c	ptr	the record (0xcc bytes) of the cutscene_start block being read; fields in docs/cutscenes.md
 cutscene.word_txt_file	0x6db0e0	code	the txt_file word: outside a block, reads the list it names (0x6da5f0); force_gizcutscenes sets 0xf6d073 for its blocks
+cutscene.file_fixup	0x658e00	code	turns the pointers of a .cu2 header into addresses: names 0xc, camera block 0x10 (0x655c80), last block 0x1c (0x656090), props 0x14, actors 0x18, texture animations 0x60 (0x658a80); layout in docs/cutscenes.md
+cutscene.kinds_bind	0x656b20	code	cdecl(file, arg): binds the kinds of the last block by their flags: 1 a particle effect by name (0x62e420), 0x10 an effect scene (0x6479d0), 2 a function of the table at 0xf67450, 4 the callback 0xf672c0
+cutscene.entries_play	0x65ade0	code	walks the entries (100 bytes) of the last block each frame; 0x65ac90 plays one: 0x656ce0 a particle effect, 0x656fa0 an effect scene, 0x65a440 a point (eye code)
+cutscene.entry_switch	0x656520	code	on, amount and scale of an entry of the last block at a frame (from its clip through 0x656450, or its flags and the float at 0x4c)
+cutscene.eye_character	0xf6728c	ptr	function the eye code of a point asks for an actor's character (0x656740); no instruction sets it
+cutscene.texture_bind	0x6571d0	code	pairs the texture animation entries of a take (0x44 bytes, header 0x60) with those of a scene by hash; 0x65cf3a runs 0x4e40a0 on them each frame
+cutscene.near_plane	0x6dae50	code	thiscall: nearclip of the take's list, else global_nearclip, cut to a whole number (u16); 0x7154a0 gives the far plane; the frame draw 0x7fcd0a to 0x7fd1cd takes the camera's own planes first (0x655f90)
+cutscene.frame_lens	0x7fd0a8	code	in the draw of a cutscene frame: depth of field to the renderer settings ([0xf67a14] +0x1244 on, +0x124c f-stop, +0x1250 focal length, +0x1254 distance, record 0xf793b0 filled by 0x7f99f0) and the lens strength (+0x127c on, +0x1280)
 startup.sequence	0xf81268	ptr	logo screen at launch; its skip function is 0x66df00
 files.suffixes	0xe3e250	table	the file suffixes by platform, 24 bytes each, count at 0xe3a240: the suffix backwards, +0xd kind (3 a scene), +0xe length, +0x10 platform mask, +0x14 detail mask; filled at 0x454080 (`_nxg.gsc` platforms 0x170 detail 2, `_lr.gsc` platform 0x10 detail 1)
 files.suffix_add	0x453fa0	code	cdecl(kind, platform mask, detail mask), suffix in edi: adds an entry to files.suffixes

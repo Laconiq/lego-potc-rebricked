@@ -8,7 +8,9 @@ its values(frame) every channel of every joint.
     python tools/cu2.py list                      every cutscene: frames, props, actors, cameras, cuts
     python tools/cu2.py show <archive path>       the cast of one, its cameras and its cuts
     python tools/cu2.py table <folder>            cutscenes.tsv, cast.tsv and cameras.tsv, for the extracted folder;
-                                                  and the lists: flags.tsv, lists.tsv, words.tsv, frame_overrides.tsv
+                                                  locators.tsv, actor_rows.tsv and texture_animations.tsv (the other
+                                                  blocks of the file); and the lists: flags.tsv, lists.tsv, words.tsv,
+                                                  frame_overrides.tsv
     python tools/cu2.py props                     where the game takes the props of the takes it plays from
 """
 import math
@@ -21,6 +23,10 @@ import numpy as np
 import guard
 
 RATE = 30.0
+# What an entry of the last block is, by the flags of its kind (0x656b20 binds a kind, 0x65ac90 plays an entry): a
+# particle effect by its name (0x62e420), a function of a table the game gives the player (0xf67450: none is given),
+# a callback (0xf672c0: never set), a plain point, an effect scene of levels/vfx by its name (0x6479d0).
+KINDS = {1: "particle", 2: "function", 4: "callback", 8: "point", 0x10: "vfx"}
 
 
 class Cutscene:
@@ -34,6 +40,135 @@ class Cutscene:
         self.frames = max([x["frames"] for x in self.props + self.actors] or [0])
         self._cameras(self._ptr(0x10))
         self.locators = self._locators(self._ptr(0x1C))
+        self.length = struct.unpack_from("<f", d, 8)[0]  # in frames; its last frame is the u16 at 0x42
+        self.second_view = self._second_view(self._ptr(0x10))
+        self.rows = self._rows(self._ptr(0x50))
+        self.kinds, self.marks = self._marks(self._ptr(0x1C))
+        self.texture_animations = self._texture_animations(self._ptr(0x60))
+
+    def _second_view(self, at):
+        """The step lists of the second view of the camera block, which no take turns on (`split`): its cuts
+        (+0x24), its focus point (+0x2c) and its second focus point (+0x3c). 25 files have the first two, one step
+        each (no camera, no point); two have the third."""
+        if at is None:
+            return {"cuts": [], "focus": [], "focus_b": []}
+        return {"cuts": self._steps(self._ptr(at + 0x24)), "focus": self._steps(self._ptr(at + 0x2C)),
+                "focus_b": self._steps(self._ptr(at + 0x3C))}
+
+    def _rows(self, at):
+        """The table the header points to at 0x50: one row per actor, in the order of the actors, 0x24 bytes (16
+        in 1-2tortuga_midtro, an older file without the last three floats). A row: a number from 1 for a body that
+        has a face among the actors (0 for every other actor), for a face the number of its body (0 for the others),
+        the layers drawn (the bits a root clip of 12 channels animates), and three floats: 0.05 for a face, 1e30
+        for none (inferred: half the size of a box around the actor over the take)."""
+        if at is None or not self.actors:
+            return []
+        size = (self.names_at - at) // len(self.actors)
+        out = []
+        for i in range(len(self.actors)):
+            e = at + size * i
+            out.append({"number": self.d[e], "face_of": self.d[e + 3], "bytes": bytes(self.d[e + 1:e + 3]),
+                        "layers": struct.unpack_from("<I", self.d, e + 8)[0],
+                        "size": struct.unpack_from("<3f", self.d, e + 0x18) if size >= 0x24 else None})
+        return out
+
+    def _marks(self, at):
+        """The last block of the file in full: (kinds, entries). The block is a pointer to the entries, a pointer to
+        the kinds, and their two counts as bytes (+8, +9).
+
+        A kind is 12 bytes: the offset of a name, flags (KINDS), and at +6 a u16 the game fills with what it found
+        for the name (0xff in the file). An entry is 100 bytes and names its kind in the byte at 0x59:
+        - point (the kind without a name, the first of every file): what a view focuses on (`locators`, `focus`);
+        - particle: an effect of the particle files (tools/ptl.py), emitted at the entry's place while it is on;
+        - vfx: an effect scene of levels/vfx (its name without the number that ends it), shown while it is on.
+        An entry: flags (+0x58: 4 = `offset` is added to its place, 8 = on when it has no clip, 0x10 = emitted once,
+        0x20 = one emitter kept while on), `amount` (+0x4c, used when it has no clip), `offset` (+0x40) and its clip
+        (+0x50): translation, rotation, the amount, on (0 or 1) and, with nine channels, a scale; a point has five
+        channels (translation, 1, 0). `target` is the four bytes at 0x5c of a point (1, 1, 2, 3 everywhere) with the
+        byte at 0x5b (0): an actor, a joint and three parts for code that turns eyes to the point (0x65a440), which
+        needs a function the game never sets (0xf6728c). `word_54` is not read by the code read (5 in 14 entries)."""
+        if at is None:
+            return [], []
+        first, kinds_at = self._ptr(at), self._ptr(at + 4)
+        kinds = []
+        for i in range(self.d[at + 9] if kinds_at is not None else 0):
+            offset, flags = struct.unpack_from("<IB", self.d, kinds_at + 12 * i)
+            name = self._name(offset) if offset else ""
+            kind = next((v for bit, v in KINDS.items() if flags & bit), "")
+            cut = name.rfind("_")
+            scene = name[:cut] if kind == "vfx" and cut >= 0 and name[cut + 1:cut + 2].isdigit() else name
+            kinds.append({"name": name, "flags": flags, "kind": kind, "looked_up": scene})
+        marks = []
+        for i in range(self.d[at + 8] if first is not None else 0):
+            e = first + 100 * i
+            flags, kind = self.d[e + 0x58], self.d[e + 0x59]
+            k = kinds[kind] if kind < len(kinds) else {"name": "", "flags": 0, "kind": "", "looked_up": ""}
+            marks.append({"kind": k["kind"], "name": k["name"], "looked_up": k["looked_up"], "kind_index": kind,
+                          "flags": flags, "once": bool(flags & 0x10), "emitter": bool(flags & 0x20),
+                          "on_without_clip": bool(flags & 8),
+                          "offset": struct.unpack_from("<3f", self.d, e + 0x40) if flags & 4 else None,
+                          "amount": struct.unpack_from("<f", self.d, e + 0x4C)[0],
+                          "word_54": struct.unpack_from("<I", self.d, e + 0x54)[0],
+                          "target": bytes(self.d[e + 0x5B:e + 0x60]), "clip": self._ptr(e + 0x50)})
+        return kinds, marks
+
+    def effect(self, i, frame):
+        """(on, amount, scale) of entry i of the last block at a frame, as the game reads them for a particle effect
+        or an effect scene (0x656520, 0x656450): from the clip, its eighth channel rounded, its seventh and its ninth
+        (1 without one); without a clip, bit 3 of the flags, the entry's own amount and 1. The game then plays
+        nothing unless the amount is above 0.1 (0x656ce0, 0x656fa0); a particle amount below zero counts as that many
+        times a number of the effect itself (the s16 at 0x12 of its record), an effect scene takes it without its
+        sign. A particle entry emits that amount each frame, or once (`once`), or keeps one emitter (`emitter`)."""
+        x = self.marks[i]
+        if x["clip"] is None:
+            return x["on_without_clip"], x["amount"], 1.0
+        clip = self.clip(x["clip"])
+        v = clip.values(frame)[0]
+        if clip.channels < 8:  # the game reads four channels as translation and on; five is a point, never played
+            return bool(round(float(v[3]))), None, 1.0
+        return bool(round(float(v[7]))), float(v[6]), float(v[8]) if clip.channels > 8 else 1.0
+
+    def _texture_animations(self, at):
+        """The block the header points to at 0x60 (59 files): texture animations the take plays on its set, in the
+        layout a scene keeps them in memory (tools/nu20.py texture_animations, version 4). The block is a u16
+        version, a u16 count and a pointer to entries of 0x44 bytes: a hash (+0), a count of tracks (+0x18), the
+        tracks (+0x1c, 12 bytes each: a value, s16 start and length in frames, playing, bit 0 loops and bit 1 wraps,
+        changed, the target) and a clip of one joint per track (+0x20). When the take is bound to a scene the game
+        pairs each entry with the entry of the same hash of that scene (0x6571d0) and each frame runs the scene's own
+        update on them at the take's frame (0x65cf3a, 0x4e40a0)."""
+        if at is None:
+            return []
+        version, count = struct.unpack_from("<2H", self.d, at)
+        first = self._ptr(at + 4)
+        out = []
+        for i in range(count if version >= 4 and first is not None else 0):
+            e = first + 0x44 * i
+            tracks_at = self._ptr(e + 0x1C)
+            tracks = []
+            for j in range(struct.unpack_from("<H", self.d, e + 0x18)[0] if tracks_at is not None else 0):
+                value, start, length, playing, bits, changed, target = struct.unpack_from(
+                    "<f2h4B", self.d, tracks_at + 12 * j)
+                tracks.append({"value": value, "start": start, "length": length, "playing": bool(playing),
+                               "loops": bool(bits & 1), "wraps": bool(bits & 2), "changed": changed,
+                               "target": target})
+            out.append({"hash": struct.unpack_from("<I", self.d, e)[0],
+                        "id": struct.unpack_from("<H", self.d, e + 4)[0], "tracks": tracks,
+                        "clip": self._ptr(e + 0x20)})
+        return out
+
+    def planes(self, k, script=None):
+        """(near, far) the game draws camera k with (0x7fcd0a to 0x7fd1cd), None where it keeps the level's own.
+        Near: the camera's (+0x58) when above zero; else the list's `nearclip`, then `global_nearclip`, both cut to
+        a whole number (0x6dae50), so every value the lists give (0.001 to 0.1) counts as none. Far: the camera's
+        (+0x5c) when above zero; else the list's `farclip` when above zero, else `global_farclip` (1000)."""
+        cam = self.cameras[k]
+        near = cam["near"] if cam["near"] > 0 else None
+        if near is None:
+            near = float(int(list_number(script or {}, "nearclip") or 0.1)) or None
+        far = cam["far"] if cam["far"] > 0 else None
+        if far is None:
+            far = float(int(list_number(script or {}, "farclip") or 0)) or 1000.0
+        return near, far
 
     def _cameras(self, at):
         """The camera block: a count, the cameras (0x80 bytes: a matrix, whether a clip moves it and as which joint,
@@ -261,6 +396,22 @@ def scripts():
                 cur = None
             elif cur is not None:
                 cur.setdefault(key, []).append(value)
+    return out
+
+
+def list_number(script, word):
+    """The number a `nearclip` or `farclip` line of a list gives on PC, or None: the line counts when nothing
+    follows the number or when `nxg` does (0x6b6ee0, 0x6b6f30); the last line that counts wins. A number the list
+    writes between angle brackets is left out: how the game reads it is not known."""
+    out = None
+    for value in script.get(word, []):
+        words = value.replace('"', " ").split()
+        if not words or (len(words) > 1 and words[1].lower() != "nxg"):
+            continue
+        try:
+            out = float(words[0])
+        except ValueError:
+            pass
     return out
 
 
@@ -511,18 +662,21 @@ def table(out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     scenes = ["cutscene\tframes\tseconds\tprops\tactors\tcameras\tcuts\tplayed\tlevel\tnext\tname_tag\ttrack_bank"
-              "\tprop_scenes"]
+              "\tprop_scenes\tlength\tpoints\tparticles\tvfx\ttexture_animations"]
     played = scripts()
     cast = ["cutscene\tkind\tname\tx\ty\tz\tjoints\tkeys\tframes\tface_animation\tdrawn\tmodel"]
     anywhere = everywhere()
     views = ["cutscene\tframe\tcamera\tmoves\tx\ty\tz\tlook_x\tlook_y\tlook_z\tfocal_mm\tvertical_fov\tfit\tf_stop"
-             "\tfocus\tfocus_distance\tnear\tfar"]
+             "\tfocus\tfocus_distance\tnear\tfar\tsecond_focus\texporter_focus\tstrength\tnear_drawn\tfar_drawn"]
     for k in paths():
         c = Cutscene(dat.load(k))
         scenes.append(f"{k}\t{c.frames}\t{c.frames / RATE:.1f}\t{len(c.props)}\t{len(c.actors)}\t{len(c.cameras)}"
                       f"\t{len(c.cuts)}\t{int(k in played)}\t" + "\t".join(
                           ",".join(played.get(k, {}).get(key, [])) for key in
-                          ("level", "next_playcutscene", "name_tag", "trackbank", "commonobject")))
+                          ("level", "next_playcutscene", "name_tag", "trackbank", "commonobject"))
+                      + f"\t{c.length:g}\t" + "\t".join(str(sum(x["kind"] == kind for x in c.marks))
+                                                         for kind in ("point", "particle", "vfx"))
+                      + f"\t{len(c.texture_animations)}")
         for frame, camera in c.cuts:
             if camera >= len(c.cameras):
                 continue
@@ -534,7 +688,8 @@ def table(out):
             views.append(f"{k}\t{frame:g}\t{camera}\t{int(cam['joint'] is not None)}\t"
                          + "\t".join(f"{x:.3f}" for x in (*m[3, :3], *m[2, :3])) + f"\t{focal:g}\t{fov:.1f}"
                          f"\t{cam['fit']}\t{f_stop:g}\t" + ("" if distance is None else f"{focus}\t{distance:.3f}")
-                         + ("\t" if distance is None else "") + f"\t{cam['near']:g}\t{cam['far']:g}")
+                         + ("\t" if distance is None else "") + f"\t{cam['near']:g}\t{cam['far']:g}"
+                         + "\t" + "\t".join(_cut_extras(c, camera, max(frame, 0.0), played.get(k))))
         sources = prop_sources(c, played[k]) if k in played else {}
         for kind, items in (("prop", c.props), ("actor", c.actors)):
             for x in items:
@@ -551,6 +706,79 @@ def table(out):
     (out / "cast.tsv").write_text("\n".join(cast) + "\n", encoding="utf-8")
     (out / "cameras.tsv").write_text("\n".join(views) + "\n", encoding="utf-8")
     return len(scenes) - 1, len(cast) - 1, len(views) - 1
+
+
+def _cut_extras(c, camera, frame, script):
+    """The last columns of cameras.tsv for a cut: the second focus point, the two lens channels nothing was read
+    from (the second, which the game skips, and the last, a strength), and the planes the game draws with (blank:
+    the level's own)."""
+    second = c.step(c.focus_b, frame, 0xFF)
+    cam = c.cameras[camera]
+    lens = ("", "")
+    if cam["joint"] is not None and c.camera_move is not None and c.camera_lens is not None:
+        v = c.clip(c.camera_lens).values(frame)[cam["joint"]]
+        lens = (f"{v[1]:g}", f"{v[6]:g}")
+    near, far = c.planes(camera, script)
+    return ("" if second >= len(c.marks) or not c.focus_b else str(second), *lens,
+            "" if near is None else f"{near:g}", "" if far is None else f"{far:g}")
+
+
+def block_tables(out):
+    """locators.tsv (every entry of the last block: the points a view focuses on, the particle effects and the
+    effect scenes of the take), actor_rows.tsv (the row of each actor in the table at 0x50 of the header) and
+    texture_animations.tsv (a row per track of the block at 0x60). Returns their row counts."""
+    import dat
+    out = Path(out)
+    out.mkdir(parents=True, exist_ok=True)
+    marks = ["cutscene\tindex\tkind\tname\tlooked_up\tflags\tplays\tx\ty\tz\tchannels\tkeys\tfirst_frame"
+             "\tlast_frame\tamount\tamount_max\tscale\tfirst_on\tlast_on\tframes_on\tfocus_steps\toffset\tword_54"]
+    rows = ["cutscene\tindex\tname\tnumber\tface_of\tlayers\tsize_x\tsize_y\tsize_z"]
+    tracks = ["cutscene\tentry\thash\ttrack\ttarget\tstart\tlength\tplaying\tloops\twraps\tkeys"]
+    # a track's target, as tools/nu20.py TEXTURE_TARGETS: the picture of a texture slot, or the u or v offset of a layer
+    targets = {**{n: f"picture{n}" for n in range(1, 11)}, **{n: f"u{n - 11}" for n in range(11, 15)},
+               **{n: f"v{n - 15}" for n in range(15, 19)}}
+    for k in paths():
+        c = Cutscene(dat.load(k))
+        named = [v for _, v in c.focus + c.focus_b + c.second_view["focus"] + c.second_view["focus_b"]]
+        for i, x in enumerate(c.marks):
+            clip = c.clip(x["clip"])
+            first = clip.origin if clip else 0.0
+            p = c.locator(i, first)
+            on, amount, scale = c.effect(i, first)
+            played, most = [], amount
+            if clip is not None and x["kind"] != "point":
+                # on: its switch, and an amount the game plays (above 0.1; below zero is a multiple, also played)
+                for frame in range(int(clip.origin), int(max(clip.last_frame, clip.origin + clip.keys - 1)) + 1):
+                    a, b, _ = c.effect(i, frame)
+                    most = max(most, b)
+                    if a and (b < 0 or b > 0.1):
+                        played.append(frame)
+            elif clip is None and on and (amount < 0 or amount > 0.1):
+                played = [0, c.frames]
+            plays = "" if x["kind"] != "particle" else "once" if x["once"] else "emitter" if x["emitter"] else "rate"
+            marks.append(
+                f"{k}\t{i}\t{x['kind']}\t{x['name']}\t{x['looked_up']}\t{x['flags']:#x}\t{plays}\t"
+                + "\t".join(f"{v:.3f}" for v in p) + "\t"
+                + ("\t\t\t" if clip is None else f"{clip.channels}\t{clip.keys}\t{clip.origin:g}\t{clip.last_frame}")
+                + ("\t\t\t\t\t\t" if x["kind"] == "point" else
+                   f"\t{amount:g}\t{most:g}\t{scale:g}\t" + ("\t\t0" if not played else
+                                                            f"{played[0]}\t{played[-1]}\t"
+                                                            + str(len(played) if clip is not None else "")))
+                + f"\t{named.count(i) if x['kind'] == 'point' else ''}\t"
+                + ("" if x["offset"] is None else " ".join(f"{v:g}" for v in x["offset"])) + f"\t{x['word_54']}")
+        for i, (actor, row) in enumerate(zip(c.actors, c.rows)):
+            size = ("", "", "") if row["size"] is None else (f"{v:g}" for v in row["size"])
+            rows.append(f"{k}\t{i}\t{actor['name']}\t{row['number']}\t{row['face_of']}\t{row['layers']:#x}\t"
+                        + "\t".join(size))
+        for i, entry in enumerate(c.texture_animations):
+            clip = c.clip(entry["clip"])
+            for j, t in enumerate(entry["tracks"]):
+                tracks.append(f"{k}\t{i}\t{entry['hash']:#010x}\t{j}\t{targets.get(t['target'], t['target'])}\t"
+                              f"{t['start']}\t{t['length']}\t{int(t['playing'])}\t{int(t['loops'])}\t"
+                              f"{int(t['wraps'])}\t{clip.keys if clip else ''}")
+    for name, table in (("locators", marks), ("actor_rows", rows), ("texture_animations", tracks)):
+        (out / f"{name}.tsv").write_text("\n".join(table) + "\n", encoding="utf-8")
+    return len(marks) - 1, len(rows) - 1, len(tracks) - 1
 
 
 if __name__ == "__main__":
@@ -578,6 +806,7 @@ if __name__ == "__main__":
             print(f"cut at {frame:6g}: camera {camera:2d} at {m[3, :3].round(2).tolist()} focal {focal:g} mm")
     elif cmd == "table":
         print("cutscenes, cast rows, cuts:", table(sys.argv[2]))
+        print("locators, actor rows, texture animation tracks:", block_tables(sys.argv[2]))
         print("list lines in blocks, outside, words, frame overrides, unknown words:", list_tables(sys.argv[2]))
     elif cmd == "props":
         import collections

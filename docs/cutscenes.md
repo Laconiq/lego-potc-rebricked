@@ -5,8 +5,9 @@
 
     python tools/cu2.py list
     python tools/cu2.py show cut/1-theblackpearl/1-1portroyal/1-1portroyal_introa1a_pc.cu2
-    python tools/cu2.py table <folder>      # cutscenes.tsv, cast.tsv, cameras.tsv, and the lists: flags.tsv,
-                                            # lists.tsv, words.tsv, frame_overrides.tsv
+    python tools/cu2.py table <folder>      # cutscenes.tsv, cast.tsv, cameras.tsv, locators.tsv, actor_rows.tsv,
+                                            # texture_animations.tsv, and the lists: flags.tsv, lists.tsv,
+                                            # words.tsv, frame_overrides.tsv
     python tools/cu2.py props               # the props the game finds no model for, and the count per source
 
 ## The lists that play them
@@ -95,12 +96,19 @@ A little-endian memory image: pointers are absolute, and the address the image w
 | --- | --- |
 | 0x00 | version (`0x20e` in every file) |
 | 0x04 | base address of the image (`0x11730000`) |
-| 0x0c | pointer to the names, one after the other, each ended by a zero |
+| 0x08 | f32 length in frames (792); the u16 at 0x42 is its last frame (791), after a byte 1 at 0x41 |
+| 0x0c | pointer to the names, one after the other, each ended by a zero; their size in bytes is at 0x64 |
 | 0x10 | pointer to the [camera block](#cameras-and-cuts) |
 | 0x14 | pointer to the props: pointer to the first entry, then their count |
 | 0x18 | pointer to the actors: same |
-| 0x1c | pointer to a last block: a pointer to entries of 100 bytes and, at +8, a byte with their count (14 in `1-1portroyal_introa1a`): the **locators**, the points a view focuses on ([below](#the-picture-blur-and-fades)). An entry is a 4x4 matrix, a pointer to a clip at 0x50 and flags at 0x58 |
+| 0x1c | pointer to the [last block](#the-last-block-focus-points-and-effects): the points a view focuses on, the particle effects and the effect scenes of the take |
+| 0x20, 0x24 | 0 in every file. The game reads a pointer at 0x20 and a block at 0x24 (a count and entries of 12 bytes, `0x658b10`) |
+| 0x28 | pointer to the image itself |
+| 0x38 | u32 0x80 (0 in two files): not read in the code read |
+| 0x4c | u32 the offset where the step lists and the clips start (inferred: it is the end of the kinds of the last block in the 219 files that have one, rounded up to 16) |
+| 0x50 | pointer to the [actor rows](#actor-rows), which follow the header at 0x70 (200 files: those with actors) |
 | 0x5c | 30.0, the frame rate |
+| 0x60 | pointer to the [texture animations](#texture-animations) of the take (59 files) |
 
 A **prop** entry is 92 bytes, an **actor** entry 100:
 
@@ -206,18 +214,19 @@ The block the header points to at 0x10:
 | 0x00 | number of cameras |
 | 0x04 | pointer to the cameras, 0x80 bytes each |
 | 0x08 | pointer to the clip that moves them: one joint per moving camera, 9 channels |
-| 0x10 | pointer to bytes: camera number to index in the list (`0xff` = none) |
+| 0x0c | u32 0x4000 in every file: not read in the code read |
+| 0x10 | pointer to 64 bytes: camera number to index in the list (`0xff` = none) |
 | 0x17 | u8 1 in every file; the game keeps its inverse, use not read |
 | 0x18 | pointer to the clip of their lens: same joints, 7 channels (below) |
 | 0x1c | f32 proportions of the picture (1.778; 1.333 in 6 files) |
 | 0x20 | pointer to the cuts |
-| 0x24 | the cuts of a second view: null in every file |
+| 0x24 | the cuts of a second view: null in 194 files, one step in 25 (no camera, `0xff`, from frame 1) |
 | 0x28 | pointer to a step list on the frames of the cuts (201 files): the locator the view focuses on from each cut |
-| 0x2c | the same for the second view: null in every file |
+| 0x2c | the same for the second view: null in 194 files, one step in the same 25 (no locator) |
 | 0x30 | pointer to a clip of one joint and two channels, without joint flags: the first, rounded, turns the second view on, the second is a number kept with it (`0x65a167`). Both are 0 in the 219 files that have cameras: no cutscene splits the picture |
 | 0x38 | pointer to a step list (48 files): a second focus locator, or `0xff` for none |
-| 0x3c | the same for the second view: null in every file |
-| 0x40 | u8 x 2 the second focus locator of each view before the first step (0 = none) |
+| 0x3c | the same for the second view: null in 217 files; one step without a locator in `4-4poncedeleon_introb`, five steps in `2-4islacruces_midtro3` (locator 13 twice) |
+| 0x40 | u8 x 2 the second focus locator of each view before the first step (`0xff` in 194 files) |
 | 0x44 | f32 the second channel of the clip at 0x30 before it plays (0) |
 | 0x48 | u8 the first channel of that clip before it plays (0) |
 | 0x4a | u8 number of views: 2 in every file |
@@ -238,7 +247,8 @@ A camera:
 | 0x48 | f32 f-stop of the lens (5.6, 15, 20, 30, 60...) |
 | 0x4c | f32 x 2 film back in inches (1.417 x 0.945, a 36 x 24 mm frame) |
 | 0x54 | u8 how the film fits the picture, 0 to 3 (below): 0 for 613 cameras, 1 for 535, 2 for 4, 3 for 486 |
-| 0x58 | f32 x 2 near and far planes of the camera (`0x655f90`); 0 and 0 for 1,291 of the 1,638 cameras. How they combine with `nearclip` and `farclip` of the list is not read |
+| 0x58 | f32 x 2 near and far planes of the camera (`0x655f90`); 0 and 0 for 1,291 of the 1,638 cameras ([which planes the game draws with](#the-clip-planes)) |
+| 0x60 | 32 bytes, 0 in every camera |
 
 A **step list** is a u16 count, a u16 (the last frame), a pointer to f32 frames and a pointer to as many bytes: the
 value from each frame on. The value at a frame is that of the last step of the list that is not after it.
@@ -256,8 +266,11 @@ A moving camera reads its position and Euler angles from the move clip like any 
 and its lens from the lens clip, whose 7 channels are: the focal length in mm (0 reads as 35), a value the game
 does not read (0.5 for most cameras, animated for 40: the focus distance of the exporter is likely), the f-stop
 (that of the camera at 0x48 on the first frame for 1,347 cameras of 1,348; animated for 20), three values copied
-to three variables nothing reads (1, 1, 1 everywhere), and a strength the game uses once above 0.01 (0 for all
-cameras but two, 0.08 and 0.1; the effect is not identified).
+to three variables nothing reads (`0xe06b98`, 1, 1, 1 everywhere), and a strength the game uses once above 0.01
+(0 for all cameras but two, 0.08 and 0.1). Read in the code: the draw of a cutscene frame (`0x7fcd0f`) hands the
+strength to the renderer's settings, a switch at +0x127c and the value at +0x1280 of the object at `0xf67a14`;
+what the renderer draws with it is not read. `cameras.tsv` has the skipped channel (`exporter_focus`) and the
+strength per cut.
 
 **The field of view** (`0x92cd80`). The game sets how much film the picture shows from left to right, and the
 height follows the window: `vertical field = 2 atan(12.7 x width x (window height / window width) / focal)`, the
@@ -284,9 +297,13 @@ depth along the view. Without a locator the game sets the f-stop to 64 and draws
 under f/0.1 or for a point behind the camera. In `1-1portroyal_introa1a` every cut has its own locator, 0.2 to 1.9
 units in front of its camera and within 0.3 of its axis. Over the 228 files, 1,705 of the 1,797 cuts have a focus
 point and 1,691 get a blur. The second point (0x38) is computed the same way and kept beside the first (without one it
-takes the first one's value); what reads it was not found. `Cutscene.lens(k, frame)` gives the focal length,
-the f-stop and the distance; `cameras.tsv` has them per cut. How the game turns them into a blur radius is not
-read.
+takes the first one's value): 180 cuts of 45 files have one (`second_focus` in `cameras.tsv`). Nothing of the
+cutscene code (`0x655500` to `0x65d000`) reads it back, and the blend between two takes (`0x659fd0`) carries the
+focal length, the f-stop, the strength and the first point only: read in the code, it has no effect.
+`Cutscene.lens(k, frame)` gives the focal length, the f-stop and the distance; `cameras.tsv` has them per cut.
+The draw of a frame hands the three to the renderer's settings (`0x7fd0a8`: a switch at +0x1244 of the object at
+`0xf67a14`, the f-stop at +0x124c, the focal length at +0x1250, the distance at +0x1254). How the renderer turns
+them into a blur radius is not read.
 
 `camera_blur_exposure` and `character_blur_exposure` (`0x6b6e80`, `0x6b6ea0`) are two numbers of the motion blur,
 not of that depth of field: 1 and 0.5 in nearly all of the 176 takes that give them.
@@ -306,8 +323,134 @@ when nothing follows the number or when `nxg` does, so `0.01 wii` does not. Thre
 angle brackets (`<0.1>`, one of them for PC): how the number reader takes that is not read.
 
 The fades and the two exposures are lines of the list, kept in the list's record: none of them is in the camera
-block of the `.cu2`, whose unread fields are other things (the numbers at +0x28 and +0x38, the clip at +0x30).
+block of the `.cu2`, whose other fields are the focus lists at +0x28 and +0x38 and the clip at +0x30.
 `flags.tsv` has every one of these lines per cutscene.
+
+### The clip planes
+
+Read in the code (`0x7fcd0a` to `0x7fd1cd`), not compared with the game. For each plane the game takes the first
+of these that is above zero:
+
+| Plane | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- |
+| near | the camera's (+0x58): 345 cameras | `nearclip` of the take's list | `global_nearclip` | the level's own |
+| far | the camera's (+0x5c): 249 cameras | `farclip` of the take's list | `global_farclip` (1000) | the level's own |
+
+The getter of the near plane (`0x6dae50`) returns the list's number cut to a whole number. Every `nearclip` of the
+lists is between 0.001 and 0.1, and `global_nearclip` is 0.1: all count as zero, so **no `nearclip` line has an
+effect** and a camera without a near plane of its own keeps the level's. `Cutscene.planes(k, script)` gives the two
+(None: the level's), and `cameras.tsv` has them per cut (`near_drawn`, `far_drawn`): 405 cuts get a near plane and
+all get a far plane, 1000 for 1,521 of them.
+
+## The last block: focus points and effects
+
+The block the header points to at 0x1c (219 files) is a pointer to **entries** of 100 bytes, a pointer to **kinds**
+of 12 bytes, and their two counts as bytes at +8 and +9 (14 and 2 in `1-1portroyal_introa1a`). 3,742 entries and
+629 kinds over the 228 files. Read in the code: `0x656090` fixes the block up, `0x656b20` binds the kinds when the
+take is bound to its scenes, `0x65ade0` walks the entries each frame and `0x65ac90` plays one by the flags of its
+kind.
+
+A kind:
+
+| Offset | Content |
+| --- | --- |
+| 0 | name: offset in the names, as for the cast; 0 for the first kind of every file |
+| 4 | u8 flags, one bit: what the name is (below) |
+| 6 | u16 `0xff` in the file: the game writes there what it found for the name |
+
+| Flag | Kinds | Entries | What the game does with the name |
+| --- | --- | --- | --- |
+| 8 | 219 | 1,722 | nothing, and the kind has no name: its entries are **points**, the focus points of the [depth of field](#the-picture-blur-and-fades) |
+| 1 | 400 | 2,010 | a **particle effect** found by name (`0x62e420`): those of the particle files ([particles.md](particles.md)) |
+| 0x10 | 10 | 10 | an **effect scene** (`0x6479d0`): the name is cut at its last `_` when a digit follows, and looked up among the effect scenes loaded (`MUZ_Musket_1_2` is `MUZ_Musket_1`) |
+| 2 | 0 | 0 | a function of a table the game hands the cutscene code (`0x658dd0`): the game hands none |
+| 4 | 0 | 0 | a callback (`0xf672c0`) that nothing sets |
+
+An entry:
+
+| Offset | Content |
+| --- | --- |
+| 0 | 4x4 matrix: its place (rows, translation in the last) |
+| 0x40 | f32 x 3 an offset added to its place when bit 2 of the flags is set: 15 entries, the splashes of `2-5kraken_midtro1` and `2-5kraken_outro` |
+| 0x4c | f32 its amount when it has no clip (below) |
+| 0x50 | pointer to its clip, one joint; null for 3 entries |
+| 0x54 | u32 0, or 5 for 14 particle entries (`Bubble_Blast1`, `Fuse1c`, `WaterfallSpray2`): not read in the code read |
+| 0x58 | u8 flags: 4 = the offset counts, 8 = on when it has no clip, 0x10 = emitted once, 0x20 = one emitter kept while on |
+| 0x59 | u8 its kind, an index |
+| 0x5b | u8 x 5: 0, 1, 1, 2, 3 for every point, zeros for the others (the eye code, below) |
+
+The place of an entry at a frame is the translation of its clip, z negated, counted from the place of its entry
+(`0x656170`), turned by the clip's rotation when bit 0 of the joint's flags is set; then the offset.
+
+**A point** has a clip of five channels: its translation, then 1 and 0. 1,596 of the 1,722 are named by a focus
+list of the camera block. The code that plays a point (`0x65a440`) is not about the blur: it finds an actor by the
+byte at 0x5b (the number of its [row](#actor-rows)), a joint by the byte at 0x5c and three parts by the bytes that
+follow, and turns the actor's eyes towards the point while the fourth channel is on, swapping a picture of the
+part while the fifth is. It needs the character from a function (`0xf6728c`) that no instruction of the exe sets:
+read in the code, **the eye code never runs** in this game, and the bytes are the same in every point.
+
+**A particle entry** has a clip of nine channels (2,007 of 2,010): translation, rotation, the amount, on (0 or 1)
+and a scale (1 for 1,583 at their first frame, 0.5 to 5 for the others). `0x656520` reads on, amount and scale;
+without a clip they are bit 3 of the flags, the float at 0x4c and 1. `0x656ce0` then plays it:
+
+- an amount below zero is that many times a number of the effect itself (the s16 at 0x12 of its record; inferred:
+  its own particles per second), unless the entry is emitted once. 314 entries only ever have such an amount;
+- nothing is played while the entry is off or its amount is not above 0.1;
+- flags 0x10 (54 entries): the amount is emitted once, the first frame the entry is on (`0x64ef40`);
+- flags 0x20 (413 entries): an emitter is made the first frame it is on (`0x643dc0`), follows the entry, and is
+  stopped when it goes off (`0x63a530`);
+- otherwise (1,543 entries): the amount is emitted every frame it is on (`0x64ef90`).
+
+129 effect names are used. 113 are effects of `extracted/particles/effects.tsv`; 16 names (26 entries) are not,
+so the game finds nothing and plays nothing for them (`ExploOran_1A` beside the real `EXPLO_ORAN_1A`,
+`PlayerRipple1` beside `Player_Ripple1`, `NOTYPE`): read in the code, not seen in game. 16 particle entries are
+never on.
+
+**An effect scene** entry (`0x656fa0`) has a clip of eight channels, without the scale. While it is on with an
+amount above 0.1 or below -0.1, one copy of the scene is shown at the entry's place (`0x651520`) and follows it
+(`0x64e200`); it is removed when the entry goes off (`0x64e3e0`). The ten entries are the dizzy stars
+(`CUT_Dizzy`, 6), the two medallion shock waves of `1-1portroyal_introb1` and two musket flashes of
+`4-5fountain_midtro1`; all ten names are scene nodes of `levels/vfx/vfx_gen`.
+
+`Cutscene.kinds` and `Cutscene.marks` give the block, `Cutscene.effect(i, frame)` on, amount and scale, and
+`Cutscene.locator(i, frame)` the place. `locators.tsv` has one row per entry: its kind and name, how it is played,
+its place at its first frame, its clip, its amount at the first frame and the highest, its scale, the first and
+last frames it plays at and how many, and for a point how many steps of the focus lists name it.
+
+## Actor rows
+
+The header points at 0x50 to a table that follows it at 0x70: one row of 0x24 bytes per actor, in the order of the
+actors (4,658 rows in 200 files).
+
+| Offset | Content |
+| --- | --- |
+| 0 | u8 a number from 1 for a body that has a face among the actors, 0 for every other actor (1,645 numbered) |
+| 1 | u8 x 2: `0xff` and 0 (`0xff` and `0xff` for the first row of a file): not read in the code read |
+| 3 | u8 for a face, the number of its body (1,617 rows); 0 for the others |
+| 8 | u32 the layers of the character drawn, one bit each (`0xffffffff` for 4,545 rows; `0x43ff`, `0x83ff`): the value a root clip of 12 channels animates |
+| 0x18 | f32 x 3: 0.05 for a face, 1e30 for 340 rows, else about 0.2 x 0.4 x 0.3 for a minifig, larger when it moves (inferred: half the size of a box around the actor over the take) |
+
+Numbers are unique in a file. In 23 files a face names a number no body of the file has. `1-2tortuga_midtro`
+(not played) has rows of 16 bytes, without the three floats. The eye code of the last block reads byte 0
+(`0x656740`); what reads the rest was not looked for. `Cutscene.rows` gives them, `actor_rows.tsv` one row each.
+
+## Texture animations
+
+59 files point at 0x60 to texture animations: a u16 version (4), a u16 count and a pointer to entries of 0x44
+bytes, 163 in all. It is the record a scene keeps in memory for its own texture animations
+([nu20.md](nu20.md), `nu20.texture_animations`): a hash (+0), an id and eight materials (+4, all `0xffff` here),
+a count of tracks (+0x18), a pointer to the tracks (+0x1c) and one to a clip of one joint per track (+0x20). A
+track is 12 bytes: a value, its start and length in frames (s16), playing, a byte whose bit 0 is "loops" and bit
+1 "wraps", a byte "changed", and its target: the picture of a texture slot (1 to 10) or the u or v offset of a
+layer (11 to 18). 520 tracks: 492 move an offset and 28 swap a picture; 481 loop and wrap, 38 play once.
+
+Read in the code: when the take is bound to a scene, each entry is paired with the entry of the same hash among
+that scene's own texture animations (`0x6571d0`, kept at +0x28), and every frame the scene's update runs on the
+take's block at the take's frame (`0x65cf3a`, `0x4e40a0`). So the take drives animated textures of its set on its
+own clock. Compared by hash with the scenes of the archives, for the 156 entries of the takes the game plays: 35
+have their hash in the set of the take, 7 only in scenes the take does not search, and 114 in no scene. What an
+entry without a pair does is not read. `Cutscene.texture_animations` gives them, `texture_animations.tsv` one row
+per track.
 
 ## Checked
 
@@ -339,7 +482,16 @@ block of the `.cu2`, whose unread fields are other things (the numbers at +0x28 
   (`captures/blender_cutscene_hud_hearts.png`). Read without that sum, every prop with a clip lay within a
   metre or two of the level's origin.
 - Camera block: the lists at 0x28 and 0x38 name locators that sit in front of their camera (above); the clip at
-  0x30 reads as two zeros everywhere. Not found: what reads the second focus point, the lens channel the game
-  skips, the effect of the last lens channel.
-- Not compared with the game: the field of the cameras whose fit is 0 or 1, the amount of blur, the fades.
+  0x30 reads as two zeros everywhere (one key; two in the two `1-3pearlvinter` files named below). The second focus point and the lens channel the
+  game skips have no reader in the cutscene code; what the renderer does with the last lens channel is not read.
+- Every byte of the 228 files belongs to a structure `cu2.py` reads, the clips and the blend shape animations
+  taken as running to the next structure (114,278,080 bytes; 26,982 of padding). Fields read but not explained,
+  constant or nearly so: header 0x38, camera block 0x0c, entry 0x54 of the last block, bytes 1 and 2 of an actor
+  row.
+- The new tables: 3,742 entries of the last block in 219 files (1,722 points, 2,010 particle entries, 10 effect
+  scenes), 4,658 actor rows, 520 texture animation tracks of 163 entries. The header's length is the frame count
+  of `cutscenes.tsv` for 223 files; `1-3pearlvinter_intro` and `1-3pearlvinter_midtro` say 91 where a clip of
+  their cast says 40,272, and three files differ by one or by 11.
+- Not compared with the game: the field of the cameras whose fit is 0 or 1, the amount of blur, the fades, the
+  particle effects and effect scenes of the last block, the clip planes, the texture animations.
 - Not checked against the game: neither the placements nor a camera have been drawn over a capture yet.

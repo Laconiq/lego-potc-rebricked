@@ -256,9 +256,16 @@ class Coverage:
                     "its clips (.an3) are takes of the FBX files")
         if ext == "cu2":
             if path in self.cutscenes:
-                return ("cutscene", PART, "cu2.py, extract_fbx.py", "cutscenes/cutscenes.tsv, cast.tsv, cameras.tsv",
-                        "cast, placements, clips, cameras and cuts; the rest of the camera block and the last "
-                        "block are not read (#215, #235)")
+                if not m.rows("cutscenes/locators.tsv"):
+                    return ("cutscene", PART, "cu2.py, extract_fbx.py",
+                            "cutscenes/cutscenes.tsv, cast.tsv, cameras.tsv",
+                            "cast, placements, clips, cameras and cuts; run cu2.py table again for the last block, "
+                            "the actor rows and the texture animations")
+                return ("cutscene", READ, "cu2.py, extract_fbx.py",
+                        "cutscenes/cutscenes.tsv, cast.tsv, cameras.tsv, locators.tsv, actor_rows.tsv, "
+                        "texture_animations.tsv",
+                        "every block; the clips are in the FBX, the particle effects and texture animations "
+                        "only in the tables (#215: not compared with the game)")
             return "cutscene", RAW, "", "", ""
         if ext in ("pak", "fpk"):
             if m.exists("game"):
