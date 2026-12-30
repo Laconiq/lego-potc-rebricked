@@ -43,7 +43,10 @@ GAME_AXES = Matrix(((1, 0, 0, 0), (0, 0, 1, 0), (0, 1, 0, 0), (0, 0, 0, 1)))
 # light baked per vertex (alpha always 255). Compared with the pier in game (captures/blender_cmp_a1.jpg), the scenery
 # matches with colour x texture x baked light, unlit: BAKED. Set it to False to light the scene in Blender instead.
 COLOUR_KEY = 2
-CHARACTER_COLOUR_SCALE = 2.0  # a character's vertex colour 0x80 is "no change" (material())
+# The game's shader multiplies the vertex colour by COLOR_FACTOR: "2.0", or "1.0" for a material with baked light
+# (the exe at 0x47d8c1 chooses; shader source in extracted/9d5af0.hlsl). So 0x80 is "no change" on a character.
+CHARACTER_COLOUR_SCALE = 2.0
+DISPLAY_GAMMA = 2.2  # the game multiplies colours as stored (display values); Blender multiplies linear light
 LIGHT_KEY = 6
 LIGHT_SCALE = 1.0
 COLOUR_ORDER = (0, 1, 2, 3)
@@ -108,7 +111,7 @@ def material(name, look, imgs, baked=None):
     output = nt.nodes["Material Output"]
     bsdf = nt.nodes["Principled BSDF"]
     colour = nt.nodes.new("ShaderNodeRGB")
-    colour.outputs[0].default_value = look["colour"]
+    colour.outputs[0].default_value = look["colour"] if baked else (*_linear(look["colour"][:3]), look["colour"][3])
     if "colour" not in look["textures"] and any(w in look["name"].lower() for w in ("sea", "water")):
         # the game's water shader makes its colour from normal maps and reflections: an editor stand-in tint
         colour.outputs[0].default_value = SEA + (look["colour"][3],)
@@ -121,13 +124,22 @@ def material(name, look, imgs, baked=None):
         out, alpha = _multiply(nt, out, node.outputs["Color"]), node.outputs["Alpha"]
     attr = nt.nodes.new("ShaderNodeVertexColor")
     attr.layer_name = f"key{COLOUR_KEY}"
-    out = _multiply(nt, out, attr.outputs["Color"])
-    if not baked:
-        # a character's vertex colour is 0x80 where it changes nothing (every vertex of the minifig, the faces'
-        # stubble and teeth): twice the value. Assumed from that, not read in the shader.
+    if baked:
+        out = _multiply(nt, out, attr.outputs["Color"])
+    else:
+        # The game's pixel shader multiplies texture, material colour and vertex colour x COLOR_FACTOR as display
+        # values, and its light comes after (extracted/9e3018.hlsl; "LinearLighting = false" in 9b6557.hlsl). Blender
+        # multiplies linear light: each factor goes to linear first, which gives the same product (the texture node
+        # already does it for the picture). The vertex colour is stored as the file's bytes, so it is converted
+        # here. Checked on Jack Sparrow in the harbor (captures/195_jack_idle.jpg): the lines of his face are
+        # black, as in the game, where the linear product left them grey.
+        gamma = nt.nodes.new("ShaderNodeGamma")
+        gamma.inputs["Gamma"].default_value = DISPLAY_GAMMA
+        nt.links.new(attr.outputs["Color"], gamma.inputs["Color"])
+        out = _multiply(nt, out, gamma.outputs["Color"])
         twice = nt.nodes.new("ShaderNodeVectorMath")
         twice.operation = "SCALE"
-        twice.inputs["Scale"].default_value = CHARACTER_COLOUR_SCALE
+        twice.inputs["Scale"].default_value = CHARACTER_COLOUR_SCALE ** DISPLAY_GAMMA
         nt.links.new(out, twice.inputs[0])
         out = twice.outputs[0]
     # alpha: texture x vertex colour x material colour (the shadow-like overlays of hub_a are vertex alpha 6/255)
@@ -1975,17 +1987,20 @@ def render(out, view, width=1600, height=900):
     sun = bpy.data.objects.get("sun") or bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
     if sun.name not in s.collection.objects:
         s.collection.objects.link(sun)
-    sun.data.energy = 0 if BAKED else 3
+    # a character or a prop has a lit material (material(baked=False)): without a light it would render black
+    baked = BAKED and not any(n.type == "BSDF_PRINCIPLED" and n.outputs[0].is_linked for m in bpy.data.materials
+                              if m.users and m.node_tree for n in m.node_tree.nodes)
+    sun.data.energy = 0 if baked else 3
     sun.rotation_euler = (math.radians(40), 0, math.radians(30))
     world = s.world or bpy.data.worlds.new("world")
     s.world = world
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.55, 0.7, 0.9, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0 if BAKED else 1.0
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0 if baked else 1.0
     s.render.engine = "CYCLES"  # EEVEE in the background can draw materials before their shaders are compiled
-    s.cycles.samples = 16 if BAKED else 64
-    s.cycles.use_denoising = not BAKED  # an emission-only scene has no noise to remove
-    s.cycles.max_bounces = 0 if BAKED else 3
+    s.cycles.samples = 16 if baked else 64
+    s.cycles.use_denoising = not baked  # an emission-only scene has no noise to remove
+    s.cycles.max_bounces = 0 if baked else 3
     s.render.resolution_x, s.render.resolution_y = width, height
     s.view_settings.view_transform = "Standard"
     s.render.filepath = str(out)

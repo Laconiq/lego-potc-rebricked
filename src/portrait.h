@@ -50,6 +50,7 @@ static bool Hidden(Dev *d, INT base, UINT first, UINT verts, UINT prims) {
             keep ? "keep" : "hide", p[0], p[1], p[2], read, prims, verts, h == g_hash.end() ? "?" : Hex(h->second).c_str(), q.Width, q.Height,
             w[0][0], w[0][1], w[0][2], w[1][0], w[1][1], w[1][2], w[2][0], w[2][1], w[2][2], w[3][0], w[3][1], w[3][2]);
         if (keep) Log("  skinned=%d", Skinned(d));  // read by tools/portrait_shot.py
+        float tint[4]; if (keep && SUCCEEDED(d->GetVertexShaderConstantF(73, tint, 1))) Log("  tint=%.3f %.3f %.3f %.3f", tint[0], tint[1], tint[2], tint[3]);  // vs_kTint: what the game multiplies the vertex colour by
     }
     if (on && keep && !shadows) {  // the sun's shadow map: one tall atlas of cascades
         IDirect3DSurface9 *rt = nullptr; D3DSURFACE_DESC q{};

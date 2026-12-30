@@ -99,8 +99,10 @@ blender -b --python tools/blender_editor.py -- import chars/minifigs/jacksparrow
     --blend jack.blend --fbx jack.fbx [--fbx-scale 100]
 ```
 
-A character's material counts its vertex colour twice: that colour is `0x80` wherever it changes nothing (assumed
-from that, not read in the game's shader).
+A character's material counts its vertex colour twice, as the game does: its shader multiplies the vertex colour by
+`COLOR_FACTOR`, which the exe sets to `2.0`, or to `1.0` for a material with baked light (`0x47d8c1`). The shader
+multiplies texture, material colour and vertex colour as display values and lights the result afterwards, so the lit
+material converts each of them to linear light before Blender multiplies them (see "Checked against the game").
 
 `--fbx` writes what was imported as one FBX: the meshes shown, one skeleton, every action as a take, the textures
 inside the file. The scale is the game's (a minifig is 0.4 unit tall). The format cannot hold all the .blend does, so
@@ -249,6 +251,27 @@ are plausible; not yet laid over a capture of the game.
 in game with `tools/re/live.py`). The planks, posts, ropes, map board frame, flags, mansion and hill match in place and
 colour. Not in the scene files, so not in Blender: the characters, the ship, the map's picture (a dynamic texture),
 the sky's colour (drawn by the game's sky shader). `captures/blender_harbor_top.jpg`: the three zones from above.
+
+Measured in the game in original mode, with the scene stopped and the free camera (`seam cam`):
+
+- **Field of view**: 42.92 degrees top to bottom in a 1280 x 692 window (72.05 across), found by turning the camera
+  12 degrees and reading how far the character moved. `--view x,y,z:x,y,z:42.92` gives the game's framing:
+  `captures/195_pier.jpg` (game, Blender, both laid over each other) has every plank and post in place. The baked
+  view keeps the mean colour of the wood and stone within a third of the game's; it is flatter, without the
+  game's normal maps, shadows and sun highlights.
+- **A character at rest** (`captures/195_jack_rest.jpg`, Jack Sparrow with "portrait pose on"): body, hat, hair and
+  prints fall on the game's. The hands differ, since that game pose drops the rotation of the rigid parts, and the
+  face of the rest pose has its eyes shut: a face is only right inside a clip.
+- **A character in a clip** (`captures/195_jack_idle.jpg`, `195_jack_face.jpg`): among every frame of his idle clips,
+  frame 2 of `IDLE1_DEF` covers the game's silhouette at 95 % (the rest is the sword, which the game's code puts in
+  his hand). Pose, hands, expression, eyes and beard match. The lines of the face were grey before the colours were
+  multiplied as display values, and are black as in the game since.
+- **Not settled**: the run. The nearest frames of `Run_DEF` and `WALK_DEF` cover 80 to 83 % of a running Jack, about
+  the same for both, which suggests the game mixes two clips at that speed; which ones is not read yet. The lit view
+  is duller than the game, whose plastic shines under its own sun: light, not colours. `cut_bigchest` was not
+  compared, it only appears in a cutscene.
+
+`--render` on a character lights it (a sun and a sky); scenery keeps its baked light.
 
 ## Logic overlays (`--logic`)
 
