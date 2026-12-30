@@ -41,6 +41,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | List what a level places (gizmos, doors, locators, sounds, lights), as tables | `python -B tools/level_tables.py table <folder>` | [level-files.md](level-files.md) |
 | Read the particle effects (`.ptl`) and brick debris (`.par`), as tables | `python -B tools/ptl.py show <effect>`, `python -B tools/ptl.py table <folder>` | [particles.md](particles.md) |
 | Read the fonts (`.ft2`): picture, glyph boxes, kerning | `python -B tools/ft2.py list`, `python -B tools/ft2.py table <folder>` | [fonts.md](fonts.md) |
+| Read the interface pages (`.gix`, `.gil`, `.gip`): objects, texts, textures, event functions | `python -B tools/gui.py list`, `python -B tools/gui.py table <folder>` | [gui.md](gui.md) |
 | Read the models of a scene (`.gsc`) | `python -B tools/nu20.py stats <archive path>`, `nu20.meshes()` | [nu20.md](nu20.md) |
 | Open a scene or the whole harbor in Blender, render it headless | `tools/blender_editor.py` (add-on and command line) | [blender-editor.md](blender-editor.md) |
 | Open a character in Blender with its skeleton and its animations | `tools/blender_editor.py import <.cd or .ghg> --anims <.pac>`, `python -B tools/chardef.py <.cd>`, `python -B tools/an3.py list <.pac>` | [blender-editor.md](blender-editor.md#characters-ghg), [an3.md](an3.md) |
