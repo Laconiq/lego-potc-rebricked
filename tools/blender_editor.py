@@ -120,6 +120,7 @@ def material(name, look, imgs, baked=None):
     tex = look["textures"].get("colour")
     if tex is not None and tex < len(imgs):
         node = nt.nodes.new("ShaderNodeTexImage")
+        node.name = "colour"  # found again by _texture_animations and export_fbx
         node.image = imgs[tex]
         out, alpha = _multiply(nt, out, node.outputs["Color"]), node.outputs["Alpha"]
     attr = nt.nodes.new("ShaderNodeVertexColor")
@@ -263,7 +264,10 @@ def import_scene(path, d=None, baked=None, animate=True):
     lit = any(k == LIGHT_KEY for m in draws for vb, _ in m["streams"] for k, _, _ in vb["elements"])
     if baked is None and not lit:
         baked = False  # the game lights it like a character: with nothing baked, the unlit view would be flat
-    mats = [material(name, nu20.look(m), imgs, baked) for m in umtl["materials"]]
+    glows = nu20.sprite_placements(disp)
+    glowing = {ma for _, _, ma in glows}  # a glow sprite is its own light, whatever the rest of the scene is
+    mats = [material(name, nu20.look(m), imgs, True if i in glowing else baked)
+            for i, m in enumerate(umtl["materials"])]
     for i, mat in enumerate(mats):
         mat["nu20_index"] = i  # a new object with this material is added to a draw of it (export_scene)
     meshes, skipped, posed, placed = {}, set(), {}, {}
@@ -292,18 +296,161 @@ def import_scene(path, d=None, baked=None, animate=True):
         (casters if caster else coll).objects.link(ob)
         placed[n] = ob
     casters.hide_render = casters.hide_viewport = True
+    count = len(coll.objects)
+    sprites = _sprites(name, disp, glows, mats, coll, root)
     actions = _vertex_animations(d, draws, disp, posed)
-    moving, frames = _object_animations(d, disp, placed) if animate else (0, 0)
-    coll["nu20"] = {"path": path, "draws": len(draws), "placements": len(coll.objects),
+    moving, frames = _object_animations(d, disp, placed, sprites) if animate else (0, 0)
+    playing, unseen = _texture_animations(d, name, mats, imgs, animate)
+    coll["nu20"] = {"path": path, "draws": len(draws), "placements": count,
                     "materials": len(mats), "textures": len(imgs), "without_positions": sorted(skipped),
                     "vertex_animated": len(posed), "vertex_clips": actions,
-                    "object_animations": moving, "object_animation_frames": frames}
+                    "object_animations": moving, "object_animation_frames": frames, "sprites": len(sprites),
+                    "texture_animations": playing, "texture_tracks_not_shown": unseen}
     return coll
 
 
-def _object_animations(d, disp, placed):
+def _sprites(name, disp, glows, mats, coll, root):
+    """The glow sprites of a scene (nu20.sprite_placements: a lamp beam, a candle flame, an explosion, a firework):
+    one object per sprite command, a flat quad per point, placed by the special that owns the command. Returns
+    {command index: object}.
+
+    A point is x, y, z, two sizes and a colour. Guesses, not read in the renderer: the sizes are half the width and
+    half the height (the explosion then stands on the ground), the colour is A, R, G, B with 0x7f for "no change" as
+    on a character, and the game turns the quad to the camera. Here it stays in the x, y plane of its special."""
+    owner = {c: sp for sp in disp["specials"] if sp["u_b0"] < len(disp["blocks"])
+             for c in disp["blocks"][sp["u_b0"]][2]}
+    out = {}
+    for c, k, ma in glows:
+        points = disp["sprites"][k][2]
+        if not points:
+            continue
+        me = bpy.data.meshes.new(f"{name}:sprite{k}")
+        co, uv, colour = [], [], []
+        for (x, y, z, w, h), argb in points:
+            co += [(x - w, y - h, z), (x + w, y - h, z), (x + w, y + h, z), (x - w, y + h, z)]
+            uv += [(0, 0), (1, 0), (1, 1), (0, 1)]
+            rgb = [min((argb >> shift & 255) / 127, 1.0) for shift in (16, 8, 0)]
+            colour += [(*rgb, (argb >> 24) / 255)] * 4
+        me.from_pydata(co, [], [tuple(range(i, i + 4)) for i in range(0, len(co), 4)])
+        me.uv_layers.new(name="uv").data.foreach_set("uv", np.array(uv, np.float32).ravel())
+        for key, values in ((COLOUR_KEY, np.array(colour)), (LIGHT_KEY, np.ones((len(co), 4)))):
+            me.color_attributes.new(f"key{key}", "BYTE_COLOR", "POINT").data.foreach_set("color", values.ravel())
+        if ma is not None:
+            me.materials.append(mats[ma])
+            mats[ma].use_backface_culling = False  # it faces the camera in the game
+        ob = bpy.data.objects.new(f"{name}:sprite{k}", me)
+        ob.parent = root
+        ob.matrix_parent_inverse = Matrix.Identity(4)
+        if c in owner:
+            ob.matrix_basis = Matrix(np.array(owner[c]["floats"][:16]).reshape(4, 4).T.tolist())
+        ob["nu20_sprite"] = k  # not a placement: export_scene leaves it alone
+        coll.objects.link(ob)
+        out[c] = ob
+    return out
+
+
+def _keys(fc, frames, values, constant=False, cycle=False):
+    """A curve's keys: only those where the value changes (constant) or the slope does; `cycle`: repeated for ever
+    after its last key."""
+    frames, values = np.asarray(frames, np.float64), np.asarray(values, np.float64)
+    keep = np.ones(len(frames), bool)
+    if constant:
+        keep[1:-1] = values[1:-1] != values[:-2]
+    elif len(frames) > 2:
+        slope = np.diff(values) / np.diff(frames)
+        keep[1:-1] = np.abs(np.diff(slope)) > 1e-7
+    fc.keyframe_points.add(int(keep.sum()))
+    fc.keyframe_points.foreach_set("co", np.column_stack((frames[keep], values[keep])).ravel())
+    for point in fc.keyframe_points:
+        point.interpolation = "CONSTANT" if constant else "LINEAR"
+    if cycle:
+        modifier = fc.modifiers.new("CYCLES")
+        modifier.mode_before, modifier.mode_after = "NONE", "REPEAT"
+    fc.update()
+
+
+def _texture_animations(d, name, mats, imgs, animate=True):
+    """The textures a scene changes (nu20.texture_animations, the TANB chunk), on the colour texture of their
+    materials. Returns (materials animated, tracks not shown).
+
+    A flipbook (a track that gives the colour slot a picture per frame): the texture node becomes an image sequence
+    of the scene's cached pictures (extracted/blender/<scene>/NNN.dds, NNN the index of the texture), one frame long,
+    whose offset is keyed: the picture NNN at each frame, as the game picks it. A scroll (the u and v offsets of the
+    first layer): a Mapping node before the texture, its location keyed (v the other way: Blender's is 1 - v).
+    A track that loops repeats for ever (a Cycles modifier). Frame 1 is the scene's first, at 30 frames a second.
+    The other targets (a normal map, the other layers) have no node here and are not shown."""
+    import an3
+    import nu20
+    anims = nu20.texture_animations(d)
+    done, unseen, last = set(), 0, 0
+    for e in anims["entries"]:
+        if e["curve"] is None:
+            continue
+        clip = an3.Clip.from_scene(e["curve"])
+        for mi in e["materials"]:
+            mat = mats[mi]
+            nt = mat.node_tree
+            node = nt.nodes.get("colour")
+            action = mapping = None
+            for k, track in enumerate(e["tracks"]):
+                kind, layer = nu20.TEXTURE_TARGETS.get(track["target"], (None, None))
+                length = track["length"]
+                if node is None or kind is None or layer != 0 or length <= 0 or not track["playing"]:
+                    unseen += 1
+                    continue
+                # the frames of one loop, or of its one run; a looping track gets one more key, the end of its curve
+                begin = 1 if track["wraps"] or not track["loops"] else max(track["start"], 1)
+                count = length if track["loops"] else max(track["start"], 1) + length
+                frames = list(range(begin, begin + count))
+                values = [clip.track(k, track, f) for f in frames]
+                if track["loops"]:
+                    frames.append(begin + count)
+                    values.append(clip.track(k, {**track, "loops": False, "wraps": False}, track["start"] + length)
+                                  if begin == track["start"] else values[0])
+                if any(v is None for v in values):
+                    unseen += 1
+                    continue
+                if action is None:
+                    action = bpy.data.actions.new(f"{mat.name} textures")
+                    nt.animation_data_create().action = action
+                if kind == "texture":
+                    still = node.image
+                    sequence = bpy.data.images.load(str(CACHE / name / f"{values[0]:03d}.dds"), check_existing=False)
+                    sequence.name = f"{mat.name} flipbook"
+                    sequence.source = "SEQUENCE"
+                    node.image = sequence
+                    user = node.image_user  # always its first frame, the offset names the file: NNN = 1 + offset
+                    user.frame_start, user.frame_duration, user.use_cyclic, user.use_auto_refresh = 1, 1, True, True
+                    user.frame_offset = values[0] - 1
+                    mat["nu20_flipbook"] = still.name  # export_fbx puts it back: the format has no flipbook
+                    fc = _fcurve(action, nt, f'nodes["{node.name}"].image_user.frame_offset', 0, "textures")
+                    _keys(fc, frames, [v - 1 for v in values], constant=True, cycle=track["loops"])
+                else:
+                    if mapping is None:
+                        mapping = nt.nodes.new("ShaderNodeMapping")
+                        mapping.name = "scroll"
+                        coords = nt.nodes.new("ShaderNodeTexCoord")
+                        nt.links.new(coords.outputs["UV"], mapping.inputs["Vector"])
+                        nt.links.new(mapping.outputs["Vector"], node.inputs["Vector"])
+                    fc = _fcurve(action, nt, 'nodes["scroll"].inputs[1].default_value', 0 if kind == "u" else 1,
+                                 "textures")
+                    _keys(fc, frames, values if kind == "u" else [-v for v in values], cycle=track["loops"])
+                done.add(mat.name)
+                last = max(last, frames[-1])
+    if done and animate:
+        sc = bpy.context.scene
+        sc.frame_start, sc.render.fps = 1, 30
+        sc["nu20_texture_frames"] = max(last, sc.get("nu20_texture_frames", 0))
+        if not sc.get("nu20_animation_frames"):  # else the scene keeps the length of what moves: an FBX is that long
+            sc.frame_end = sc["nu20_texture_frames"]
+        sc.frame_set(1)
+    return len(done), unseen
+
+
+def _object_animations(d, disp, placed, sprites=None):
     """The objects a scene moves, shows and fades (nu20.animations, the ALA3 chunk): one action per object, a key per
-    frame of the game from frame 1, at 30 frames a second. placed: {placement index: its object}.
+    frame of the game from frame 1, at 30 frames a second. placed: {placement index: its object}; sprites: {command
+    index: the object of a glow sprite} (_sprites).
 
     An entry animates a special of DISP, so every draw of that special: its matrix is the curve's, moved by the
     special's rest position. A frame where its track hides it, or where its opacity is 0, has a scale of zero (what
@@ -322,9 +469,11 @@ def _object_animations(d, disp, placed):
         curve = anims["curves"][e["curve"]] if e["curve"] is not None else None
         track = anims["tracks"][e["track"]] if e["track"] is not None else None
         special = disp["specials"][e["special"]]
-        obs = [placed[place[c]] for c in disp["blocks"][special["u_b0"]][2] if place.get(c) in placed]
+        commands = disp["blocks"][special["u_b0"]][2]
+        obs = [placed[place[c]] for c in commands if place.get(c) in placed]
+        obs += [sprites[c] for c in commands if c in (sprites or {})]
         if not obs or (curve is None and track is None):
-            continue  # a glow sprite, a draw without positions, or an entry that only names its special
+            continue  # a draw without positions, or an entry that only names its special
         clip = an3.Clip.from_scene(curve) if curve else None
         length = track[0] if track else 1
         if clip:  # the first key is frame 1; the clip's own origin and rate (0 and 1 in most) are in frames too
@@ -915,6 +1064,13 @@ def export_fbx(out, scale=1.0, take=False, moving=False):
     from frame 1, and keys only where a value changes: keeping every key gives each still object of a level nine
     curves as long as the scene (1 GB for the 6,001 frames of the maelstrom)."""
     take = take or moving
+    for mat in bpy.data.materials:
+        # a flipbook (_texture_animations) goes as the picture its material holds: the exporter writes no animation
+        # of a material, and a sequence has no pixels to tint
+        still = bpy.data.images.get(mat.get("nu20_flipbook", ""))
+        node = mat.node_tree.nodes.get("colour") if mat.node_tree else None
+        if still and node:
+            node.image = still
     for arm in [o for o in bpy.data.objects if o.type == "ARMATURE" and o.parent_type != "BONE"]:
         arm.data.pose_position = "REST"
         held = None
@@ -1910,7 +2066,7 @@ def export_scene(coll, d):
             d = nu20.set_special(d, int(k), nu20.matrix4(new), lo, hi, float(np.linalg.norm(hi - lo) / 2))
         moved.append(ob.name)
     for ob in obs:
-        if "nu20" in ob or ob.type != "MESH" or ob.hide_render:
+        if "nu20" in ob or "nu20_sprite" in ob or ob.type != "MESH" or ob.hide_render:
             continue
         d = export_into(ob, coll["nu20"]["path"], d)
         added.append(ob.name)

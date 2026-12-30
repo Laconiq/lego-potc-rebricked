@@ -100,6 +100,25 @@ class Clip:
         m[3, :3] = (v[0], v[1], -v[2])
         return m, (min(max(v[9] * 1.01, 0.0), 1.0) if self.channels >= 10 else 1.0)
 
+    def track(self, k, track, frame):
+        """0x4e40a0: track k of a texture animation of a scene (nu20.texture_animations) at a frame, the first being
+        1 as for `placement`: joint k of the curve, read `frame - start` frames in (the game's clock starts at 0 and
+        it reads clock + 1 - start). Before its start a track that `wraps` is already in its loop, another waits on
+        its first frame; past its length one that `loops` starts again, another stays on its last frame. For a
+        texture the value is the index of the picture among the track's own (pictures), cut to a whole number
+        (0x4e4263) and kept within them (0x4e43e2); for an offset it is the offset itself."""
+        t, n = float(frame - track["start"]), float(track["length"])
+        if n == 0:
+            return None  # 0x4e415f: a track without length is never applied
+        if track["wraps"] and t < 0:
+            t = math.fmod(t, n) + n
+        elif track["loops"] and t >= n:
+            t = math.fmod(t, n)
+        v = float(self.values(min(max(t, 0.0), n))[k, 0])
+        if "pictures" not in track:
+            return v
+        return track["pictures"][min(max(int(v), 0), len(track["pictures"]) - 1)] if track["pictures"] else None
+
     def position(self, frame):
         """0x4daa10: a time in frames to a position in keys (the stream holds one block per four keys)."""
         if self.keys == 1:

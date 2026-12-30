@@ -581,6 +581,19 @@ def placements(disp):
     return out
 
 
+def sprite_placements(disp):
+    """Every glow sprite the game draws: (command index, sprite index, material index), walked like `placements`. A
+    sprite command comes after the 0x87, in the block of a special, which names its material and places it."""
+    named = {c: m for _, mats, cmds in disp["blocks"] for m, c in zip(mats, cmds)}
+    material, out = None, []
+    for i, (op, _, arg) in enumerate(disp["commands"]):
+        if op == 0x80:
+            material = arg
+        elif op == 0xB5 and arg < len(disp["sprites"]):
+            out.append((i, arg, named.get(i, material)))
+    return out
+
+
 # --- Characters (.ghg): the same scene, plus a skeleton per level of detail (HGOL) ------------------------------------
 
 def names(d):
@@ -859,6 +872,70 @@ def animations(d):
 
     return {"version": version, "entries": r.array(entry), "tracks": r.array(track),
             "curves": r.array(lambda: curve(r))}
+
+
+# --- TANB (0x4d31f0): the textures of the scene that change: flipbooks and scrolls -----------------------------------
+
+# What a track of a texture animation sets in its materials (0x4e4330), by its target code. 1 to 10: one of the
+# material's texture slots (an index into `textures`; code 1 also sets `colour_texture`, and 5 and 10 name the same
+# slot), given the picture the curve names. 11 to 18: the offset (the fourth value) of a row of the material's UV
+# matrices at +0x200 (vs_UVMatrix01 and 23: u' = (u, v, 0, 1) . row): u then v of the layers 0 to 3.
+TEXTURE_TARGETS = {1: ("texture", 0), 2: ("texture", 1), 3: ("texture", 2), 4: ("texture", 3), 5: ("texture", 4),
+                   6: ("texture", 6), 7: ("texture", 11), 8: ("texture", 12), 9: ("texture", 7), 10: ("texture", 4),
+                   11: ("u", 0), 12: ("u", 1), 13: ("u", 2), 14: ("u", 3),
+                   15: ("v", 0), 16: ("v", 1), 17: ("v", 2), 18: ("v", 3)}
+
+
+def texture_animations(d):
+    """TANB (version 4): the materials whose textures change. {"rate", "entries"}, no entry in most scenes.
+
+    rate: the frames a second of the times below (the float after the chunk, 30). An entry (0x4cfe80; the game makes
+    a record of it at 0x4d5b60, updates it at 0x4e40a0 and applies it at 0x4e4330):
+    - hash: a u32 (+0x00), the same for the same material from scene to scene: guess, a hash of a name. Not read by
+      the functions above;
+    - id: the u16 (+0x04) a script names the animation by (0x4e37d0 starts and stops the entries of an id), or None;
+    - materials: the materials it changes, indices into UMTL (eight u16 at +0x06, 0xffff for none: one, two on 2);
+    - bytes_40, bytes_48: one byte per material slot each (+0x40, +0x48), role unknown;
+    - pictures: indices into TXGH, the pictures of every texture track one after the other (+0x18), and
+      picture_counts: how many of them a track of each target code 0 to 10 has (+0x24; empty without pictures);
+    - tracks: what it animates, each one joint of the curve (0x4cb460):
+      value (the last value applied, 0), start (the frame it begins at), length (frames), playing, loops (past its
+      end it starts again, else it stops on its last frame), wraps (before its start it is already looping, else
+      it waits on its first frame), changed (0), target (TEXTURE_TARGETS) and, for a texture, its own `pictures`;
+    - curve: `curve`'s fields: one joint per track, one channel. an3.texture_value evaluates a track."""
+    end = struct.unpack_from(">I", d, 0)[0] + 4
+    at = d.find(b"BNAT" + struct.pack(">I", 4), 0, end)
+    if at < 0:
+        return {"rate": 30.0, "entries": []}
+    r = Reader(d, at)
+    version = r.chunk("TANB")
+
+    def track():
+        t = {"value": r.u32(), "start": r.u16(), "length": r.u16(), "playing": r.u8() >= 1, "loops": r.u8() >= 1,
+             "wraps": r.u8() >= 1, "changed": r.u8(), "target": r.u8()}
+        t["start"] -= (t["start"] & 0x8000) * 2  # both are signed in the game
+        t["length"] -= (t["length"] & 0x8000) * 2
+        return t
+
+    def entry():
+        e = {"hash": r.u32(), "id": r.u16(), "materials": [r.u16() for _ in range(8)],
+             "bytes_40": list(r.raw(8)), "bytes_48": list(r.raw(8))}
+        e["id"] = None if e["id"] == 0xFFFF else e["id"]
+        e["materials"] = [m for m in e["materials"] if m < 0x8000]
+        e["pictures"], e["picture_counts"], e["tracks"] = r.array(r.u16), r.array(r.u16), r.array(track)
+        first = 0
+        for t in e["tracks"]:  # 0x4e43ca: the pictures of the texture tracks follow each other
+            if t["target"] < 11:
+                t["pictures"] = e["pictures"][first:first + e["picture_counts"][t["target"]]]
+                first += len(t["pictures"])
+        new, _, ref = r.header()
+        if ref is not None:
+            raise ValueError("a TANB curve shared with an earlier object: not met in the game's files")
+        e["curve"] = curve(r) if new else None
+        return e
+
+    entries = r.array(entry)
+    return {"version": version, "entries": entries, "rate": r.f32()}
 
 
 # --- Writing: a scene rewritten in place, every size and count kept consistent (#172) --------------------------------

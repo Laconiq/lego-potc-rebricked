@@ -52,6 +52,15 @@ The whole harbor (about 10 s, a 14 MB `.blend`): the six scenes `levels/hub/hub_
   `nu20_animation`. `--fbx` writes them as one animation the length of the longest, with keys only where a value
   changes. A static viewer shows frame 1, as the game does before anything starts: an object hidden then is not
   drawn. `export` leaves an animated object where the scene has it.
+- A glow sprite (a candle flame, a coin, an explosion, a lamp beam: 32 scenes) is an object `<scene>:spriteN`, a
+  flat quad per point with its material as its own light. The game turns it to the camera (a guess, like its
+  size: [nu20.md](nu20.md#disp-the-display-list)); here it stays flat in its own x, y plane. `export` ignores it.
+- A texture the scene changes ([nu20.md](nu20.md#tanb-the-textures-that-change), 143 scenes) plays on the colour
+  texture of its material: a flipbook (fire, an explosion, the firework) as an image sequence of the cached
+  pictures whose offset is keyed, a scroll (a sea, a sky, a waterfall) as a Mapping node whose location is keyed,
+  both repeated for ever when the game loops them. Play the timeline to see them. A normal map that plays and the
+  second and third layers are not shown. **`--fbx` holds none of it**: the format's exporter writes no animation
+  of a material, so a flipbook goes as the one picture its material holds.
 - With `--harbor`, `<scene> stand-ins`, hidden: what each zone's scene draws of its neighbours, cut away with the
   areas the mod uses in the merged harbor ([seamless-harbor.md](seamless-harbor.md)). A placed object goes when the
   middle of its vertices is outside its zone; baked geometry (at the origin) loses its faces outside. B is lowered by
@@ -180,10 +189,10 @@ textures missing, result). In a level it hides the few objects far larger than t
 level itself fills the picture. `--only` renders the files it matches again, changed or not, and nothing else:
 the sheets and `review.tsv` are still written for every file, from the pictures already there. What the sheets show and is the game's own data, not a fault of the export:
 
-- 152 files are `empty`: scenes and characters without a single draw (the camera rails `_cam`, `_terr`, three
-  effects made of glow sprites, a few stubs and skeleton-only dummies; listed in
-  [nu20.md](nu20.md#scenes-without-geometry)). The animation curves 16 of them carry move no object: unused copies,
-  the opacity of a sprite, the pictures of a flipbook;
+- 149 files are `empty`: scenes and characters without a single draw (the camera rails `_cam`, `_terr`, a few
+  stubs and skeleton-only dummies; listed in [nu20.md](nu20.md#scenes-without-geometry)). The animation curves 14
+  of them carry move no object: unused copies. The three effects made of glow sprites alone (a firework, an
+  explosion, a lamp beam) are quads since the sprites are imported (149 is 152 less these three, not a new run);
 - 24 cutscenes are `empty` too: takes without an actor, 22 of them never played, whose props are the marks of a
   synchronisation leader (`Synch_Line`, `Synch_Bar`, `Synch_Dot`) and come out without a mesh;
 - about 25 definitions are stubs without textures or layers (`bailiff`, `barmaid`, `skeleton_setup`...): the
