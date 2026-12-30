@@ -211,6 +211,9 @@ tool keeps the files already there.
   file), three effects made of glow sprites and pictures (`vfx_fireworkexplode_a`, `vfx_explosion_a`,
   `cut_lampbeam`; their pictures are in `textures/`), four empty stubs and the skeleton-only dummy characters
   (`dummychar`, `phantom_minifig`). The list is in `docs/nu20.md`, "Scenes without geometry".
+- A scene whose objects move, appear or fade (243: doors, the bricks of what is built, lightning) holds them as one
+  animation, each object from frame 1 at 30 frames a second; a hidden object has a scale of zero, and the first
+  frame is what the file shows at rest. The game starts most of them on an event (`docs/nu20.md`, "ALA3").
 - The crowd figures and small animals (`fbx/scenes/levels/krawlies/`), and the seaweed, nets and shock waves of a
   few levels, are animated by their vertices: one shape key per pose (`pose 000` onwards) and one take per clip
   (`Idle`, `Walk`, `Fly`...).

@@ -241,8 +241,10 @@ def is_caster(draw, m):
     return plain or "caster" in str(m.get("name", "")).lower()
 
 
-def import_scene(path, d=None, baked=None):
-    """One scene into its own collection: a mesh per draw, an object per placement of the display list."""
+def import_scene(path, d=None, baked=None, animate=True):
+    """One scene into its own collection: a mesh per draw, an object per placement of the display list. `animate`:
+    with the actions of the objects it moves (not for a part of a character, nor in a cutscene, which places the
+    objects of its scenes itself)."""
     import dat
     import nu20
     if d is None:  # a file on disk (an exported scene), else an archive path
@@ -264,7 +266,7 @@ def import_scene(path, d=None, baked=None):
     mats = [material(name, nu20.look(m), imgs, baked) for m in umtl["materials"]]
     for i, mat in enumerate(mats):
         mat["nu20_index"] = i  # a new object with this material is added to a draw of it (export_scene)
-    meshes, skipped, posed = {}, set(), {}
+    meshes, skipped, posed, placed = {}, set(), {}, {}
     for n, (di, mi, ma, lm) in enumerate(nu20.placements(disp)):
         if not any(k == 0 for vb, _ in draws[di]["streams"] + draws[di]["instance_streams"] for k, _, _ in vb["elements"]):
             skipped.add(di)  # no positions in the file: none in the game's files
@@ -288,12 +290,81 @@ def import_scene(path, d=None, baked=None):
             caster = False
             posed.setdefault(di, ob)  # a mesh placed twice is animated through its first object
         (casters if caster else coll).objects.link(ob)
+        placed[n] = ob
     casters.hide_render = casters.hide_viewport = True
     actions = _vertex_animations(d, draws, disp, posed)
+    moving, frames = _object_animations(d, disp, placed) if animate else (0, 0)
     coll["nu20"] = {"path": path, "draws": len(draws), "placements": len(coll.objects),
                     "materials": len(mats), "textures": len(imgs), "without_positions": sorted(skipped),
-                    "vertex_animated": len(posed), "vertex_clips": actions}
+                    "vertex_animated": len(posed), "vertex_clips": actions,
+                    "object_animations": moving, "object_animation_frames": frames}
     return coll
+
+
+def _object_animations(d, disp, placed):
+    """The objects a scene moves, shows and fades (nu20.animations, the ALA3 chunk): one action per object, a key per
+    frame of the game from frame 1, at 30 frames a second. placed: {placement index: its object}.
+
+    An entry animates a special of DISP, so every draw of that special: its matrix is the curve's, moved by the
+    special's rest position. A frame where its track hides it, or where its opacity is 0, has a scale of zero (what
+    an FBX can carry); an opacity that changes is also the object's "opacity" property. The action plays once from
+    its first key at the speed of the file: an entry's own speed, start and loop are in the object's "nu20_animation"
+    (the game starts most of them on an event, and the others with these). Returns (objects animated, last frame)."""
+    import an3
+    import nu20
+    anims = nu20.animations(d)
+    if not anims["entries"]:
+        return 0, 0
+    name = nu20.names(d)
+    place = {c: n for n, c in enumerate(nu20.placement_commands(disp))}
+    count = last = 0
+    for e in anims["entries"]:
+        curve = anims["curves"][e["curve"]] if e["curve"] is not None else None
+        track = anims["tracks"][e["track"]] if e["track"] is not None else None
+        special = disp["specials"][e["special"]]
+        obs = [placed[place[c]] for c in disp["blocks"][special["u_b0"]][2] if place.get(c) in placed]
+        if not obs or (curve is None and track is None):
+            continue  # a glow sprite, a draw without positions, or an entry that only names its special
+        clip = an3.Clip.from_scene(curve) if curve else None
+        length = track[0] if track else 1
+        if clip:  # the first key is frame 1; the clip's own origin and rate (0 and 1 in most) are in frames too
+            length = max(length, int(np.ceil(clip.origin + (clip.keys - 1) / (clip.rate or 1.0))) + 1)
+        frames = np.arange(1, length + 1, dtype=np.float64)
+        rest = np.array(e["matrix"], dtype=np.float64)
+        matrices, opacity = [], np.ones(len(frames))
+        for i, f in enumerate(frames):
+            m = rest
+            if clip:
+                m, opacity[i] = clip.placement(f)
+                m[3, :3] += rest[3, :3]
+            matrices.append(_blender_matrix(m))
+        shown = opacity > 0
+        if track:
+            steps = np.array([t for t, _ in track[1]])
+            state = np.array([True] + [on for _, on in track[1]])  # shown until its first step
+            shown &= state[np.searchsorted(steps, frames, side="right")]
+        label = name(special["u_b4"])
+        for ob in obs:
+            # a draw also animated by its vertices (8 in the game: shock waves) moves within the clip it holds
+            action = _placement_keys(ob, f"{label} {ob.name.rsplit(' ', 1)[-1]}" if len(obs) > 1 else label,
+                                     frames, matrices, None if shown.all() else shown,
+                                     ob.animation_data.action if ob.animation_data else None)
+            if opacity.min() < 1:
+                ob["opacity"] = float(opacity[0])
+                fc = _fcurve(action, ob, '["opacity"]', 0, "placement")
+                fc.keyframe_points.add(len(frames))
+                fc.keyframe_points.foreach_set("co", np.column_stack((frames, opacity)).ravel())
+                fc.update()
+            ob["nu20_animation"] = {"special": label, "frames": length, "speed": e["speed"], "start": e["start"],
+                                    "playing": e["playing"], "loops": e["loops"]}
+            count += 1
+        last = max(last, length)
+    if count:
+        sc = bpy.context.scene
+        sc.frame_start, sc.render.fps = 1, 30
+        sc.frame_end = sc["nu20_animation_frames"] = max(last, sc.get("nu20_animation_frames", 0))
+        sc.frame_set(1)
+    return count, last
 
 
 def _vertex_animations(d, draws, disp, posed):
@@ -711,7 +782,7 @@ def import_definition(path, lod=0):
             elif base + "_nxg.ghg" in dat.A:
                 child = import_character(base + "_nxg.ghg", lod)
             else:  # a hat: a scene
-                child = import_scene(base + "_nxg.gsc", baked=False)
+                child = import_scene(base + "_nxg.gsc", baked=False, animate=False)
         except (ValueError, KeyError) as e:
             print("attachment not imported:", a["Attachment Name"], e)
             continue
@@ -829,7 +900,7 @@ def _faded(image, opacity, added):
     return bpy.data.images.load(str(file), check_existing=True)
 
 
-def export_fbx(out, scale=1.0, take=False):
+def export_fbx(out, scale=1.0, take=False, moving=False):
     """The open scene as one FBX for other tools: what is shown, one skeleton per character, every action, the
     textures inside the file. It changes the scene to fit the format, so save the .blend before:
     - an attachment (a face, a character of its own; a hat, a scene under an empty) becomes a mesh of the main
@@ -838,7 +909,11 @@ def export_fbx(out, scale=1.0, take=False):
     - the vertex colour and material colour a surface is multiplied by become materials: one per colour of the mesh,
       plain or with a tinted copy of its texture (the vertex colours themselves stay in the mesh, as colour layers).
     `take`: a cutscene. Each object keeps its own action, the file holds one animation, the length of the scene, and
-    the cameras are written too (the cuts are not: the format has no place for them)."""
+    the cameras are written too (the cuts are not: the format has no place for them).
+    `moving`: a scene whose objects move (_object_animations). One animation too, each object with its own action
+    from frame 1, and keys only where a value changes: keeping every key gives each still object of a level nine
+    curves as long as the scene (1 GB for the 6,001 frames of the maelstrom)."""
+    take = take or moving
     for arm in [o for o in bpy.data.objects if o.type == "ARMATURE" and o.parent_type != "BONE"]:
         arm.data.pose_position = "REST"
         held = None
@@ -920,8 +995,9 @@ def export_fbx(out, scale=1.0, take=False):
             # an overlay (foam, clouds, caustics): the opacity of its vertices and material goes into its texture
             # like its colour, the alpha of a mesh without baked light is 0x80 for "all of it" (assumed, from the
             # game's own interface pieces: opaque pictures whose vertices all say 0x80)
-            scale = 1.0 if lit else CHARACTER_COLOUR_SCALE
-            opacity = int(round(float(np.clip(faces[:, 3].mean() * base[3] * scale, 0, 1)) * 16))
+            # (not named `scale`: that is the size of the file, and every FBX with such a mesh came out twice as large)
+            full = 1.0 if lit else CHARACTER_COLOUR_SCALE
+            opacity = int(round(float(np.clip(faces[:, 3].mean() * base[3] * full, 0, 1)) * 16))
             if blend == "add" or opacity < 16:
                 key = (mat.name, f"{blend} {opacity}")
                 if key not in made:
@@ -990,7 +1066,8 @@ def export_fbx(out, scale=1.0, take=False):
         filepath=str(out), use_visible=True, global_scale=scale,
         object_types={"ARMATURE", "MESH", "EMPTY", "CAMERA"} if take else {"ARMATURE", "MESH", "EMPTY"},
         add_leaf_bones=False, bake_anim=True, bake_anim_use_all_actions=not take, bake_anim_use_nla_strips=False,
-        bake_anim_force_startend_keying=True, bake_anim_simplify_factor=0.0, path_mode="COPY", embed_textures=True,
+        bake_anim_force_startend_keying=not moving, bake_anim_simplify_factor=0.01 if moving else 0.0,
+        path_mode="COPY", embed_textures=True,
         mesh_smooth_type="FACE")
     return out
 
@@ -1006,14 +1083,16 @@ def _fcurves(ob):
     return list(data.action.fcurves)
 
 
-def _placement_keys(ob, name, frames, matrices, shown=None):
+def _placement_keys(ob, name, frames, matrices, shown=None, action=None):
     """An action that moves an object: one Blender matrix per frame, as location, rotation and scale curves. A frame
-    where it is not shown has a scale of zero (what an FBX file can carry)."""
+    where it is not shown has a scale of zero (what an FBX file can carry). With `action`, the curves are added to
+    that action of the object instead of a new one."""
     if not ob.animation_data:
         ob.animation_data_create()
     ob.rotation_mode = "QUATERNION"
-    action = bpy.data.actions.new(name)
-    ob.animation_data.action = action
+    if action is None:
+        action = bpy.data.actions.new(name)
+        ob.animation_data.action = action
     keys, last = np.zeros((len(frames), 10)), None
     for i, m in enumerate(matrices):
         loc, rot, scale = m.decompose()
@@ -1121,7 +1200,7 @@ def import_cutscene(path, lod=0, cast=None, scenery=True):
     always = _builder_objects()
     props += sorted({always[n] for n in wanted - listed if n in always})
     for scene in (sets if scenery else []) + props:
-        coll = adopt(import_scene(scene, baked=None if scene in sets else False))
+        coll = adopt(import_scene(scene, baked=None if scene in sets else False, animate=False))
         data = dat.load(scene)
         name_of = nu20.names(data)
         for offset, pairs in nu20.special_draws(nu20.display(data)):
@@ -1821,6 +1900,8 @@ def export_scene(coll, d):
         if "nu20" not in ob:
             continue
         mi = int(ob["nu20"]["matrix"])
+        if "nu20_animation" in ob:
+            continue  # where it is now is a frame of its action (_object_animations), not a new placement
         if np.allclose([v for row in ob.matrix_basis for v in row], ob["nu20_basis"], rtol=0, atol=1e-5):
             continue
         m = np.array(ob.matrix_basis, "f4").T  # rows, translation last
@@ -2173,7 +2254,9 @@ def main(argv):
                 for c in hidden:
                     c.hide_viewport = c.hide_render = False
         bpy.context.view_layer.update()  # what is shown decides what is exported
-        out = export_fbx(a.fbx, a.fbx_scale, take=any(p.lower().endswith(".cu2") for p in a.paths))
+        take = any(p.lower().endswith(".cu2") for p in a.paths)
+        moving = not take and any(c.get("nu20", {}).get("object_animations") for c in bpy.data.collections)
+        out = export_fbx(a.fbx, a.fbx_scale, take=take, moving=moving)
         print("fbx", out, out.stat().st_size, "bytes", len(bpy.data.actions), "actions")
 
 

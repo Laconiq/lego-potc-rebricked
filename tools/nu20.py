@@ -794,6 +794,71 @@ def pose_clips(d):
     return r.array(lambda: (r.u32(), r.array(lambda: (r.u32(), r.array(lambda: (r.u16(), r.u16(), r.u8()))))))
 
 
+# --- ALA3 (0x50b0d0): the objects of the scene that move, appear and fade --------------------------------------------
+
+CURVE_STREAM_BYTES = {1: 4, 6: 4, 7: 8, 8: 4, 9: 8, 10: 4, 11: 16}  # what one stream code carries (0x50a710)
+
+
+def curve(r):
+    """0x50a710: an animation curve as a scene holds it, the fields of an `ANI9` clip (docs/an3.md) written one by
+    one instead of as a memory image. A slot of the array without a curve has a tag of zero: None.
+
+    The layout is Rebricked Studio's (its `tail.rs`, `ani9`); the names are those of the clip's own fields. The
+    stream is typed by `stream_codes`, one code per channel that has a curve, for every block: its bytes are those
+    of the clip's stream. an3.Clip.from_scene makes a clip of it."""
+    out = {"tag": r.raw(4)}
+    (out["joints"], out["keys"], out["block"], out["frames"], out["channels"],
+     out["start"]) = (r.u16() for _ in range(6))
+    out["bytes_10"] = [r.u8() for _ in range(4)]  # the clip's bytes 0x10 to 0x13: the last is its flags
+    out["last_frame"], out["minimum"], out["step"] = r.u16(), r.f32(), r.f32()
+    out["rate"], out["origin"] = (r.f32(), r.f32()) if out["bytes_10"][3] & 0x80 else (0.0, 0.0)
+    out["stream_codes"], out["table"], out["codes"] = r.array(r.u16), r.array(r.u16), r.array(r.u16)
+    out["pairs"] = r.array(lambda: (r.f32(), r.f32()))
+    out["stepped"], out["joint_flags"] = r.bytes_array(), r.bytes_array()
+    start = r.p
+    r.p += sum(CURVE_STREAM_BYTES.get(c, 0) for c in out["stream_codes"])
+    out["stream"] = r.d[start:r.p]
+    return out if out["tag"][:3] == b"ANI" else None
+
+
+def animations(d):
+    """ALA3 (version 2): what moves in a scene. {"entries", "tracks", "curves"}, empty lists in most scenes.
+
+    An entry (0x50a290) animates one special of DISP, the one whose `u_cc` is the entry's index:
+    - matrix: the special's rest matrix (a copy of both matrices of the special, and of the DISP matrix of its draws);
+    - speed, start, first, time: the floats at +0x80 to +0x8c, as the update loop at 0x491230 uses them (frames added
+      per frame of the game, the time it waits for when `delayed`, the first frame, the current time);
+    - playing, backwards, delayed, loops, flag4: the five bools, bits 0 to 4 of +0xa7;
+    - curve, track: indices into the two other lists, or None; special: the index into DISP's specials;
+    - pose_model: for a special animated by its vertices, the index of its model in BSCB (pose_clips), else None.
+    A track (0x50aed0) is (frames, [(frame, shown)]): the special is shown or hidden from each of these frames on.
+    A curve is `curve`'s fields, or None. A curve no entry names animates nothing."""
+    end = struct.unpack_from(">I", d, 0)[0] + 4
+    at = max(d.find(b"3ALA" + struct.pack(">I", v), 0, end) for v in (1, 2))
+    if at < 0:
+        return {"entries": [], "tracks": [], "curves": []}
+    r = Reader(d, at)
+    version = r.chunk("ALA3")
+
+    def entry():
+        e = {"matrix": _matrix(r), "speed": r.f32(), "start": r.f32(), "first": r.f32(), "time": r.f32()}
+        for flag in ("playing", "backwards", "delayed", "loops", "flag4"):
+            e[flag] = r.u8() >= 1
+        e["u_90"], e["u_94"] = r.f32(), r.f32()
+        a, b, e["special"] = r.u16(), r.u32(), r.u16()
+        e["curve"], e["track"] = None if a == 0xFFFF else a, b - 1 if b else None
+        model = r.u16() if version >= 2 else 0
+        e["pose_model"] = model - 1 if model else None
+        return e
+
+    def track():
+        frames, times, shown = r.u16(), r.array(r.f32), r.bytes_array()
+        return frames, list(zip(times, (v >= 1 for v in shown)))
+
+    return {"version": version, "entries": r.array(entry), "tracks": r.array(track),
+            "curves": r.array(lambda: curve(r))}
+
+
 # --- Writing: a scene rewritten in place, every size and count kept consistent (#172) --------------------------------
 
 def pack_vertices(elements, stride, columns):

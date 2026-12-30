@@ -82,6 +82,17 @@ its start. 0 to 5 and 9 are not written.
 The result per joint is a translation, three Euler angles in radians and a scale, **relative to the parent**. A group
 that is not animated keeps the rest pose of the skeleton ([nu20.md](nu20.md#hgol-the-skeleton-of-a-character)).
 
+## In a scene: one joint that moves an object
+
+A scene (`.gsc`) holds the same clip in its `ALA3` and `TANB` chunks, **written field by field** by the scene's
+serializer instead of as a memory image ([nu20.md](nu20.md#ala3-the-objects-that-move-appear-and-fade), the layout is
+Rebricked Studio's): the head, the pairs, the codes, the joint flags, then the stream typed by a list of its codes.
+`nu20.curve` reads it and `Clip.from_scene` rebuilds the image above around the fields, so the same evaluator reads
+both. Such a clip has one joint and **ten channels**, flags `0xa0`: translation, rotation and scale as here, and a
+tenth channel, the opacity of the object. `0x4dc9e0` evaluates it (`Clip.placement`): the time is the frame minus 1,
+rotation and scale follow the joint's flags, the translation is always the channels' (the game adds the object's
+rest position), the opacity is the tenth channel x 1.01 kept within 0 to 1. Codes 6 and 7 only.
+
 ## Into the skeleton's space
 
 The clip is in the exporter's right-handed space, the skeleton in the game's: negate z of the translation, and the

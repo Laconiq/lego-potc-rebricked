@@ -56,6 +56,48 @@ class Clip:
             d, "u1", count, self.codes_at + 2 * count).reshape(self.joints, self.channels) & 1 != 0)
         self.constants_at = (self.table_at or 0) + 2 * self.steps  # the constants follow the values of codes 8 and 10
 
+    @classmethod
+    def from_scene(cls, curve):
+        """A curve of a scene (nu20.curve: the same fields, serialized one by one) as a clip: the memory image is
+        rebuilt around them. The stream is padded by two blocks, which the last key reads past its end."""
+        head = bytearray(0x74)
+        head[0:4] = curve["tag"]
+        struct.pack_into(">5Hh", head, 4, curve["joints"], curve["keys"], curve["block"], curve["frames"],
+                         curve["channels"], curve["start"] - (curve["start"] & 0x8000) * 2)
+        head[0x10:0x14] = bytes(curve["bytes_10"])
+        struct.pack_into(">H", head, 0x16, curve["last_frame"])
+        struct.pack_into(">2f", head, 0x1c, curve["minimum"], curve["step"])
+        struct.pack_into(">2f", head, 0x48, curve["rate"], curve["origin"])
+        body = bytearray()
+        count = curve["joints"] * curve["channels"]
+        parts = ((0x24, b"".join(struct.pack(">2f", *p) for p in curve["pairs"])),
+                 (0x28, struct.pack(f">{len(curve['table'])}H", *curve["table"])),
+                 (0x2c, struct.pack(f">{len(curve['codes'])}H", *curve["codes"]) + bytes(curve["stepped"])
+                  + bytes(3 * count)),
+                 (0x30, bytes(curve["stream"]) + bytes(2 * curve["block"] + 8)),
+                 (0x34, bytes(curve["joint_flags"]) + bytes(curve["joints"])))
+        for at, part in parts:
+            body.extend(bytes(-len(body) % 4))
+            struct.pack_into(">I", head, at, len(head) + len(body) - at)  # relative to its own place
+            body.extend(part)
+        return cls(bytes(4) + bytes(head) + bytes(body))
+
+    def placement(self, frame):
+        """0x4dc9e0: the one joint of a scene's curve at a frame, as (matrix, opacity). The matrix is the game's (row
+        vectors, translation last); the caller adds the rest position of the object to its translation (0x49173e).
+        The first key is frame 1. Rotation and scale only if the joint's flags say so; the translation is always
+        the channels' (0 when it has no curve). The opacity is the tenth channel, x 1.01, kept within 0 to 1; a
+        curve of nine channels is opaque."""
+        v = self.values(frame - 1.0)[0]
+        flags = self.joint_flags[0]
+        m = np.eye(4)
+        if flags & 0x01:
+            m[:3, :3] = (MIRROR @ _axis(2, v[5]) @ _axis(1, v[4]) @ _axis(0, v[3]) @ MIRROR).T
+        if flags & 0x08:
+            m[:3, :3] *= v[6:9, None]
+        m[3, :3] = (v[0], v[1], -v[2])
+        return m, (min(max(v[9] * 1.01, 0.0), 1.0) if self.channels >= 10 else 1.0)
+
     def position(self, frame):
         """0x4daa10: a time in frames to a position in keys (the stream holds one block per four keys)."""
         if self.keys == 1:

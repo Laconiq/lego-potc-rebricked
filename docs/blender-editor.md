@@ -45,6 +45,13 @@ The whole harbor (about 10 s, a 14 MB `.blend`): the six scenes `levels/hub/hub_
   itself, onwards) and one action per clip (`Idle`, `Walk`, `Fly`...), a key per step. The action belongs to the
   object: it moves its `draw<n> pose NNN` properties, which drive the shape keys, so an FBX holds every clip as a
   take. A figure in two draws (the pirate and his sword) has them on its first object.
+- An object the scene moves, shows or fades (a door, the bricks of a model that builds itself, a bolt of lightning:
+  [nu20.md](nu20.md#ala3-the-objects-that-move-appear-and-fade), 243 scenes) has an action of its own: a key per
+  frame from frame 1 at 30 frames a second, a scale of zero while it is hidden, its `opacity` as a property when it
+  fades. All run once from frame 1; the speed, start and loop the game gives each are in the object's
+  `nu20_animation`. `--fbx` writes them as one animation the length of the longest, with keys only where a value
+  changes. A static viewer shows frame 1, as the game does before anything starts: an object hidden then is not
+  drawn. `export` leaves an animated object where the scene has it.
 - With `--harbor`, `<scene> stand-ins`, hidden: what each zone's scene draws of its neighbours, cut away with the
   areas the mod uses in the merged harbor ([seamless-harbor.md](seamless-harbor.md)). A placed object goes when the
   middle of its vertices is outside its zone; baked geometry (at the origin) loses its faces outside. B is lowered by
@@ -175,7 +182,8 @@ the sheets and `review.tsv` are still written for every file, from the pictures 
 
 - 152 files are `empty`: scenes and characters without a single draw (the camera rails `_cam`, `_terr`, three
   effects made of glow sprites, a few stubs and skeleton-only dummies; listed in
-  [nu20.md](nu20.md#scenes-without-geometry));
+  [nu20.md](nu20.md#scenes-without-geometry)). The animation curves 16 of them carry move no object: unused copies,
+  the opacity of a sprite, the pictures of a flipbook;
 - 24 cutscenes are `empty` too: takes without an actor, 22 of them never played, whose props are the marks of a
   synchronisation leader (`Synch_Line`, `Synch_Bar`, `Synch_Dot`) and come out without a mesh;
 - about 25 definitions are stubs without textures or layers (`bailiff`, `barmaid`, `skeleton_setup`...): the
