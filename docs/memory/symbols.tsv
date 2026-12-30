@@ -286,6 +286,17 @@ items.find	0x6e1a00	code	cdecl(0, name) -> number: an item type by name among th
 text.ids	0xe177c0	table	211 rows {u32 number, char *label}: the texts the engine asks for by number, 1 to 211; the six first labels are filled at start
 text.ids_game	0xc0e058	table	77 rows, same: the game's own numbers, 212 to 288
 text.by_number	0x81a650	code	thiscall(0xe177a0, number): the text of a number
+text.load	0x484c90	code	cdecl(file, 0, 0, "LABEL", language number, -1): reads a text sheet into the table chosen by 0x46b390 (0 to 4): columns found by name (LABEL, the language's, PLATFORM, TYPE), one record of 20 bytes per row; docs/texts.md
+text.tables	0xe55b50	table	five tables of 0x5a8 bytes: row count at +0x410, 100 lists of records by label hash at +0x418; text.find walks them in order
+text.hash	0x46b330	code	label in ecx -> 0 to 99: the sum of its characters 1, 4, 7 and 10, modulo 100, case kept
+text.platform	0xe57798	ptr	the PLATFORM (char *) text.find keeps, set by 0x46b3a0; "PC" from 0x5a6dbc
+text.none	0xc93c1c	ptr	the text text.find returns for a label it does not have: one space
+text.column	0x471940	code	cdecl(language number, -1 for the current one) -> name of its column in the text sheet: 23 names, ENGLISH otherwise
+text.languages	0xbf7f94	table	21 rows of 0x28 bytes, one per language: name, lower-case name, font (font, font_rus, font_cze, font_pol...), six floats, a number
+text.tags	0x5a7760	code	cdecl(text, out): copies a text with each [[word]] replaced through hint.tag; stops at 480 bytes
+keys.action_words	0x9554f0	code	cdecl(word, out): the game's tag words to pad words (tag triangle, special circle, action square, jump cross, toggleleft l1, toggleright r1); registered at 0x9421a5 as the function of 0xf57860
+file.next_line	0x458e90	code	cdecl(reader) -> length: the next line of a text file, in the reader's line buffer (+0x90c); ';' starts a comment outside quotes, a line break inside quotes becomes the two characters \n
+file.next_word	0x455ea0	code	cdecl(reader) -> length: the next word of the line, in the word buffer (+0x910); comma, space and tab separate outside quotes, an empty pair of quotes gives one space
 action.SetAreaAchievement	0x953130	code	the only "achievement" of the exe: sets bit 0x80 at +9 of the area's record for the word superkit_built; no script calls it
 tables.item_kinds	0xbe2940	table	51 rows of 16 bytes: words of an item type that set its kind: {u64 bits, name, 0} (use inferred from the names)
 tables.item_flags	0xbe2c80	table	59 rows of 16 bytes: words of an item type that set a flag: {u64 bits, name, 0} (use inferred from the names)
