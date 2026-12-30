@@ -39,7 +39,7 @@ are not counted here: [game-folder.md](game-folder.md) names each.
 | `.txt` | 1,488 | 1,475 | 2 | 0 | 11 |
 | `.wav` | 950 | 950 | 0 | 0 | 0 |
 | `.tex` | 948 | 948 | 0 | 0 | 0 |
-| `.led` | 787 | 707 | 0 | 0 | 80 |
+| `.led` | 787 | 787 | 0 | 0 | 0 |
 | `.scp` | 781 | 781 | 0 | 0 | 0 |
 | `.cd` | 428 | 428 | 0 | 0 | 0 |
 | `.dno` | 321 | 321 | 0 | 0 | 0 |
@@ -92,7 +92,6 @@ Read by nothing. Every one is text but the scenes; "named at" is where the exe i
 
 | Family | Files | What it is | Issue |
 |---|---|---|---|
-| walk graphs `*_graph.led` | 80 | the ground characters walk on, as convex nodes and their edges (class `ConvexGraph`); `tools/led.py` reads the file, no table lays it out | #267 |
 | `cut/startcutscene.txt` | 1 | comments only, left from an earlier game | none: nothing to lay out |
 | studio leftovers | 9 | four build logs (`builds/**/changelog*.txt`, 5.4 MB of closed bug titles), two version numbers, two test texts, `chars/commonhgos.txt` | none: nothing to lay out |
 | `stuff/ats/ats.txt`, `stuff/ps3.png` | 2 | the names of the two texture scripts; a console menu picture ([small-files.md](small-files.md)) | none |
@@ -110,7 +109,7 @@ are laid out line by line by `tools/definitions.py` ([definitions.md](definition
 game does not open `ropes.txt` and `specialmoves_ref.txt`; their tables exist all the same.
 
 Laid out since the first audit: `stuff/text/text.csv` ([texts.md](texts.md)), the 166 `_lighting.led`
-([lights.md](lights.md)) and the 73 camera scenes `_cam_nxg.gsc` ([paths.md](paths.md)). The 497 text files of the levels (263 settings files, 110 `legosets.txt`,
+([lights.md](lights.md)), the 80 walk graphs `_ai_graph.led` ([paths.md](paths.md#the-walk-graph)) and the 73 camera scenes `_cam_nxg.gsc` ([paths.md](paths.md)). The 497 text files of the levels (263 settings files, 110 `legosets.txt`,
 102 `<level>_audio.txt`, 19 `levels/krawlies/*.txt`, 3 `spellitcontrollers.txt`) are read line by line
 ([level-text.md](level-text.md)). A family an open issue is
 laying out gets a rule in `IN_PROGRESS`, which goes when its tables exist.

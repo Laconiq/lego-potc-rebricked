@@ -376,8 +376,8 @@ def not_laid_out():
                     counts[kind] = counts.get(kind, 0) + (level_tables.count(payload, kind) or 0)
                     files[kind] = files.get(kind, 0) + 1
     out = [("walk_graph", graphs, graph_files, "*_ai_graph.led (class ConvexGraph)",
-            f"the ground characters walk on, as convex nodes ({nodes}) and their edges: a mesh, not a path; read "
-            "whole by tools/led.py"),
+            f"the ground characters walk on, as convex nodes ({nodes}) and their edges: a mesh, not a path; in "
+            "walk_graphs.tsv, walk_nodes.tsv and walk_edges.tsv (tools/walkgraph.py)"),
            ("led_animation", animations, animation_files, ".led (class Animation 2.0)",
             "keyframe tracks that move editor objects: keys, not points; read whole by tools/led.py"),
            ("led_camera", cameras, camera_files, ".led (class Camera)",

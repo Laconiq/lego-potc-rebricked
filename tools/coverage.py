@@ -37,8 +37,6 @@ BY_NAME = (
      "levels/lights.tsv, post_effects.tsv", ""),
     (lambda p: p.endswith("_cam_nxg.gsc"), "camera rails of a level", READ, "paths.py",
      "levels/paths.tsv, path_points.tsv", "what each rail role does is not read (#267)"),
-    (lambda p: p.endswith("_graph.led"), "walk graph of a level", RAW, "", "",
-     "convex nodes and their edges; tools/led.py reads the file, no table lays it out (#267)"),
 )
 # Level text files: the words some tool lays out, and the rest.
 LEVEL_TEXT = ("its characters (area_characters.tsv), messages (script_messages.tsv), track bank (levels.tsv) and "
@@ -85,6 +83,7 @@ class Coverage:
         self.files = {key(r["file"]): r["result"] for r in m.rows("levels/files.tsv")}
         self.objects = m.column("levels/objects.tsv", "file")
         self.logic = m.column("levels/logic_boxes.tsv", "file")
+        self.graphs = {key(r["file"]): r["graph"] for r in m.rows("levels/walk_graphs.tsv")}
         self.sheets = m.column("characters/character_sheet_fields.tsv", "sheet")
         self.definitions = m.column("characters/characters.tsv", "definition", "chars/")
         self.unlisted = m.column("characters/character_unlisted.tsv", "definition", "chars/")
@@ -194,6 +193,12 @@ class Coverage:
                         "no line of tracks.cfg names it" if "not in tracks.cfg" in row["flags"] else "")
             return "music, ambience or cutscene track (Ogg)", RAW, "", "", ""
         if ext == "led":
+            if path.endswith("_graph.led"):
+                if path in self.graphs:
+                    return ("walk graph of a level", READ, "walkgraph.py",
+                            "levels/walk_graphs.tsv, walk_nodes.tsv, walk_edges.tsv",
+                            "" if self.graphs[path] == "1" else "holds no object")
+                return "walk graph of a level", RAW, "", "", "not in levels/walk_graphs.tsv: run tools/walkgraph.py"
             if path in self.logic:
                 return "gizmo logic (_flow.led)", READ, "logic.py", "levels/logic_boxes.tsv, logic_wires.tsv", ""
             if path in self.objects:

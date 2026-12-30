@@ -37,8 +37,9 @@ as `not decoded`).
 
 Not laid out, counted in `path_kinds.tsv` with the table that holds each:
 
-- **The walk graph** (`*_ai_graph.led`, class `ConvexGraph`, 75 files, 10,311 nodes): the ground characters can
-  walk on, as convex polygons and their edges. It is a mesh and not a path. `tools/led.py` reads it whole.
+- **The walk graph** (`*_ai_graph.led`, class `ConvexGraph`, 75 graphs in 80 files, 10,311 nodes): the ground
+  characters can walk on, as convex polygons and their edges. It is a mesh and not a path: it has its own tables,
+  `walk_graphs.tsv`, `walk_nodes.tsv` and `walk_edges.tsv` ([below](#the-walk-graph)).
 - **Keyframe animations of editor objects** (class `Animation 2.0`, 352 in 102 files): tracks of keys, not points.
 - **Cameras placed in a level** (class `Camera`, 13): one position and a field of view each, in `objects.tsv`.
 - **Animation curves of scene objects** (`ANI9` in `ALA3`, [nu20.md](nu20.md)) and **cutscene cameras**
@@ -144,6 +145,149 @@ file's own. Positions are world positions.
   resolve that way, 772 as places in the list. (inferred from that count) No length is given: a set is an order
   of points, not a line. `used_by` is a search of the name in the level's files (164 found).
 
+## The walk graph
+
+`python -B tools/walkgraph.py table extracted/levels` writes three tables; `python -B tools/walkgraph.py list`
+prints the counts per graph.
+
+| Table | Rows | One row per |
+|---|---|---|
+| `walk_graphs.tsv` | 80 | file `*_ai_graph.led`: 75 hold one graph, 5 hold no object |
+| `walk_nodes.tsv` | 10,311 | node: a convex polygon |
+| `walk_edges.tsv` | 25,744 | edge (25,718) or link (26) of a node |
+
+Totals (files): 35,101 vertices, 10,311 nodes, 25,718 edges, 26 links. An edge is stored once in each of the two
+nodes it joins: the 25,718 edges join 12,853 pairs of nodes by a side. 16 of the 26 links join two nodes that
+share a side as well, so 12,863 pairs of nodes are joined in all (`passages`). The largest graphs are `hub_c` and its free play copy (449 nodes each) and `hub_b`
+(362); the smallest `2-4islacruces_d` (2 nodes, no edge). The five files without a graph are
+`global/gameglobal_ai_graph.led`, three `tech/*_tech_ai_graph.led` and `1-5islademuerta_c_ai_graph.led`. One file
+of a `tech` folder holds a graph; no level folder holds two.
+
+### The file
+
+A `.led` names its own classes and fields ([level-files.md](level-files.md#led), `tools/led.py`), and lists only
+the classes it uses. The game registers the same classes (code): `led.class_new` is called with `ConvexGraph` at
+`0x60db87`, `ConvexNode` at `0x5d8461`, `ConvexEdge` at `0x5d6f0e`, `ConvexLink` at `0x5d7b8e` and
+`ConvexDynamicLink` at `0x5d57ce` (no object in any file), then one `led.field_new` per field as for the lights ([lights.md](lights.md)). "Place" is the offset in the
+game's object, or the number handed to the class's getter and setter. The registration also holds fields the file
+does not store (flag `0x10000000`): `NodeCount`, `LEDFile`, `Position` for a graph; `Vertices`, `Position`,
+`Index`, `Edge Count`, `Name` for a node; `Min`, `Max`, `Destination Node ID`, `Min Extent`, `Max Extent` for an
+edge; `Root Position`, `Dest Position`, `Position` for a link.
+
+| Class | Field | Type | Place | Column | In the files |
+|---|---|---|---|---|---|
+| `ConvexGraph` | `Vertices Count`, `Vertices` | Short, Vec3 list | getters 4, 5 | `vertices` | one list for the whole graph; 14,479 of the 35,101 are used by no node |
+| | `UniqueID` | Int | `+0x8c` | `unique_id` | 0 in every graph |
+| | `TwoDimensional` | Char | `+0x14c` | `two_dimensional` | 0 in every graph |
+| | `HasSplitPassages` | Char | `+0x90` | `has_split_passages` | 1 in 68 graphs, 0 in 3; the class of 4 files does not have the field |
+| | `Nodes` | list of `ConvexNode` | | | |
+| `ConvexNode` | `Vertices Count`, `V2Verts` | Short, Short list | getters 9, 8 | `vertices`, `polygon` | the corners as numbers in the graph's vertices: 3 to 14, most often 4 |
+| | `Zones` | Int | `+0x2c` | `zones`, `zone_names` | bits named by the table at `0xe02018`: 1 Base, 2 Zone A, 4 Zone B ... `0x100` Zone H, `0x200` Recovery Zone |
+| | `Save Index` | Short | getter 6 | `node` | the node's place in the list, in every node |
+| | `Attributes` | Int | `+0x14` | `attributes` | 0 in every node |
+| | `NodeGroupName` | String | getter 0xb | `group` | 178 nodes, 78 groups in 23 files |
+| | `Edges`, `Links` | lists of `ConvexEdge`, `ConvexLink` | | `edges`, `links` | the registration has a third list, `Dynamic Links`, in no file |
+| `ConvexEdge` | `MinIndex`, `MaxIndex` | Short | getters 0xa, 0xb | `min_vertex`, `max_vertex` | the two ends of the shared side, as numbers in the graph's vertices |
+| | `Cost` | Float | getter 3 | `cost` | 0 in every edge |
+| | `Destination Save Index` | Short | getter 5 | `to_node` | the node on the other side, always of the same graph |
+| | `Flags` | Int | `+0x3c` | `flags`, `flag_names` | 0 in every edge; `0x11` (Jump, NoDestCheck) in 25 of the 26 links |
+| | `Min Wall`, `Max Wall` | Char | getters 8, 9 | `min_wall`, `max_wall` | 0 or 1: both 0 in 20,426 edges, both 1 in 3,146, one of them in 2,146 |
+| | `Attributes` | Int | `+0x20` | `attributes` | 0; its one named bit is `0x10000000` "Don't Save" (`0xe02178`) |
+| | `Data` | Int | `+0x1c` | `data` | 0 in every edge |
+| `ConvexLink` | `Convex Edge` | a `ConvexEdge` | base | | its `MinIndex` and `MaxIndex` are the two ends of the jump, vertices no node uses |
+| | `Root Radius`, `Dest Radius` | Float | `+0x48`, `+0x4c` | `root_radius`, `dest_radius` | 0.15 (16 links) or 0.1 (10) |
+| | `Root Height`, `Dest Height` | Float | `+0x50`, `+0x54` | `root_height`, `dest_height` | 0 |
+
+Every field has a name: none is left as a number. The **meaning** of `Min Wall` and `Max Wall` was not read; that
+an end marked 1 touches a wall is inferred from the name, and a check on the files did not settle it (an end
+marked 1 is a vertex touching a side without edge in 6,228 of 8,438 cases, an end marked 0 in 24,312 of 42,998).
+
+**The names of the flags** (code). An edge's `Flags` and the `Capability Flags` of an AI link (`ai_link` above) use
+one table of names, at `0xf58c38`, empty in the exe and filled when the game starts by `0x5f5660(long name, short
+name, bit)`: the AI code adds `0x40000000` Permanent Block (`PermBlock`) and `0x80000000` Temporary Block (`Block`)
+at `0x626f89`, and the game 22 capabilities at `0x40abb3` to `0x40adde`: 1 Jump, 2 DoubleJump, 4 BigJump, 8 Climb,
+`0x10` NoDestCheck, `0x20` JumpNow, `0x40` DontJumpNow, `0x80` LedgeMove, `0x100` Door, `0x200` ForGoodies, `0x400`
+ForBaddies, `0x800` TightRope, `0x1000` Zipup, `0x2000` PoleClimb, `0x4000` RopeSwing, `0x8000` Grapple, `0x10000`
+Compass, `0x20000` Swim, `0x40000` SmallAccess, `0x80000` SlurpAccess, `0x100000` CompassBlocked, `0x200000`
+HighJump. `values` of an `ai_link` row in `paths.tsv` still gives `Capability Flags` as a number: these are its
+bits.
+
+### What the tables add (files, computed by the tool)
+
+- **Node**: `x`, `y`, `z` is the mean of its corners, `area` its area seen from above. Seen from above, 10,238 of
+  the 10,311 polygons are convex and 10,306 turn the same way.
+- **`side`** of an edge: which side of the node's polygon it is (0: between corners 0 and 1). 25,689 edges are a
+  whole side. 29 are not (24 in `1-1portroyal_a`, 2 in `1-1portroyal_b`, one in `hub_b`, `hub_c` and its free play
+  copy): for 25 of them both ends lie on the node's outline, so the passage is part of a side. That this is what
+  `HasSplitPassages` allows is inferred.
+- **`returns`** is 1 when the node on the other side has an edge back, **`same_ends`** when that edge joins the same
+  two vertices: 25,692 edges have both, 8 come back through other vertices, 18 do not come back (all in
+  `1-1portroyal_a`). No link has a link back: the 26 links are one way.
+- **Pieces**: a graph is rarely in one piece. Only 3 graphs are; the 75 graphs are 669 pieces, the largest piece of
+  each holding 6,184 of the 10,311 nodes together. 233 nodes have no edge and no link. What joins the pieces is
+  outside the file: the AI links below.
+- **`ground_dy`**: the node's centre height minus the height of the ground collision under it (`*_terr.dno` of the
+  level's folder and of its `tech` folder, `tools/terr.py`; the nearest face in height). 8,475 nodes have ground
+  under their centre, 7,851 within 0.1 and 6,177 within 0.02: the graph lies on the ground collision. 10 graphs
+  have no `_terr.dno` in their folders (the five of `4-5fountain`, `4-1london_c`, `2-4islacruces_d`, three free
+  play folders). Of the 178 nodes of a group, 36 are within 0.1 of the ground: a group is mostly a walkable thing
+  that is not ground (a bridge, a plank, a lift). (inferred from that count and from the names)
+- **`locators`**: the locators of the level's `_ai.led` standing over the node, each given to the node nearest in
+  height.
+
+### What links a graph to the AI links and locators
+
+- **Nothing in the files names a node.** A `Locator`, a `Link`, a `Locator Set`, a `CreatureAI` hold positions and
+  `SaveID`s of locators, never a node number; a node holds no locator. The link is the position. (files)
+- 74 of the 75 graphs have a `<level>_ai.led` beside them (`3-3dutchmanescape_d` has none). Of their 3,450
+  locators, 3,222 stand over a node of the graph; 2,070 nodes carry at least one. (files)
+- **The AI links are the jumps of the graph** (inferred): the classes behind `Locator`, `Link` and `Locator Set`
+  are `AIConvexLocator`, `AIConvexLocatorLink` and `AIConvexLocatorSet` (code: the class names in the exe), a link
+  carries the same capability flags as an edge, and the graphs are in pieces that only such links can join. The
+  1,384 links carry Jump and NoDestCheck (421), nothing (195), Jump (179), BigJump (119)... Only the two Port
+  Royal graphs also hold `ConvexLink`s (24 and 2); their ends are not the positions of locators (the nearest
+  locator is 0.07 to 3.7 away).
+- **Two graphs of a level never connect** (files): no level folder has two graphs, an edge names its destination
+  by its place in the same graph, and every `UniqueID` is 0. In the code a character belongs to one graph by a
+  number: the script action `SetGraphID [character=|name=] id=<n>` (`0x616dd0`) writes it at `+0x75` of the
+  character's AI and drops its current route. No script of the game uses it.
+
+### How the game uses the graph (code, static reading; nothing checked in the running game)
+
+- **The file**: `ConvexGraph` is registered with the text `ai_graph,99`, `Link` with `ai,97` (third argument of
+  `led.class_new`). That this is the suffix of the file the class is stored in is inferred from the file names;
+  the loader was not followed. A graph is `0x224` bytes in memory (`0x60ded0` makes one, named `Graph_000`), a node
+  is named `ConvexNode_%04d` from its index (`0x5e7048`).
+- **A node can be switched off.** Bit 0 of the byte at `+0x3b` of a node is "active", bit 1 is a "jump" flag, the
+  byte at `+0x39` is its cost in eighths (the code writes 8, a cost of 1.0, at `0x5f3128` and `0x628bec`), `+0x2c` its zones. The script
+  action `NodeGroup` (`0x5fa8a0`) finds a group by name (`name=`, the nodes' `NodeGroupName`) and applies to every
+  node of it: `activate` / `enable` (`0x5ec930`), `deactivate` / `disable` (`0x5ec9b0`), `zone=<name>` (`0x5ec870`:
+  clears the ten zone bits and sets one), `cost=<number>` (`0x5eca30`: times 8, kept between 0 and 255),
+  `setflag=jump`, `clearflag=jump`, `delete`. The scripts of the game use it 27 times in 12 files, to open the way
+  over a bridge, a plank or a lift once it is built (`nodegroup name=builditplank activate`,
+  `script_commands.tsv`). An `AddEvaluator ... nodegroup=<name>` line ties a group to a gizmo's output.
+- **The cost of crossing**: `0x5d54a0` returns, for an edge, the cost byte of the node at its `+0x28` divided by 8,
+  or 1.0 without a node. That it is the getter of the edge's `Cost` (stored 0 in every file) is inferred.
+- **Whether an edge can be taken** (`0x5e4ea0`, which answers 1 as soon as one edge of a node cannot): a virtual
+  call of the edge, given twice a float of the character (`+0x64`: its radius, inferred), must answer yes; the
+  node behind the edge and the edge's own node must be active (or a global at `0xf5973b` set); and the edge must
+  not carry `0x80000000` (Temporary Block) unless a further comparison passes. The functions `0x60d8b0` and
+  `0x60d870` set and clear bits of an edge's `Flags` and mark the graph as changed (`0xf5974c`).
+- **Capabilities**: when a character follows a route, the flags of the link ahead are tested against the
+  character's own capability word with the two block bits left out (`and ...; test 0x3fffffff` at `0x61b43a`,
+  `0x622073`, `0x6221bb`). `SetCapability <name> [false]` is the script action that changes that word (one use in
+  the game's scripts, `bigjump false`).
+- **Blocking a group of links**: `BlockEdgeGroup name=<group> [permanent] [FALSE]` (`0x8d2800`) finds an edge
+  group by name (`0x5e9740`) and sets (`0x616590`) or, with `FALSE`, clears (`0x616620`) the bit `0x40000000`
+  (Permanent Block) at `+0x3c` of every member, the place of an edge's `Flags`: the members of a group are edges
+  in memory. The word `permanent` is read and changes nothing in that function. That a group is made of the AI
+  links with that `Edge Group` is inferred from the field's name: no `ConvexEdge` of a file has a group. 12
+  uses in 6 scripts (`blockedgegroup name=balcony`, then `FALSE` when the jump opens).
+- **Not read**: the search itself (which algorithm, how the cost of a node and the length of a crossing add up),
+  how a position is turned into a node, how a locator finds its node when the level loads, what the zones do
+  (`Recovery Zone`, 1,103 nodes, is the second most common), `TwoDimensional`, and the reader of `Min Wall` /
+  `Max Wall`.
+
 ## Paths of the gizmo files (`.giz`)
 
 The records are read by `tools/level_tables.py`, field by field ([level-files.md](level-files.md)). This table
@@ -170,3 +314,4 @@ per trail (176) with its waypoint names in `values`; the positions and everythin
 - What the game does with the splines of its own list (`start`, `point_cam`, `turn_around_*`).
 - Who uses the 604 scene splines no file names, and the 30 wanders no script names.
 - The game's reader of the `.led` paths (`CrawlySpline`, `Wander`, `Link`): only the files were read.
+- The walk graph's search and everything listed as not read under "How the game uses the graph".
