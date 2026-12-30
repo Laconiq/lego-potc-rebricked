@@ -25,6 +25,9 @@ the table it names exists. A missing table is printed and its files fall back to
 its rule there and run the tool again. A field a reader sizes without naming does not make a file `in part`: the
 note gives the issue (`.giz` #213, `.dno` #226, `.ptl` and `.par` #210).
 
+The files of the game folder outside the archives (the exe's resources and shaders, the loose files beside it)
+are not counted here: [game-folder.md](game-folder.md) names each.
+
 `extracted/game/` holds nine more files than the archives list: level texts that only `levels/levelstxt.pak` holds
 (`tools/extract_all.py paks`). They are not in the table.
 

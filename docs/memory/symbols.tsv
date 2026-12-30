@@ -403,3 +403,8 @@ level.sets_read	0x7f1580	code	reads a set list (legosets.txt, levels\krawlies\*.
 spellit.controllers_read	0x75d7f0	code	reads levels\<dir>\SpellItControllers.txt: GoldBrickController SpellItName=<build> GoldBricksRequired <n>, '//' starts a comment
 items.type_read	0x74def0	code	reads an item_type block of playeritemtypes.txt (levels\%s\PlayerItemTypes.txt at 0x7f1470); its locator blocks by 0x6bac40; every word in docs/memory/level-words.tsv
 area.text_read	0x6aae40	code	reads the text of an area: character, AIMessage, music, story_coins, freeplay_coins, includesBigParty, include, and the supercounter_start blocks through supercounter.read
+shaders.sources_register	0x53e290	code	registers the 12 embedded HLSL sources (0x53e290 to 0x53e827): name, address, length, through shaders.source_add; names and addresses in docs/game-folder.md
+shaders.source_add	0x538a60	code	adds one named source text (name, address, length) to the set an #include is answered from
+file.has_size	0x459790	code	1 when the named file's size is above zero; used on __DISC__ at 0x537d66
+disc_marker	0xe5927c	u8	1 when __DISC__ exists beside the exe (set at 0x537d77); 9 readers, 0x941d36 loads chars\ANIMPROJECTS.pac only when set
+language.registry_read	0x52e0d0	code	RegQueryValueExA of LanguageVal (the value Steam's installScript.vdf writes), inside the function at 0x52e060
