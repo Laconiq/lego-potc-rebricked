@@ -113,8 +113,8 @@ Number = place of the level among the kept rows of `levels.txt` ([fifth-film.md]
 
 | Offset | Content | |
 |---|---|---|
-| `+0x00` | 10 x `u32`: one hash per ship in a bottle found in this level, in the order found. The same values come back from one level to another: probably the name of the object in the level; which hash is not identified | seen |
-| `+0x28` | how many of them: the levels of an area add up to its ten | seen |
+| `+0x00` | 10 x `u32`: one hash per ship in a bottle found in this level, in the order found: the hash of the pickup's name (`names.hash`, `0x46bab0`), compared when the level loads (`0x772824`); `m_pup` is `a2414c7c`. The pickups of one supercounter are one ship: [collectibles.md](collectibles.md#ships-in-a-bottle) | code |
+| `+0x28` | how many of them: the levels of an area add up to its ten | code |
 | `+0x29`, `+0x2a` | two bytes the recount counts, weight 0 in this game | code |
 | `+0x2b` bit `0x01` | completed in story: set on the 20 `_Status` levels, on `TheRide_Status` and on one more | seen |
 | `+0x2b` bit `0x02` | set on the 20 `_Status` levels only: probably completed in free play | guess |
@@ -179,7 +179,7 @@ their figure is derived from the stored points: it is only as fresh as the last 
 - The film records at `+0x7f98`, `+0xacf4`, and everything from `+0xb070` (about 170 bits set at `+0xb0fc`).
 - The customiser records beyond their name.
 - The other bytes of a level record (`+0x2c` to `+0x2f`) and of an area record (`+0x00` to `+0x03`, `+0x08`,
-  `+0x0b` to `+0x0d`, `+0x0f`): zero in the saves seen. The hash of the ships in a bottle.
+  `+0x0b` to `+0x0d`, `+0x0f`): zero in the saves seen.
 - `pcconfig.txt` and `Mappings.dat` beyond their outline.
 - A save made by a new game: none was at hand without launching the game. The development saves read so far are the
   100% save and states derived from it.
