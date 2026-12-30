@@ -159,7 +159,8 @@ def obstacles(payload):
 
 # The record of a gizmo type, by section version, in the order the game reads it (the type's reader run in
 # tools/re/emu_giz.py): f f32, I u32, H u16, B u8, T a text (u8 length with its zero, the characters), U a text with
-# a u32 length, <n>s that many bytes. Every record then ends with its name, its position and 10 bytes.
+# a u32 length, <n>s that many bytes, O a scene object it hangs from (a text, then a vec3 and a u16 angle when the text is not empty). Every
+# record then ends with its name, its position and 10 bytes.
 LAYOUTS = {
     ("Ladder", 5): "16s H B B",
     ("Zipup", 12): "f f f f f f f f f H H B B B B B B B B B B H H H B B",
@@ -168,6 +169,8 @@ LAYOUTS = {
     ("Pole", 3): "H f f f B T B f f f B f f f",
     ("TightRope", 9): "T f f f f f f f f f f f f H H H H B B B B T T H H",
     ("Techno", 11): "H T B U B f f f f",
+    ("Ledge", 9): "H B T T H H O",
+    ("Grapple", 15): "T f f f H f B f H B T B B T B B",
 }
 
 
@@ -194,6 +197,11 @@ def type_records(kind, payload):
         for token in layout.split():
             if token in "TU":
                 values.append(text("B" if token == "T" else "I"))
+            elif token == "O":
+                values.append(text())
+                if values[-1]:
+                    values.append(struct.unpack_from("<fffH", payload, at))
+                    at += 14
             elif token.endswith("s"):
                 values.append(payload[at:at + int(token[:-1])].hex())
                 at += int(token[:-1])
