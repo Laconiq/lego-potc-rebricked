@@ -202,3 +202,7 @@ camera.sway	0x42cbb0	code	adds three sines to the camera position, 3 to 4 times 
 camera.look	0x7fb9a0	code	right stick, then random angles after 10 s without playing (0x7fc1d2)
 exposure.views	0xf27074	f32	5 views, 12 bytes each: exposure in use, exposure being adapted, third float not identified; the main view is the second one. Adapts with the game's clock, stays put when it stops
 clock.read	0x46fb10	code	the only place where the game reads QueryPerformanceCounter for its time, through the import at 0xa321f4 (hooked by src/clock.h)
+ats.words	0xd1bc78	table	21 rows {char* name, parser function}: the words of a texture script (stuff/ats/*.ats), scriptmask to xref; docs/small-files.md
+ats.word_texadj	0x4e2ff0	code	parser of `texadj`: reads three arguments, writes the word 2 and them into the script being compiled
+ats.run	0x4e3920	code	runs one compiled texture script for a frame; called for every live script by tanb.update
+tanb.update	0x4e45b0	code	per frame: advances the texture animation entries (0x4e4330 each), then runs the texture scripts

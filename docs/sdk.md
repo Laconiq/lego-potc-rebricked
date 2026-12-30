@@ -42,6 +42,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Read the particle effects (`.ptl`) and brick debris (`.par`), as tables | `python -B tools/ptl.py show <effect>`, `python -B tools/ptl.py table <folder>` | [particles.md](particles.md) |
 | Read the fonts (`.ft2`): picture, glyph boxes, kerning | `python -B tools/ft2.py list`, `python -B tools/ft2.py table <folder>` | [fonts.md](fonts.md) |
 | Read the videos (`.fmv`) and write them as MP4 | `python -B tools/fmv.py list`, `python -B tools/fmv.py table <folder>` | [video.md](video.md) |
+| Lay out the small files (frame budgets, texture scripts, lists of opened files) | `python -B tools/smallfiles.py table <folder>` | [small-files.md](small-files.md) |
 | Read the interface pages (`.gix`, `.gil`, `.gip`): objects, texts, textures, event functions | `python -B tools/gui.py list`, `python -B tools/gui.py table <folder>` | [gui.md](gui.md) |
 | Read the models of a scene (`.gsc`) | `python -B tools/nu20.py stats <archive path>`, `nu20.meshes()` | [nu20.md](nu20.md) |
 | Open a scene or the whole harbor in Blender, render it headless | `tools/blender_editor.py` (add-on and command line) | [blender-editor.md](blender-editor.md) |
