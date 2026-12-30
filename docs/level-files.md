@@ -674,7 +674,7 @@ not 0, `AtStart` state 0, `PlayingForward` state 1, `Proximity` bit 0x80 of +0x4
 | `heading` | u16 | +0x62: turns the box (`0x6f1992`); `heading_degrees` in the table |
 | `tilt` | u16 | +0xe4: turns the four corners before the heading (`0x6f188e`) |
 | path | list, u32 count | per point: a u16 (not named), the point, its angle (used when `use_point_angle` is 1, `0x7a5679`) |
-| `target`, `target_b`, `target_c` | text, 32 bytes each | the level it leads to, looked up by name (`0x731da3`); the two others are levels too, their use is not read |
+| `target`, `target_b`, `target_c` | text, 32 bytes each | the level it leads to, looked up by name (`0x731da3`); the second is taken in story mode once the first was visited, the third outside story mode (`0x7320f0`, [levels.md](levels.md#doors)) |
 | `use_point_angle` | u8 | +0x234 (`0x7a566b`) |
 | `at_236` | u8 | copied to the level manager when the door is taken (`0x7a5a31`) |
 | `flags` | u32 | +0x23c: 0x8 the level's default door (`0x769ba6`), 0x20 each player takes his own path point (`0x7a5543`), 0x40 the target comes from the save (`0x7320f3`), 0x4 and 0x4000 the door is skipped (`0x732620`); 0x2, 0x10, 0x1000, 0x10000, 0x20000 tested, not named |

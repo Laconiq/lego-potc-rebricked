@@ -46,6 +46,7 @@ the first time. Commands that write files run through `python tools/guard.py <co
 | Lay every character out side by side (sheet, parts, abilities, weapons, price, completion, names, uses) | `python -B tools/character_tables.py table <folder>` | [characters.md](characters.md#the-character-tables) |
 | Read a save: header, checksums, progress per category (read only, on a copy of the save) | `python -B tools/savefile.py list <save>`, `python -B tools/savefile.py table <save> <folder>` | [save.md](save.md) |
 | List the collectibles of every level (ships in a bottle, compass treasures, red hats, gold bricks), with totals | `python -B tools/collectibles.py list`, `python -B tools/collectibles.py table <folder>` | [collectibles.md](collectibles.md) |
+| Follow the map of the game: films, areas, levels, the links between them, the story chain of each film | `python -B tools/levelmap.py list`, `python -B tools/levelmap.py table <folder>` | [levels.md](levels.md) |
 | Read the interface pages (`.gix`, `.gil`, `.gip`): objects, texts, textures, event functions | `python -B tools/gui.py list`, `python -B tools/gui.py table <folder>` | [gui.md](gui.md) |
 | Read the models of a scene (`.gsc`) | `python -B tools/nu20.py stats <archive path>`, `nu20.meshes()` | [nu20.md](nu20.md) |
 | Open a scene or the whole harbor in Blender, render it headless | `tools/blender_editor.py` (add-on and command line) | [blender-editor.md](blender-editor.md) |

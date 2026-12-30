@@ -29,6 +29,14 @@ level.find	0x7f1bd0	code	cdecl(name, int *number): row of a level
 level.manager	0xe13fb0	struct	+0xc level asked for, -1 when none
 level.goto	0x7cf680	code	thiscall(level.manager, number, 0): changes level, false if refused
 level.loading	0xf76548	i32	level being loaded, -1 when none; 0xf7654c the next one
+levels.read	0x7f4740	code	parser of levels/levels.txt (86 words, docs/levels.md): a record per level_start block, dropped at level_end without dir, file or with test_level; then keeps the titles_level, newgame_level and loadgame_level rows at 0xf79190, 0xf79194, 0xf79198
+areas.read	0x6ac280	code	parser of levels/areas.txt (docs/levels.md): level lines resolved with level.find into the list at +0x60 (count +0xf1, at most 45); an area without dir, file, level or with test_area is dropped at area_end (0x6ac322)
+area.status_level	0x6aa830	code	cdecl(area, int *number): the area's first level with status_level (0x400 at +0x88), else the level named <file>_status
+area.next_playable	0x6aa930	code	cdecl(level number): from the level's place in its area (area at +0x5f of the row, place at +0x60), the first level of the area's list that is not a cutscene level (0xe0 at +0x88)
+door.destination	0x7320f0	code	thiscall(door): the level a door leads to among its three targets (+0x2fe, +0x300, +0x302; getters 0x6ff400, 0x6ff4c0, 0x6ff590): story mode takes the second when the first was visited and is in the same area, other modes the third; flag 0x40 the third once the first is completed (docs/levels.md)
+door.goto	0x7323b0	code	thiscall(door, level number): changes level through a door; in free play an outro_level is replaced by area.status_level
+mode.story	0x7dd980	code	1 in plain story mode: free play flag 0xf7765c clear, 0xf77624 clear and 0x866290(0) false
+text.characters	0x7c66b9	code	inside the reader of the character lines of an area's or level's text file: player (16 slots, InFreeplayParty 0x80), resident (expendable 1, boss 0x10), replay_character, animset, include
 world.free	0x7c7fe0	code	thiscall?(world): frees a world
 world.activate	0x7cb0e0	code	(world): makes it current, adds its scene to scenes.drawn
 world.stream	0x7cadd0	code	(world): every frame, starts loading the zone behind the door the player heads to (0x7c8520), unless no_background_levels
