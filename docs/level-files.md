@@ -12,7 +12,7 @@ Next to its scenes (`.gsc`, [nu20.md](nu20.md)), a level has files that say what
 | `.led` | 787 | level editor objects: locators, areas, sounds, lights, particles, AI, the walk graph | `objects` (786 files) |
 | `.sfx` | 95 | the sounds tied to named objects of a scene | `object_sounds` |
 | `.git` | 99 | the logic of the gizmos, as text | none: read it as it is |
-| `.dno` | 321 | collision | none: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
+| `.dno` | 321 | collision | `collision_names`, `collision`; the faces: `tools/terr.py`, [seamless-harbor.md](seamless-harbor.md) |
 | `.por` | 18 | the rooms of a level and the openings between them | `rooms`, `room_openings` |
 | `.anm` | 1 | the particle effects on named objects of `levels/builder/buildercore` | `object_effects` |
 
@@ -82,6 +82,15 @@ and no other file in the archives: `1-1PortRoyal_D` (4 texts, its cameras named 
 (2) and `4-1London_E` (2), plus `null/null.txt`. `levels/levels.txt` still names the last two.
 `python -B tools/extract_all.py paks` writes them next to the others in `extracted/game/`.
 
+## `.dno`
+
+Big-endian: u32 size of the rest, `SERIALISED`, three zero bytes, u16 version (20), u16 name count, u32 2, then the
+names (u32 length with its zero, the text): the objects of the scene the shapes belong to, 10,561 in all
+(`collision_names.tsv`). The shapes follow. Only the meshes are read, found by their five counts
+([seamless-harbor.md](seamless-harbor.md)): 504 in 234 files, 256,365 vertices and 232,528 faces; `collision.tsv` gives
+the counts and the box of each. The 87 files without a mesh (characters, vehicles, small props) hold other shapes,
+not laid out, and so does what sits between two meshes.
+
 ## `.por`
 
 Eighteen levels are cut into rooms: the game draws a room only when the camera is in it or sees it through an
@@ -120,3 +129,4 @@ The layouts are in the header of `tools/apj.py`.
 ## Not done
 
 - The record of each gizmo type, beyond the doors.
+- The shapes of a `.dno` that are not meshes, and the record around each mesh.
