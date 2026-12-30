@@ -33,7 +33,6 @@ import guard
 KINDS = (".giz", ".led", ".sfx", ".git", ".por", ".anm", ".dno")
 # The end of a door record: the arrival point, -2.0, a u8, the name (u8 length with its zero), the trigger point,
 # 10 zero bytes (tools/level.py, door_records). The middle of a record varies with what the door asks for.
-DOOR_END = re.compile(rb"(.{12})\x00\x00\x00\xc0.([\x01-\x40])([ -~]*?)\x00(.{12})\x00{10}", re.S)
 NAME = re.compile(rb"[A-Za-z][A-Za-z0-9_]*")
 
 
@@ -64,18 +63,48 @@ def count(payload):
 
 
 def doors(payload):
-    """(count the section gives, [door]) of a Door section, cut at the end of each record."""
-    out, o = [], 8
-    for m in DOOR_END.finditer(payload):
-        if m.group(2)[0] != len(m.group(3)) + 1 or m.start() < o:
-            continue
-        points = payload[o + 17]
-        q = o + 23 + (16 * points - 2 if points else 0)
-        target = payload[q:payload.index(b"\0", q)].decode("latin-1") if q < m.start() else ""
-        out.append({"name": m.group(3).decode("latin-1"), "target": target, "path_points": points,
-                    "trigger": struct.unpack("<3f", m.group(4)), "arrive": struct.unpack("<3f", m.group(1))})
-        o = m.end()
-    return struct.unpack_from("<I", payload, 4)[0], out, o == len(payload)
+    """The records of a Door section of version 9, as the game reads them (0x731c50, tools/re/emu_giz.py):
+    "point" (a vec3), "turn" (two angles, 65536 a turn), "path" (the points walked through it: u16, vec3, u16),
+    "targets" (three levels it can lead to, the first the usual one), "text" (`None` mostly), "flags", "characters"
+    (those it asks for), "arrive" (where the player comes out), then "name" and "trigger" (the gizmo itself)."""
+    version, count = struct.unpack_from("<II", payload, 0)
+    if version != 9:
+        raise ValueError(f"door section of version {version}")
+    at, out = 8, []
+
+    def take(fmt):
+        nonlocal at
+        v = struct.unpack_from("<" + fmt, payload, at)
+        at += struct.calcsize("<" + fmt)
+        return v
+
+    def fixed():
+        nonlocal at
+        at += 32
+        return payload[at - 32:at].split(b"\0")[0].decode("latin-1")
+
+    for _ in range(count):
+        r = {"point": take("3f")}
+        on, *r["turn"] = take("BHH")
+        points = take("I")[0]
+        if points > 64:
+            raise ValueError(f"{points} path points at {at}")
+        r["path"] = [take("H3fH") for _ in range(points)]
+        r["targets"] = [fixed(), fixed(), fixed()]
+        r["flags"] = (on, *take("BBI"))
+        r["text"] = fixed()
+        r["characters"] = [fixed() for _ in range(take("H")[0])]
+        r["arrive"] = take("3f")
+        r["rest"] = take("HHB")
+        n = payload[at]
+        r["name"] = payload[at + 1:at + 1 + n].split(b"\0")[0].decode("latin-1")
+        at += 1 + n
+        r["trigger"] = take("3f")
+        at += 10
+        out.append(r)
+    if at != len(payload):
+        raise ValueError(f"doors end at {at} of {len(payload)}")
+    return out
 
 
 def obstacles(payload):
@@ -359,7 +388,8 @@ def table(out):
          "obstacles": ["file\tname\tx\ty\tz\tcentre_x\tcentre_y\tcentre_z\tsize_x\tsize_y\tsize_z\tobjects\tsound_a\tsound_b"
                        "\ttext_c\ttext_d\tdebris"],
          "gizmo_records": ["file\ttype\tname\tx\ty\tz\tvalues"],
-         "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"],
+         "doors": ["file\tname\ttarget\ttrigger_x\ttrigger_y\ttrigger_z\tarrive_x\tarrive_y\tarrive_z\tpath_points"
+                   "\ttarget_b\ttarget_c\tcharacters\tturn_degrees\tflags"],
          "objects": ["file\tclass\tname\tx\ty\tz\tfields"],
          "object_sounds": ["file\tobject\tsound\tkind\ta\tb"],
          "object_effects": ["file\tobject\teffect\tnumber\tx\ty\tz"],
@@ -390,13 +420,13 @@ def table(out):
                                                           + json.dumps(_short(r["values"]), separators=(",", ":")))
                         except (ValueError, struct.error) as e:
                             result = f"read; {name} not laid out: {str(e)[:60]}"
-                    if name == "Door":
-                        n, found, whole = doors(payload)
-                        for d in found:
-                            t["doors"].append(f"{k}\t{d['name']}\t{d['target']}\t{xyz(d['trigger'])}\t{xyz(d['arrive'])}"
-                                              f"\t{d['path_points']}")
-                        if n != len(found) or not whole:
-                            result = f"read; {len(found)} doors of {n}"
+                    if name == "Door" and len(payload) > 8:
+                        for d in doors(payload):
+                            t["doors"].append(f"{k}\t{d['name']}\t{d['targets'][0]}\t{xyz(d['trigger'])}\t"
+                                              f"{xyz(d['arrive'])}\t{len(d['path'])}\t{d['targets'][1]}\t"
+                                              f"{d['targets'][2]}\t{','.join(d['characters'])}\t"
+                                              f"{d['turn'][0] * 360 / 65536:.1f}\t"
+                                              + ",".join(map(str, d["flags"])))
                     elif name in sp.PLACED:
                         for name_, x, y, z in placed(payload):
                             t["gizmo_placed"].append(f"{k}\t{name}\t{name_}\t{x:.3f}\t{y:.3f}\t{z:.3f}")

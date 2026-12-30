@@ -34,10 +34,12 @@ What reading all 153 files adds:
 - `ShadowEditor` (4 files) does not start with a version and a count like the others: its count is left empty.
 - **The instance list is read in all 153** (7,015 instances: 3,056 `ComplexGizmo`, 1,990 `GizObstacle`, 1,265
   `Blowup`, 520 `GizItem`, 144 `GizSwitch`, 24 `GizTurret`).
-- **A door record is cut at its end**, not walked field by field: the middle of a record changes with what the door
-  asks for (characters, levels), and `tools/level.py` walks it right in 62 of the 87 files only. Every record ends the
-  same way: the arrival point, -2.0, a u8, the name, the trigger point, 10 zero bytes. Cut there, 347 of the 348 doors
-  come out (one of the two of `buildercore.giz` does not); 183 name the level they lead to.
+- **A door record is read field by field** (`doors.tsv`, 348 doors in 87 files, every section to its last byte;
+  the game's reader is 0x731c50). Version 9, after the u32 version and the u32 count: a vec3, u8, two u16 angles
+  (65536 a turn), u32 number of path points, the points (u16, vec3, u16 each), three level names of 32 bytes (the
+  first is where the door usually leads; 183 doors have one), u8, u8, u32 flags, a text of 32 bytes (`None`), u16
+  number of characters, their names (32 bytes each: `PIG`, `BONEYBALL`, the character the door asks for; 7 doors),
+  the arrival point, 2 u16, u8, then the "gizmo" part below, whose position is the trigger.
 - **An obstacle record is read field by field** (`obstacles.tsv`, 3,529 records in 125 of the 131 files that have
   some). The layout comes from the game's own reader (0x6db7d0), run on every file in an emulator
   (`tools/re/emu_giz.py`), which ends on the last byte of the section in 124 files. Version 35, after the u8 version
@@ -70,7 +72,7 @@ What reading all 153 files adds:
 
   Three files differ and are named in `files.tsv` (two `Ladder` sections, one `Techno`).
 - **The record reader of the other types**, found by trying each candidate on every section until one ends on the
-  last byte (all of them sit at slot 46 of their record class): `Door` 0x731c50 (87 of 87 files whole), `Ledge`
+  last byte (all of them sit at slot 46 of their record class): `Ledge`
   0x6c1a20 (40 of 40), `Grapple` 0x6c0e70 (40 of 40), `GizDig` 0x6c3d50 (41 of 42), `MiniCut` 0x6c51a0 (61 of 61),
   `GizSwitch` 0x6df2b0 (11 of 11), `GizCutscene` 0x726a40. Their records hold lists, so their layout is still to
   write down from the emulator's read log. Not matched yet: `Blowup`, `ComplexGizmo`, `GizmoPickup`, `GizSpellIt`,
@@ -167,6 +169,6 @@ The layouts are in the header of `tools/apj.py`.
 
 ## Not done
 
-- The record of the gizmo types not in `obstacles.tsv` or `gizmo_records.tsv`: the same method applies
+- The record of the gizmo types not in `obstacles.tsv`, `doors.tsv` or `gizmo_records.tsv`: the same method applies
   (`tools/re/emu_giz.py` with the type's reader), one type at a time.
 - The shapes of a `.dno` that are not meshes, and the record around each mesh.
