@@ -288,19 +288,28 @@ def splines(gsc):
     """(names, [(name, points bytes)], start, end) of a camera scene: its LBTN name table and its HGXT splines.
 
     Camera scene (big-endian NU20): after `LBTN`, u32 version, u32 size, the zero-terminated names; then u32 1, `HGXT`,
-    u32 7, three u32 0, the spline count, and per spline: u32 offset of its name in the table, u32 point count, the
-    points (x y z). The file's first u32 is its size minus the 132 bytes of its META trailer."""
+    u32 7, the three arrays of `TXGH` (docs/nu20.md: empty in 120 of the 146 camera scenes, one texture in the others),
+    the spline count, and per spline: u32 offset of its name in the table, u32 point count, the points (x y z).
+    `start` is 20 bytes before the spline count, which is the place of `HGXT` when the three arrays are empty: a
+    writer keeps what is before `start + 20` and after `end`. The file's first u32 is its size minus the 132 bytes of
+    its META trailer."""
+    import nu20
     l = gsc.index(b'LBTN')
     size = struct.unpack_from('>I', gsc, l + 8)[0]
     table = gsc[l + 12:l + 12 + size]
-    h = gsc.index(b'HGXT', l)
-    o = h + 24
+    r = nu20.Reader(gsc, nu20.find_chunk(gsc, 'TXGH', nu20.TXGH_VERSIONS))
+    textures = r.chunk('TXGH')
+    r.raw(4 * r.u32())
+    r.array(lambda: nu20.texture_entry(r, textures))
+    r.array(r.u32)
+    count_at = r.p
+    o = count_at + 4
     out = []
-    for _ in range(struct.unpack_from('>I', gsc, h + 20)[0]):
+    for _ in range(struct.unpack_from('>I', gsc, count_at)[0]):
         name, n = struct.unpack_from('>II', gsc, o)
         out.append((table[name:table.index(b'\0', name)].decode('latin1'), gsc[o + 8:o + 8 + n * 12]))
         o += 8 + n * 12
-    return out, l, h, o
+    return out, l, count_at - 20, o
 
 
 def renumber(name, add):

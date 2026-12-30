@@ -305,9 +305,11 @@ camera scene, and `merge_socks()` appends their settings blocks to A's `_tech.tx
 
 Camera scene format (`*_tech_cam_nxg.gsc`, big-endian): the file's first u32 is its size minus the 132 bytes of the
 META trailer (whose last 8 bytes are the export date, twice); `LBTN`, u32 version, u32 table size, the zero-terminated
-names (first `default_string`); u32 1; `HGXT`, u32 7, three u32 0, u32 spline count, then per spline u32 offset of its
-name in the table, u32 point count, the points (x y z floats). Rebuilding each of the three files gives back the same
-bytes.
+names (first `default_string`); u32 1; `HGXT`, u32 7, the three arrays of `TXGH` (three u32 0 here: empty), u32 spline
+count, then per spline u32 offset of its name in the table, u32 point count, the points (x y z floats). Rebuilding each
+of the three files gives back the same bytes. The three arrays are empty in 120 of the 146 camera scenes of the
+archives and hold one texture in the 26 others (`theride_b_cam`...): `seamless_patch.splines` reads past them as the
+game does, and the list is the one [paths.md](paths.md) describes for every scene.
 
 Checked in game: the camera follows the player in A, B and C, and continuously from the pier through the gate into
 B's plaza (no cut, no fade).
